@@ -254,6 +254,14 @@ tapped for is dropped. On the web that is `tileLinks` in the embed; on native
 the hosted page sends `link` events and nothing is ever opened in the
 WebView.
 
+A tile that could not be put in its frame is not left as whatever the browser
+shows there. Firefox loads the frames of a page that was reloaded past its
+cache (shift-reload) past service workers, and a tile is served to its frame
+by one; the runtime gets round that, and if a frame still ends up without its
+tile, twice, it hides the frame and says so (`frame`, the loader's `error`
+event). `TileFrame.web.tsx` then shows a notice in the tile's place that
+offers to reload the page, which is what brings the tile back.
+
 ## Loading server
 
 `TILES_LOAD_DOMAIN` (`EXPO_PUBLIC_TILES_LOAD_DOMAIN`, default

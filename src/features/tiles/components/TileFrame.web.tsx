@@ -1,10 +1,15 @@
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, useState} from 'react'
+import {View} from 'react-native'
 import {type SizeLimits} from '@dasl/tile-lexicon'
 import {type Tile} from '@dasl/tile-loader'
 import {tileLinks} from '@dasl/tile-loader/link'
 import {tileSize, type TileSizeControl} from '@dasl/tile-loader/size'
+import {Trans, useLingui} from '@lingui/react/macro'
 
+import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
+import {Text} from '#/components/Typography'
 
 /**
  * A loaded tile, running in the page: the one place the web build puts a
@@ -24,6 +29,13 @@ import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
  * for (`apply: false`, `onAsk`); the height that comes of it is the parent's
  * to decide, and the loader tells the tile the size it really has whenever
  * the box changes.
+ *
+ * A tile whose frame was not handed the tile gets a notice in its place. The
+ * runtime tries twice and shows nothing if both fail (`frame`, see the
+ * loader's `error` event), so that what a browser puts there (Firefox's own
+ * message about a page that refuses to be embedded, after the page was
+ * reloaded past its cache) is never what the user is left with. Loading the
+ * page again is what gets the tile back, so the notice offers that.
  */
 export function TileFrame({
   tile,
@@ -55,6 +67,8 @@ export function TileFrame({
   })
   const hostRef = useRef<HTMLDivElement>(null)
   const sizerRef = useRef<TileSizeControl | null>(null)
+  // The tile whose frame the runtime could not get the tile into, if any.
+  const [unframed, setUnframed] = useState<Tile | null>(null)
   const {minWidth, maxWidth, minHeight, maxHeight} = limits
 
   useEffect(() => {
@@ -93,10 +107,21 @@ export function TileFrame({
         openLinkDialogRef.current({displayText: '', href: url.href})
       },
     })
+    /*
+     * `frame` is a reason the loader gives from 5.1 on; the one before it
+     * only logs what the runtime said, and this never fires.
+     */
+    const onError = (ev: Event) => {
+      if ((ev as Event & {reason?: string}).reason === 'frame') {
+        setUnframed(tile)
+      }
+    }
+    tile.addEventListener('error', onError)
     return () => {
       sizerRef.current = null
       sizer.stop()
       links.stop()
+      tile.removeEventListener('error', onError)
       void tile.close()
     }
   }, [tile, title])
@@ -110,5 +135,52 @@ export function TileFrame({
     sizerRef.current?.setLimits({minWidth, maxWidth, minHeight, maxHeight})
   }, [tile, title, minWidth, maxWidth, minHeight, maxHeight])
 
-  return <div ref={hostRef} style={{width: '100%', height}} />
+  return (
+    <div style={{position: 'relative', width: '100%', height}}>
+      <div ref={hostRef} style={{width: '100%', height: '100%'}} />
+      {unframed === tile && <ReloadNotice />}
+    </div>
+  )
+}
+
+/** In the tile's place, when the tile could not be put there. */
+function ReloadNotice() {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View
+      testID="tileReloadNotice"
+      style={[
+        a.absolute,
+        a.inset_0,
+        a.align_center,
+        a.justify_center,
+        a.gap_md,
+        a.p_lg,
+        t.atoms.bg_contrast_25,
+      ]}>
+      <Text style={[a.text_md, a.font_semi_bold, a.text_center]}>
+        <Trans>This mini-app didn't load</Trans>
+      </Text>
+      <Text
+        style={[
+          a.text_sm,
+          a.leading_snug,
+          a.text_center,
+          t.atoms.text_contrast_medium,
+        ]}>
+        <Trans>Reloading the page should bring it back.</Trans>
+      </Text>
+      <Button
+        testID="tileReloadBtn"
+        label={l`Reload the page`}
+        size="small"
+        color="primary"
+        onPress={() => window.location.reload()}>
+        <ButtonText>
+          <Trans>Reload the page</Trans>
+        </ButtonText>
+      </Button>
+    </View>
+  )
 }
