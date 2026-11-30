@@ -1,8 +1,8 @@
 # Events in mu: research and plan
 
-Status: research done 2026-11-30, first build on `flo/events`. Covers the
-event screen and a discover page that ships switched off. Event creation and
-editing are out of scope.
+Status: research done 2026-11-30; the event screen, the RSVP list, the
+reworked post embed and a switched-off discover page are built on `flo/events`
+(section 7). Event creation and editing are out of scope.
 
 All events here are `community.lexicon.calendar.event` records with
 `community.lexicon.calendar.rsvp` records pointing at them. atmo.rsvp,
@@ -164,11 +164,12 @@ configuration.
    this adds no new third party. Put the URL and namespace in configuration
    (`EXPO_PUBLIC_EVENTS_INDEX_URL`, `EXPO_PUBLIC_EVENTS_INDEX_NAMESPACE`), so
    Oso can point the same code at its contrail and Eurosky at its own index
-   later. When the index fails or says not found, read the record from the
-   host's PDS, so the screen still shows title, time, place, description and
-   host if atmo.rsvp is down or hasn't indexed a new event yet; counts and
-   attendees are then simply missing. A record that the PDS says is gone is
-   "not found" even when the index still has it.
+   later. Read the record itself from the host's PDS, side by side with the
+   index, and take only counts and attendees from the index. The screen then
+   still shows title, time, place, description and host if atmo.rsvp is down
+   or hasn't indexed a new event yet (counts and attendees are simply
+   missing), edits and cancellations show at once, and a record that the PDS
+   says is gone is "not found" even when the index still has it.
 2. **Embed, now.** Move it onto the same client and cache, so the embed and
    the screen show the same RSVP state; open the event screen when the card is
    pressed; also recognise mu's own `/events/...` links and Smoke Signal links
@@ -180,8 +181,10 @@ configuration.
    index (soonest first, or most going), with search, behind the local flag
    `EventsDiscoverEnable`. Off means no entry point, the route renders Not
    Found, and no request is made. Before switching it on, decide the index
-   (see below) and add curation: an open index lists everything on the
-   network, including auto-imported calendars and duplicates.
+   (see below) and the curation: an open index lists everything on the
+   network, including calendars imported by bots, often several times over.
+   As a first, crude bar the default list only shows events with at least one
+   RSVP; a search covers everything.
 5. **Later.** Per-event OpenGraph tags in `services/og` (the Bunny edge
    script that already does posts, profiles and starter packs), "posts about
    this event", an events tab on profiles, Following / My RSVPs feeds
@@ -221,3 +224,43 @@ What to take from where:
    label on the event record itself (as opposed to the host account) is not
    applied. Recommended: accept for now; it comes for free with an AppView
    source.
+5. **How discover is curated.** Requiring one RSVP hides most imported noise
+   but also every new event nobody has answered yet. Recommended: fine for a
+   trial; for a real launch, curate by who hosts (people you follow, a
+   Eurosky-run list) once there is an index that can do that.
+
+## 7. What was built
+
+All in `src/features/events` (see its README), on branch `flo/events`.
+
+- **Event screen**, `/events/:name/:rkey`: title, host, time in the viewer's
+  timezone plus the time on the clocks where the event is when that differs,
+  place and address or the link to join online, Going / Interested with the
+  viewer's current RSVP, faces and counts of who is going, description, links,
+  share. Shows Cancelled, Postponed, Happening now and Ended, and takes the
+  RSVP buttons away once an event is cancelled or over. Not found for deleted
+  events and unknown hosts. Works signed out; RSVP then asks to sign in.
+- **RSVP list**, `/events/:name/:rkey/rsvps`: Going and Interested tabs of
+  profiles with a follow button.
+- **Post embed**: same data and RSVP state as the screen, opens the screen,
+  also recognises Smoke Signal links and mu's own event links, and now shows
+  the attendee faces.
+- **Moderation** from the host's AppView profile: nothing across a block, a
+  warning screen for labelled hosts (including "sign in required" accounts
+  when signed out), not found for accounts the AppView doesn't serve; blocked
+  and muted attendees are left out; the embed falls back to a plain link card.
+- **Discover**, `/events`, off: search, soonest or most going, moderated like
+  the rest, no ended or cancelled events.
+
+Ported from Oso and reworked: `config.ts`, `api.ts`, `types.ts`, the viewer
+RSVP query and RSVP mutation in `queries.ts`, `applyRsvpChange`, the image
+helper, `EventRsvpsScreen.tsx`, the shape of `EventScreen.tsx` and
+`EventsScreen.tsx`, the route paths, and brand-link detection in the embed.
+Written new: `record.ts`, `time.ts`, `source.ts`, `discover.ts`,
+`components/EventGate.tsx`, `components/EventMeta.tsx`, the RSVP buttons and
+attendees, link detection for other apps, the flag and the tests. Left out of
+the port: create / edit, the composer prompt, posts about an event, the feed
+tabs, filters, sort toggle and right rail, which need Oso's index.
+
+Not done: per-event link previews (`services/og`), anything on the Go
+`bskyweb` server (not in mu's request path), native deep-link configuration.
