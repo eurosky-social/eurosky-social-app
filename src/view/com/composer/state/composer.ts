@@ -1,9 +1,10 @@
 import {type ImagePickerAsset} from 'expo-image-picker'
 import {type UriString} from '@atproto/lex'
 import {type AtUriString, toDatetimeString} from '@atproto/syntax'
-import {RichText} from '@bsky/sdk/richtext'
+import {type Facet, RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
+import {followTextChange, getEditableText} from '#/lib/edit-post'
 import {type VideoTelemetry} from '#/lib/media/video/telemetry'
 import {type SelfLabel} from '#/lib/moderation'
 import {insertMentionAt} from '#/lib/strings/mention-manip'
@@ -122,7 +123,17 @@ export type ComposerState = {
   /** Set of original localRef paths from the draft being edited. Used to identify orphaned media on save. */
   originalLocalRefs?: Set<string>
   /** The post being edited, if any. */
-  editPost?: {uri: string}
+  editPost?: {
+    uri: string
+    /** The text the editor opened with. */
+    initialText: string
+    /**
+     * Links from the post whose text can't give back their address, moved
+     * along with each change to the text and dropped once it touches them.
+     * Saved over the facets detected from the text.
+     */
+    keptFacets: Facet[]
+  }
 }
 
 export type ComposerAction =
@@ -219,6 +230,7 @@ export function composerReducer(
     }
     case 'update_post': {
       let nextPosts = state.thread.posts
+      let editPost = state.editPost
       const postIndex = state.thread.posts.findIndex(
         p => p.id === action.postId,
       )
@@ -228,10 +240,21 @@ export function composerReducer(
           state.thread.posts[postIndex],
           action.postAction,
         )
+        if (editPost && action.postAction.type === 'update_richtext') {
+          editPost = {
+            ...editPost,
+            keptFacets: followTextChange(
+              editPost.keptFacets,
+              state.thread.posts[postIndex].richtext.text,
+              action.postAction.richtext.text,
+            ),
+          }
+        }
       }
       return {
         ...state,
         isDirty: true,
+        editPost,
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -658,9 +681,10 @@ export function createComposerState({
       }
     }
   }
+  const editable = initEditPost ? getEditableText(initEditPost) : undefined
   const initRichText = new RichText({
-    text: initEditPost
-      ? initEditPost.text
+    text: editable
+      ? editable.text
       : initText
         ? initText
         : initMention
@@ -752,7 +776,14 @@ export function createComposerState({
     activePostIndex: 0,
     mutableNeedsFocusActive: false,
     isDirty: false,
-    editPost: initEditPost ? {uri: initEditPost.uri} : undefined,
+    editPost:
+      initEditPost && editable
+        ? {
+            uri: initEditPost.uri,
+            initialText: editable.text,
+            keptFacets: editable.facets,
+          }
+        : undefined,
     thread: {
       posts: [
         {

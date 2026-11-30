@@ -1047,14 +1047,18 @@ export const ComposePost = ({
     if (composerState.editPost) {
       const richtext = thread.posts[0].richtext
       // Nothing changed - don't spend the one edit on a no-op.
-      if (initEditPost && richtext.text === initEditPost.text) {
+      if (richtext.text === composerState.editPost.initialText) {
         onClose()
         return
       }
       setError('')
       setIsPublishing(true)
       try {
-        await editPostMutate({uri: composerState.editPost.uri, richtext})
+        await editPostMutate({
+          uri: composerState.editPost.uri,
+          richtext,
+          keptFacets: composerState.editPost.keptFacets,
+        })
       } catch (e) {
         setIsPublishing(false)
         setError(
@@ -1328,7 +1332,6 @@ export const ComposePost = ({
     getFilteredThread,
     composerState.editPost,
     editPostMutate,
-    initEditPost,
     thread,
     linkQueries,
     mediaTime.value,
