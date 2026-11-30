@@ -23,6 +23,12 @@ export type SupporterSubscriptionStatus = {
   renewing: boolean
   /** The checkout payment not applied yet, if any, as Mollie reports it. */
   checkout?: {status: CheckoutStatus}
+  /**
+   * Once the paid period has ended while the subscription renews: whether
+   * the renewal is still being processed (a SEPA direct debit takes days) or
+   * failed.
+   */
+  renewal?: {status: 'pending' | 'failed'}
   plan: {
     amount: string
     currency: string
@@ -66,9 +72,24 @@ export function getSubscriptionActions(
   return {
     /** Whenever Mollie would charge again, also after a failed renewal. */
     canCancel: !!status?.renewing,
-    /** Paying again after a failed renewal replaces the old subscription. */
-    canSubscribe: !status?.active,
+    /**
+     * Paying again after a failed renewal replaces the old subscription. Not
+     * while a renewal is still being processed: that would charge twice.
+     */
+    canSubscribe: !status?.active && !isRenewalPending(status),
   }
+}
+
+/** The paid period has ended and its renewal is still being processed. */
+export function isRenewalPending(
+  status: SupporterSubscriptionStatus | undefined,
+): boolean {
+  return (
+    !!status &&
+    !status.active &&
+    status.renewing &&
+    status.renewal?.status !== 'failed'
+  )
 }
 
 export class SupporterSubscriptionError extends Error {

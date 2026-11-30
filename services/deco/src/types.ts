@@ -177,6 +177,11 @@ export interface MollieClient {
     idempotencyKey: string
   }): Promise<{ id: string }>
   cancelSubscription(customerId: string, subscriptionId: string): Promise<void>
+  /** The most recent payments of a subscription. */
+  listSubscriptionPayments(
+    customerId: string,
+    subscriptionId: string,
+  ): Promise<MolliePayment[]>
 }
 
 /** An `app.bsky.graph.listitem` record in the issuer's repo. */

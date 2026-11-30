@@ -257,6 +257,50 @@ export function createDecoService(deps: ServiceDependencies) {
     }
   }
 
+  /**
+   * After the paid period of a renewing subscription has ended: whether its
+   * renewal is still on its way or failed. A SEPA direct debit takes about
+   * five business days to settle, so `pending` is normal for a few days and
+   * must not read as a failure, nor allow paying a second time. Undefined
+   * while the period runs, or without a stored subscription.
+   */
+  async function renewalState(
+    subscriber: Subscriber | null,
+  ): Promise<'pending' | 'failed' | undefined> {
+    if (
+      !subscriber?.subscriptionId || subscriber.subscriptionCanceledAt ||
+      !subscriber.paidUntil
+    ) {
+      return undefined
+    }
+    const nowMs = now().valueOf()
+    const paidUntilMs = Date.parse(subscriber.paidUntil)
+    if (paidUntilMs > nowMs) return undefined
+    const payments = await deps.mollie.listSubscriptionPayments(
+      subscriber.customerId,
+      subscriber.subscriptionId,
+    )
+    /*
+     * Mollie creates the renewal on the due date, which can be a little
+     * before the stored time of day; anything older paid an earlier period.
+     */
+    const renewal = payments
+      .filter((payment) =>
+        Date.parse(payment.createdAt) >= paidUntilMs - 2 * DAY_MS
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    if (!renewal) {
+      // Mollie creates it on the due date; a day or two late is not normal.
+      return nowMs <= paidUntilMs + 2 * DAY_MS ? 'pending' : 'failed'
+    }
+    if (renewal.status === 'paid') {
+      return isReversed(renewal) ? 'failed' : 'pending'
+    }
+    return renewal.status === 'open' || isCheckoutInFlight(renewal)
+      ? 'pending'
+      : 'failed'
+  }
+
   function statusBody(subscriber: Subscriber | null) {
     const paidUntil = subscriber?.paidUntil
     return {
@@ -301,9 +345,18 @@ export function createDecoService(deps: ServiceDependencies) {
     const did = await deps.verifier.verify(request, GET_STATUS)
     const subscriber = await deps.db.get(did)
     const checkout = await checkoutState(subscriber)
+    let renewal: 'pending' | 'failed' | undefined
+    try {
+      renewal = await renewalState(subscriber)
+    } catch (error) {
+      // Say nothing rather than claim the renewal failed.
+      console.warn('[deco] could not read the renewal', { error })
+      renewal = 'pending'
+    }
     return json({
       ...statusBody(subscriber),
       ...(checkout ? { checkout } : {}),
+      ...(renewal ? { renewal: { status: renewal } } : {}),
     })
   }
 
@@ -315,6 +368,17 @@ export function createDecoService(deps: ServiceDependencies) {
         409,
         'SubscriptionActive',
         'The subscription is already active',
+      )
+    }
+    /*
+     * A renewal still settling would charge on top of a new first payment;
+     * a failed one is replaced by paying again.
+     */
+    if (await renewalState(subscriber) === 'pending') {
+      throw new HttpError(
+        409,
+        'RenewalPending',
+        'The renewal payment is still being processed',
       )
     }
 

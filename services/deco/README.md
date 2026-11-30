@@ -18,11 +18,11 @@ and service identities remain unchanged for deployment compatibility.
 The three XRPC methods require an atproto service-auth JWT with this service's
 DID as `aud` and the method NSID as `lxm`:
 
-| Method | Endpoint                              | Result                                                                                                                                                      |
-| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/xrpc/social.mu.deco.getStatus`      | `active`, `paidUntil`, `renewing`, the current plan price, and `checkout.status` of a checkout not applied yet (read from Mollie, left out if Mollie fails) |
-| POST   | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout                                                                                                                |
-| POST   | `/xrpc/social.mu.deco.cancel`         | Stops renewal, keeping the paid period; allowed whenever the subscription still renews                                                                      |
+| Method | Endpoint                              | Result                                                                                                                                                                                                                                                             |
+| ------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/xrpc/social.mu.deco.getStatus`      | `active`, `paidUntil`, `renewing`, the current plan price, `checkout.status` of a checkout not applied yet (read from Mollie, left out if Mollie fails), and `renewal.status` (`pending` or `failed`) once the paid period has ended while the subscription renews |
+| POST   | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout                                                                                                                                                                                                                       |
+| POST   | `/xrpc/social.mu.deco.cancel`         | Stops renewal, keeping the paid period; allowed whenever the subscription still renews                                                                                                                                                                             |
 
 Other routes:
 
@@ -75,10 +75,16 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    webhook or sweep created but has not stored yet; one already canceled
    elsewhere is only recorded. Cancellation is kept apart from lapse: the sweep
    ends a membership but never clears a cancellation.
-5. Failed, expired and canceled payments never extend entitlement. The daily
+5. Once the paid period has ended while the subscription renews, `getStatus`
+   reports whether the renewal is still `pending` (Mollie has not created it
+   yet, or a SEPA direct debit is still settling, which takes about five
+   business days) or `failed`. While it is pending, `createCheckout` answers
+   `RenewalPending` instead of taking a second payment on top; once it failed,
+   paying again replaces the subscription.
+6. Failed, expired and canceled payments never extend entitlement. The daily
    sweep removes the service-owned membership after the grace period, including
    when a new checkout is pending or abandoned.
-6. A chargeback, or a refund of the whole amount, stops the billing agreement
+7. A chargeback, or a refund of the whole amount, stops the billing agreement
    the payment belongs to: its subscription is canceled and, when it is the
    current agreement, the paid period ends at once and the list item is removed
    without a grace period. A reversal of a payment from an older, replaced
@@ -90,10 +96,10 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    insufficient funds) arrive as chargebacks, so they end the subscription too;
    the supporter can subscribe again. A chargeback that is later reversed in our
    favour does not restore the subscription.
-7. Successfully applied payment IDs are checked before any subscription/PDS side
+8. Successfully applied payment IDs are checked before any subscription/PDS side
    effects. Replaying an old webhook cannot restore swept membership or
    overwrite a newer subscription. Failed membership writes remain retryable.
-8. A new first payment creates a new recurring subscription, rather than reusing
+9. A new first payment creates a new recurring subscription, rather than reusing
    a canceled subscription ID retained in the subscriber row. Only a first
    payment changes the stored subscription ID, so a late payment from a canceled
    subscription cannot hide the current one from `cancel`.

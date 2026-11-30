@@ -70,6 +70,12 @@ function SubscriptionSection() {
             error.code === 'SubscriptionActive')
         ) {
           awaitActivation()
+        } else if (
+          error instanceof SupporterSubscriptionError &&
+          error.code === 'RenewalPending'
+        ) {
+          void subscription.refetch()
+          Toast.show(l`Your renewal payment is being processed.`)
         } else {
           Toast.show(l`Could not start checkout. Try again.`)
         }
@@ -149,9 +155,13 @@ function SubscriptionSection() {
                 <Trans>Your subscription ends on {paidUntil}.</Trans>
               )}
             </Text>
-          ) : status?.renewing ? (
+          ) : status?.renewing && status.renewal?.status === 'failed' ? (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
               <Trans>Your last renewal payment didn’t go through.</Trans>
+            </Text>
+          ) : status?.renewing ? (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              <Trans>Your renewal payment is being processed.</Trans>
             </Text>
           ) : (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>

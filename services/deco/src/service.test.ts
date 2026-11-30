@@ -159,6 +159,12 @@ function fixture(db: DecoDb) {
       })
       return { id: subscription.id }
     },
+    async listSubscriptionPayments(_customerId, subscriptionId) {
+      await enter('mollie.listSubscriptionPayments')
+      return [...payments.values()].filter((payment) =>
+        payment.subscriptionId === subscriptionId
+      )
+    },
     async cancelSubscription(_customerId, subscriptionId) {
       await enter('mollie.cancelSubscription')
       cancellationCalls++
@@ -485,7 +491,8 @@ for (const [name, createStore] of Object.entries(stores)) {
   test('abandoned checkout does not hide expired membership from sweep', async (f) => {
     await f.checkout()
     await f.pay('tr_1')
-    f.setTime('2026-03-01T12:00:00.000Z')
+    // The Feb 28 renewal was never created.
+    f.setTime('2026-03-03T12:00:00.000Z')
     await f.checkout()
     assertEquals((await f.db.get(did))?.status, 'pending')
     // Keep paid membership throughout the grace period.
@@ -595,6 +602,37 @@ for (const [name, createStore] of Object.entries(stores)) {
     // A retry of the same webhook changes nothing.
     await f.webhook('tr_2')
     assertEquals(f.canceledSubscriptions, ['sub_1'])
+  })
+
+  test('a SEPA renewal settling in the grace period is not a failure', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // Mollie submits the Feb 28 direct debit; it settles days later.
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      status: 'pending',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+      createdAt: '2026-02-28T05:00:00.000Z',
+      paidAt: undefined,
+    })
+    f.setTime('2026-03-02T12:00:00.000Z')
+    let status = await (await f.status()).json()
+    assertEquals(
+      [status.active, status.renewing, status.renewal],
+      [false, true, { status: 'pending' }],
+    )
+    // No second first payment while it settles.
+    const response = await f.checkout()
+    assertEquals(response.status, 409)
+    assertEquals((await response.json()).error, 'RenewalPending')
+    assertEquals(f.counts().paymentCreates, 1)
+    // The debit fails: now paying again replaces the subscription.
+    f.payments.get('tr_renewal')!.status = 'failed'
+    status = await (await f.status()).json()
+    assertEquals(status.renewal, { status: 'failed' })
+    assertEquals((await f.checkout()).status, 200)
   })
 
   test('a failed renewal can still be canceled after the paid period', async (f) => {

@@ -146,6 +146,16 @@ export function createMollieClient(
         idempotencyKey,
       )
     },
+    async listSubscriptionPayments(customerId, subscriptionId) {
+      const result = await request<{
+        _embedded?: { payments?: MolliePayment[] }
+      }>(
+        `/customers/${encodeURIComponent(customerId)}/subscriptions/${
+          encodeURIComponent(subscriptionId)
+        }/payments?limit=10`,
+      )
+      return result._embedded?.payments ?? []
+    },
     async cancelSubscription(customerId, subscriptionId) {
       try {
         await request<void>(

@@ -17,7 +17,8 @@
       },
       "errors": [
         { "name": "SubscriptionActive" },
-        { "name": "PaymentProcessing" }
+        { "name": "PaymentProcessing" },
+        { "name": "RenewalPending" }
       ]
     }
   }

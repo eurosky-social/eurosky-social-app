@@ -8,8 +8,21 @@ const plan = {amount: '3.00', currency: 'EUR', billingMonths: 1}
 describe('getSubscriptionActions', () => {
   it('offers cancel after a failed renewal, when the period has ended', () => {
     expect(
-      getSubscriptionActions({active: false, renewing: true, plan}),
+      getSubscriptionActions({
+        active: false,
+        renewing: true,
+        plan,
+        renewal: {status: 'failed'},
+      }),
     ).toEqual({canCancel: true, canSubscribe: true})
+  })
+
+  it('does not offer paying again while a renewal is being processed', () => {
+    for (const renewal of [{status: 'pending'} as const, undefined]) {
+      expect(
+        getSubscriptionActions({active: false, renewing: true, plan, renewal}),
+      ).toEqual({canCancel: true, canSubscribe: false})
+    }
   })
 
   it('offers cancel while a paid period renews', () => {
