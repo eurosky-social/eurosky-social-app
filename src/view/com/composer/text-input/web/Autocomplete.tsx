@@ -4,12 +4,14 @@ import {type ModerationOpts} from '@bsky/sdk/moderation'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {ReactRenderer} from '@tiptap/react'
 import {
+  findSuggestionMatch,
   type SuggestionKeyDownProps,
   type SuggestionOptions,
   type SuggestionProps,
 } from '@tiptap/suggestion'
 import tippy, {type Instance as TippyInstance} from 'tippy.js'
 
+import {isEmojiShortcodeQuery} from '#/lib/strings/emoji-manip'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {type ActorAutocompleteFn} from '#/state/queries/actor-autocomplete'
 import {atoms as a, useTheme} from '#/alf'
@@ -124,6 +126,21 @@ export function createEmojiSuggestion({
   > = {
     char: ':',
     allowToIncludeChar: true,
+    /*
+     * TipTap takes any run of non-space characters after the colon as a
+     * query. Only stay active for something that looks like a shortcode, so
+     * emoticons and times (":D", ":)", ":30", "::") are left alone and Enter
+     * and Tab keep their normal meaning after them.
+     */
+    findSuggestionMatch(config) {
+      const match = findSuggestionMatch(config)
+      if (!match) return null
+
+      const shortcode = match.query.endsWith(':')
+        ? match.query.slice(0, -1)
+        : match.query
+      return isEmojiShortcodeQuery(shortcode) ? match : null
+    },
     async items({query}) {
       const isCompletedShortcode = query.endsWith(':')
       const normalizedQuery = isCompletedShortcode ? query.slice(0, -1) : query

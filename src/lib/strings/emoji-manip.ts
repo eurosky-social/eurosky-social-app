@@ -3,6 +3,20 @@ type FoundEmoji = {
   index: number
 }
 
+const SHORTCODE_QUERY_RE = /^[a-z0-9][a-z0-9_+-]+$/i
+const THUMBS_QUERY_RE = /^[+-]1$/
+
+/**
+ * Whether the text typed after a colon looks like the start of an emoji
+ * shortcode, as opposed to an emoticon (":D", ":-)", ":3"), a time (":30") or
+ * other punctuation ("::"). Requires two characters and a letter, with "+1"
+ * and "-1" as the only exceptions.
+ */
+export function isEmojiShortcodeQuery(query: string): boolean {
+  if (THUMBS_QUERY_RE.test(query)) return true
+  return SHORTCODE_QUERY_RE.test(query) && /[a-z]/i.test(query)
+}
+
 /**
  * Finds an emoji shortcode query at the cursor. Shortcodes only start at the
  * beginning of the text or after whitespace, which avoids matching URL ports

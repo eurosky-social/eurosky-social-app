@@ -1,6 +1,6 @@
 import {describe, expect, it} from '@jest/globals'
 
-import {getEmojiAt, insertEmojiAt} from '../emoji-manip'
+import {getEmojiAt, insertEmojiAt, isEmojiShortcodeQuery} from '../emoji-manip'
 
 describe('getEmojiAt', () => {
   it('finds a shortcode query at the beginning of the text', () => {
@@ -44,5 +44,35 @@ describe('insertEmojiAt', () => {
 
   it('does not replace a completed shortcode using a stale cursor', () => {
     expect(insertEmojiAt(':wave:', 5, '👋')).toBe(':wave:')
+  })
+})
+
+describe('isEmojiShortcodeQuery', () => {
+  it.each(['sm', 'smile', 'Smile', 't-rex', 'flag-de', '8ball', '+1', '-1'])(
+    'accepts "%s"',
+    query => {
+      expect(isEmojiShortcodeQuery(query)).toBe(true)
+    },
+  )
+
+  it.each([
+    '',
+    's',
+    'D',
+    'P',
+    '3',
+    '30',
+    '100',
+    ')',
+    '-)',
+    '/',
+    ':',
+    '-',
+    '+',
+    ':vector',
+    'smile)',
+    "'(",
+  ])('rejects "%s"', query => {
+    expect(isEmojiShortcodeQuery(query)).toBe(false)
   })
 })
