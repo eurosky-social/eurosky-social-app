@@ -105,6 +105,31 @@ it('says an unfinished checkout was not completed after a minute', () => {
   }
 })
 
+it('waits one minute in total while the checkout status changes', () => {
+  jest.useFakeTimers()
+  try {
+    respond({active: false, renewing: false, plan, checkout: {status: 'open'}})
+    const {result, rerender} = renderHook(() => useCheckoutReturn(), {
+      wrapper,
+    })
+    act(() => jest.advanceTimersByTime(40_000))
+    respond({
+      active: false,
+      renewing: false,
+      plan,
+      checkout: {status: 'pending'},
+    })
+    rerender({})
+    act(() => jest.advanceTimersByTime(20_000))
+    expect(result.current.awaitingActivation).toBe(false)
+    expect(Toast.show).toHaveBeenCalledWith(
+      'Payment is still processing. Check again shortly.',
+    )
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
 it('does not refresh the badge lookup on a visit with an active subscription', () => {
   jest.useFakeTimers()
   try {

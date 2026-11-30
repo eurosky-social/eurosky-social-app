@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {useLingui} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
@@ -33,10 +33,12 @@ export function useCheckoutReturn() {
   const status = subscription.data
   const failed = failedCheckoutStatus(status)
   const checkoutStatus = status?.checkout?.status
+  const deadline = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     if (!awaitingActivation) return
     function stop(message: string) {
+      deadline.current = undefined
       clearCheckoutReturn()
       setAwaitingActivation(false)
       Toast.show(message)
@@ -56,13 +58,18 @@ export function useCheckoutReturn() {
       )
       return
     }
-    const timeout = setTimeout(() => {
-      stop(
-        checkoutStatus === 'open'
-          ? l`Payment not completed.`
-          : l`Payment is still processing. Check again shortly.`,
-      )
-    }, WAIT_LIMIT)
+    // One minute in total, not from the last change of the checkout status.
+    deadline.current ??= Date.now() + WAIT_LIMIT
+    const timeout = setTimeout(
+      () => {
+        stop(
+          checkoutStatus === 'open'
+            ? l`Payment not completed.`
+            : l`Payment is still processing. Check again shortly.`,
+        )
+      },
+      Math.max(0, deadline.current - Date.now()),
+    )
     return () => clearTimeout(timeout)
   }, [awaitingActivation, checkoutStatus, failed, l, status?.active])
 
