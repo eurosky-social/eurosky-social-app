@@ -20,7 +20,8 @@ export function isEmojiShortcodeQuery(query: string): boolean {
 /**
  * Finds an emoji shortcode query at the cursor. Shortcodes only start at the
  * beginning of the text or after whitespace, which avoids matching URL ports
- * and ordinary punctuation.
+ * and ordinary punctuation, and the query has to look like a shortcode (see
+ * isEmojiShortcodeQuery), which avoids emoticons and times.
  */
 export function getEmojiAt(
   text: string,
@@ -41,6 +42,7 @@ export function getEmojiAt(
      * the active autocomplete.
      */
     if (text[matchEnd] === ':') continue
+    if (!isEmojiShortcodeQuery(match[2])) continue
 
     if (cursorPos >= index && cursorPos <= matchEnd) {
       return {value: match[2], index}
