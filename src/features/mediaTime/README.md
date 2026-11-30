@@ -147,6 +147,15 @@ and "All moments" on the thread's and feed's moment rows opens it everywhere
   "Follow the video" keeps the moment playing in view. On a narrower web
   window it scrolls with the page. A moment hidden this way isn't pressable
   until it's revealed, so "Show" isn't a button inside another button.
+- Under the moments, "Plus 38 comments on the whole video" (without "Plus"
+  when none is along the video) links to the post's thread
+  (`wholeVideoComments` in `watching.ts`, after the design canvas's web
+  screen). It is the post's `replyCount` less the comments along the video,
+  as on the insights page. The `replyCount` comes from the viewer's AppView
+  and counts every direct reply except those against the thread's reply
+  rules, the author's own included; the AppView's moments also leave out
+  taken-down and deactivated accounts. So the line can count a few too many,
+  never too few. It waits for the moments to load.
 - "at 0:41 · Add a comment…" links a new comment to the second being
   watched.
 

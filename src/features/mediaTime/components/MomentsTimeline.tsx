@@ -6,10 +6,12 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import {AtUri} from '@atproto/syntax'
 import {moderatePost} from '@bsky/sdk/moderation'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
@@ -18,6 +20,7 @@ import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import * as Toggle from '#/components/forms/Toggle'
+import {InlineLinkText} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {type app} from '#/lexicons'
@@ -32,6 +35,7 @@ import {
   type MomentStatus,
   type TimelineRow,
   timelineRows,
+  wholeVideoComments,
 } from '../watching'
 
 type PostView = app.bsky.feed.defs.PostView
@@ -46,13 +50,15 @@ type CommentRow = Extract<TimelineRow, {kind: 'comment'}>
  * Groups too small to be moments (`isMoment`) show as their comments, one
  * row each (design canvas "Few comments yet"); tapping one plays the video
  * from its second. Without any moment, the list is "Comments along the
- * video".
+ * video". Under them, a link to the thread says how many comments are on the
+ * whole video, as in the design canvas's web screen.
  *
  * On phones, and in the desktop web panel, the list scrolls by itself, and
  * "Follow the video" keeps the moment playing in view (`canFollow`). On a
  * narrow web page it scrolls with the page, below `header`.
  */
 export function MomentsTimeline({
+  videoPost,
   moments,
   loading,
   playing,
@@ -62,6 +68,7 @@ export function MomentsTimeline({
   onOpenMoment,
   onPlaySecond,
 }: {
+  videoPost: Pick<PostView, 'uri' | 'author' | 'replyCount'>
   /** All of the video's groups of comments, moments or not. */
   moments: Moment[]
   loading: boolean
@@ -92,6 +99,10 @@ export function MomentsTimeline({
   )
   const realMoments = useMemo(() => moments.filter(isMoment), [moments])
   const busiest = busiestMoment(realMoments)
+  // Not while the moments load: every reply would count as on the whole video.
+  const wholeVideo = loading
+    ? undefined
+    : wholeVideoComments(moments, videoPost.replyCount)
 
   // Single comments show their post: load those on screen and not hidden.
   const shownUris = allRows
@@ -273,7 +284,14 @@ export function MomentsTimeline({
           </View>
         )
       }
-      ListFooterComponent={<View style={{height: 24}} />}
+      ListFooterComponent={
+        <>
+          {wholeVideo ? (
+            <WholeVideoComments videoPost={videoPost} {...wholeVideo} />
+          ) : null}
+          <View style={{height: 24}} />
+        </>
+      }
       onScrollToIndexFailed={({averageItemLength, index}) => {
         listRef.current?.scrollToOffset({
           offset: averageItemLength * index,
@@ -282,6 +300,47 @@ export function MomentsTimeline({
       }}
       desktopFixedHeight={false}
     />
+  )
+}
+
+/**
+ * "Plus 38 comments on the whole video", or without "Plus" when no comment is
+ * along the video: a link to the post's thread, where they are.
+ */
+function WholeVideoComments({
+  videoPost,
+  count,
+  plus,
+}: {
+  videoPost: Pick<PostView, 'uri' | 'author'>
+  count: number
+  plus: boolean
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const href = makeProfileLink(
+    videoPost.author,
+    'post',
+    new AtUri(videoPost.uri).rkey,
+  )
+  return (
+    <View style={[a.px_lg, a.pt_md]}>
+      <InlineLinkText
+        testID="wholeVideoComments"
+        to={href}
+        label={l`Open the comments on the whole video`}
+        style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+        {plus
+          ? plural(count, {
+              one: 'Plus # comment on the whole video',
+              other: 'Plus # comments on the whole video',
+            })
+          : plural(count, {
+              one: '# comment on the whole video',
+              other: '# comments on the whole video',
+            })}
+      </InlineLinkText>
+    </View>
   )
 }
 

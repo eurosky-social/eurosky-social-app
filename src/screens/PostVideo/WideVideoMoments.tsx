@@ -294,6 +294,7 @@ function Loaded({
             <>
               <View style={[a.flex_1]}>
                 <MomentsTimeline
+                  videoPost={post}
                   moments={moments}
                   loading={loading}
                   playing={playing}

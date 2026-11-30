@@ -118,6 +118,7 @@ function PostVideoPage({
       </Layout.Header.Outer>
       {anchor && post && embed && hasVideo ? (
         <MomentsTimeline
+          videoPost={post}
           moments={moments}
           loading={loading}
           playing={playing}
