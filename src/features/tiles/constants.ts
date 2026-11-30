@@ -9,11 +9,11 @@ export const TILE_COLLECTION = 'ing.dasl.masl'
  * tiles from a fresh random subdomain of it on every load, which is what keeps
  * a tile on an origin of its own, away from mu and from other tiles.
  *
- * mu's own (`services/tileLoader`): tile origins are `<random>.t.mu.social`.
+ * mu's own (`services/tileLoader`): tile origins are `<random>.mu.webtil.es`.
  * The default is what a build with no setting uses, the native apps included.
  */
 export const TILES_LOAD_DOMAIN =
-  process.env.EXPO_PUBLIC_TILES_LOAD_DOMAIN || 'load.t.mu.social'
+  process.env.EXPO_PUBLIC_TILES_LOAD_DOMAIN || 'load.mu.webtil.es'
 
 /**
  * The hosted page that runs one tile for a WebView (`@dasl/tile-host`),
@@ -21,12 +21,11 @@ export const TILES_LOAD_DOMAIN =
  * service worker, so native embeds a web page that runs it. Its domain has to
  * be an app-bound domain on iOS (see app.config.js). Served by the loading
  * server's script, next to the origins it loads tiles from, at its place
- * beside the dock and the runtime. (The script serves it at /host/ too, for
- * the builds made before it moved.)
+ * beside the dock and the runtime.
  */
 export const TILES_HOST_URL =
   process.env.EXPO_PUBLIC_TILES_HOST_URL ||
-  'https://t.mu.social/.well-known/web-tiles/host/'
+  'https://mu.webtil.es/.well-known/web-tiles/host/'
 
 /**
  * Base URL of the tile blob CDN (`services/tiles`), which serves a tile's

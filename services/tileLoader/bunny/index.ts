@@ -32,14 +32,12 @@
  *                         names, which the runtime holds it to: only where
  *                         the runtime inlined below does (CID_ORIGINS), and
  *                         never where BASE_HOST is on the site of mu's own
- *                         pages (APP_SITES), as t.mu.social is.
+ *                         pages (APP_SITES), as t.mu.social was.
  *   <BASE_HOST>/.well-known/web-tiles/host/
  *                         the page the native apps' WebView runs one tile in
  *                         (@dasl/tile-host, inlined too), beside the dock
  *                         and the runtime. It frames tiles from the origins
- *                         above and nothing else. The same page is served
- *                         at <BASE_HOST>/host/, where the builds installed
- *                         before it moved open it.
+ *                         above and nothing else.
  *   anything else         404. The runtime, and the worker it registers at
  *                         scope /, is never served on any other name.
  *
@@ -61,7 +59,7 @@
  * load.<BASE_HOST>.
  *
  * Config (Bunny dashboard -> script -> Env Configuration):
- *   BASE_HOST  the host tile origins are minted under (default t.mu.social).
+ *   BASE_HOST  the host tile origins are minted under (default mu.webtil.es).
  *              Under a host of a site of its own, tiles' CIDs are tile
  *              origins too, and cookies are expired up to that site; under
  *              one of mu.social's or mycopunk.it's, neither is ever so.
@@ -190,12 +188,6 @@ const FILES: Record<string, {type: string; etag: string; body: string}> =
 // that is the loading server's.
 const HOST_PATH = '/.well-known/web-tiles/host/'
 
-// Where it was, which the native apps installed before the move have built
-// in: the same page, served there too, until no installed build opens it.
-// (Not a redirect: one would have to carry the query and the fragment, the
-// key in it, through every WebView, and none was measured doing so.)
-const OLD_HOST_PATH = '/host/'
-
 const HOST_HEADERS: Record<string, string> = {
   "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src https: http:; frame-src __FRAME_SRC__; base-uri 'none'; form-action 'none'; object-src 'none'",
   "referrer-policy": "no-referrer",
@@ -239,10 +231,11 @@ const CID_ORIGINS: boolean = true
 // The sites of mu's own pages: mu.social, and mycopunk.it, where demo builds
 // of mu's web app run, whatever src/config/brand.json says; and those of the
 // hosts listed there, which build.mjs reads. A tile on the origin its CID
-// names gets a plain frame, so that it finds what it kept there, and a plain
-// frame has the cookies of the site its origin is on: under a base host on
-// one of these sites (t.mu.social), any tile could read and set the cookies
-// of mu's own pages, and of whatever else is on that site. So under such a
+// names can get a plain frame (a host may ask for one, and only Chromium has
+// credentialless ones), and a plain frame has the cookies of the site its
+// origin is on: under a base host on one of these sites (t.mu.social was
+// one), any tile could read and set the cookies of mu's own pages, and of
+// whatever else is on that site. So under such a
 // base host no CID is a tile origin, whatever a request says; under a base
 // host of a site of its own, they are. It is part of the script, so nothing
 // set at run time (the base host included) can make a CID a tile origin on
@@ -315,7 +308,7 @@ function isTileLabel(label: string, base: string): boolean {
 }
 
 function baseHost(): string {
-  return (Deno.env.get('BASE_HOST') || 't.mu.social')
+  return (Deno.env.get('BASE_HOST') || 'mu.webtil.es')
     .toLowerCase()
     .replace(/^\./, '')
 }
@@ -493,20 +486,20 @@ function respond(req: Request): Response {
     })
   }
 
-  // The base host itself: the page native WebViews run a tile in, at its
-  // place and at the one it had.
+  // The base host itself: the page native WebViews run a tile in, beside
+  // the dock and the runtime.
   if (name === base) {
-    for (const at of [HOST_PATH, OLD_HOST_PATH]) {
-      if (url.pathname === at.slice(0, -1)) {
-        return new Response(null, {
-          status: 308,
-          headers: {location: `${at}${url.search}`},
-        })
-      }
+    if (url.pathname === HOST_PATH.slice(0, -1)) {
+      return new Response(null, {
+        status: 308,
+        headers: {location: `${HOST_PATH}${url.search}`},
+      })
     }
-    const at = [HOST_PATH, OLD_HOST_PATH].find(p => url.pathname.startsWith(p))
-    const file = at
-      ? fileNamed(HOST_FILES, url.pathname.slice(at.length) || 'index.html')
+    const file = url.pathname.startsWith(HOST_PATH)
+      ? fileNamed(
+          HOST_FILES,
+          url.pathname.slice(HOST_PATH.length) || 'index.html',
+        )
       : undefined
     if (!file) return dead(404, 'Nothing here.')
     if (req.method !== 'GET' && req.method !== 'HEAD') {

@@ -60,7 +60,7 @@ edge script, so mu no longer depends on `load.webtil.es`.
   under a base host on the site of mu's own pages (mu.social, mycopunk.it,
   and those of the hosts in `src/config/brand.json`), whatever a request
   says; under a base host on a domain of its own, it takes them with no
-  further step (see "Moving tile origins to a domain of their own"). Built
+  further step (see "A domain of their own, and t.mu.social"). Built
   from a `@dasl/tile-server` older than 4.0, whose runtime holds no such
   origin to its tile, it takes none anywhere.
 - Any other name gets a 404. Only names of the shape it mints are tile
@@ -103,163 +103,105 @@ when its first argument is on `localhost`.
 
 ## Deploy
 
-`BASE_HOST` defaults to `t.mu.social`: the load domain is `load.t.mu.social`
-and tile origins are `<random>.t.mu.social`. Nesting them under `t.` keeps the
-`*.mu.social` wildcard record, and every other mu.social name, out of it.
+`BASE_HOST` defaults to `mu.webtil.es`: the load domain is `load.mu.webtil.es`,
+tile origins are `<random>.mu.webtil.es` (and tiles' CIDs, `<CID>.mu.webtil.es`),
+and the host page is at `https://mu.webtil.es/.well-known/web-tiles/host/`.
+webtil.es's own zone, at Gandi, hands `mu.webtil.es` to Bunny DNS (`mu NS
+kiki.bunny.net.` and `mu NS coco.bunny.net.`), so that Bunny can issue the
+wildcard certificate.
 
-1. Bunny dashboard: Edge Scripting, add a **standalone** script, paste
-   `bunny/index.ts`, deploy. Leave "Run script before cache" off. No env is
-   needed. On the script's pull zone, under Caching, turn **Strip Response
-   Cookies** off: Bunny has it on by default, and it removes the expiries
-   the script sends (see "Cookies and the rest of mu.social"). `test.mjs`
-   says so when it is on.
-2. On the script's pull zone, add three hostnames: `load.t.mu.social`, the
-   wildcard `*.t.mu.social`, and `t.mu.social` itself (the native host page),
-   with SSL on each (the wildcard certificate is
-   issued through Bunny DNS, which hosts mu.social).
-3. DNS (Bunny DNS, zone mu.social): three CNAME records to the script's pull
-   zone (`<zone>.b-cdn.net`), named `load.t`, `*.t` and `t`. Nothing existing
-   changes.
-4. Check it, then switch the app over:
+1. Bunny dashboard: Edge Scripting, a **standalone** script, `bunny/index.ts`
+   pasted, deployed. Leave "Run script before cache" off. No env is needed. On
+   the script's pull zone, under Caching, **Strip Response Cookies** is off:
+   Bunny has it on by default, and it removes the expiries the script sends
+   (see "Cookies"). `test.mjs` says so when it is on.
+2. On the script's pull zone, three hostnames, with SSL on each:
+   `mu.webtil.es` itself (the native host page), `load.mu.webtil.es` and the
+   wildcard `*.mu.webtil.es` (its certificate is issued through Bunny DNS).
+3. DNS (Bunny DNS, zone `mu.webtil.es`): at the apex, a Pull Zone record to
+   the script's pull zone (an apex cannot be a CNAME); `load` and `*`, CNAME
+   records to the pull zone's `<zone>.b-cdn.net`.
+4. Check it:
 
 ```bash
-node services/tileLoader/test.mjs https://t.mu.social t.mu.social
+node services/tileLoader/test.mjs https://mu.webtil.es mu.webtil.es
 ```
 
-   `EXPO_PUBLIC_TILES_LOAD_DOMAIN=load.t.mu.social` in
-   `.github/environments/common.env` is what points every web build at it
-   (the demo build takes `TILES_LOAD_DOMAIN`). Deployed and switched on
-   2026-11-13; a real tile was played through it.
+   It says `tiles' CIDs are tile origins under mu.webtil.es`, and ends with
+   `all good`. `EXPO_PUBLIC_TILES_LOAD_DOMAIN` and
+   `EXPO_PUBLIC_TILES_HOST_URL` in `.github/environments/common.env` point
+   every web build at it (the demo build takes `TILES_LOAD_DOMAIN`), and the
+   same two are the app's built-in defaults (`src/features/tiles/constants.ts`
+   and `app.config.js`, which makes the iOS app-bound domain from them), which
+   is what native builds use.
 
-## Moving tile origins to a domain of their own
+Every rebuild of the script (`pnpm tiles:loader:build`) has to be pasted there
+too: CI keeps the repository consistent, it does not deploy.
 
-Under `t.mu.social` tile origins share a site with mu.social (see "Cookies
-and the rest of mu.social"), and the script takes no tile's CID for a tile
-origin there. On a registrable domain of their own (`<tiles domain>` below,
-which is yours to pick, and not under mu.social or mycopunk.it, where the
-script takes none), no cookie a tile sets reaches mu's hosts, and the
-script takes tiles' CIDs with no further step. There it also expires the
-cookies that reach it for every domain above the base host up to that
-site, the site included, not only for the base host: a cookie a tile left
-on the site would otherwise ride every request to every tile origin until
-the browser drops it. So nothing else on that site is to keep a cookie:
-if something else runs there (a tile server of its own, say), it should
-set none either. There the expiries also carry `Secure` and
-`SameSite=None`: tiles are then framed in pages of another site, mu's,
-where Chromium takes no expiry without them, and Chromium and Firefox
-take none without `Secure` for a cookie named `__Secure-...`, as the rules
-for cookie prefixes ask. In Chrome, in a plain frame (the host page frames
-a tile on its CID's origin so), one a tile sets as `Partitioned` still
-stays: that would take a second expiry for each, one that says
-`Partitioned`. The move takes:
+## A domain of their own, and t.mu.social
 
-1. **Bunny.** The same `bunny/index.ts`, pasted as a second standalone
-   script on a pull zone of its own, with `BASE_HOST=<tiles domain>` in its
-   Env Configuration and **Strip Response Cookies** off on that pull zone
-   (as in Deploy, step 1). The `t.mu.social` script stays as it is; if the
-   default in `template.ts` is changed to the new domain, it needs
-   `BASE_HOST=t.mu.social` set first.
-2. **DNS and the certificate.** On the new pull zone, three hostnames with
-   SSL on each: `load.<tiles domain>`, the wildcard `*.<tiles domain>` and
-   `<tiles domain>` itself (the host page), and records for the three
-   pointing at the pull zone. The wildcard certificate comes through Bunny
-   DNS, as mu.social's does, so the new domain's zone goes there too (or
-   Bunny is given a wildcard certificate of your own). The domain's apex
-   cannot be a CNAME: use what Bunny DNS offers there for a pull zone, or
-   make the base host a name under the domain (`t.<tiles domain>`, as
-   `t.mu.social` is under mu.social), with `load.t`, `*.t` and `t`.
-3. **Check it** before anything points at it:
-   `node services/tileLoader/test.mjs https://<tiles domain> <tiles domain>`
-   says `tiles' CIDs are tile origins under <tiles domain>`, and ends with
-   `all good`.
-4. **The app.** `EXPO_PUBLIC_TILES_LOAD_DOMAIN=load.<tiles domain>` and
-   `EXPO_PUBLIC_TILES_HOST_URL=https://<tiles domain>/.well-known/web-tiles/host/`
-   in `.github/environments/common.env` and `.env.example`, and the same
-   two as the built-in defaults in `src/features/tiles/constants.ts` and
-   `app.config.js` (which makes the iOS app-bound domains from them). The
-   host page's built-in address is also written by hand in
-   `src/features/tiles/host.test.ts`, whose test of `tileHostUrl` with no
-   settings fails until it says the new one. Then a web build, and new
-   native builds: the host page's address and the app-bound domains are
-   built into each.
-5. **`t.mu.social`, until nothing uses it.** Native builds installed before
-   the move have `https://t.mu.social/.well-known/web-tiles/host/` built in
-   (older ones `https://t.mu.social/host/`), and `load.t.mu.social`; a web
-   page opened before the new web build is served keeps using
-   `load.t.mu.social` until it is reloaded. So the `t.mu.social` script
-   keeps serving, unchanged and taking no tile's CID, until no installed
-   build opens it: when that is, is yours to decide. Then its hostnames and
-   its DNS records under mu.social go, and `/host/` (`OLD_HOST_PATH` in
-   `template.ts`) with them.
+Until 30 November 2026 tile origins were under `t.mu.social`, which shares a
+site with mu.social: a tile's script could set a cookie for `Domain=mu.social`,
+and the script took no tile's CID for a tile origin there. Under
+`mu.webtil.es`, on webtil.es, no cookie a tile sets reaches mu's hosts, and the
+script takes tiles' CIDs with no further step.
 
-Nothing else moves: the blob CDN (`tiles.mu.social`) is no tile origin, and
-the web app's cookie scrub (`src/lib/cookies/scrub.ts`) still matters while
-tiles run under `t.mu.social`.
+`t.mu.social` is retired. Its script became this one, with the new default,
+and the builds that had it built in (`load.t.mu.social`, and the host page at
+`https://t.mu.social/.well-known/web-tiles/host/` or, older, `/host/`) no
+longer show tiles: none of them was a production build. Its hostnames on the
+pull zone, and its records in Bunny DNS's mu.social zone (`t`, `load.t`,
+`*.t`), go. The web app's cookie scrub (`src/lib/cookies/scrub.ts`) stays a
+while, for cookies tiles set for mu.social before the move.
 
-## Cookies and the rest of mu.social
+## Cookies
 
-Tile origins are cross-origin from everything, but `<random>.t.mu.social`
-shares a *site* with mu.social, and cookies follow sites: a cookie set for
-`Domain=mu.social` is sent to every subdomain, and a script on a subdomain may
-set one. What keeps tiles and the rest of mu apart:
+Tile origins are cross-origin from everything, but `<random>.mu.webtil.es`
+shares a *site* with webtil.es, and cookies follow sites: a cookie set for
+`Domain=webtil.es` is sent to every subdomain, and a script on a subdomain may
+set one. webtil.es also runs a loading server of its own (`load.webtil.es` and
+its tile origins), make.webtil.es and its check pages: a tile on either server
+can set a cookie for all of webtil.es. What keeps tiles apart:
 
-- **Nothing on mu.social uses cookies.** No mu host sets one (checked
-  2026-11-13: the app, staging, and the tiles, rss, ip, events, oauth and age
-  services) and no app or service code reads one; sessions live in the app
-  origin's storage, which no other origin can reach. That is the property to
-  keep: a future mu service that needs a cookie should name it with the
-  `__Host-` prefix, which pins it to its own host so that no tile can see or
-  overwrite it.
-- **The web app deletes every cookie it can see** (`src/lib/cookies/scrub.ts`,
-  from `App.web.tsx`): at start, when the page comes back into view and every
-  minute. A cookie set from a tile's script is always visible to script, so
-  one tossed at `mu.social` is expired the next time the app looks, in every
-  browser. Storage is not touched.
+- **Nothing on webtil.es keeps a cookie.** Neither loading server sets one,
+  and both expire what reaches them; nothing else there sets one. That is the
+  property to keep: anything that runs on webtil.es is to set none.
 - **Tiles are framed credentialless on the web** (`TileEmbed/index.web.tsx`).
   In Chromium that gives the frame, and every frame inside it, a cookie jar
   and storage of its own that starts empty and is discarded with the page: a
   tile sees no cookie from outside and none it sets, for any domain, gets
   out. Firefox and Safari ignore the attribute.
 - **This server expires what reaches it.** It never sets a cookie, and any
-  cookie arriving on a request is expired in the answer, for
-  `Domain=t.mu.social` first and then host-only, as many as fit in 16 kB of
-  `Set-Cookie`: all of a page's credentialless jar in Chromium, for
-  `t.mu.social`, at once. What does not fit is expired in the answers to the
-  requests that follow. That needs **Strip Response Cookies** off on the
-  pull zone (Deploy, step 1): with it on, Bunny removes every expiry. Under
-  `t.mu.social` it never names a domain above its own, so nothing of
-  mu.social's is ever reset (under a base host on a site of its own, it
-  names every domain up to that site: see "Moving tile origins to a domain
-  of their own"). Tile origins are fresh per load, so their own storage
-  never outlives a load anyway.
+  cookie arriving on a request is expired in the answer, for every domain from
+  the base host up to its site (`mu.webtil.es`, then `webtil.es`) and
+  host-only, as many as fit in 16 kB of `Set-Cookie`. What does not fit is
+  expired in the answers to the requests that follow. The expiries say
+  `Secure` and `SameSite=None`: tiles are framed in pages of another site,
+  mu's, where Chromium takes no expiry without them, and Chromium and Firefox
+  take none without `Secure` for a cookie named `__Secure-...`. That needs
+  **Strip Response Cookies** off on the pull zone (Deploy, step 1): with it
+  on, Bunny removes every expiry. Tile origins are fresh per load, and a
+  tile's CID's origin is wiped before and after each run, so their own
+  storage never outlives a run anyway.
 - **Native** runs tiles in a WebView whose cookie store is the app's alone;
   the app sets none.
 
-What this cannot do: in Firefox and Safari a tile's script can still set a
-`Domain=mu.social` cookie, which rides along on requests to mu's hosts until
-the app's next scrub, at most a minute while the app is open. Nothing there
-reads cookies, so it is inert meanwhile; only a registrable domain of its own
-for tiles (`BASE_HOST`) rules it out entirely (see "Moving tile origins to a
-domain of their own"). Neither the app's scrub nor this server's expiries
-under `t.mu.social` carry `Secure`, and Chromium and Firefox take no expiry
-without it for a cookie named `__Secure-...`: one a tile sets with such a
-name, for `Domain=mu.social` or `Domain=t.mu.social`, stays until it runs
-out. And under any base host, this server expires cookies on `Path=/`
-only: one a tile sets for another path stays. On a path this server is
-asked for (`/.well-known/web-tiles/`), it rides those requests; on one it
-never is (one the tile's worker answers), the next tile that looks there
-finds it.
+What this cannot do: in Chrome, in a plain frame (the host page frames a tile
+on its CID's origin so when a host asks for it), a cookie a tile sets as
+`Partitioned` stays: expiring it would take a second expiry for each, one that
+says `Partitioned`. And this server expires cookies on `Path=/` only: one a
+tile sets for another path stays. On a path this server is asked for
+(`/.well-known/web-tiles/`), it rides those requests; on one it never is (one
+the tile's worker answers), the next tile that looks there finds it.
 
 ## Things to know
 
-- **Same site as the app.** Tile origins under `t.mu.social` are cross-origin
-  from the app but same-site with it and with every other `*.mu.social`
-  service: a cookie set for `Domain=mu.social` would reach them, and browsers
-  isolate processes by site, not origin. The tile policy blocks a tile's
-  network access either way. A separate registrable domain (as `webtil.es`
-  is) is the stricter choice; `BASE_HOST` makes that a configuration change
-  of the script, and "Moving tile origins to a domain of their own" says
-  what else it takes. It is also what lets tiles' CIDs be tile origins.
+- **Another site from the app.** Tile origins under `mu.webtil.es` are
+  cross-site from the app and from every `*.mu.social` service: no cookie
+  they set reaches mu, and browsers isolate processes by site. They share
+  webtil.es with webtil.es's own tile servers (see "Cookies"), so it is not a
+  tiles domain used for nothing else. It is what lets tiles' CIDs be tile
+  origins.
 - **How the script knows mu's site.** It is part of the script, not of its
   settings, so that nothing set in Bunny, and nothing in a request, can
   make a tile's CID a tile origin there: mu.social and mycopunk.it always
@@ -287,15 +229,15 @@ finds it.
   can run it there, feed it data and take its messages; and where its frame
   is not credentialless (outside Chromium, or a host that asks for a plain
   one), the cookies of the tiles' domain on every site that shows tiles (a
-  channel between tiles). Only worth weighing once tile origins are on a
-  domain of their own; it is a change in `src/features/tiles`, not here.
+  channel between tiles). It is a change in `src/features/tiles`, not
+  here.
 - **Native.** The iOS and Android apps run tiles in a WebView on the hosted
-  page, `https://t.mu.social/.well-known/web-tiles/host/`
+  page, `https://mu.webtil.es/.well-known/web-tiles/host/`
   (`EXPO_PUBLIC_TILES_HOST_URL`; this and the
   load domain are the app's built-in defaults, so a native build needs no
   setting). The page defaults its loading server to `load.<its own host>`,
   which is ours. `app.config.js` derives the iOS app-bound domain,
-  `t.mu.social`, from the two settings: changing either means a new native
+  `mu.webtil.es`, from the two settings: changing either means a new native
   build.
 - Bunny rewrites `Cache-Control` on script responses to `no-cache`, which
   suits the runtime: it revalidates on each load, by ETag.
@@ -305,7 +247,7 @@ finds it.
   about 11 kB; over HTTP/2 a browser sends each cookie as a field of its
   own, which comes to about 19 kB of headers. Where frames are not
   credentialless (Firefox, Safari, the native WebView) a tile can fill the
-  jar the browser keeps for `t.mu.social`: some 740 kB in Firefox. Bunny
+  jar the browser keeps for the tiles' site: some 740 kB in Firefox. Bunny
   refuses a request past its own limit before the script runs, and that
   limit is not documented: where it is lower than what a jar comes to, the
   next tiles on the page fail to load until the page is reloaded, and

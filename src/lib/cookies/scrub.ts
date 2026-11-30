@@ -1,9 +1,11 @@
 /**
  * EUROSKY: mu uses no cookies, so the web app deletes any it finds. The point
- * is tiles (src/features/tiles): they run on `<random>.t.mu.social`, which
- * shares a site with the app, so a tile's script can set a cookie for
- * `Domain=mu.social`. One set from script is always visible to script here,
- * which is what lets the app expire it. Sessions and everything else the app
+ * is tiles (src/features/tiles): until 30 November 2026 they ran on
+ * `<random>.t.mu.social`, which shares a site with the app, so a tile's script
+ * could set a cookie for `Domain=mu.social`, and a browser may still hold one.
+ * (They now run on `<random>.mu.webtil.es`, whose site is not the app's.) One
+ * set from script is always visible to script here, which is what lets the
+ * app expire it. Sessions and everything else the app
  * keeps live in storage, which this does not touch.
  *
  * Returns the `document.cookie` assignments that expire every cookie in

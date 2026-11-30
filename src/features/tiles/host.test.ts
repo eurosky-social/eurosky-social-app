@@ -20,7 +20,7 @@ describe('tileHostUrl', () => {
 
   it('opens the host page at its place, beside the dock and the runtime', () => {
     expect(tileHostUrl(TILE)).toBe(
-      `https://t.mu.social/.well-known/web-tiles/host/?tile=${encodeURIComponent(TILE)}`,
+      `https://mu.webtil.es/.well-known/web-tiles/host/?tile=${encodeURIComponent(TILE)}`,
     )
   })
 

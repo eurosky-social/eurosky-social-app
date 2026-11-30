@@ -4,7 +4,7 @@
  *
  *   BASE_HOST=localhost deno run --allow-net --allow-env services/tileLoader/bunny/index.ts
  *   node services/tileLoader/test.mjs http://localhost:8080 localhost
- *   node services/tileLoader/test.mjs https://t.mu.social t.mu.social  # deployed
+ *   node services/tileLoader/test.mjs https://mu.webtil.es mu.webtil.es  # deployed
  *
  * First argument: scheme and port to reach it on (the host part is replaced
  * by load.<base> and tile origins); second: the base host. Locally (the
@@ -230,9 +230,9 @@ for (const host of [
   )
 }
 
-// The page native WebViews run a tile in, on the base host itself: at its
-// place, beside the dock and the runtime, and at /host/, where the builds
-// installed before it moved open it.
+// The page native WebViews run a tile in, on the base host itself, beside
+// the dock and the runtime. (Not at /host/, its place before it moved, which
+// only builds that opened t.mu.social had built in.)
 const hostDir = join(modules, 'tile-host', 'public')
 const HOST_PATH = '/.well-known/web-tiles/host/'
 const page = await request(base, HOST_PATH).catch(e => ({
@@ -241,7 +241,7 @@ const page = await request(base, HOST_PATH).catch(e => ({
 if (page.unreachable) {
   check(`https://${base}${HOST_PATH} is reachable`, false, page.unreachable)
 } else {
-  for (const at of [HOST_PATH, '/host/']) {
+  for (const at of [HOST_PATH]) {
     const here = await request(base, at)
     check(
       `host page is served on the base host at ${at}`,
@@ -274,10 +274,13 @@ if (page.unreachable) {
   }
   const root = await request(base, '/')
   const shuttleOnBase = await request(base, '/.well-known/web-tiles/')
+  const oldPlace = await request(base, '/host/')
   check(
-    'nothing else on the base host, and never the runtime',
-    root.status === 404 && shuttleOnBase.status === 404,
-    `${root.status} ${shuttleOnBase.status}`,
+    'nothing else on the base host, not /host/, and never the runtime',
+    root.status === 404 &&
+      shuttleOnBase.status === 404 &&
+      oldPlace.status === 404,
+    `${root.status} ${shuttleOnBase.status} ${oldPlace.status}`,
   )
   // Nor anything of the runtime's or the dock's through the page's place.
   for (const path of [
