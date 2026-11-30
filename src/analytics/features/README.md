@@ -23,6 +23,13 @@ Policy:
   so no unread badge shows; the Moderation screen hides its inbox link; and the
   `/moderation/inbox` routes render Not Found. The appeal dialogs outside the
   inbox (takedown, chat, Live Now, age assurance, labels) are unaffected.
+- The events discover page stays off through the fork-only
+  `EventsDiscoverEnable` flag until there is an events index Eurosky is happy
+  to depend on (see `docs/events-plan.md`). With the flag off there is no
+  entry point in the shell, the `/events` route renders Not Found, and the
+  discover list query in `#/features/events/queries` never runs, so no request
+  reaches the events index from it. The single-event screen and the post embed
+  are not behind the flag.
 - Starter packs allow 150 people. Trending feed insertion uses positions 5,
   15 and 30; trending topic lists show 10. These match the previous public
   general-user configuration, without experiments or privileged overrides.

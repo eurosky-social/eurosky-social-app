@@ -18,6 +18,7 @@ it.each([
   Features.FollowingV2Enable,
   Features.OnboardingInterestsRequiredEnable,
   Features.ModerationInboxEnable,
+  Features.EventsDiscoverEnable,
   Features.AtmosphereScreenEnable,
   Features.ShareDestinationsEnable,
   Features.PostViewCountsEnable,
