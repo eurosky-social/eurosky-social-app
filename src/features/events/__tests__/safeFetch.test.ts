@@ -159,3 +159,42 @@ describe('createSafeFetch', () => {
     await expect(request).rejects.toThrow('aborted')
   })
 })
+
+describe('createSafeFetch on React Native', () => {
+  // React Native's Response, which reads a byte body as Latin-1.
+  const {Response: NativeResponse} =
+    require('whatwg-fetch') as typeof import('whatwg-fetch')
+  const BrowserResponse = globalThis.Response
+  const text = 'Café ☕ 東京 🎉'
+
+  beforeAll(() => {
+    globalThis.Response = NativeResponse as typeof Response
+  })
+  afterAll(() => {
+    globalThis.Response = BrowserResponse
+  })
+
+  function setup() {
+    const body = new TextEncoder().encode(JSON.stringify({name: text}))
+    return createSafeFetch({
+      // A byte stream, as the platform fetch hands it over.
+      fetch: () =>
+        Promise.resolve(
+          new BrowserResponse(body, {
+            headers: {'content-type': 'application/json'},
+          }),
+        ),
+    })
+  }
+
+  it('keeps accents, emoji and CJK in .json()', async () => {
+    const res = await setup()('https://pds.example.com/')
+    expect(res).toBeInstanceOf(NativeResponse)
+    expect(await res.json()).toEqual({name: text})
+  })
+
+  it('keeps them in .text()', async () => {
+    const res = await setup()('https://pds.example.com/')
+    expect(await res.text()).toBe(JSON.stringify({name: text}))
+  })
+})

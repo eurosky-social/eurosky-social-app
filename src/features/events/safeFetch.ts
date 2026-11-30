@@ -190,7 +190,14 @@ export function createSafeFetch({
       const headers = new Headers(res.headers)
       headers.delete('content-length')
       headers.delete('content-encoding')
-      return new Response([204, 205, 304].includes(res.status) ? null : bytes, {
+      /*
+       * Decoded here, as UTF-8: React Native's Response (whatwg-fetch) reads
+       * a byte body as Latin-1, which garbles anything outside ASCII.
+       */
+      const body = [204, 205, 304].includes(res.status)
+        ? null
+        : new TextDecoder().decode(bytes)
+      return new Response(body, {
         status: res.status,
         statusText: res.statusText,
         headers,
