@@ -95,6 +95,13 @@ class PixelArtImageView(
     if (id == 0) return null
     val options = BitmapFactory.Options().apply {
       inPreferredConfig = Bitmap.Config.ARGB_8888
+      /*
+       * Bundled 1x assets land in drawable-mdpi, so by default decodeResource
+       * upscales them to the screen density with bilinear filtering. That
+       * blurs the sheet (and bleeds rows into each other) before it is ever
+       * drawn, and multiplies its memory by density squared.
+       */
+      inScaled = false
     }
     return BitmapFactory.decodeResource(res, id, options)
   }
