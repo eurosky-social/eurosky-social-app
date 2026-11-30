@@ -217,8 +217,12 @@ the news pages take (`ExploreColumn`).
   (`MomentRoom` with `layout="panel"`) and plays the video from it; "All
   moments" goes back. The page itself doesn't scroll: the panel and the left
   column do (the Messages split view's `SplitViewProvider` and `LockScroll`).
-- A moment's address opens the panel on that moment. Switching moments in the
-  panel doesn't change the address.
+- A moment's address opens the panel on that moment. The address follows the
+  panel: the moment's own address while it shows a moment, the video's while
+  it shows all moments, so an open moment can be shared and reloaded. The
+  screen keeps what the panel shows in its `panel` parameter, which
+  `getPathFromState` turns into the address (`panelAddress.ts`), so the video
+  keeps playing and switching adds nothing to the browser's history.
 
 ## Insights for the video's author
 
