@@ -51,6 +51,22 @@ export function createMollieClient(
     return (await response.json()) as T
   }
 
+  async function getSubscription(
+    customerId: string,
+    subscriptionId: string,
+  ): Promise<MollieSubscription | null> {
+    try {
+      return await request<MollieSubscription>(
+        `/customers/${encodeURIComponent(customerId)}/subscriptions/${
+          encodeURIComponent(subscriptionId)
+        }`,
+      )
+    } catch (error) {
+      if (error instanceof MollieApiError && error.status === 404) return null
+      throw error
+    }
+  }
+
   const amount = {
     currency: config.mollieCurrency,
     value: config.mollieAmount,
@@ -110,18 +126,7 @@ export function createMollieClient(
       )
       return result._embedded?.subscriptions ?? []
     },
-    async getSubscription(customerId, subscriptionId) {
-      try {
-        return await request<MollieSubscription>(
-          `/customers/${encodeURIComponent(customerId)}/subscriptions/${
-            encodeURIComponent(subscriptionId)
-          }`,
-        )
-      } catch (error) {
-        if (error instanceof MollieApiError && error.status === 404) return null
-        throw error
-      }
-    },
+    getSubscription,
     createSubscription({
       did,
       customerId,
@@ -165,9 +170,23 @@ export function createMollieClient(
           { method: 'DELETE' },
         )
       } catch (error) {
-        // A repeated cancel or a dashboard-side cancellation is already in the
-        // desired state. Keep the endpoint idempotent.
-        if (error instanceof MollieApiError && error.status === 404) return
+        /*
+         * A repeated cancel or a dashboard-side cancellation is already in
+         * the desired state. Mollie answers 404 for a subscription it does
+         * not know and 422 for one already canceled or completed; check the
+         * latter rather than trust any 422.
+         */
+        if (!(error instanceof MollieApiError)) throw error
+        if (error.status === 404) return
+        if (error.status === 422) {
+          const current = await getSubscription(customerId, subscriptionId)
+          if (
+            !current || current.status === 'canceled' ||
+            current.status === 'completed'
+          ) {
+            return
+          }
+        }
         throw error
       }
     },

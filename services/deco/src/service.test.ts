@@ -1160,6 +1160,31 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(f.subscriptions.get('sub_1')?.status, 'active')
   })
 
+  test('a webhook retry after the subscription was canceled creates none', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    // Canceled in the dashboard; Mollie retries after its key has expired.
+    f.subscriptions.get('sub_1')!.status = 'canceled'
+    f.setTime('2026-01-31T15:00:00.000Z')
+    assertEquals((await f.webhook('tr_1')).status, 200)
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals(f.memberships.has(did), true)
+    const status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [true, false])
+  })
+
+  test('a webhook retry reuses a suspended subscription', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    f.subscriptions.get('sub_1')!.status = 'suspended'
+    f.setTime('2026-01-31T15:00:00.000Z')
+    assertEquals((await f.webhook('tr_1')).status, 200)
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_1')
+  })
+
   test('the sweep never touches manual items, other lists or paid members', async (f) => {
     const listUri = f.config.subscriberListUri
     const otherList = 'at://did:plc:issuer/app.bsky.graph.list/other'
@@ -1500,6 +1525,41 @@ Deno.test('Mollie requests time out instead of hanging', async () => {
     timeoutMs: 20,
   })
   assertEquals(await settles(mollie.getPayment('tr_1')), 'rejected')
+})
+
+Deno.test('canceling an already canceled Mollie subscription succeeds', async () => {
+  const { createMollieClient } = await import('./mollie.ts')
+  let status = 'canceled'
+  const fetch: typeof globalThis.fetch = async (_input, init) => {
+    if (init?.method === 'DELETE') {
+      return new Response(
+        JSON.stringify({
+          status: 422,
+          title: 'Unprocessable Entity',
+          detail: 'The subscription has been cancelled',
+        }),
+        { status: 422 },
+      )
+    }
+    return new Response(
+      JSON.stringify({
+        id: 'sub_1',
+        status,
+        amount: { currency: 'EUR', value: '3.00' },
+      }),
+    )
+  }
+  const mollie = createMollieClient(baseConfig, { fetch })
+  await mollie.cancelSubscription('cst_1', 'sub_1')
+  // A 422 for a subscription that still renews is a real error.
+  status = 'active'
+  let failed = false
+  try {
+    await mollie.cancelSubscription('cst_1', 'sub_1')
+  } catch {
+    failed = true
+  }
+  assert(failed)
 })
 
 Deno.test('PDS requests time out instead of hanging', async () => {

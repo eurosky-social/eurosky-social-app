@@ -31,6 +31,11 @@ export type PaidPayment = {
   did: string
   customerId: string
   subscriptionId?: string
+  /**
+   * When the first payment's subscription was found already canceled (for
+   * example in the dashboard before a webhook retry). Unset: it renews.
+   */
+  subscriptionCanceledAt?: string
   pendingSubscriptionPaymentId?: string
   paidUntil: string
   grantRkey: string

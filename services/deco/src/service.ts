@@ -168,7 +168,9 @@ export function createDecoService(deps: ServiceDependencies) {
    * The recurring subscription for a paid first payment. Mollie forgets
    * idempotency keys after an hour, but webhook retries run for 26 hours and
    * the sweep retries for longer, so reuse one already created for this
-   * payment (for example before a failed list write) instead of charging twice.
+   * payment (for example before a failed list write) instead of charging
+   * twice. One that was canceled or completed meanwhile is never replaced:
+   * it is returned as canceled.
    */
   async function subscriptionForFirstPayment(args: {
     did: string
@@ -176,15 +178,22 @@ export function createDecoService(deps: ServiceDependencies) {
     paymentId: string
     amount: { currency: string; value: string }
     paidUntil: string
-    renewing: MollieSubscription[]
-  }): Promise<string> {
-    const existing = args.renewing.find(
-      (subscription) =>
-        (subscription.status === 'active' ||
-          subscription.status === 'pending') &&
-        metadataFirstPaymentId(subscription.metadata) === args.paymentId,
-    )
-    if (existing) return existing.id
+    subscriptions: MollieSubscription[]
+  }): Promise<{ id: string; canceled: boolean }> {
+    const existing = args.subscriptions
+      .filter((subscription) =>
+        metadataFirstPaymentId(subscription.metadata) === args.paymentId
+      )
+      .sort((a, b) =>
+        Number(RENEWING_STATUSES.has(b.status)) -
+        Number(RENEWING_STATUSES.has(a.status))
+      )[0]
+    if (existing) {
+      return {
+        id: existing.id,
+        canceled: !RENEWING_STATUSES.has(existing.status),
+      }
+    }
     const created = await deps.mollie.createSubscription({
       did: args.did,
       customerId: args.customerId,
@@ -193,7 +202,7 @@ export function createDecoService(deps: ServiceDependencies) {
       startDate: args.paidUntil.slice(0, 10),
       idempotencyKey: `subscription-${args.paymentId}`,
     })
-    return created.id
+    return { id: created.id, canceled: false }
   }
 
   async function renewingSubscriptions(
@@ -746,8 +755,11 @@ export function createDecoService(deps: ServiceDependencies) {
     const paidUntil = paidUntilFor(paidAt, deps.config.billingMonths)
 
     let pendingSubscriptionPaymentId: string | undefined
+    let subscriptionCanceledAt: string | undefined
     if (isFirst) {
-      const renewing = await renewingSubscriptions(payment.customerId)
+      const subscriptions = await deps.mollie.listSubscriptions(
+        payment.customerId,
+      )
       const mandate = payment.mandateId
         ? await deps.mollie.getMandate(payment.customerId, payment.mandateId)
         : null
@@ -756,19 +768,21 @@ export function createDecoService(deps: ServiceDependencies) {
        * subscription needs a valid mandate; while it is pending, the sweep
        * creates the subscription once it becomes valid.
        */
-      const alreadyCreated = renewing.some(
+      const alreadyCreated = subscriptions.some(
         (subscription) =>
           metadataFirstPaymentId(subscription.metadata) === payment.id,
       )
       if (mandate?.status === 'valid' || alreadyCreated) {
-        subscriptionId = await subscriptionForFirstPayment({
+        const subscription = await subscriptionForFirstPayment({
           did: subscriber.did,
           customerId: payment.customerId,
           paymentId: payment.id,
           amount: payment.amount,
           paidUntil,
-          renewing,
+          subscriptions,
         })
+        subscriptionId = subscription.id
+        if (subscription.canceled) subscriptionCanceledAt = now().toISOString()
       } else if (mandate?.status === 'pending') {
         pendingSubscriptionPaymentId = payment.id
       } else {
@@ -785,6 +799,7 @@ export function createDecoService(deps: ServiceDependencies) {
       did: subscriber.did,
       customerId: payment.customerId,
       subscriptionId,
+      subscriptionCanceledAt,
       pendingSubscriptionPaymentId,
       paidUntil,
       grantRkey: grant.rkey,
@@ -1016,14 +1031,24 @@ export function createDecoService(deps: ServiceDependencies) {
       await deps.db.clearPendingSubscription(subscriber.did, paymentId)
       return false
     }
-    const renewing = await renewingSubscriptions(subscriber.customerId)
-    /*
-     * A sweep that created the subscription and then failed before storing
-     * it: store that one, whatever the mandate or the date say now.
-     */
-    const created = renewing.find((subscription) =>
+    const subscriptions = await deps.mollie.listSubscriptions(
+      subscriber.customerId,
+    )
+    const ofPayment = subscriptions.filter((subscription) =>
       metadataFirstPaymentId(subscription.metadata) === paymentId
     )
+    /*
+     * A sweep that created the subscription and then failed before storing
+     * it: store that one, whatever the mandate or the date say now. One that
+     * was canceled since is not replaced.
+     */
+    const created = ofPayment.find((subscription) =>
+      RENEWING_STATUSES.has(subscription.status)
+    )
+    if (!created && ofPayment.length > 0) {
+      await deps.db.clearPendingSubscription(subscriber.did, paymentId)
+      return false
+    }
     let subscriptionId = created?.id
     if (!subscriptionId) {
       // Too late to renew: the paid period ended without a usable mandate.
@@ -1039,15 +1064,15 @@ export function createDecoService(deps: ServiceDependencies) {
         await deps.db.clearPendingSubscription(subscriber.did, paymentId)
         return false
       }
-      subscriptionId = await subscriptionForFirstPayment({
+      subscriptionId = (await subscriptionForFirstPayment({
         did: subscriber.did,
         customerId: subscriber.customerId,
         paymentId,
         // What the supporter agreed to, even if the price changed since.
         amount: payment.amount,
         paidUntil: subscriber.paidUntil,
-        renewing,
-      })
+        subscriptions,
+      })).id
     }
     const stored = await deps.db.setPendingSubscription({
       did: subscriber.did,

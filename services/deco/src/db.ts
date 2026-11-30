@@ -283,7 +283,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                   mollie_customer_id = ?,
                   mollie_subscription_id = CASE WHEN ? = 1 THEN ?
                     ELSE COALESCE(mollie_subscription_id, ?) END,
-                  subscription_canceled_at = CASE WHEN ? = 1 THEN NULL
+                  subscription_canceled_at = CASE WHEN ? = 1 THEN ?
                     ELSE subscription_canceled_at END,
                   agreement_payment_id = CASE WHEN ? = 1 THEN ?
                     ELSE agreement_payment_id END,
@@ -307,6 +307,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             payment.subscriptionId ?? null,
             payment.subscriptionId ?? null,
             first,
+            payment.subscriptionCanceledAt ?? null,
             first,
             payment.paymentId,
             first,
@@ -525,7 +526,7 @@ export function createMemoryDb(): DecoDb {
       const value = subscribers.get(payment.did)
       if (!value) throw new Error(`Subscriber ${payment.did} does not exist`)
       const subscriptionCanceledAt = payment.isFirst
-        ? undefined
+        ? payment.subscriptionCanceledAt
         : value.subscriptionCanceledAt
       save({
         ...value,
