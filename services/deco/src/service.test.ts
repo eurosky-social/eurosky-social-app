@@ -457,36 +457,57 @@ for (const [name, createStore] of Object.entries(stores)) {
   })
 }
 
-Deno.test('the x-did bypass cannot run with a live Mollie key', async () => {
-  const { loadConfig } = await import('./config.ts')
-  const values: Record<string, string> = {
-    MOLLIE_API_KEY: 'live_xxx',
-    DEV_TRUST_DID_HEADER: '1',
-    DECO_ISSUER_DID: 'did:plc:issuer',
-    DECO_SUBSCRIBER_LIST_URI: 'at://did:plc:issuer/app.bsky.graph.list/x',
-    DECO_ISSUER_PDS_URL: 'https://pds.example.com',
-    DECO_ISSUER_IDENTIFIER: 'issuer.example.com',
-    DECO_ISSUER_APP_PASSWORD: 'xxxx-xxxx-xxxx-xxxx',
-    SWEEP_SECRET: 'secret',
-  }
+/** Runs `run` with the given environment, restoring the previous values. */
+function withEnv(values: Record<string, string | undefined>, run: () => void) {
   const previous = Object.fromEntries(
     Object.keys(values).map((key) => [key, Deno.env.get(key)]),
   )
   try {
-    for (const [key, value] of Object.entries(values)) Deno.env.set(key, value)
-    let message = ''
-    try {
-      loadConfig()
-    } catch (error) {
-      message = (error as Error).message
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) Deno.env.delete(key)
+      else Deno.env.set(key, value)
     }
-    assert(message.includes('DEV_TRUST_DID_HEADER'), message)
-    Deno.env.set('MOLLIE_API_KEY', 'test_xxx')
-    assert(loadConfig().devTrustDidHeader)
+    run()
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) Deno.env.delete(key)
       else Deno.env.set(key, value)
     }
   }
+}
+
+const requiredEnv = {
+  MOLLIE_API_KEY: 'test_xxx',
+  DECO_ISSUER_DID: 'did:plc:issuer',
+  DECO_SUBSCRIBER_LIST_URI: 'at://did:plc:issuer/app.bsky.graph.list/x',
+  DECO_ISSUER_PDS_URL: 'https://pds.example.com',
+  DECO_ISSUER_IDENTIFIER: 'issuer.example.com',
+  DECO_ISSUER_APP_PASSWORD: 'xxxx-xxxx-xxxx-xxxx',
+  SWEEP_SECRET: 'secret',
+}
+
+Deno.test('the grace period defaults to 10 days for slow SEPA renewals', async () => {
+  const { loadConfig } = await import('./config.ts')
+  withEnv({ ...requiredEnv, GRACE_DAYS: undefined }, () => {
+    assertEquals(loadConfig().graceDays, 10)
+  })
+})
+
+Deno.test('the x-did bypass cannot run with a live Mollie key', async () => {
+  const { loadConfig } = await import('./config.ts')
+  withEnv(
+    { ...requiredEnv, MOLLIE_API_KEY: 'live_xxx', DEV_TRUST_DID_HEADER: '1' },
+    () => {
+      let message = ''
+      try {
+        loadConfig()
+      } catch (error) {
+        message = (error as Error).message
+      }
+      assert(message.includes('DEV_TRUST_DID_HEADER'), message)
+    },
+  )
+  withEnv({ ...requiredEnv, DEV_TRUST_DID_HEADER: '1' }, () => {
+    assert(loadConfig().devTrustDidHeader)
+  })
 })

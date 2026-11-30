@@ -106,6 +106,10 @@ export function loadConfig(): DecoConfig {
     issuerDid,
     subscriberListUri,
     sweepSecret: required('SWEEP_SECRET'),
-    graceDays: positiveInteger('GRACE_DAYS', 5, 30),
+    /*
+     * SEPA direct-debit renewals can take about five business days to reach
+     * `paid`, so a shorter grace period would drop paying members for days.
+     */
+    graceDays: positiveInteger('GRACE_DAYS', 10, 30),
   }
 }

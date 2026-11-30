@@ -29,7 +29,8 @@ Other routes:
 - `POST /mollie/webhook` - Mollie sends a payment ID as form data. The service
   re-fetches the payment with its Mollie API key before trusting anything.
 - `GET /sweep` - removes service-owned memberships whose
-  `paidUntil + GRACE_DAYS` has passed.
+  `paidUntil + GRACE_DAYS` has passed. `GRACE_DAYS` defaults to 10: SEPA
+  direct-debit renewals can take about five business days to reach `paid`.
   Requires `Authorization: Bearer <SWEEP_SECRET>`.
 - `GET /.well-known/did.json` - did:web service identity.
 - `GET /xrpc/_health` - uptime check.
