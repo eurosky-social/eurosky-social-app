@@ -37,7 +37,7 @@ import {
 import {RepostButton} from '#/components/PostControls/RepostButton'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import * as Toast from '#/components/Toast'
-import {useFeedFeedbackContext} from '#/features/feedFeedback'
+import {FeedItemProvider, useFeedFeedbackContext} from '#/features/feedFeedback'
 import {type app} from '#/lexicons'
 
 /**
@@ -314,15 +314,22 @@ function ReaderSeamInner({
           entering={FadeIn.duration(150)}
           // Break out of the post's padding so replies sit at full width
           style={[{marginHorizontal: -OUTER_SPACE}]}>
-          <ReaderSeamReplies
-            uri={shadow.uri}
-            continuationUri={continuationUri}
-            hiddenReplyCount={hiddenReplyCount}
-            href={href}
-            sort={sort}
-            onPostSuccess={onPostSuccess}
-            threadgateRecord={threadgateRecord}
-          />
+          {/*
+           * The anchor's seam renders inside the anchor's feed item. Its
+           * replies aren't that item, so they must not send its feed feedback
+           * or like and repost via its repost.
+           */}
+          <FeedItemProvider value={undefined}>
+            <ReaderSeamReplies
+              uri={shadow.uri}
+              continuationUri={continuationUri}
+              hiddenReplyCount={hiddenReplyCount}
+              href={href}
+              sort={sort}
+              onPostSuccess={onPostSuccess}
+              threadgateRecord={threadgateRecord}
+            />
+          </FeedItemProvider>
         </Animated.View>
       )}
       {expanded && <View style={[a.pb_lg]} />}
