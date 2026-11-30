@@ -25,32 +25,79 @@ export function getNextRsvpStatus(
   return current === pressed ? null : pressed
 }
 
+/** One of the viewer's RSVP records, as read from their repo. */
+export type RsvpEntry = {
+  rkey: string
+  status?: RsvpStatus
+  /** Milliseconds, or NaN when the record has no usable `createdAt`. */
+  createdAt: number
+  /** Position among the event's records in `listRecords` order. */
+  order: number
+}
+
 /**
- * Collects the viewer's RSVPs per event from their RSVP records, newest first
- * as `listRecords` returns them. The newest record wins; older ones for the
- * same event are kept as duplicates to clean up on the next change.
+ * Collects the viewer's RSVP records per event. Pass every page's records
+ * through the same `into`, then read the result with `resolveViewerRsvps`.
  */
 export function collectViewerRsvps(
   records: {uri: string; value: unknown}[],
-  into: Record<string, ViewerRsvp> = {},
-): Record<string, ViewerRsvp> {
+  into: Record<string, RsvpEntry[]> = {},
+): Record<string, RsvpEntry[]> {
   for (const record of records) {
     const value = record.value as {
       status?: unknown
       subject?: {uri?: unknown}
+      createdAt?: unknown
     } | null
     const eventUri = value?.subject?.uri
-    const status = toRsvpStatus(value?.status)
     const rkey = record.uri.split('/').pop()
     if (typeof eventUri !== 'string' || !rkey) continue
-    const existing = into[eventUri]
-    if (existing) {
-      existing.rkeys.push(rkey)
-    } else if (status) {
-      into[eventUri] = {status, rkeys: [rkey]}
-    }
+    const entries = (into[eventUri] ??= [])
+    entries.push({
+      rkey,
+      status: toRsvpStatus(value?.status),
+      createdAt:
+        typeof value?.createdAt === 'string'
+          ? Date.parse(value.createdAt)
+          : NaN,
+      order: entries.length,
+    })
   }
   return into
+}
+
+/**
+ * The viewer's RSVP per event: the newest record by `createdAt` with a status
+ * we know wins. Record keys don't say which is newer: `listRecords` sorts by
+ * them, and other apps use keys that aren't timestamps. Records without a
+ * usable `createdAt` fall back to `listRecords` order, after dated ones. Every
+ * record's key is kept, newest first, so duplicates get cleaned up.
+ */
+export function resolveViewerRsvps(
+  collected: Record<string, RsvpEntry[]>,
+): Record<string, ViewerRsvp> {
+  const rsvps: Record<string, ViewerRsvp> = {}
+  for (const [eventUri, entries] of Object.entries(collected)) {
+    const sorted = [...entries].sort((x, y) => {
+      const xDated = !isNaN(x.createdAt)
+      const yDated = !isNaN(y.createdAt)
+      if (xDated && yDated && x.createdAt !== y.createdAt) {
+        return y.createdAt - x.createdAt
+      }
+      if (xDated !== yDated) return xDated ? -1 : 1
+      return x.order - y.order
+    })
+    const winner = sorted.find(entry => entry.status)
+    if (!winner?.status) continue
+    rsvps[eventUri] = {
+      status: winner.status,
+      rkeys: [
+        winner.rkey,
+        ...sorted.filter(e => e !== winner).map(e => e.rkey),
+      ],
+    }
+  }
+  return rsvps
 }
 
 export type RsvpWritePlan = {
@@ -63,15 +110,14 @@ export type RsvpWritePlan = {
 }
 
 /**
- * The writes that take the viewer from `prev` to `next`: update the newest
- * record (or create one) and delete any duplicates, or delete everything when
- * removing the RSVP.
+ * The writes that set the viewer's RSVP to `next`, given the keys of their
+ * records to the event, newest first: update the newest (or create one) and
+ * delete the others, or delete them all when removing the RSVP.
  */
 export function planRsvpWrite(
-  prev: ViewerRsvp | undefined,
+  rkeys: string[],
   next: RsvpStatus | null,
 ): RsvpWritePlan {
-  const rkeys = prev?.rkeys ?? []
   if (!next) return {create: false, delete: rkeys}
   const [newest, ...duplicates] = rkeys
   return newest

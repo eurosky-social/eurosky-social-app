@@ -1,5 +1,5 @@
 import {type Client, lexToJson} from '@atproto/lex'
-import {type AtIdentifierString, AtUri} from '@atproto/syntax'
+import {type AtIdentifierString} from '@atproto/syntax'
 import {useLingui} from '@lingui/react/macro'
 import {
   type InfiniteData,
@@ -38,8 +38,10 @@ import {
   applyRsvpChange,
   collectViewerRsvps,
   planRsvpWrite,
+  resolveViewerRsvps,
   type RSVP_GOING,
   type RSVP_INTERESTED,
+  type RsvpEntry,
 } from './rsvp'
 import {
   combineEventSources,
@@ -264,7 +266,7 @@ export function useViewerEventRsvpsQuery<T = ViewerRsvps>({
     queryKey: createViewerEventRsvpsQueryKey({did}),
     enabled: !!did,
     queryFn: async ({signal}) => {
-      const rsvps: ViewerRsvps = {}
+      const collected: Record<string, RsvpEntry[]> = {}
       let cursor: string | undefined
       let pages = 0
       do {
@@ -278,11 +280,10 @@ export function useViewerEventRsvpsQuery<T = ViewerRsvps>({
           },
           {signal},
         )
-        // Records come newest first, so the first one per event wins.
-        collectViewerRsvps(res.records, rsvps)
+        collectViewerRsvps(res.records, collected)
         cursor = res.cursor
       } while (cursor && ++pages < VIEWER_RSVPS_MAX_PAGES)
-      return rsvps
+      return resolveViewerRsvps(collected)
     },
     select,
     staleTime: STALE.MINUTES.FIVE,
@@ -298,34 +299,60 @@ export function useViewerEventRsvp(eventUri: string | undefined) {
 
 type DiscoverData = InfiniteData<EventsDiscoverPage>
 
+const eventRsvpMutationKeyRoot = 'eventRsvpWrite'
+
 /**
- * Sets the signed-in user's RSVP to an event, or removes it when `next` is
- * null. Updates the viewer's RSVPs and the cached event and lists
- * optimistically, and writes the result through without refetching: the
- * index hasn't seen the write yet and would undo the counts.
+ * A run of writes to one event's RSVP, from the first press until the last
+ * queued write is done.
  */
-export function useEventRsvpMutation() {
+type RsvpWriteRun = {
+  /**
+   * Keys of the viewer's RSVP records to the event as last written. Writes
+   * plan from these, not from the cache, which already shows the status the
+   * viewer last asked for.
+   */
+  rkeys: string[]
+  /** Whether any write in the run failed. */
+  failed: boolean
+}
+
+const rsvpWriteRuns = new Map<string, RsvpWriteRun>()
+
+/**
+ * Sets the signed-in user's RSVP to the event at `eventUri`, or removes it
+ * when `next` is null. Updates the viewer's RSVPs and the cached event and
+ * lists optimistically, and writes the result through without refetching: the
+ * index hasn't seen the write yet and would undo the counts.
+ *
+ * Writes to one event run one at a time, in order, across every component
+ * that uses this hook, so quick presses or the same event in two places can't
+ * leave two records.
+ */
+export function useEventRsvpMutation(eventUri: string) {
   const pdsClient = usePdsClient()
   const queryClient = useQueryClient()
   const {currentAccount} = useSession()
   const {t: l} = useLingui()
   const did = currentAccount?.did
   const viewerKey = createViewerEventRsvpsQueryKey({did})
+  const eventKey = createEventQueryKey({uri: eventUri})
+  const mutationKey = [eventRsvpMutationKeyRoot, did, eventUri]
+  const runKey = JSON.stringify(mutationKey)
+  /** Writes to the event not yet finished, the current one included. */
+  const countPending = () => queryClient.isMutating({mutationKey, exact: true})
 
-  const setViewerRsvp = (eventUri: string, rsvp: ViewerRsvp | null) => {
+  const setViewerRsvp = (rsvp: ViewerRsvp | null) => {
+    // Never start a partial list: the full one is what the buttons wait for.
     queryClient.setQueryData<ViewerRsvps>(viewerKey, old => {
-      const {[eventUri]: _, ...rest} = old ?? {}
+      if (!old) return old
+      const {[eventUri]: _, ...rest} = old
       return rsvp ? {...rest, [eventUri]: rsvp} : rest
     })
   }
 
-  const updateCounts = (
-    eventUri: string,
-    prev: RsvpStatus | null,
-    next: RsvpStatus | null,
-  ) => {
+  const updateCounts = (prev: RsvpStatus | null, next: RsvpStatus | null) => {
     queryClient.setQueryData<EventData>(
-      createEventQueryKey({uri: eventUri}),
+      eventKey,
       data => data && applyRsvpChange(data, prev, next),
     )
     queryClient.setQueriesData<DiscoverData>(
@@ -346,18 +373,21 @@ export function useEventRsvpMutation() {
   }
 
   return useMutation({
+    mutationKey,
+    scope: {id: runKey},
     mutationFn: async ({
       event,
-      prev,
       next,
     }: {
       event: Pick<EventRecord, 'uri' | 'cid'>
+      /** The RSVP the viewer saw when pressing. */
       prev?: ViewerRsvp
       next: RsvpStatus | null
     }): Promise<ViewerRsvp | null> => {
       if (!did) throw new Error('Not signed in')
+      const run = rsvpWriteRuns.get(runKey)!
       const repo = did as AtIdentifierString
-      const plan = planRsvpWrite(prev, next)
+      const plan = planRsvpWrite(run.rkeys, next)
       const record = next && {
         $type: RSVP_NSID,
         status: next,
@@ -379,9 +409,15 @@ export function useEventRsvpMutation() {
           collection: RSVP_NSID,
           record,
         })
-        rkey = new AtUri(res.uri).rkey
+        rkey = res.uri.split('/').pop()
       }
-      await Promise.all(
+      const kept = rkey ? [rkey] : []
+
+      /*
+       * Duplicates go best-effort: the RSVP has changed whether or not they
+       * do, and any left are tried again on the next change.
+       */
+      const deleted = await Promise.allSettled(
         plan.delete.map(key =>
           pdsClient.call(com.atproto.repo.deleteRecord, {
             repo,
@@ -390,10 +426,22 @@ export function useEventRsvpMutation() {
           }),
         ),
       )
-      return next && rkey ? {status: next, rkeys: [rkey]} : null
+      const remaining = plan.delete.filter(
+        (_key, i) => deleted[i].status === 'rejected',
+      )
+      run.rkeys = [...kept, ...remaining]
+      if (next && rkey) return {status: next, rkeys: run.rkeys}
+      // Removing failed partway, so the RSVP is still there.
+      if (!next && remaining.length) {
+        throw new Error('Failed to delete RSVP records')
+      }
+      return null
     },
-    onMutate: async ({event, prev, next}) => {
-      const eventKey = createEventQueryKey({uri: event.uri})
+    onMutate: async ({prev, next}) => {
+      // The first write of a run starts from what was loaded.
+      if (!rsvpWriteRuns.has(runKey)) {
+        rsvpWriteRuns.set(runKey, {rkeys: prev?.rkeys ?? [], failed: false})
+      }
       await Promise.all([
         queryClient.cancelQueries({queryKey: viewerKey}),
         queryClient.cancelQueries({queryKey: eventKey}),
@@ -405,15 +453,13 @@ export function useEventRsvpMutation() {
           queryKey: [eventsDiscoverQueryKeyRoot],
         }),
       }
-      setViewerRsvp(
-        event.uri,
-        next ? {status: next, rkeys: prev?.rkeys ?? []} : null,
-      )
-      updateCounts(event.uri, prev?.status ?? null, next)
-      return {snapshot, eventKey}
+      setViewerRsvp(next ? {status: next, rkeys: prev?.rkeys ?? []} : null)
+      updateCounts(prev?.status ?? null, next)
+      return {snapshot}
     },
-    onSuccess: (result, {event}) => {
-      setViewerRsvp(event.uri, result)
+    onSuccess: result => {
+      // A later write's status is showing already; it sets its own.
+      if (countPending() <= 1) setViewerRsvp(result)
       // The lists of who's going are refetched the next time they're opened.
       void queryClient.invalidateQueries({
         queryKey: [eventRsvpsQueryKeyRoot],
@@ -421,9 +467,12 @@ export function useEventRsvpMutation() {
       })
     },
     onError: (error, _vars, context) => {
-      if (context) {
+      const run = rsvpWriteRuns.get(runKey)
+      if (run) run.failed = true
+      // Leave a later write's status showing; the run's end puts it right.
+      if (context && countPending() <= 1) {
         queryClient.setQueryData(viewerKey, context.snapshot.viewer)
-        queryClient.setQueryData(context.eventKey, context.snapshot.event)
+        queryClient.setQueryData(eventKey, context.snapshot.event)
         for (const [key, data] of context.snapshot.discover) {
           queryClient.setQueryData(key, data)
         }
@@ -432,6 +481,15 @@ export function useEventRsvpMutation() {
         logger.error('Failed to update event RSVP', {safeMessage: error})
       }
       Toast.show(l`Couldn’t update your RSVP`, {type: 'error'})
+    },
+    onSettled: () => {
+      if (countPending() > 1) return
+      const run = rsvpWriteRuns.get(runKey)
+      rsvpWriteRuns.delete(runKey)
+      if (run?.failed) {
+        // Some writes may have gone through: read back what's there.
+        void queryClient.invalidateQueries({queryKey: viewerKey})
+      }
     },
   })
 }

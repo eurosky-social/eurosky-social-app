@@ -503,7 +503,7 @@ describe('useEventRsvpMutation', () => {
       counted: true,
     })
     ctx.queryClient.setQueryData<ViewerRsvps>(viewerKey, viewer)
-    const hook = renderHook(() => useEventRsvpMutation(), {
+    const hook = renderHook(() => useEventRsvpMutation(EVENT), {
       wrapper: ctx.wrapper,
     })
     return {...ctx, ...hook}
@@ -621,5 +621,88 @@ describe('useEventRsvpMutation', () => {
       expect.stringContaining('RSVP'),
       expect.objectContaining({type: 'error'}),
     )
+  })
+
+  it('keeps the new status when deleting a duplicate fails', async () => {
+    mockPdsCall.mockImplementation((method: unknown) =>
+      method === com.atproto.repo.deleteRecord
+        ? Promise.reject(new Error('Internal Server Error'))
+        : Promise.resolve({}),
+    )
+    const prev: ViewerRsvp = {status: RSVP_GOING, rkeys: ['b', 'a']}
+    const {result, queryClient} = setupWithEvent({[EVENT]: prev})
+
+    await act(() =>
+      result.current.mutateAsync({event, prev, next: RSVP_INTERESTED}),
+    )
+
+    // Kept, with the duplicate left to clean up next time.
+    expect(queryClient.getQueryData(viewerKey)).toEqual({
+      [EVENT]: {status: RSVP_INTERESTED, rkeys: ['b', 'a']},
+    })
+    expect(queryClient.getQueryData(eventKey)).toMatchObject({
+      rsvpsGoingCount: 1,
+      rsvpsInterestedCount: 2,
+    })
+    expect(mockToast).not.toHaveBeenCalled()
+  })
+
+  it('reads the viewer’s RSVPs back after a failed write', async () => {
+    mockPdsCall.mockRejectedValue(new Error('Internal Server Error'))
+    const {result, queryClient} = setupWithEvent()
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
+
+    await act(() =>
+      result.current.mutateAsync({event, next: RSVP_GOING}).catch(() => {}),
+    )
+
+    expect(invalidate).toHaveBeenCalledWith({queryKey: viewerKey})
+  })
+
+  it('writes one at a time across components, from the last write', async () => {
+    let finishCreate: (value: unknown) => void = () => {}
+    mockPdsCall.mockImplementation((method: unknown) =>
+      method === com.atproto.repo.createRecord
+        ? new Promise(resolve => (finishCreate = resolve))
+        : Promise.resolve({}),
+    )
+    const {result, queryClient, wrapper} = setupWithEvent()
+    // The same event shown a second time, e.g. in a post and on its page.
+    const other = renderHook(() => useEventRsvpMutation(EVENT), {wrapper})
+
+    act(() => {
+      result.current.mutate({event, next: RSVP_GOING})
+    })
+    await waitFor(() => expect(mockPdsCall).toHaveBeenCalledTimes(1))
+    // Pressed again before the first write is done, seeing no record yet.
+    act(() => {
+      other.result.current.mutate({
+        event,
+        prev: {status: RSVP_GOING, rkeys: []},
+        next: RSVP_INTERESTED,
+      })
+    })
+    await act(() => new Promise(resolve => setTimeout(resolve, 10)))
+    expect(mockPdsCall).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      finishCreate({uri: `at://${VIEWER}/community.lexicon.calendar.rsvp/new`})
+    })
+    await waitFor(() =>
+      expect(queryClient.getQueryData(viewerKey)).toEqual({
+        [EVENT]: {status: RSVP_INTERESTED, rkeys: ['new']},
+      }),
+    )
+    expect(callsTo(com.atproto.repo.createRecord)).toHaveLength(1)
+    expect(callsTo(com.atproto.repo.putRecord)).toHaveLength(1)
+    expect(callsTo(com.atproto.repo.putRecord)[0][1]).toMatchObject({
+      rkey: 'new',
+      record: {status: RSVP_INTERESTED},
+    })
+    expect(queryClient.getQueryData(eventKey)).toMatchObject({
+      rsvpsCount: 4,
+      rsvpsGoingCount: 2,
+      rsvpsInterestedCount: 2,
+    })
   })
 })

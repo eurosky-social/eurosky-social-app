@@ -2,7 +2,7 @@ import {type GestureResponderEvent, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
-import {useRequireAuth} from '#/state/session'
+import {useRequireAuth, useSession} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {CircleCheck_Stroke2_Corner0_Rounded as GoingIcon} from '#/components/icons/Circle'
@@ -25,14 +25,16 @@ export function EventRsvpButtons({
   const {t: l} = useLingui()
   const haptics = useHaptics()
   const requireAuth = useRequireAuth()
-  const {data: viewerRsvp, isLoading} = useViewerEventRsvp(event.uri)
-  const {mutate, isPending} = useEventRsvpMutation()
+  const {hasSession} = useSession()
+  const {data: viewerRsvp, isSuccess} = useViewerEventRsvp(event.uri)
+  const {mutate} = useEventRsvpMutation(event.uri)
   const status = viewerRsvp?.status
   /*
-   * Not before the viewer's RSVPs have loaded: a press would add a second
-   * record beside the one they already have.
+   * Not until the viewer's RSVPs have loaded: a press would add a second
+   * record beside one they may already have. Presses while a write is under
+   * way are queued behind it.
    */
-  const disabled = isPending || isLoading
+  const disabled = hasSession && !isSuccess
 
   const onPress = (e: GestureResponderEvent, pressed: RsvpStatus) => {
     // Don't let the press reach a surrounding link.
