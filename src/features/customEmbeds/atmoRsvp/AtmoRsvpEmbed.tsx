@@ -4,7 +4,6 @@ import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
-import {getErrorStatus} from '#/lib/xrpc-error'
 import {useMaybeProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useProfileQuery} from '#/state/queries/profile'
@@ -27,6 +26,7 @@ import {getEventEmbedThumb} from '#/features/events/moderation'
 import {useEventByRefQuery} from '#/features/events/queries'
 import {parseEvent} from '#/features/events/record'
 import {getEventPhase} from '#/features/events/time'
+import {isEventEmbedUnavailable} from './availability'
 
 /**
  * A link to a calendar event, shown as the event with RSVP buttons. Pressing
@@ -56,18 +56,16 @@ export function AtmoRsvpEmbed({
   const parsed = event ? parseEvent(event.value) : undefined
   const moderation =
     host && moderationOpts ? moderateProfile(host, moderationOpts) : undefined
-  const modui = moderation?.ui('contentList')
 
-  const isUnavailable =
-    !ref ||
-    !!resolveError ||
-    !!eventError ||
-    (!!event && !parsed) ||
-    // The AppView answers 400 for accounts it doesn't serve.
-    getErrorStatus(hostError) === 400 ||
-    !!modui?.filter ||
-    !!modui?.blur
-  if (isUnavailable) {
+  const isUnavailable = isEventEmbedUnavailable({
+    hasRef: !!ref,
+    resolveError,
+    eventError,
+    hasUnreadableRecord: !!event && !parsed,
+    hostError,
+    moderation,
+  })
+  if (!ref || isUnavailable) {
     return <ExternalEmbed link={view} onOpen={onOpen} style={style} />
   }
 
