@@ -49,6 +49,7 @@ import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
 import {IS_ANDROID, IS_IOS, IS_LIQUID_GLASS} from '#/env'
 import {AppViewFailoverPrompt} from '#/features/appView/FailoverPrompt'
 import {PetCompanion} from '#/features/petCompanion'
+import {PodcastPlayer} from '#/features/podcasts'
 import {RoutesContainer, TabsNavigator} from '#/Navigation'
 import {Composer} from './Composer'
 import {DrawerContent} from './Drawer'
@@ -111,6 +112,7 @@ function ShellInner() {
         </ErrorBoundary>
       </View>
       <PetCompanion />
+      <PodcastPlayer />
       <Composer />
       <MutedWordsDialog />
       <SigninDialog />

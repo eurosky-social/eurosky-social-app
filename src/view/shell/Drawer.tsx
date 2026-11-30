@@ -55,6 +55,7 @@ import {
   Hashtag_Filled_Corner0_Rounded as HashtagFilledIcon,
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
 } from '#/components/icons/Hashtag'
+import {Headphones_Stroke2_Corner0_Rounded as Headphones} from '#/components/icons/Headphones'
 import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilledIcon,
   HomeOpen_Stroke2_Corner0_Rounded as HomeIcon,
@@ -83,6 +84,7 @@ import {IS_NATIVE, IS_WEB} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {PODCASTS_ENABLED} from '#/features/podcasts/config'
 
 const iconWidth = 26
 type SecondarySidebarTab =
@@ -346,6 +348,17 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  const onPressPodcasts = useCallback(() => {
+    ax.metric('nav:click', {item: 'podcasts', surface: 'drawer'})
+    navigation.dispatch(
+      getCommonNavigationAction(
+        {name: 'Podcasts', params: undefined},
+        navigation.getState(),
+      ),
+    )
+    setDrawerOpen(false)
+  }, [navigation, setDrawerOpen, ax])
+
   const onPressBookmarks = useCallback(() => {
     ax.metric('nav:click', {item: 'saved', surface: 'drawer'})
     if (IS_WEB) navigation.dispatch(getTabNavigationAction('Bookmarks'))
@@ -416,6 +429,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
             <NewsMenuItem onPress={onPressNews} />
+            {PODCASTS_ENABLED && <PodcastsMenuItem onPress={onPressPodcasts} />}
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
             <NotificationsMenuItem
               isActive={isAtNotifications}
@@ -718,6 +732,20 @@ let NewsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   )
 }
 NewsMenuItem = memo(NewsMenuItem)
+
+let PodcastsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<Headphones style={[t.atoms.text]} width={iconWidth} />}
+      label={l`Podcasts`}
+      onPress={onPress}
+    />
+  )
+}
+PodcastsMenuItem = memo(PodcastsMenuItem)
 
 let BookmarksMenuItem = ({
   isActive,

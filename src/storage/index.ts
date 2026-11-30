@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from 'react'
 import {MMKV} from 'react-native-mmkv'
 
-import {type Account, type Device} from '#/storage/schema'
+import {type Account, type Device, type Podcasts} from '#/storage/schema'
 
 export * from '#/storage/schema'
 
@@ -153,6 +153,12 @@ export const device = new Storage<[], Device>({id: 'bsky_device'})
  * Account data that's specific to the account on this device
  */
 export const account = new Storage<[string], Account>({id: 'bsky_account'})
+
+/**
+ * The podcast library, kept on this device per account. The scope is the
+ * account's DID, or `device` while signed out.
+ */
+export const podcasts = new Storage<[string], Podcasts>({id: 'mu_podcasts'})
 
 if (__DEV__ && typeof window !== 'undefined') {
   // @ts-expect-error - dev global

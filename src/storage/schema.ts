@@ -4,6 +4,7 @@ import {type AppViewPreference} from '#/features/appView/types'
 import {type AppViewTransferCheckpoint} from '#/features/appViewTransfer/types'
 import {type Gif} from '#/features/gifPicker/types'
 import {type InviteThemeKey} from '#/features/inviteFriends/themes'
+import {type PodcastsLibrary} from '#/features/podcasts/types'
 import {type Geolocation} from '#/geolocation/types'
 
 /**
@@ -138,3 +139,9 @@ export type Account = {
    */
   labelers?: string[]
 }
+
+/**
+ * The podcast player's library: followed shows, listening positions, queue
+ * and playback settings. See `#/features/podcasts`.
+ */
+export type Podcasts = PodcastsLibrary

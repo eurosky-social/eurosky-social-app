@@ -190,6 +190,7 @@ export type Events = {
       | 'feeds'
       | 'lists'
       | 'news'
+      | 'podcasts'
       | 'saved'
       | 'settings'
       | 'menu'
