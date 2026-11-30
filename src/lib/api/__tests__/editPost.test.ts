@@ -2,19 +2,29 @@ import {type Client} from '@atproto/lex'
 import {type UriString} from '@atproto/syntax'
 import {type Facet, RichText, UnicodeString} from '@bsky/sdk/richtext'
 
-import {followTextChange, getEditableText} from '#/lib/edit-post'
+import {
+  composerReducer,
+  createComposerState,
+} from '#/view/com/composer/state/composer'
 import {com} from '#/lexicons'
 import {editPost} from '../index'
 
-jest.mock('#/logger', () => ({logger: {error: jest.fn()}}))
-jest.mock('#/state/gallery', () => ({compressImage: jest.fn()}))
+jest.mock('#/logger', () => ({logger: {error: jest.fn(), warn: jest.fn()}}))
+jest.mock('#/state/gallery', () => ({
+  compressImage: jest.fn(),
+  createInitialImages: jest.fn(),
+}))
 jest.mock('#/state/queries/resolve-link', () => ({
   fetchResolveGifQuery: jest.fn(),
   fetchResolveLinkQuery: jest.fn(),
 }))
+jest.mock('#/state/queries/postgate/util', () => ({
+  createPostgateRecord: jest.fn(() => ({})),
+}))
 jest.mock('#/state/queries/threadgate', () => ({
   createThreadgateRecord: jest.fn(),
   threadgateAllowUISettingToAllowRecordValue: jest.fn(),
+  threadgateRecordToAllowUISetting: jest.fn(() => []),
 }))
 
 const ME = 'did:plc:alice'
@@ -53,8 +63,8 @@ function targets({text, facets}: {text: string; facets?: Facet[]}) {
 }
 
 /**
- * Opens `record` in the editor, applies each text the user typed in turn, and
- * saves. Returns the record written.
+ * Opens `record` in the composer, applies each text the user typed in turn,
+ * and saves it as the composer does. Returns the record written.
  */
 async function edit(
   record: {text: string; facets?: Facet[]},
@@ -77,18 +87,30 @@ async function edit(
   })
   const client = {assertDid: ME, call} as unknown as Client
 
-  const opened = getEditableText(record)
-  let text = opened.text
-  let keptFacets = opened.facets
+  let state = createComposerState({
+    initText: undefined,
+    initExternalUri: undefined,
+    initEditPost: {uri: URI, ...record},
+    initMention: undefined,
+    initImageUris: undefined,
+    initQuoteUri: undefined,
+    initInteractionSettings: undefined,
+  })
   for (const change of typed) {
-    const next = change(text)
-    keptFacets = followTextChange(keptFacets, text, next)
-    text = next
+    const post = state.thread.posts[0]
+    // As the text inputs do on every change.
+    const richtext = new RichText({text: change(post.richtext.text)})
+    richtext.detectFacetsWithoutResolution()
+    state = composerReducer(state, {
+      type: 'update_post',
+      postId: post.id,
+      postAction: {type: 'update_richtext', richtext},
+    })
   }
   await editPost(client, client, {
     uri: URI,
-    richtext: new RichText({text}),
-    keptFacets,
+    richtext: state.thread.posts[0].richtext,
+    keptFacets: state.editPost!.keptFacets,
   })
 
   const [, params] = call.mock.calls.find(
@@ -137,10 +159,12 @@ describe('editPost', () => {
       },
       t => `\n\n👋🏽 ${t}`,
       t => t.replace(' and ', ' and also 🙌 '),
+      // An em dash starts with the same UTF-8 byte as the play symbol.
+      t => t.replace(TIME_TEXT, `—${TIME_TEXT}`),
       t => `${t} #wow @bob.test https://example.com/a/really/long/path  \n`,
     )
     expect(written.text).toBe(
-      `👋🏽 Nice 🎉 ${SHORT_URL} and also 🙌 ${TIME_TEXT} #wow @bob.test example.com/a/really/lon...`,
+      `👋🏽 Nice 🎉 ${SHORT_URL} and also 🙌 —${TIME_TEXT} #wow @bob.test example.com/a/really/lon...`,
     )
     expect(targets(written)).toEqual([
       [SHORT_URL, FULL_URL],
@@ -170,6 +194,36 @@ describe('editPost', () => {
         'secrets.atmo.social/someone.else',
         'https://secrets.atmo.social/someone.else',
       ],
+    ])
+  })
+
+  it('leaves custom link text that looks like an address as written', async () => {
+    const label = 'https://docs.example.com/v1/migration-guide'
+    const text = `Read ${label}`
+    const written = await edit(
+      {text, facets: [facetOn(text, label, link('https://short.link/abc'))]},
+      t => t.replace('Read', 'See'),
+    )
+    expect(written.text).toBe(`See ${label}`)
+    expect(targets(written)).toEqual([[label, 'https://short.link/abc']])
+  })
+
+  it('follows an edit to a link with an uppercase scheme', async () => {
+    const text = 'check example.com/foo'
+    const record = {
+      text,
+      facets: [
+        facetOn(text, 'example.com/foo', link('HTTPS://example.com/foo')),
+      ],
+    }
+    const untouched = await edit(record, t => t.replace('check', 'see'))
+    expect(targets(untouched)).toEqual([
+      ['example.com/foo', 'HTTPS://example.com/foo'],
+    ])
+    const edited = await edit(record, t => t.replace('/foo', '/bar'))
+    expect(edited.text).toBe('check example.com/bar')
+    expect(targets(edited)).toEqual([
+      ['example.com/bar', 'https://example.com/bar'],
     ])
   })
 })

@@ -4,7 +4,12 @@ import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {type Facet, RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
-import {followTextChange, getEditableText} from '#/lib/edit-post'
+import {
+  followEditorChange,
+  getEditableText,
+  type KeptFacetsHistory,
+  mergeKeptFacets,
+} from '#/lib/edit-post'
 import {type VideoTelemetry} from '#/lib/media/video/telemetry'
 import {type SelfLabel} from '#/lib/moderation'
 import {insertMentionAt} from '#/lib/strings/mention-manip'
@@ -133,6 +138,8 @@ export type ComposerState = {
      * Saved over the facets detected from the text.
      */
     keptFacets: Facet[]
+    /** Lets undo bring back kept facets (see `followEditorChange`). */
+    keptHistory: KeptFacetsHistory
   }
 }
 
@@ -245,12 +252,20 @@ export function composerReducer(
           action.postAction,
         )
         if (editPost && action.postAction.type === 'update_richtext') {
+          const {richtext} = action.postAction
           editPost = {
             ...editPost,
-            keptFacets: followTextChange(
-              editPost.keptFacets,
+            ...followEditorChange(
+              editPost,
               state.thread.posts[postIndex].richtext.text,
-              action.postAction.richtext.text,
+              richtext.text,
+            ),
+          }
+          nextPosts[postIndex] = {
+            ...nextPosts[postIndex],
+            shortenedGraphemeLength: getShortenedLength(
+              richtext,
+              editPost.keptFacets,
             ),
           }
         }
@@ -786,6 +801,9 @@ export function createComposerState({
             uri: initEditPost.uri,
             initialText: editable.text,
             keptFacets: editable.facets,
+            keptHistory: editable.facets.length
+              ? [{text: editable.text, facets: editable.facets}]
+              : [],
           }
         : undefined,
     thread: {
@@ -793,7 +811,10 @@ export function createComposerState({
         {
           id: nanoid(),
           richtext: initRichText,
-          shortenedGraphemeLength: getShortenedLength(initRichText),
+          shortenedGraphemeLength: getShortenedLength(
+            initRichText,
+            editable?.facets,
+          ),
           labels: [],
           embed: {
             quote,
@@ -816,6 +837,18 @@ export function createComposerState({
   }
 }
 
-function getShortenedLength(rt: RichText) {
-  return shortenLinks(rt).graphemeLength
+/**
+ * The post's length once its links are shortened. While editing, kept links
+ * count as `editPost` saves them: over the detected links, with their text as
+ * it is.
+ */
+function getShortenedLength(rt: RichText, keptFacets: Facet[] = []) {
+  if (!keptFacets.length) {
+    return shortenLinks(rt).graphemeLength
+  }
+  const withKept = new RichText({
+    text: rt.text,
+    facets: mergeKeptFacets(keptFacets, rt.facets),
+  })
+  return shortenLinks(withKept, keptFacets).graphemeLength
 }

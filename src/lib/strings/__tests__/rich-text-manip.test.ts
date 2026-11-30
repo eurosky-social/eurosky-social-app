@@ -44,4 +44,32 @@ describe('shortenLinks', () => {
     expect(rt.text).toBe(`${TIME_TEXT} example.com/a/really/lon...`)
     expect(labels(rt)).toEqual([TIME_TEXT, 'example.com/a/really/lon...'])
   })
+
+  it('leaves the text of facets it is told to keep', () => {
+    const label = 'https://docs.example.com/v1/migration-guide'
+    const text = `${LONG_URL} ${label} ${LONG_URL}`
+    const keep = linkOn(text, label, 'https://short.link/abc')
+    const second = {
+      ...linkOn(text, LONG_URL, LONG_URL),
+      index: {
+        byteStart: text.lastIndexOf(LONG_URL),
+        byteEnd: text.length,
+      },
+    }
+    const rt = shortenLinks(
+      new RichText({
+        text,
+        facets: [linkOn(text, LONG_URL, LONG_URL), keep, second],
+      }),
+      [keep],
+    )
+    expect(rt.text).toBe(
+      `example.com/a/really/lon... ${label} example.com/a/really/lon...`,
+    )
+    expect(labels(rt)).toEqual([
+      'example.com/a/really/lon...',
+      label,
+      'example.com/a/really/lon...',
+    ])
+  })
 })

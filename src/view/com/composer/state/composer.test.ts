@@ -1,6 +1,7 @@
 import {type UriString} from '@atproto/syntax'
 import {type Facet, RichText, UnicodeString} from '@bsky/sdk/richtext'
 
+import {toShortUrl} from '#/lib/strings/url-helpers'
 import {type ComposerImage} from '#/state/gallery'
 import {type ComposerOptsEditPost} from '#/state/shell/composer'
 import {composerReducer, createComposerState} from './composer'
@@ -90,13 +91,13 @@ describe('composerReducer', () => {
       change: (text: string) => string,
     ) {
       const post = state.thread.posts[0]
+      // As the text inputs do on every change.
+      const richtext = new RichText({text: change(post.richtext.text)})
+      richtext.detectFacetsWithoutResolution()
       return composerReducer(state, {
         type: 'update_post',
         postId: post.id,
-        postAction: {
-          type: 'update_richtext',
-          richtext: new RichText({text: change(post.richtext.text)}),
-        },
+        postAction: {type: 'update_richtext', richtext},
       })
     }
 
@@ -136,6 +137,30 @@ describe('composerReducer', () => {
       expect(createState().editPost).toBeUndefined()
     })
 
+    const TIME_URL = 'https://mu.social/profile/did:plc:bob/post/x?t=42'
+
+    /** Opens the editor on a post whose facets are links, given as label and address. */
+    function openEdit(postText: string, links: [string, string][]) {
+      return createState({
+        uri: initEditPost.uri,
+        text: postText,
+        facets: links.map(([label, uri]) => {
+          const byteStart = new UnicodeString(
+            postText.slice(0, postText.indexOf(label)),
+          ).length
+          return {
+            index: {
+              byteStart,
+              byteEnd: byteStart + new UnicodeString(label).length,
+            },
+            features: [
+              {$type: 'app.bsky.richtext.facet#link', uri: uri as UriString},
+            ],
+          }
+        }),
+      })
+    }
+
     it('ignores embeds, which an edit does not save', () => {
       let state = createState(initEditPost)
       const postId = state.thread.posts[0].id
@@ -162,6 +187,70 @@ describe('composerReducer', () => {
         media: undefined,
         link: undefined,
       })
+    })
+
+    it('keeps a link when typing right before it', () => {
+      // The first three start with the same UTF-8 byte as the play symbol.
+      for (const typed of ['—', '✨ ', '\u25B6\uFE0E', '🎉']) {
+        let state = openEdit(`Nice ${TIME_TEXT}`, [[TIME_TEXT, TIME_URL]])
+        state = typeText(state, t => t.replace(TIME_TEXT, typed + TIME_TEXT))
+        expect(keptLabels(state)).toEqual([TIME_TEXT])
+        state = typeText(state, t => t.replace(typed + TIME_TEXT, TIME_TEXT))
+        expect(keptLabels(state)).toEqual([TIME_TEXT])
+      }
+    })
+
+    it('counts links as the post will show them', () => {
+      const long = `https://example.com/${'a'.repeat(100)}`
+      // Quoted, so the address written out in full wouldn't detect as a link.
+      const quoted = `"${toShortUrl(long)}"`
+      const postText = `${quoted} ${'x'.repeat(289 - quoted.length)}`
+      let state = openEdit(postText, [[toShortUrl(long), long]])
+      expect(state.thread.posts[0].shortenedGraphemeLength).toBe(290)
+      state = typeText(state, t => `${t}!`)
+      expect(state.thread.posts[0].shortenedGraphemeLength).toBe(291)
+    })
+
+    it('counts custom link text that looks like an address as written', () => {
+      const label = 'https://docs.example.com/v1/migration-guide'
+      const postText = `Read ${label}`
+      let state = openEdit(postText, [[label, 'https://short.link/abc']])
+      state = typeText(state, t => t.replace('Read', 'See'))
+      expect(state.thread.posts[0].shortenedGraphemeLength).toBe(
+        `See ${label}`.length,
+      )
+    })
+
+    it('brings a dropped link back on undo', () => {
+      let state = openEdit(`Nice ${TIME_TEXT}`, [[TIME_TEXT, TIME_URL]])
+      const opened = state.thread.posts[0].richtext.text
+      state = typeText(state, t => t.replace('0:42', '0:4'))
+      state = typeText(state, t => `Very ${t}`)
+      expect(keptLabels(state)).toEqual([])
+      state = typeText(state, t => t.replace('Very ', ''))
+      state = typeText(state, () => opened)
+      expect(keptLabels(state)).toEqual([TIME_TEXT])
+    })
+
+    it('opens CRLF text the way the web editor reads it', () => {
+      let state = openEdit(`Line 1\r\n${TIME_TEXT} hello\rbye`, [
+        [TIME_TEXT, TIME_URL],
+      ])
+      expect(state.thread.posts[0].richtext.text).toBe(
+        `Line 1\n${TIME_TEXT} hello\nbye`,
+      )
+      expect(keptLabels(state)).toEqual([TIME_TEXT])
+      // The web editor turns "\r\n" into "\n" on its first update.
+      state = typeText(state, t => `${t.replace(/\r\n?/g, '\n')}!`)
+      expect(keptLabels(state)).toEqual([TIME_TEXT])
+    })
+
+    it('leaves a link with an uppercase scheme as the post shows it', () => {
+      const state = openEdit('check example.com/foo', [
+        ['example.com/foo', 'HTTPS://example.com/foo'],
+      ])
+      expect(state.thread.posts[0].richtext.text).toBe('check example.com/foo')
+      expect(keptLabels(state)).toEqual(['example.com/foo'])
     })
   })
 })

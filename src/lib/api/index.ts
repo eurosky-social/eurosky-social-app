@@ -363,7 +363,8 @@ async function resolveRT(
     rt.facets = mergeKeptFacets(kept, rt.facets)
   }
 
-  rt = shortenLinks(rt)
+  // Links the edit left alone keep the text the post shows.
+  rt = shortenLinks(rt, kept)
   rt = stripInvalidMentions(rt)
   return rt
 }

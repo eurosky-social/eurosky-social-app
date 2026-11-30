@@ -75,12 +75,15 @@ export function canEditPost({
  * that text can't carry on its own.
  *
  * Posting shortens the links in the text (see `shortenLinks`), so the text no
- * longer holds their full address. Each shortened link is written out in full
- * again, so it detects as the same link on save and can be edited like in a
- * new post. Links whose text still doesn't give back their address (custom
- * link text, such as a video comment's time link) are returned as facets on
- * the new text, for the composer to carry through the edit with
- * `followTextChange`.
+ * longer holds their full address. A shortened link is written out in full
+ * again when that detects as the same link where it stands, so it can be
+ * edited like in a new post and is saved the same way. Every other link
+ * (custom link text, such as a video comment's time link, or an address the
+ * detection would read differently) keeps the text the post shows and is
+ * returned as a facet on the new text, for the composer to carry through the
+ * edit with `followTextChange`.
+ *
+ * Line breaks are written as "\n", as the web editor reads them.
  */
 export function getEditableText({
   text,
@@ -90,46 +93,89 @@ export function getEditableText({
   facets?: Facet[]
 }): {text: string; facets: Facet[]} {
   const source = new UnicodeString(text)
-  const links = (facets ?? [])
-    .flatMap(facet => {
-      const uri = getLinkUri(facet)
-      return uri && isValidRange(source.utf8, facet.index) ? [{facet, uri}] : []
+  const links: EditableLink[] = []
+  for (const facet of [...(facets ?? [])].sort(byStart)) {
+    const uri = getLinkUri(facet)
+    const previous = links.at(-1)
+    if (
+      !uri ||
+      !isValidRange(source.utf8, facet.index) ||
+      (previous && facet.index.byteStart < previous.facet.index.byteEnd)
+    ) {
+      continue
+    }
+    const label = source.slice(facet.index.byteStart, facet.index.byteEnd)
+    links.push({
+      facet,
+      label,
+      uri,
+      expand: label !== uri && toShortUrl(uri) === label,
     })
-    .sort((a, b) => a.facet.index.byteStart - b.facet.index.byteStart)
-
-  let editable = ''
-  let editableLength = 0 // in UTF-8 bytes, like facet offsets
-  let cursor = 0
-  const moved: Facet[] = []
-  for (const {facet, uri} of links) {
-    const {byteStart, byteEnd} = facet.index
-    if (byteStart < cursor) continue // overlaps the previous link
-    const before = source.slice(cursor, byteStart)
-    const label = source.slice(byteStart, byteEnd)
-    const shown = label !== uri && toShortUrl(uri) === label ? uri : label
-    editable += before + shown
-    const start = editableLength + new UnicodeString(before).length
-    editableLength = start + new UnicodeString(shown).length
-    moved.push({...facet, index: {byteStart: start, byteEnd: editableLength}})
-    cursor = byteEnd
   }
-  editable += source.slice(cursor)
 
-  const rt = new RichText({text: editable})
-  rt.detectFacetsWithoutResolution()
-  const detected = rt.facets ?? []
+  /*
+   * Take back each link written out in full that doesn't detect as the same
+   * link. That changes the text around its neighbours, so check again; each
+   * round turns off at least one link, so this ends.
+   */
+  let editable = writeEditableText(source, links)
+  const undetected = () =>
+    links.filter((link, i) => link.expand && !editable.detected[i])
+  for (let off = undetected(); off.length > 0; off = undetected()) {
+    for (const link of off) {
+      link.expand = false
+    }
+    editable = writeEditableText(source, links)
+  }
   return {
-    text: editable,
-    facets: moved.filter(
-      facet =>
-        !detected.some(
-          d =>
-            d.index.byteStart === facet.index.byteStart &&
-            d.index.byteEnd === facet.index.byteEnd &&
-            getLinkUri(d) === getLinkUri(facet),
-        ),
-    ),
+    text: editable.text,
+    facets: editable.facets.filter((_, i) => !editable.detected[i]),
   }
+}
+
+type EditableLink = {
+  facet: Facet
+  label: string
+  uri: string
+  /** Whether to write the link out in full. */
+  expand: boolean
+}
+
+/**
+ * The text with each link written out in full or not, the links' facets on
+ * it, and whether each one detects as the same link there.
+ */
+function writeEditableText(source: UnicodeString, links: EditableLink[]) {
+  let text = ''
+  let length = 0 // in UTF-8 bytes, like facet offsets
+  const append = (part: string) => {
+    const normalized = part.replace(/\r\n?/g, '\n')
+    text += normalized
+    length += new UnicodeString(normalized).length
+  }
+  let cursor = 0
+  const facets: Facet[] = []
+  for (const {facet, label, uri, expand} of links) {
+    append(source.slice(cursor, facet.index.byteStart))
+    const byteStart = length
+    append(expand ? uri : label)
+    facets.push({...facet, index: {byteStart, byteEnd: length}})
+    cursor = facet.index.byteEnd
+  }
+  append(source.slice(cursor))
+
+  const rt = new RichText({text})
+  rt.detectFacetsWithoutResolution()
+  const found = rt.facets ?? []
+  const detected = facets.map(facet =>
+    found.some(
+      d =>
+        d.index.byteStart === facet.index.byteStart &&
+        d.index.byteEnd === facet.index.byteEnd &&
+        getLinkUri(d) === getLinkUri(facet),
+    ),
+  )
+  return {text, facets, detected}
 }
 
 /**
@@ -186,6 +232,44 @@ export function followTextChange(
     ...stayed,
     ...moved.filter(m => !stayed.some(s => overlaps(s.index, m.index))),
   ]
+}
+
+/** How many recent texts of the editor to remember kept facets for. */
+const KEPT_HISTORY_SIZE = 100
+
+/** Recent texts of the editor with their kept facets, oldest first. */
+export type KeptFacetsHistory = {text: string; facets: Facet[]}[]
+
+/**
+ * Follows one change to the editor's text with the kept facets (see
+ * `followTextChange`). Going back to a recent text, as undo does, brings back
+ * the facets it had, so undoing an edit that broke a link brings the link back
+ * too. The history always keeps the text the editor opened with.
+ */
+export function followEditorChange(
+  {
+    keptFacets,
+    keptHistory,
+  }: {keptFacets: Facet[]; keptHistory: KeptFacetsHistory},
+  prevText: string,
+  nextText: string,
+): {keptFacets: Facet[]; keptHistory: KeptFacetsHistory} {
+  const followed = followTextChange(keptFacets, prevText, nextText)
+  const seen = keptHistory.find(entry => entry.text === nextText)
+  if (seen) {
+    return {keptFacets: mergeKeptFacets(followed, seen.facets), keptHistory}
+  }
+  if (!followed.length) {
+    return {keptFacets: followed, keptHistory}
+  }
+  return {
+    keptFacets: followed,
+    keptHistory: [
+      ...keptHistory.slice(0, 1),
+      ...keptHistory.slice(1).slice(-(KEPT_HISTORY_SIZE - 2)),
+      {text: nextText, facets: followed},
+    ],
+  }
 }
 
 /**
