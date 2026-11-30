@@ -4,12 +4,19 @@ import {RichText} from '@bsky/sdk/richtext'
 
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {type TimedComment} from './moments'
 import {withoutMediaTimeLink} from './record'
 
 type PostView = app.bsky.feed.defs.PostView
 
-/** How a moment's comments are ordered on its page. */
-export type MomentSort = 'top' | 'newest'
+/** How a moment's comments are ordered: most liked first, or newest first. */
+export type MomentOrder = 'top' | 'newest'
+
+/**
+ * What a moment's page lists: all comments in an order, or only those the
+ * video's author took part in (`'host'`), most liked first.
+ */
+export type MomentSort = MomentOrder | 'host'
 
 /** `app.bsky.feed.getPosts` takes at most this many URIs. */
 export const POSTS_PER_REQUEST = 25
@@ -52,7 +59,7 @@ export function missingPostsRetryInterval(
  */
 export function sortMomentPosts(
   posts: readonly PostView[],
-  sort: MomentSort,
+  sort: MomentOrder,
 ): PostView[] {
   const sorted = [...posts]
   if (sort === 'newest') {
@@ -66,6 +73,42 @@ export function sortMomentPosts(
     )
   }
   return sorted
+}
+
+/**
+ * The comments the video's author took part in: written by them, or answered
+ * by them directly, as the moments service marks them (`authorReplied`).
+ */
+export function hostConversations(
+  posts: readonly PostView[],
+  comments: readonly TimedComment[],
+  hostDid: string,
+): PostView[] {
+  const answered = new Set(
+    comments.filter(comment => comment.authorReplied).map(c => c.uri),
+  )
+  return posts.filter(
+    post => post.author.did === hostDid || answered.has(post.uri),
+  )
+}
+
+/**
+ * The comments a moment's page lists for `sort`, and the sort that applies.
+ * Only those the author took part in (`withHost`) for `'host'`, unless there
+ * are none, e.g. after switching to another moment: then the most liked
+ * first.
+ */
+export function listMomentPosts(
+  visible: readonly PostView[],
+  withHost: readonly PostView[],
+  sort: MomentSort,
+): {posts: PostView[]; sort: MomentSort} {
+  if (sort === 'host') {
+    return withHost.length > 0
+      ? {posts: sortMomentPosts(withHost, 'top'), sort}
+      : {posts: sortMomentPosts(visible, 'top'), sort: 'top'}
+  }
+  return {posts: sortMomentPosts(visible, sort), sort}
 }
 
 /**
