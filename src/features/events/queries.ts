@@ -10,20 +10,17 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
-import {createServiceClient} from '#/lib/lexClient'
 import {isNetworkError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
 import {useResolveDidQuery} from '#/state/queries/resolve-uri'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
-import {resolveDidAndPds} from '#/state/session/resolve-pds'
 import * as Toast from '#/components/Toast'
 import {app, com} from '#/lexicons'
 import {getEvent, listEvents, listRsvps} from './api'
 import {
   EVENT_ATTENDEES_SHOWN,
-  EVENT_NSID,
   EVENT_RSVPS_PAGE_SIZE,
   EVENTS_DISCOVER_MIN_RSVPS,
   EVENTS_PAGE_SIZE,
@@ -31,6 +28,7 @@ import {
 } from './config'
 import {type EventsDiscoverPage} from './discover'
 import {isEventsDiscoverEnabled} from './flag'
+import {getEventRecordFromPds, resolveHostPds} from './hostPds'
 import {type EventRef, makeEventUri, parseEventUri} from './links'
 import {
   applyRsvpChange,
@@ -87,16 +85,13 @@ async function getStoredEvent(
   rkey: string,
   signal?: AbortSignal,
 ): Promise<StoredEvent> {
-  const {pds} = await queryClient.fetchQuery({
+  const pds = await queryClient.fetchQuery({
     queryKey: createQueryKey(eventHostPdsQueryKeyRoot, {did}),
-    queryFn: () => resolveDidAndPds(did),
+    queryFn: ({signal: pdsSignal}) => resolveHostPds(did, pdsSignal),
     staleTime: STALE.HOURS.ONE,
+    retry: false,
   })
-  const res = await createServiceClient(pds).call(
-    com.atproto.repo.getRecord,
-    {repo: did as AtIdentifierString, collection: EVENT_NSID, rkey},
-    {signal},
-  )
+  const res = await getEventRecordFromPds(pds, did, rkey, signal)
   /*
    * The client decodes blob refs into CID objects. Back to plain JSON, the
    * form the index serves and the cache can store.
@@ -105,24 +100,98 @@ async function getStoredEvent(
 }
 
 /**
+ * How long to wait for the slower of the index and the host's PDS once the
+ * other has the event. Past that the event shows with what has loaded, and
+ * the late answer is merged in when it comes.
+ */
+export const EVENT_SOURCE_GRACE_MS = 1500
+
+/** Stands in for a source that hasn't answered in time. */
+class SourcePendingError extends Error {
+  constructor() {
+    super('Still loading')
+    this.name = 'SourcePendingError'
+  }
+}
+
+function track<T>(promise: Promise<T>) {
+  const state: {result?: PromiseSettledResult<T>} = {}
+  const settled = promise.then(
+    value => {
+      state.result = {status: 'fulfilled', value}
+    },
+    (reason: unknown) => {
+      state.result = {status: 'rejected', reason}
+    },
+  )
+  const fulfilled = settled.then(() =>
+    state.result?.status === 'fulfilled' ? undefined : new Promise(() => {}),
+  )
+  return {state, settled, fulfilled}
+}
+
+/** Counts fetches per event, so a late answer never overwrites a newer one. */
+const eventFetchCounts = new Map<string, number>()
+
+/**
  * One event, from the events index and the host's PDS side by side; see
  * `combineEventSources`. Waits while `uri` is undefined, e.g. until a handle
- * in a link has resolved.
+ * in a link has resolved. Once either source has the event, the other gets
+ * `EVENT_SOURCE_GRACE_MS` before the event shows without it.
  */
 export function useEventQuery({uri}: {uri?: string}) {
   const queryClient = useQueryClient()
   return useQuery<EventData>({
     queryKey: createEventQueryKey({uri: uri ?? ''}),
     enabled: !!uri,
-    queryFn: async ({signal}) => {
+    queryFn: async ({signal, queryKey}) => {
       const ref = parseEventUri(uri!)
       if (!ref) throw new EventNotFoundError()
       const {did, rkey} = ref
-      const [indexed, stored] = await Promise.allSettled([
+      const fetchCount = (eventFetchCounts.get(uri!) ?? 0) + 1
+      eventFetchCounts.set(uri!, fetchCount)
+
+      const indexed = track(
         getEvent({uri: uri!, hydrateRsvps: EVENT_ATTENDEES_SHOWN}, signal),
-        getStoredEvent(queryClient, did, rkey, signal),
+      )
+      const stored = track(getStoredEvent(queryClient, did, rkey, signal))
+      const both = Promise.all([indexed.settled, stored.settled])
+
+      await Promise.race([both, indexed.fulfilled, stored.fulfilled])
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([
+        both,
+        new Promise(resolve => {
+          timer = setTimeout(resolve, EVENT_SOURCE_GRACE_MS)
+        }),
       ])
-      return combineEventSources({uri: uri!, did, rkey}, indexed, stored)
+      clearTimeout(timer)
+
+      const pending: PromiseRejectedResult = {
+        status: 'rejected',
+        reason: new SourcePendingError(),
+      }
+      const combine = () =>
+        combineEventSources(
+          {uri: uri!, did, rkey},
+          indexed.state.result ?? pending,
+          stored.state.result ?? pending,
+        )
+      const data = combine()
+      if (!indexed.state.result || !stored.state.result) {
+        void both.then(() => {
+          if (signal.aborted || eventFetchCounts.get(uri!) !== fetchCount) {
+            return
+          }
+          try {
+            queryClient.setQueryData<EventData>(queryKey, combine())
+          } catch {
+            // E.g. the host's PDS says it's gone: let the query find out.
+            void queryClient.invalidateQueries({queryKey, exact: true})
+          }
+        })
+      }
+      return data
     },
     staleTime: STALE.MINUTES.ONE,
     retry: (count, error) => error.name !== 'EventNotFoundError' && count < 2,

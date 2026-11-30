@@ -15,6 +15,7 @@ import {EVENTS_INDEX_NAMESPACE} from '../config'
 import {
   createEventQueryKey,
   createViewerEventRsvpsQueryKey,
+  EVENT_SOURCE_GRACE_MS,
   useEventByRefQuery,
   useEventQuery,
   useEventRsvpMutation,
@@ -83,25 +84,38 @@ jest.mock('#/state/queries/resolve-uri', () => ({
     error: null,
   }),
 }))
-jest.mock('#/state/session/resolve-pds', () => ({
-  ResolvePdsError: class ResolvePdsError extends Error {},
-  resolveDidAndPds: (actor: string) => mockResolveDidAndPds(actor),
+jest.mock('../hostPds', () => ({
+  HostPdsError: class HostPdsError extends Error {},
+  resolveHostPds: (did: string) => mockResolveDidAndPds(did),
+  getEventRecordFromPds: (
+    pds: string,
+    did: string,
+    rkey: string,
+    signal?: AbortSignal,
+  ) =>
+    mockHostPdsCall(
+      pds,
+      'getRecord',
+      {repo: did, collection: 'community.lexicon.calendar.event', rkey},
+      {signal},
+    ),
 }))
-jest.mock('#/lib/lexClient', () => ({
-  createServiceClient: (service: string) => ({
-    call: (...args: unknown[]) => mockHostPdsCall(service, ...args),
-  }),
+// The index is fetched through expo/fetch; route it to the spied global.
+jest.mock('expo/fetch', () => ({
+  fetch: (...args: Parameters<typeof fetch>) => global.fetch(...args),
 }))
 
 const fetchMock = jest.spyOn(global, 'fetch')
 
 function respondFromIndex(body: unknown, status = 200) {
-  fetchMock.mockResolvedValue({
-    ok: status < 400,
-    status,
-    statusText: '',
-    json: () => Promise.resolve(body),
-  } as Response)
+  fetchMock.mockImplementation(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: {'content-type': 'application/json'},
+      }),
+    ),
+  )
 }
 
 function setup() {
@@ -127,10 +141,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   fetchMock.mockReset()
   mockDiscoverFlag = undefined
-  mockResolveDidAndPds.mockResolvedValue({
-    did: HOST,
-    pds: 'https://pds.example',
-  })
+  mockResolveDidAndPds.mockResolvedValue('https://pds.example')
 })
 
 describe('useEventsDiscoverQuery', () => {
@@ -247,9 +258,11 @@ describe('useEventQuery', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(mockResolveDidAndPds).toHaveBeenCalledWith(HOST)
+    // The index is asked without following redirects.
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({redirect: 'error'})
     expect(mockHostPdsCall).toHaveBeenCalledWith(
       'https://pds.example',
-      com.atproto.repo.getRecord,
+      'getRecord',
       {repo: HOST, collection: 'community.lexicon.calendar.event', rkey: '1'},
       expect.anything(),
     )
@@ -305,6 +318,71 @@ describe('useEventQuery', () => {
     expect(result.current.data).toMatchObject({
       value: {name: 'Meetup'},
       counted: false,
+    })
+  })
+
+  it('shows what the host’s PDS has when the index hangs, then adds the counts', async () => {
+    let answerIndex: (res: Response) => void = () => {}
+    fetchMock.mockImplementation(
+      () => new Promise<Response>(resolve => (answerIndex = resolve)),
+    )
+    mockHostPdsCall.mockResolvedValue({
+      uri: EVENT,
+      cid: 'cid-stored',
+      value: {name: 'Meetup'},
+    })
+    const {wrapper} = setup()
+    const {result} = renderHook(() => useEventQuery({uri: EVENT}), {wrapper})
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), {
+      timeout: EVENT_SOURCE_GRACE_MS + 1000,
+    })
+    expect(result.current.data).toMatchObject({
+      value: {name: 'Meetup'},
+      counted: false,
+    })
+
+    act(() => {
+      answerIndex(
+        new Response(
+          JSON.stringify({
+            uri: EVENT,
+            cid: 'cid',
+            did: HOST,
+            rkey: '1',
+            value: {},
+            rsvpsGoingCount: 7,
+          }),
+        ),
+      )
+    })
+    await waitFor(() =>
+      expect(result.current.data).toMatchObject({
+        value: {name: 'Meetup'},
+        rsvpsGoingCount: 7,
+        counted: true,
+      }),
+    )
+  })
+
+  it('shows the index’s copy when the host’s PDS hangs', async () => {
+    respondFromIndex({
+      uri: EVENT,
+      cid: 'cid',
+      did: HOST,
+      rkey: '1',
+      value: {name: 'Indexed'},
+    })
+    mockHostPdsCall.mockImplementation(() => new Promise(() => {}))
+    const {wrapper} = setup()
+    const {result} = renderHook(() => useEventQuery({uri: EVENT}), {wrapper})
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), {
+      timeout: EVENT_SOURCE_GRACE_MS + 1000,
+    })
+    expect(result.current.data).toMatchObject({
+      value: {name: 'Indexed'},
+      counted: true,
     })
   })
 

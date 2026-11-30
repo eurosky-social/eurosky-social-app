@@ -1,5 +1,6 @@
-import {ResolvePdsError} from '#/state/session/resolve-pds'
 import {EventsApiError} from '../api'
+import {HostPdsError} from '../hostPds'
+import {SafeFetchError} from '../safeFetch'
 import {combineEventSources, EventNotFoundError} from '../source'
 import {type EventRecord, type GetRecordResponse} from '../types'
 
@@ -103,7 +104,7 @@ describe('combineEventSources', () => {
       combineEventSources(
         ref,
         failed(indexNotFound),
-        failed(new ResolvePdsError('not_found', 'no such DID')),
+        failed(new HostPdsError('no such DID')),
       ),
     ).toThrow(EventNotFoundError)
   })
@@ -116,9 +117,9 @@ describe('combineEventSources', () => {
       combineEventSources(
         ref,
         failed(indexNotFound),
-        failed(new ResolvePdsError('timeout', 'timed out')),
+        failed(new SafeFetchError('timed out', 'timeout')),
       ),
-    ).toThrow(ResolvePdsError)
+    ).toThrow(SafeFetchError)
     expect(() =>
       combineEventSources(ref, failed(indexDown), failed(offline)),
     ).toThrow(indexDown)

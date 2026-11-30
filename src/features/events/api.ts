@@ -1,5 +1,6 @@
 import {EVENTS_INDEX_NAMESPACE, EVENTS_INDEX_URL} from './config'
 import {toRsvpStatus} from './rsvp'
+import {createSafeFetch} from './safeFetch'
 import {
   type EventListParams,
   type EventRecord,
@@ -10,6 +11,11 @@ import {
 } from './types'
 
 type Params = Record<string, string | number | boolean | undefined>
+
+/** Lists of events are bigger than one record. */
+const INDEX_MAX_BYTES = 1024 * 1024
+
+const indexFetch = createSafeFetch({maxBytes: INDEX_MAX_BYTES})
 
 /** Error returned by the events index, carrying its HTTP status. */
 export class EventsApiError extends Error {
@@ -39,7 +45,7 @@ async function xrpcGet<T>(
     if (value !== undefined) url.searchParams.set(key, String(value))
   }
 
-  const res = await fetch(url.href, {signal})
+  const res = await indexFetch(url.href, {signal})
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
       error?: string

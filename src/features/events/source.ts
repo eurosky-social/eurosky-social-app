@@ -1,6 +1,6 @@
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
-import {ResolvePdsError} from '#/state/session/resolve-pds'
 import {isEventsNotFoundError} from './api'
+import {HostPdsError} from './hostPds'
 import {type EventData, type EventRecord, type GetRecordResponse} from './types'
 
 /** The event doesn't exist, or no longer does. */
@@ -52,8 +52,7 @@ export function combineEventSources(
   }
   if (
     isEventsNotFoundError(indexed.reason) &&
-    stored.reason instanceof ResolvePdsError &&
-    stored.reason.reason !== 'timeout'
+    stored.reason instanceof HostPdsError
   ) {
     // The index doesn't know it and the host's account doesn't resolve.
     throw new EventNotFoundError()

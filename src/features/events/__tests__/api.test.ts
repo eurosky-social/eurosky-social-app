@@ -13,16 +13,18 @@ import {type EventRecord} from '../types'
 const EVENT = 'at://did:plc:host/community.lexicon.calendar.event/1'
 const fetchMock = jest.spyOn(global, 'fetch')
 
+// The index is fetched through expo/fetch; route it to the spied global.
+jest.mock('expo/fetch', () => ({
+  fetch: (...args: Parameters<typeof fetch>) => global.fetch(...args),
+}))
+
 function respond(body: unknown, init: {status?: number} = {}) {
-  fetchMock.mockResolvedValueOnce({
-    ok: (init.status ?? 200) < 400,
-    status: init.status ?? 200,
-    statusText: 'Status text',
-    json: () =>
-      body === undefined
-        ? Promise.reject(new Error('not JSON'))
-        : Promise.resolve(body),
-  } as Response)
+  fetchMock.mockResolvedValueOnce(
+    new Response(body === undefined ? 'not JSON' : JSON.stringify(body), {
+      status: init.status ?? 200,
+      statusText: 'Status text',
+    }),
+  )
 }
 
 function requestedUrl() {
@@ -83,7 +85,40 @@ describe('events index client', () => {
     respond({records: []})
     const {signal} = new AbortController()
     await listEvents({}, signal)
-    expect(fetchMock.mock.calls[0][1]).toEqual({signal})
+    const init = fetchMock.mock.calls[0][1]!
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+    expect(init.signal?.aborted).toBe(false)
+  })
+
+  it('aborts the request when the caller does', async () => {
+    let seen: AbortSignal | undefined
+    fetchMock.mockImplementationOnce((_url, init) => {
+      seen = init?.signal ?? undefined
+      return new Promise((_resolve, reject) =>
+        seen?.addEventListener('abort', () => reject(new Error('aborted'))),
+      )
+    })
+    const controller = new AbortController()
+    const request = listEvents({}, controller.signal)
+    controller.abort()
+    await expect(request).rejects.toThrow('aborted')
+    expect(seen?.aborted).toBe(true)
+  })
+
+  it('does not follow redirects or send cookies', async () => {
+    respond({records: []})
+    await listEvents({})
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      redirect: 'error',
+      credentials: 'omit',
+    })
+  })
+
+  it('refuses a response over the size cap', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({records: [], pad: 'x'.repeat(2 << 20)})),
+    )
+    await expect(listEvents({})).rejects.toMatchObject({reason: 'too_large'})
   })
 
   it('throws the index’s error with its status', async () => {

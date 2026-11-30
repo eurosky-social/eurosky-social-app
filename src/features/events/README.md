@@ -41,7 +41,14 @@ instance speaks the same API under `social.40verse`.
 
 The record is read from the host's PDS as well as the index (`source.ts`), so an
 event still shows, without counts, when the index is down or hasn't seen it
-yet, and a deleted event is gone even if the index still has it.
+yet, and a deleted event is gone even if the index still has it. Once one of
+the two has the event, the other gets 1.5 seconds before the event shows
+without it; its answer is merged in when it comes.
+
+The host's DID document and PDS, and the index, are reached through
+`safeFetch.ts` (`hostPds.ts` for the PDS): HTTPS to public hostnames only, no
+redirects, a 6 second timeout tied to the query's abort signal, and a cap on
+the response size. Only the host's PDS endpoint is resolved, not its handle.
 
 ## Moderation
 
