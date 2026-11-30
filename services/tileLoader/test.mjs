@@ -48,7 +48,10 @@ function request(host, path, {method = 'GET', headers = {}} = {}) {
       {
         host: onThisMachine ? '127.0.0.1' : host,
         port: reach.port || (reach.protocol === 'https:' ? 443 : 80),
-        servername: host,
+        // In lower case, as a browser sends it: Bunny picks a certificate by
+        // the name in lower case only, and a name in capitals is for the
+        // Host header, which is what the script reads.
+        servername: host.toLowerCase(),
         path,
         method,
         headers: {host: `${host}${port}`, ...headers},
@@ -71,6 +74,19 @@ function request(host, path, {method = 'GET', headers = {}} = {}) {
     req.end()
   })
 }
+
+/**
+ * An answer Bunny gave by itself, before the script ran: a bare 400, which
+ * carries none of the headers every answer of the script's has. It does so
+ * past its request header limit, and for a name it does not take as a host.
+ */
+const bunnys = res =>
+  !onThisMachine &&
+  res.status === 400 &&
+  res.body === '' &&
+  !res.headers['content-security-policy']
+const statusOf = res =>
+  `${res.status}${bunnys(res) ? ", Bunny's own, before the script" : ''}`
 
 let failures = 0
 function check(name, ok, detail = '') {
@@ -491,7 +507,7 @@ check(
   big.status === 200 &&
     big.body === bare.body &&
     big.headers.etag === bare.headers.etag,
-  `${big.status} ${big.headers.etag}`,
+  `${statusOf(big)} ${big.headers.etag ?? ''}`.trim(),
 )
 const bigDock = await request(
   `load.${base}`,
@@ -501,7 +517,7 @@ const bigDock = await request(
 check(
   'and the same dock',
   bigDock.status === 200 && bigDock.body === dockPage.body,
-  String(bigDock.status),
+  statusOf(bigDock),
 )
 const sizeOf = list => list.reduce((n, c) => n + c.length, 0)
 /**
@@ -565,7 +581,7 @@ const manySet = [many.headers['set-cookie'] || []].flat()
 check(
   `${names.length} bytes of short names get the runtime`,
   many.status === 200,
-  String(many.status),
+  statusOf(many),
 )
 if (manySet.length) {
   // More than 150 under a base host as short as t.mu.social; under a long
@@ -644,14 +660,17 @@ const dockFor = host =>
     `${dockPath}?tile=${encodeURIComponent(`${host}${portPart}`)}`,
   )
 // The runtime's worker on a name. Deployed, a name that DNS or TLS does not
-// take (one the wildcard does not cover, or no host name at all) gets no
+// take (one the wildcard does not cover, or no host name at all), or that
+// Bunny refuses before the script sees it (one with "=" in it), gets no
 // runtime either.
 const workerOn = host =>
-  request(host, '/.well-known/web-tiles/worker.js').catch(e => ({
-    status: 404,
-    headers: {},
-    unreachable: e.code || e.message,
-  }))
+  request(host, '/.well-known/web-tiles/worker.js').then(
+    res =>
+      bunnys(res)
+        ? {status: 404, headers: {}, unreachable: statusOf(res)}
+        : res,
+    e => ({status: 404, headers: {}, unreachable: e.code || e.message}),
+  )
 // Whether a name is the CID of a tile's manifest, said here, and held to
 // @dasl/tile-lexicon's rule where the lexicon has one (4.0 on).
 for (const [what, label, isCid] of [
@@ -911,11 +930,14 @@ for (const from of [undefined, 'same-site', 'cross-site', 'none']) {
   )
 }
 for (const host of [base, `load.${base}`]) {
-  const res = await request(host, wipePath)
+  const res = await request(host, wipePath).catch(e => ({
+    headers: {},
+    unreachable: e.code || e.message,
+  }))
   check(
     `${host} clears nothing`,
-    !res.headers['clear-site-data'],
-    String(res.headers['clear-site-data']),
+    !res.unreachable && !res.headers['clear-site-data'],
+    res.unreachable || String(res.headers['clear-site-data']),
   )
 }
 

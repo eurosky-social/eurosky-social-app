@@ -118,6 +118,11 @@ wildcard certificate.
 2. On the script's pull zone, three hostnames, with SSL on each:
    `mu.webtil.es` itself (the native host page), `load.mu.webtil.es` and the
    wildcard `*.mu.webtil.es` (its certificate is issued through Bunny DNS).
+   The wildcard's certificate does not cover `mu.webtil.es` itself: that
+   hostname needs a certificate of its own, which Bunny issues once the apex
+   record below points at the pull zone. Without it the host page answers
+   with Bunny's `*.b-cdn.net` certificate, and `test.mjs` fails on
+   `https://mu.webtil.es/.well-known/web-tiles/host/ is reachable`.
 3. DNS (Bunny DNS, zone `mu.webtil.es`): at the apex, a Pull Zone record to
    the script's pull zone (an apex cannot be a CNAME); `load` and `*`, CNAME
    records to the pull zone's `<zone>.b-cdn.net`.
@@ -128,7 +133,9 @@ node services/tileLoader/test.mjs https://mu.webtil.es mu.webtil.es
 ```
 
    It says `tiles' CIDs are tile origins under mu.webtil.es`, and ends with
-   `all good`. `EXPO_PUBLIC_TILES_LOAD_DOMAIN` and
+   `all good`. Until Bunny raises its request header limit (see "Things to
+   know"), the three checks that send a 12 kB Cookie header fail with
+   `400, Bunny's own, before the script`. `EXPO_PUBLIC_TILES_LOAD_DOMAIN` and
    `EXPO_PUBLIC_TILES_HOST_URL` in `.github/environments/common.env` point
    every web build at it (the demo build takes `TILES_LOAD_DOMAIN`), and the
    same two are the app's built-in defaults (`src/features/tiles/constants.ts`
