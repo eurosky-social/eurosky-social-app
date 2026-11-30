@@ -111,8 +111,8 @@ and carries the old `cancel_at_period_end` flag over once.
 - `deco_payment_reversals` - chargebacks and full refunds already handled.
 
 `DB_URL` and `DB_TOKEN` point to Bunny Database/libSQL. With no `DB_URL`, local
-dev uses an ephemeral in-memory implementation. Production must always set a
-persistent database.
+dev uses an ephemeral in-memory implementation. The service refuses to start
+without `DB_URL` unless `MOLLIE_API_KEY` is a `test_` key.
 
 ## Configuration
 

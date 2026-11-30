@@ -108,6 +108,14 @@ export function loadConfig(): DecoConfig {
     )
   }
 
+  /*
+   * Without a database every isolate keeps its own memory, lost on restart,
+   * while Mollie keeps charging. Only acceptable with test money.
+   */
+  if (!env('DB_URL')?.trim() && !mollieApiKey.startsWith('test_')) {
+    throw new Error('DB_URL is required unless MOLLIE_API_KEY is a test key')
+  }
+
   return {
     serviceDid,
     publicUrl,

@@ -889,6 +889,31 @@ Deno.test('the x-did bypass cannot run with a live Mollie key', async () => {
   })
 })
 
+Deno.test('a live Mollie key needs a persistent database', async () => {
+  const { loadConfig } = await import('./config.ts')
+  withEnv(
+    { ...requiredEnv, MOLLIE_API_KEY: 'live_xxx', DB_URL: undefined },
+    () => {
+      let message = ''
+      try {
+        loadConfig()
+      } catch (error) {
+        message = (error as Error).message
+      }
+      assert(message.includes('DB_URL'), message)
+    },
+  )
+  withEnv(
+    { ...requiredEnv, MOLLIE_API_KEY: 'live_xxx', DB_URL: 'libsql://db' },
+    () => {
+      assertEquals(loadConfig().mollieApiKey, 'live_xxx')
+    },
+  )
+  withEnv({ ...requiredEnv, DB_URL: undefined }, () => {
+    assertEquals(loadConfig().mollieApiKey, 'test_xxx')
+  })
+})
+
 const LEGACY_SCHEMA = `
 CREATE TABLE deco_subscribers (
   did                    TEXT PRIMARY KEY,
