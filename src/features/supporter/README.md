@@ -34,8 +34,10 @@ written to the member's own repo.
 
 Settings -> Support Mu (`/settings/supporter`) displays the service-provided
 price/status, starts Mollie checkout on web, polls after the redirect, and
-supports cancellation. It discloses that supporter membership is public.
-Native builds show web-management instructions instead of selling digital access.
+supports cancellation. It tells the user that supporters are listed publicly
+before they pay. The page and its settings row exist on web only: the app stores
+do not allow selling digital goods outside their own billing, so native builds
+show the mark but never the offer, the price, or a link to buy.
 
 After activation, badge queries are invalidated immediately and after indexing
 delays. These timers are cleaned up on unmount/account change.

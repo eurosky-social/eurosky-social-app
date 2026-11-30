@@ -69,6 +69,12 @@ export type MolliePayment = {
   _links?: { checkout?: MollieLink }
 }
 
+export type MollieSubscription = {
+  id: string
+  status: 'pending' | 'active' | 'canceled' | 'suspended' | 'completed'
+  metadata?: unknown
+}
+
 export type MollieMandate = {
   id: string
   status: 'valid' | 'pending' | 'invalid'
@@ -83,9 +89,11 @@ export interface MollieClient {
   }): Promise<MolliePayment>
   getPayment(id: string): Promise<MolliePayment>
   getMandate(customerId: string, mandateId: string): Promise<MollieMandate>
+  listSubscriptions(customerId: string): Promise<MollieSubscription[]>
   createSubscription(args: {
     did: string
     customerId: string
+    firstPaymentId: string
     startDate: string
     idempotencyKey: string
   }): Promise<{ id: string }>

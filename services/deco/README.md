@@ -42,7 +42,12 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    Checkout attempts and Mollie requests use idempotency keys, so retries reuse
    an existing hosted checkout instead of charging twice.
 2. Mollie calls the webhook. A paid first payment with a valid mandate creates
-   the recurring subscription beginning when the first paid period ends.
+   the recurring subscription beginning when the first paid period ends. The
+   subscription carries the first payment's ID in its metadata, and a retried
+   webhook reuses it: Mollie keeps idempotency keys for one hour but retries
+   webhooks for 26. Any other subscription still running for the customer
+   (for example after a failed renewal) is canceled, so paying again never
+   adds a second charge.
 3. A successful first or recurring payment advances `paidUntil` and writes an
    `app.bsky.graph.listitem` into the configured subscriber list.
 4. `cancel` deletes the Mollie subscription immediately, preventing another
@@ -54,7 +59,9 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    side effects. Replaying an old webhook cannot restore swept membership or
    overwrite a newer subscription. Failed membership writes remain retryable.
 7. A new first payment creates a new recurring subscription, rather than
-   reusing a canceled subscription ID retained in the subscriber row.
+   reusing a canceled subscription ID retained in the subscriber row. Only a
+   first payment changes the stored subscription ID, so a late payment from a
+   canceled subscription cannot hide the current one from `cancel`.
 
 Service-created list-item rkeys are deterministic (`sub-` plus SHA-256 of the
 list URI and subject DID). This makes webhook writes idempotent and permits the
@@ -96,7 +103,8 @@ override that array without allowing the test list in production.
 places. Start in Mollie test mode with a `test_...` API key.
 
 `DEV_TRUST_DID_HEADER=1` allows local requests to identify a caller using
-`x-did`. It bypasses service-auth and must never be enabled in production.
+`x-did`. It bypasses service-auth and must never be enabled in production; the
+service refuses to start with it unless `MOLLIE_API_KEY` is a `test_` key.
 
 ## Develop and test
 

@@ -96,10 +96,12 @@ export function SupporterBadge({
           onPress={event => {
             event.preventDefault()
             event.stopPropagation()
+            /*
+             * Press only, like CakeDayBadge: on web the Radix trigger also
+             * toggles on click, and a hover handler would fight it.
+             */
             setVisible(value => !value)
-          }}
-          onHoverIn={() => setVisible(true)}
-          onHoverOut={() => setVisible(false)}>
+          }}>
           <SupporterMark width={width} />
         </Pressable>
       </Tooltip.Target>

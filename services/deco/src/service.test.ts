@@ -15,6 +15,7 @@ import {
   type GrantClient,
   type MollieClient,
   type MolliePayment,
+  type MollieSubscription,
 } from './types.ts'
 
 function assert(
@@ -60,7 +61,10 @@ function fixture(db: DecoDb) {
   let cancellationCalls = 0
   let grantFailures = 0
   const payments = new Map<string, MolliePayment>()
-  const subscriptions = new Map<string, { id: string }>()
+  const subscriptions = new Map<string, MollieSubscription>()
+  // Mollie only remembers an idempotency key for one hour.
+  const idempotentSubscriptions = new Map<string, { id: string; at: number }>()
+  const canceledSubscriptions: string[] = []
   const memberships = new Set<string>()
   const grantsPut: string[] = []
   const grantsRemoved: string[] = []
@@ -92,15 +96,31 @@ function fixture(db: DecoDb) {
     async getMandate() {
       return { id: 'mdt_1', status: 'valid' }
     },
-    async createSubscription({ idempotencyKey }) {
-      const existing = subscriptions.get(idempotencyKey)
-      if (existing) return existing
-      const subscription = { id: `sub_${++subscriptionCreates}` }
-      subscriptions.set(idempotencyKey, subscription)
-      return subscription
+    async listSubscriptions() {
+      return [...subscriptions.values()]
     },
-    async cancelSubscription() {
+    async createSubscription({ idempotencyKey, firstPaymentId }) {
+      const cached = idempotentSubscriptions.get(idempotencyKey)
+      if (cached && currentTime.valueOf() - cached.at < 60 * 60 * 1000) {
+        return { id: cached.id }
+      }
+      const subscription: MollieSubscription = {
+        id: `sub_${++subscriptionCreates}`,
+        status: 'active',
+        metadata: { did, product: 'deco', firstPaymentId },
+      }
+      subscriptions.set(subscription.id, subscription)
+      idempotentSubscriptions.set(idempotencyKey, {
+        id: subscription.id,
+        at: currentTime.valueOf(),
+      })
+      return { id: subscription.id }
+    },
+    async cancelSubscription(_customerId, subscriptionId) {
       cancellationCalls++
+      canceledSubscriptions.push(subscriptionId)
+      const subscription = subscriptions.get(subscriptionId)
+      if (subscription) subscription.status = 'canceled'
     },
   }
   const grants: GrantClient = {
@@ -148,6 +168,7 @@ function fixture(db: DecoDb) {
     memberships,
     grantsPut,
     grantsRemoved,
+    canceledSubscriptions,
     counts: () => ({ paymentCreates, subscriptionCreates, cancellationCalls }),
     setTime(value: string) {
       currentTime = new Date(value)
@@ -384,4 +405,88 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await f.webhook('tr_recurring')).status, 200)
     assertEquals(await f.db.hasProcessedPayment('tr_recurring'), true)
   })
+
+  test('webhook retries after the idempotency window reuse the subscription', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    // Mollie retries for 26 hours; its idempotency key lasts one hour.
+    f.setTime('2026-01-31T15:00:00.000Z')
+    assertEquals((await f.webhook('tr_1')).status, 200)
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_1')
+  })
+
+  test('a late payment from a canceled subscription keeps the new one cancelable', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-02-28T09:00:00.000Z')
+    // Mollie starts a recurring charge, then the user cancels while it settles.
+    f.payments.set('tr_old', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_old',
+      status: 'pending',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    await f.cancel()
+    f.setTime('2026-03-01T12:00:00.000Z')
+    await f.checkout()
+    await f.pay('tr_2')
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_2')
+    await f.pay('tr_old')
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_2')
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals(f.canceledSubscriptions, ['sub_1', 'sub_2'])
+  })
+
+  test('paying again after a failed renewal replaces the old subscription', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // The renewal on Feb 28 fails; Mollie keeps sub_1 active.
+    f.setTime('2026-03-10T12:00:00.000Z')
+    await f.sweep()
+    await f.checkout()
+    await f.pay('tr_2')
+    assertEquals(f.counts().subscriptionCreates, 2)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_2')
+    // A retry of the same webhook changes nothing.
+    await f.webhook('tr_2')
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+  })
 }
+
+Deno.test('the x-did bypass cannot run with a live Mollie key', async () => {
+  const { loadConfig } = await import('./config.ts')
+  const values: Record<string, string> = {
+    MOLLIE_API_KEY: 'live_xxx',
+    DEV_TRUST_DID_HEADER: '1',
+    DECO_ISSUER_DID: 'did:plc:issuer',
+    DECO_SUBSCRIBER_LIST_URI: 'at://did:plc:issuer/app.bsky.graph.list/x',
+    DECO_ISSUER_PDS_URL: 'https://pds.example.com',
+    DECO_ISSUER_IDENTIFIER: 'issuer.example.com',
+    DECO_ISSUER_APP_PASSWORD: 'xxxx-xxxx-xxxx-xxxx',
+    SWEEP_SECRET: 'secret',
+  }
+  const previous = Object.fromEntries(
+    Object.keys(values).map((key) => [key, Deno.env.get(key)]),
+  )
+  try {
+    for (const [key, value] of Object.entries(values)) Deno.env.set(key, value)
+    let message = ''
+    try {
+      loadConfig()
+    } catch (error) {
+      message = (error as Error).message
+    }
+    assert(message.includes('DEV_TRUST_DID_HEADER'), message)
+    Deno.env.set('MOLLIE_API_KEY', 'test_xxx')
+    assert(loadConfig().devTrustDidHeader)
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) Deno.env.delete(key)
+      else Deno.env.set(key, value)
+    }
+  }
+})

@@ -77,13 +77,21 @@ export function loadConfig(): DecoConfig {
     )
   }
 
+  const mollieApiKey = required('MOLLIE_API_KEY')
+  const devTrustDidHeader = env('DEV_TRUST_DID_HEADER') === '1'
+  if (devTrustDidHeader && !mollieApiKey.startsWith('test_')) {
+    throw new Error(
+      'DEV_TRUST_DID_HEADER is only allowed with a Mollie test key',
+    )
+  }
+
   return {
     serviceDid,
     publicUrl,
     allowedOrigin: env('ALLOWED_ORIGIN') || '*',
     plcDirectoryUrl: env('PLC_DIRECTORY_URL') || 'https://plc.eurosky.network',
-    devTrustDidHeader: env('DEV_TRUST_DID_HEADER') === '1',
-    mollieApiKey: required('MOLLIE_API_KEY'),
+    devTrustDidHeader,
+    mollieApiKey,
     mollieAmount,
     mollieCurrency: (env('MOLLIE_CURRENCY') || 'EUR').toUpperCase(),
     mollieDescription: env('MOLLIE_DESCRIPTION') || 'Mu supporter subscription',

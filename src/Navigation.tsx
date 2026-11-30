@@ -611,7 +611,8 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           requireAuth: true,
         }}
       />
-      {BRAND.decorations.enabled && (
+      {/* Web only: the app stores do not allow selling it outside their billing. */}
+      {BRAND.decorations.enabled && IS_WEB && (
         <Stack.Screen
           name="SupporterSettings"
           getComponent={() => SupporterSettingsScreen}

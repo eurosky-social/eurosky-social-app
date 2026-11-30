@@ -60,6 +60,12 @@ function metadataDid(metadata: unknown): string | undefined {
   return typeof did === 'string' && did.startsWith('did:') ? did : undefined
 }
 
+function metadataFirstPaymentId(metadata: unknown): string | undefined {
+  if (!metadata || typeof metadata !== 'object') return undefined
+  const id = (metadata as Record<string, unknown>).firstPaymentId
+  return typeof id === 'string' ? id : undefined
+}
+
 function isCheckoutPending(payment: MolliePayment): boolean {
   return payment.status === 'open' || payment.status === 'pending'
 }
@@ -280,10 +286,12 @@ export function createDecoService(deps: ServiceDependencies) {
     /*
      * A fresh first payment starts a new billing agreement. The previous
      * subscription may have been canceled, even if its ID is still stored.
+     * A recurring payment never replaces the stored ID: a late payment from a
+     * canceled subscription must not hide the current one from `cancel`.
      */
     let subscriptionId = isFirst
       ? undefined
-      : payment.subscriptionId || subscriber.subscriptionId
+      : subscriber.subscriptionId ?? payment.subscriptionId
     const paidAt = payment.paidAt
     if (!paidAt) throw new Error('Paid Mollie payment has no paidAt timestamp')
     const paidUntil = paidUntilFor(paidAt, deps.config.billingMonths)
@@ -303,13 +311,39 @@ export function createDecoService(deps: ServiceDependencies) {
           'The payment mandate is not valid yet',
         )
       }
-      const subscription = await deps.mollie.createSubscription({
-        did: subscriber.did,
-        customerId: payment.customerId,
-        startDate: paidUntil.slice(0, 10),
-        idempotencyKey: `subscription-${payment.id}`,
-      })
+      /*
+       * Mollie forgets idempotency keys after an hour, but webhook retries run
+       * for 26 hours. Find a subscription already created for this payment
+       * (for example before a failed list write) instead of charging twice.
+       */
+      const renewing = (
+        await deps.mollie.listSubscriptions(payment.customerId)
+      ).filter(
+        (subscription) =>
+          subscription.status === 'active' || subscription.status === 'pending',
+      )
+      const existing = renewing.find(
+        (subscription) =>
+          metadataFirstPaymentId(subscription.metadata) === payment.id,
+      )
+      const subscription = existing ??
+        (await deps.mollie.createSubscription({
+          did: subscriber.did,
+          customerId: payment.customerId,
+          firstPaymentId: payment.id,
+          startDate: paidUntil.slice(0, 10),
+          idempotencyKey: `subscription-${payment.id}`,
+        }))
       subscriptionId = subscription.id
+      /*
+       * After a failed renewal the old subscription is still active in Mollie.
+       * Paying again must replace it, not add a second charge every period.
+       */
+      for (const old of renewing) {
+        if (old.id !== subscriptionId) {
+          await deps.mollie.cancelSubscription(payment.customerId, old.id)
+        }
+      }
     }
 
     const grant = await deps.grants.put(subscriber.did)

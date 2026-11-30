@@ -16,7 +16,7 @@ import {SupporterMark} from '#/components/SupporterBadge'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
-import {IS_NATIVE, IS_WEB} from '#/env'
+import {IS_WEB} from '#/env'
 import {
   createSupporterQueryKey,
   SupporterSubscriptionError,
@@ -153,7 +153,10 @@ function SubscriptionSection() {
         </Trans>
       </Text>
       <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
-        <Trans>Supporter membership is public on the AT Protocol.</Trans>
+        <Trans>
+          Your account is added to a public list of supporters, so anyone can
+          see that you support {appName}.
+        </Trans>
       </Text>
 
       {subscription.isPending ? (
@@ -209,14 +212,7 @@ function SubscriptionSection() {
             </Text>
           )}
 
-          {IS_NATIVE ? (
-            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-              <Trans>
-                To subscribe or manage your subscription, open{' '}
-                {BRAND.decorations.manageUrl} in a web browser.
-              </Trans>
-            </Text>
-          ) : status?.active ? (
+          {status?.active ? (
             !status.cancelAtPeriodEnd && (
               <Button
                 label={l`Cancel subscription`}

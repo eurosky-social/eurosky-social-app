@@ -3,6 +3,7 @@ import {
   type MollieClient,
   type MollieMandate,
   type MolliePayment,
+  type MollieSubscription,
 } from './types.ts'
 
 const MOLLIE_API = 'https://api.mollie.com/v2'
@@ -96,7 +97,21 @@ export function createMollieClient(config: DecoConfig): MollieClient {
         }`,
       )
     },
-    createSubscription({ did, customerId, startDate, idempotencyKey }) {
+    async listSubscriptions(customerId) {
+      const result = await request<{
+        _embedded?: { subscriptions?: MollieSubscription[] }
+      }>(
+        `/customers/${encodeURIComponent(customerId)}/subscriptions?limit=250`,
+      )
+      return result._embedded?.subscriptions ?? []
+    },
+    createSubscription({
+      did,
+      customerId,
+      firstPaymentId,
+      startDate,
+      idempotencyKey,
+    }) {
       return request<{ id: string }>(
         `/customers/${encodeURIComponent(customerId)}/subscriptions`,
         {
@@ -107,7 +122,7 @@ export function createMollieClient(config: DecoConfig): MollieClient {
             startDate,
             description: config.mollieDescription,
             webhookUrl,
-            metadata: { did, product: 'deco' },
+            metadata: { did, product: 'deco', firstPaymentId },
           }),
         },
         idempotencyKey,

@@ -74,7 +74,7 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {BRAND} from '#/config/brand'
-import {IS_INTERNAL, IS_IOS, IS_NATIVE} from '#/env'
+import {IS_INTERNAL, IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {useActorStatus} from '#/features/liveNow'
 import {type app} from '#/lexicons'
 import {device, useStorage} from '#/storage'
@@ -267,7 +267,8 @@ export function SettingsScreen({}: Props) {
               <Trans>Companion</Trans>
             </SettingsList.ItemText>
           </SettingsList.LinkItem>
-          {BRAND.decorations.enabled && (
+          {/* Web only: the app stores do not allow selling it outside their billing. */}
+          {BRAND.decorations.enabled && IS_WEB && (
             <SettingsList.LinkItem
               to="/settings/supporter"
               label={l`Support ${BRAND.name}`}>
