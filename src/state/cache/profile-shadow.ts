@@ -37,6 +37,7 @@ import {findAllProfilesInQueryData as findAllProfilesInAtmosphereActivityListQue
 import {findAllProfilesInQueryData as findAllProfilesInAtmosphereActivityTimelineQueryData} from '#/screens/Atmosphere/ActivityTab/useActivityTimelineQuery'
 import {findAllProfilesInQueryData as findAllProfilesInAtmosphereExploreQueryData} from '#/screens/Atmosphere/data/useAtmosphereExploreQuery'
 import {findAllProfilesInQueryData as findAllProfilesInAtmosphereRecommendedActivityQueryData} from '#/screens/Atmosphere/DiscoverTab/useAtmosphereRecommendedActivityQuery'
+import {findAllProfilesInQueryData as findAllProfilesInEventsQueryData} from '#/features/events/profileCache'
 import {type app} from '#/lexicons'
 import type * as bsky from '#/types/bsky'
 import {castAsShadow, type Shadow} from './types'
@@ -377,4 +378,5 @@ function* findProfilesInCache(
   yield* findAllProfilesInContactMatchesQueryData(queryClient, did)
   yield* findAllProfilesInMessagesQueryData(queryClient, did)
   yield* findAllProfilesInGetConvoQueryData(queryClient, did)
+  yield* findAllProfilesInEventsQueryData(queryClient, did)
 }

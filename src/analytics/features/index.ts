@@ -25,6 +25,7 @@ const VALUES: Readonly<Record<Features, unknown>> = Object.freeze({
   [Features.FollowingV2Enable]: false,
   [Features.OnboardingInterestsRequiredEnable]: false,
   [Features.ModerationInboxEnable]: false,
+  [Features.EventsDiscoverEnable]: false,
   [Features.AtmosphereScreenEnable]: false,
   [Features.ShareDestinationsEnable]: false,
   [Features.PostViewCountsEnable]: false,

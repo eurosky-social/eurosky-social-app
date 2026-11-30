@@ -24,6 +24,8 @@ import {
 import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
+import {getEventLinkCard} from '#/features/events/linkCard'
+import {parseEventUrl} from '#/features/events/links'
 import {type Gif} from '#/features/gifPicker/types'
 import {app, chat, com} from '#/lexicons'
 import {createGIFDescription} from '../gif-alt-text'
@@ -200,6 +202,10 @@ export async function resolveLink(
       view: data.starterPack,
     }
   }
+  const eventRef = parseEventUrl(uri)
+  if (eventRef?.isBrandLink) {
+    return resolveEventLink(appviewClient, uri, eventRef)
+  }
   return resolveExternal(uri)
 
   // Forked from useGetPost. TODO: move into RQ.
@@ -283,6 +289,26 @@ function getAuthorDid(author: string | undefined): string | undefined {
     return uri.host
   } catch {
     return
+  }
+}
+
+/**
+ * Our own event pages: link previews skip the app's hosts, so the card is
+ * made from the event. Falls back to a bare card if it can't be loaded.
+ */
+async function resolveEventLink(
+  appviewClient: Client,
+  uri: string,
+  ref: NonNullable<ReturnType<typeof parseEventUrl>>,
+): Promise<ResolvedExternalLink> {
+  const card = await getEventLinkCard(appviewClient, ref).catch(() => undefined)
+  if (!card) return resolveExternal(uri)
+  return {
+    type: 'external',
+    uri,
+    title: card.title,
+    description: card.description,
+    thumb: card.image ? await imageToThumb(card.image) : undefined,
   }
 }
 

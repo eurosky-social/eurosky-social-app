@@ -26,20 +26,22 @@ clearly-marked block minimizes merge conflicts when syncing with upstream.
 
 ## atmoRsvp
 
-Renders [atmo.rsvp](https://atmo.rsvp) calendar events
-(`community.lexicon.calendar.event`) with in-app RSVP.
+Renders links to calendar events (`community.lexicon.calendar.event`) as the
+event, with in-app RSVP. Everything but the card itself lives in
+`#/features/events`, which the event screen shares; see its README.
 
-- **Detect**: `https://atmo.rsvp/p/{handle}/e/{rkey}` (`detect.ts`).
-- **Read**: atmo's public XRPC for event details + aggregate counts + attendee
-  faces (`rsvp.atmo.event.getRecord`). Images are built as `cdn.bsky.app` URLs,
-  matching how atmo serves them. The viewer's own RSVP status comes from atmo's
-  `subjectUri`-filtered `rsvp.atmo.rsvp.listRecords` (a targeted lookup). The
-  mutation writes the result into cache without invalidating, so the button
-  stays correct during atmo's brief post-write indexing lag.
-- **Write**: RSVPs are `community.lexicon.calendar.rsvp` records written
-  directly to the user's repo via their agent. atmo indexes them off the
-  firehose, so the aggregate going-count is updated optimistically and
-  reconciles on the next refetch.
+- **Detect**: `https://atmo.rsvp/p/{actor}/e/{rkey}`,
+  `https://smokesignal.events/{actor}/{rkey}` and our own event pages at
+  `https://{brand host}/events/{actor}/{rkey}` (any of `BRAND.web.hosts`), where
+  `{actor}` is a handle or DID (`parseEventUrl` in `#/features/events/links`).
+- **Read**: the same query as the event screen, so the card and the screen
+  always agree: the record from the host's PDS, counts and attendee faces from
+  the events index.
+- **Write**: RSVPs are `community.lexicon.calendar.rsvp` records written to the
+  viewer's repo, with the counts updated optimistically.
+- **Open**: pressing the card opens the event screen in the app.
+- **Fallback**: when the event can't be loaded, or its host is blocked, muted
+  or hidden by a label for the viewer, the ordinary link card renders instead.
 
 ## tangledString
 
