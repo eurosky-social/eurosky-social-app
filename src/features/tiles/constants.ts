@@ -42,14 +42,17 @@ export const MIN_TILE_HEIGHT = 200
 /** The tallest a tile gets when the viewport's height is not known. */
 export const MAX_TILE_HEIGHT = 800
 /**
- * The room a tile leaves on screen, top and bottom together, so that the post
- * it belongs to still reads as a post with the tile running in it: above the
- * tile, the app's header and the post's author line; below it, the card's
- * footer (title, description, tile author), the post's reply/repost/like row
- * and the app's bottom bar. A tile is never taller than the viewport less
- * this (and the device's safe areas, on native).
+ * The room a running tile leaves on screen, top and bottom together: above
+ * it, the app's header and the post's author line; below it, the app's bottom
+ * bar. A tile is never taller than the viewport less this (and the device's
+ * safe areas, on native), so that all of it can be on screen at once.
+ *
+ * What is under the tile in its post is not counted: the card's footer
+ * (title, description, tile author) and the post's reply/repost/like row. A
+ * tile that needs the height pushes them off the bottom of the screen, where
+ * a scroll finds them, rather than run in a strip so that they can stay.
  */
-export const TILE_POST_CHROME = 340
+export const TILE_POST_CHROME = 220
 /**
  * The same, for an installed tile running on a page of its own
  * (`screens/TileAppScreen.tsx`): the header that names it and its author's

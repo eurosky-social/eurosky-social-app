@@ -227,9 +227,13 @@ mu's limits are these. The width is nailed to the column: minimum and maximum
 are both the column's width, so a tile can ask for another and will be told
 the one it has. The height is at least `MIN_TILE_HEIGHT` and at most the
 viewport's height less `TILE_POST_CHROME`, the room kept on screen for the
-app's bars, the post's author line above the tile, and the card's footer and
-the post's actions below it, so a running tile never pushes its own post off
-screen. Native takes the safe areas off the viewport first, and sends the
+app's bars and the post's author line above the tile, so a running tile fits
+on screen whole. The card's footer and the post's actions, under the tile, are
+not counted: a tile that needs the height pushes them off the bottom of the
+screen rather than run in a strip above them. For the same reason a thread
+whose post is a tile has its "Write your reply" prompt in the thread, under
+the post, on a phone: stuck over the bottom of the page, as it is for any
+other post, it would sit on the tile. Native takes the safe areas off the viewport first, and sends the
 limits down to the hosted page (its `limits` command), so a tile in the
 WebView is answered with the same limits as one on the web. The limits follow
 the window: rotating a phone or resizing a browser settles the tile again.
@@ -331,8 +335,8 @@ never starts would say they do not).
 - The native embed starts at the default height and adjusts when the host page
   reports the manifest's size, under the loading overlay.
 - The rendered height is kept between `MIN_TILE_HEIGHT` and what the screen
-  leaves once the post's chrome is counted (`tileLimits`), whatever the
-  manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
+  leaves once the bars and the author line are counted (`tileLimits`),
+  whatever the manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
   every layout, not a measurement of the post.
 - A running tile has a Stop button at the right of the card's footer, which
   brings the card back. The mothership keeps a reference to every frame it

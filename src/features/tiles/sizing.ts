@@ -21,13 +21,14 @@ export type TileSizing = Partial<MaslSizing>
  * in, so the minimum and the maximum are both that width.
  *
  * The height has a floor, and a ceiling that depends on the screen: the
- * viewport's height less the post's chrome above and below the tile
- * (`TILE_POST_CHROME`), so that a running tile never pushes the post it is in
- * off screen. `viewportHeight` is the height tiles have to share with that
- * chrome: the window's, less the safe areas on native. Without one the
- * ceiling is `MAX_TILE_HEIGHT`. A tile running on a page of its own rather
- * than in a post has less around it, and passes its own `chrome`
- * (`TILE_APP_CHROME`).
+ * viewport's height less what stays on screen above and below the tile
+ * (`TILE_POST_CHROME`: the app's bars and the post's author line), so that a
+ * running tile fits on screen whole. The rest of its post, under the tile,
+ * is not counted: a tall tile pushes it off screen. `viewportHeight` is the
+ * height tiles have to share with that chrome: the window's, less the safe
+ * areas on native. Without one the ceiling is `MAX_TILE_HEIGHT`. A tile
+ * running on a page of its own rather than in a post has other things around
+ * it, and passes its own `chrome` (`TILE_APP_CHROME`).
  */
 export function tileLimits(
   width: number,

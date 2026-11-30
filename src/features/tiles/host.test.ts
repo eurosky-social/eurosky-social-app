@@ -44,7 +44,7 @@ describe('tileHostLimitsMessage', () => {
       minWidth: 390,
       maxWidth: 390,
       minHeight: 200,
-      maxHeight: 420,
+      maxHeight: 540,
     })
   })
 

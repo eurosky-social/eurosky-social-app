@@ -14,21 +14,26 @@ describe('tileLimits', () => {
     expect(tileLimits(0, 900).maxWidth).toBeUndefined()
   })
 
-  it('leaves the post chrome on screen', () => {
+  it('leaves the bars and the author line on screen', () => {
     expect(tileLimits(400, 900).maxHeight).toBe(900 - TILE_POST_CHROME)
     expect(tileLimits(400, 1440).maxHeight).toBe(1440 - TILE_POST_CHROME)
-    expect(tileLimits(400, 667.5).maxHeight).toBe(327)
+    expect(tileLimits(400, 667.5).maxHeight).toBe(447)
   })
 
-  it('leaves less around a tile on a page of its own', () => {
+  it('gives a tile most of a short screen, not a strip of it', () => {
+    // A phone's browser with its own bars showing: the card's footer and the
+    // post's actions go off screen so that the tile has the height.
+    expect(tileLimits(360, 616).maxHeight).toBeGreaterThanOrEqual(390)
+  })
+
+  it('takes the chrome of a tile on a page of its own', () => {
     expect(tileLimits(400, 900, TILE_APP_CHROME).maxHeight).toBe(
       900 - TILE_APP_CHROME,
     )
-    expect(TILE_APP_CHROME).toBeLessThan(TILE_POST_CHROME)
   })
 
   it('never leaves a tile less than its minimum, however short the screen', () => {
-    expect(tileLimits(400, 420).maxHeight).toBe(MIN_TILE_HEIGHT)
+    expect(tileLimits(400, 300).maxHeight).toBe(MIN_TILE_HEIGHT)
     expect(tileLimits(400, 900).minHeight).toBe(MIN_TILE_HEIGHT)
   })
 
@@ -79,15 +84,15 @@ describe('tileHeight', () => {
     )
   })
 
-  it('keeps a tile short enough for its post on the screen it is on', () => {
+  it('keeps a tile short enough to fit the screen it is on', () => {
     const phone = tileLimits(390, 760)
     expect(tileHeight({width: 600, height: 700}, 390, undefined, phone)).toBe(
-      420,
+      540,
     )
-    expect(tileHeight({height: 300}, 390, 2000, phone)).toBe(420)
+    expect(tileHeight({height: 300}, 390, 2000, phone)).toBe(540)
     expect(tileHeight({height: 300}, 390, 360, phone)).toBe(360)
     const desktop = tileLimits(600, 1300)
-    expect(tileHeight({height: 300}, 600, 2000, desktop)).toBe(960)
+    expect(tileHeight({height: 300}, 600, 2000, desktop)).toBe(1080)
   })
 
   it('stays within bounds', () => {
