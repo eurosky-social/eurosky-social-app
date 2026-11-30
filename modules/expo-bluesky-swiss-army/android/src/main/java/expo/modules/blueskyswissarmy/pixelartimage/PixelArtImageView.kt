@@ -7,9 +7,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import expo.modules.interfaces.imageloader.ImageLoaderInterface
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.views.ExpoView
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * Draws a sprite sheet with nearest-neighbour sampling, including when an
@@ -54,11 +58,16 @@ class PixelArtImageView(
     val parsed = runCatching { Uri.parse(uri) }.getOrNull()
     if (parsed?.scheme == null) {
       // Release build: resolveAssetSource returns the bare drawable/raw
-      // resource name of the bundled sheet. Decode it at full size.
-      val decoded = decodeLocalResource(uri)
-      if (id == loadId) {
-        bitmap = decoded
-        invalidate()
+      // resource name of the bundled sheet. Decode it at full size, off the
+      // main thread like the loader path below.
+      decodeExecutor.execute {
+        val decoded = runCatching { decodeLocalResource(uri) }.getOrNull()
+        mainHandler.post {
+          if (id == loadId) {
+            bitmap = decoded
+            invalidate()
+          }
+        }
       }
     } else {
       // Dev-server/file/data URIs go through expo's shared image loader. The
@@ -111,5 +120,10 @@ class PixelArtImageView(
     // Stretch to the view bounds (contentFit "fill").
     dstRect.set(0f, 0f, width.toFloat(), height.toFloat())
     canvas.drawBitmap(bmp, null, dstRect, paint)
+  }
+
+  private companion object {
+    val decodeExecutor: Executor = Executors.newSingleThreadExecutor()
+    val mainHandler = Handler(Looper.getMainLooper())
   }
 }
