@@ -164,29 +164,42 @@ export function createEmojiSuggestion({
       let component: ReactRenderer<AutocompleteListRef> | undefined
       let popup: TippyInstance[] | undefined
 
+      /*
+       * The query the list was last shown for, and the document it was in. A
+       * completed shortcode is only converted when it follows its own
+       * unfinished form and the document changed in between, which means the
+       * closing colon was just typed.
+       */
+      let open: {query: string; doc: unknown} | undefined
+
       const hide = () => {
         popup?.[0]?.destroy()
         popup = undefined
         component?.destroy()
         component = undefined
       }
-      const maybeCommitShortcode = (
-        props: SuggestionProps<AutocompleteEmoji, AutocompleteEmoji>,
-      ) => {
-        const isCompletedShortcode =
-          props.query.length > 1 && props.query.endsWith(':')
-        if (!isCompletedShortcode) return false
-
-        hide()
-        const exactItem = props.items[0]
-        if (exactItem) props.command(exactItem)
-        return true
-      }
 
       const update = (
         props: SuggestionProps<AutocompleteEmoji, AutocompleteEmoji>,
       ) => {
-        if (maybeCommitShortcode(props)) return
+        const prevOpen = open
+        const doc = props.editor.state.doc
+        const isCompletedShortcode = props.query.endsWith(':')
+        open = isCompletedShortcode ? undefined : {query: props.query, doc}
+
+        if (isCompletedShortcode) {
+          hide()
+          /*
+           * Text that already held a completed shortcode (a draft, a paste,
+           * an undo) reaches here whenever the cursor lands on or moves
+           * across it. Leave that as written.
+           */
+          const wasJustClosed =
+            prevOpen?.query === props.query.slice(0, -1) && prevOpen.doc !== doc
+          const exactItem = props.items[0]
+          if (wasJustClosed && exactItem) props.command(exactItem)
+          return
+        }
 
         if (component) {
           component.updateProps(props)
@@ -231,6 +244,7 @@ export function createEmojiSuggestion({
         },
 
         onExit() {
+          open = undefined
           hide()
         },
       }

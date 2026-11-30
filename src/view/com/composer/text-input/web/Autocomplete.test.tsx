@@ -45,7 +45,8 @@ function createProps(
   items: AutocompleteEmoji[] = [],
 ): SuggestionProps<AutocompleteEmoji, AutocompleteEmoji> {
   return {
-    editor: {} as Editor,
+    // A new document each time, as after an edit.
+    editor: {state: {doc: {}}} as Editor,
     range: {from: 1, to: query.length + 2},
     query,
     text: `:${query}`,

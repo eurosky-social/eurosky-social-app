@@ -261,4 +261,74 @@ describe('emoji suggestion in a real editor', () => {
     expect(getText(editor)).toBe('hi 😄')
     expect(isListOpen()).toBe(false)
   })
+
+  it('converts an alias when the closing colon is typed', async () => {
+    const editor = createEditor()
+    await type(editor, ':thumbsup:')
+
+    expect(getText(editor)).toBe('👍')
+  })
+
+  it('keeps an unknown shortcode as typed', async () => {
+    const editor = createEditor()
+    await type(editor, ':smil:')
+
+    expect(getText(editor)).toBe(':smil:')
+    expect(isListOpen()).toBe(false)
+  })
+})
+
+describe('shortcodes that are already in the text', () => {
+  it('keeps a draft ending in a shortcode when the cursor is put at the end', async () => {
+    const editor = createEditor('shrug :shrug:')
+    editor.commands.focus('end')
+    await settle()
+
+    expect(getText(editor)).toBe('shrug :shrug:')
+    expect(isListOpen()).toBe(false)
+  })
+
+  it('keeps a shortcode when the cursor is moved to it from elsewhere', async () => {
+    const editor = createEditor('a :+1:')
+    editor.commands.setTextSelection(2)
+    await settle()
+    editor.commands.focus('end')
+    await settle()
+
+    expect(getText(editor)).toBe('a :+1:')
+  })
+
+  it('keeps a pasted shortcode', async () => {
+    const editor = createEditor()
+    editor.view.dispatch(editor.state.tr.insertText('I typed :smile:'))
+    await settle()
+
+    expect(getText(editor)).toBe('I typed :smile:')
+    expect(isListOpen()).toBe(false)
+  })
+
+  it('keeps a shortcode when the cursor moves across its closing colon', async () => {
+    const text = 'see :fire: now'
+    const editor = createEditor(text)
+    const beforeClosingColon = 1 + text.indexOf(':fire:') + ':fire'.length
+    editor.commands.setTextSelection(beforeClosingColon)
+    await settle()
+
+    expect(isListOpen()).toBe(true)
+
+    editor.commands.setTextSelection(beforeClosingColon + 1)
+    await settle()
+
+    expect(getText(editor)).toBe(text)
+    expect(isListOpen()).toBe(false)
+  })
+
+  it('converts a shortcode that was there once its closing colon is typed', async () => {
+    const editor = createEditor('see :fire')
+    editor.commands.focus('end')
+    await settle()
+    await type(editor, ':')
+
+    expect(getText(editor)).toBe('see 🔥')
+  })
 })
