@@ -160,6 +160,9 @@ function fixture(db: DecoDb) {
         id: `sub_${++subscriptionCreates}`,
         status: 'active',
         amount,
+        interval: config.billingMonths === 1
+          ? '1 month'
+          : `${config.billingMonths} months`,
         metadata: { did, product: 'deco', firstPaymentId },
       }
       subscriptions.set(subscription.id, subscription)
@@ -727,6 +730,21 @@ for (const [name, createStore] of Object.entries(stores)) {
       subscriptionId: 'sub_1',
     })
     assertEquals((await f.pay('tr_renewal')).status, 200)
+    assertEquals((await f.db.get(did))?.paidUntil, '2026-03-28T12:00:00.000Z')
+  })
+
+  test('a renewal pays for its own interval after BILLING_MONTHS changes', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.config.billingMonths = 12
+    f.setTime('2026-02-28T12:00:00.000Z')
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    await f.pay('tr_renewal')
     assertEquals((await f.db.get(did))?.paidUntil, '2026-03-28T12:00:00.000Z')
   })
 

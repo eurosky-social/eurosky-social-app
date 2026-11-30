@@ -102,6 +102,13 @@ function metadataDid(metadata: unknown): string | undefined {
   return typeof did === 'string' && did.startsWith('did:') ? did : undefined
 }
 
+/** Months in a Mollie interval such as `1 month` or `12 months`. */
+function intervalMonths(interval: string | undefined): number | undefined {
+  const match = interval?.match(/^(\d+) months?$/)
+  const months = match ? Number(match[1]) : NaN
+  return months >= 1 && months <= 12 ? months : undefined
+}
+
 function metadataProduct(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object') return undefined
   const product = (metadata as Record<string, unknown>).product
@@ -775,7 +782,13 @@ export function createDecoService(deps: ServiceDependencies) {
           'Payment amount does not match the subscription price',
         )
       }
-    } else {
+    }
+    /*
+     * A renewal pays for its own subscription's interval, so changing
+     * BILLING_MONTHS does not change what existing subscriptions get.
+     */
+    let billingMonths = deps.config.billingMonths
+    if (!isFirst) {
       const subscription = payment.subscriptionId
         ? await deps.mollie.getSubscription(
           payment.customerId,
@@ -789,6 +802,7 @@ export function createDecoService(deps: ServiceDependencies) {
           'Payment amount does not match its subscription',
         )
       }
+      billingMonths = intervalMonths(subscription.interval) ?? billingMonths
     }
     /*
      * A fresh first payment starts a new billing agreement. The previous
@@ -801,7 +815,7 @@ export function createDecoService(deps: ServiceDependencies) {
       : subscriber.subscriptionId ?? payment.subscriptionId
     const paidAt = payment.paidAt
     if (!paidAt) throw new Error('Paid Mollie payment has no paidAt timestamp')
-    const paidUntil = paidUntilFor(paidAt, deps.config.billingMonths)
+    const paidUntil = paidUntilFor(paidAt, billingMonths)
 
     let pendingSubscriptionPaymentId: string | undefined
     let subscriptionCanceledAt: string | undefined

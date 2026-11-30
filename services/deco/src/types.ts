@@ -152,6 +152,8 @@ export type MollieSubscription = {
   id: string
   status: 'pending' | 'active' | 'canceled' | 'suspended' | 'completed'
   amount: { currency: string; value: string }
+  /** For example `1 month` or `12 months`. */
+  interval?: string
   metadata?: unknown
 }
 

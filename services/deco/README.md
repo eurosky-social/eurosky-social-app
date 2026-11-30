@@ -174,13 +174,14 @@ Required non-secret identity settings include `DECO_ISSUER_DID`,
 `src/config/brand.json` under `decorations.subscriberListUris`. A test build can
 override that array without allowing the test list in production.
 
-`BILLING_MONTHS` supports 1 through 12. `MOLLIE_AMOUNT` must use two decimal
-places. Changing it affects new supporters only: a first payment must match the
-current price, a renewal must match the amount of its own Mollie subscription,
-and an open checkout at the old price is not offered again. A checkout page that
-was already open at the old price and is paid after the change is honoured at
-that price, and so is its subscription. Start in Mollie test mode with a
-`test_...` API key.
+`BILLING_MONTHS` supports 1 through 12. Changing it affects new supporters only:
+a renewal extends membership by its own subscription's interval. `MOLLIE_AMOUNT`
+must use two decimal places. Changing it affects new supporters only: a first
+payment must match the current price, a renewal must match the amount of its own
+Mollie subscription, and an open checkout at the old price is not offered again.
+A checkout page that was already open at the old price and is paid after the
+change is honoured at that price, and so is its subscription. Start in Mollie
+test mode with a `test_...` API key.
 
 `DEV_TRUST_DID_HEADER=1` allows local requests to identify a caller using
 `x-did`. It bypasses service-auth and must never be enabled in production; the
