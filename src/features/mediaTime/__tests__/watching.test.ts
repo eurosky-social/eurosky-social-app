@@ -8,6 +8,7 @@ import {
   NOW_GRACE_SECONDS,
   playingMoment,
   timelineRows,
+  wholeVideoComments,
 } from '../watching'
 
 const at = (start: number, end: number, count = 1) => ({
@@ -148,5 +149,25 @@ describe('playingMoment', () => {
     const moment = group(30, 40, 3)
     expect(playingMoment([lone, moment], 12)).toBeUndefined()
     expect(playingMoment([lone, moment], 35)).toBe(moment)
+  })
+})
+
+describe('wholeVideoComments', () => {
+  it('are the replies not along the video', () => {
+    expect(wholeVideoComments([at(10, 20, 5), at(60, 70, 2)], 45)).toEqual({
+      count: 38,
+      plus: true,
+    })
+  })
+
+  it('are all replies when none is along the video', () => {
+    expect(wholeVideoComments([], 12)).toEqual({count: 12, plus: false})
+  })
+
+  it('are none when every reply is along the video', () => {
+    expect(wholeVideoComments([at(10, 20, 7)], 7)).toBeUndefined()
+    // the post's count can lag behind the moments service
+    expect(wholeVideoComments([at(10, 20, 7)], 5)).toBeUndefined()
+    expect(wholeVideoComments([], undefined)).toBeUndefined()
   })
 })

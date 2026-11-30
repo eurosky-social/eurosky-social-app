@@ -147,6 +147,15 @@ and "All moments" on the thread's and feed's moment rows opens it everywhere
   "Follow the video" keeps the moment playing in view. On a narrower web
   window it scrolls with the page. A moment hidden this way isn't pressable
   until it's revealed, so "Show" isn't a button inside another button.
+- Under the moments, "Plus 38 comments on the whole video" (without "Plus"
+  when none is along the video) links to the post's thread
+  (`wholeVideoComments` in `watching.ts`, after the design canvas's web
+  screen). It is the post's `replyCount` less the comments along the video,
+  as on the insights page. The `replyCount` comes from the viewer's AppView
+  and counts every direct reply except those against the thread's reply
+  rules, the author's own included; the AppView's moments also leave out
+  taken-down and deactivated accounts. So the line can count a few too many,
+  never too few. It waits for the moments to load.
 - "at 0:41 · Add a comment…" links a new comment to the second being
   watched.
 
@@ -167,6 +176,11 @@ names a second, not a moment). Its comments read as one conversation
 - the comments sorted by Top (most liked) or Newest, each with its own second
   as a chip next to the name (the "▶ 0:41" link is left out of its text),
   Reply, likes and the post menu;
+- "With" the video's author ("With you" for the author): only the comments
+  they wrote or answered directly, most liked first (`hostConversations`).
+  The AppView marks the answered ones (`authorReplied` in `getMoments`). The
+  option shows only when there is at least one; on a moment without any it
+  goes back to Top (`listMomentPosts`);
 - under each comment, up to two of its replies, the video author's first
   with a "Host" badge, then the most liked (`pickCommentReplies`), and a
   link to the rest in the comment's thread. They load per comment, while it
@@ -217,8 +231,12 @@ the news pages take (`ExploreColumn`).
   (`MomentRoom` with `layout="panel"`) and plays the video from it; "All
   moments" goes back. The page itself doesn't scroll: the panel and the left
   column do (the Messages split view's `SplitViewProvider` and `LockScroll`).
-- A moment's address opens the panel on that moment. Switching moments in the
-  panel doesn't change the address.
+- A moment's address opens the panel on that moment. The address follows the
+  panel: the moment's own address while it shows a moment, the video's while
+  it shows all moments, so an open moment can be shared and reloaded. The
+  screen keeps what the panel shows in its `panel` parameter, which
+  `getPathFromState` turns into the address (`panelAddress.ts`), so the video
+  keeps playing and switching adds nothing to the browser's history.
 
 ## Insights for the video's author
 

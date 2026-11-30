@@ -32,6 +32,7 @@ export type ModerationInboxTab = 'reports' | 'account'
 export type CommonNavigatorParams = {
   NotFound: undefined
   Atmosphere: undefined
+  AtmosphereActivityList: {uris: string}
   Lists: undefined
   NewsFeed: undefined
   NewsSettings: undefined
@@ -82,10 +83,16 @@ export type CommonNavigatorParams = {
     /** Eurosky: second to play the post's video from (`?t=` on the web). */
     t?: string
   }
-  /** Eurosky: full-screen player for a post's video, from second `t`. */
-  PostVideo: {name: string; rkey: string; t?: string}
-  /** Eurosky: one moment of a post's video and its comments, at second `t`. */
-  PostMoment: {name: string; rkey: string; t: string}
+  /**
+   * Eurosky: full-screen player for a post's video, from second `t`. `panel`:
+   * what the moments panel shows on a wide web window (`panelAddress.ts`).
+   */
+  PostVideo: {name: string; rkey: string; t?: string; panel?: string}
+  /**
+   * Eurosky: one moment of a post's video and its comments, at second `t`.
+   * `panel`: what the moments panel shows on a wide web window.
+   */
+  PostMoment: {name: string; rkey: string; t: string; panel?: string}
   /** Eurosky: a video's insights for its author. */
   PostInsights: {name: string; rkey: string}
   PostLikedBy: {name: string; rkey: string}
@@ -136,7 +143,19 @@ export type CommonNavigatorParams = {
   Search: SearchParams
   Hashtag: {tag: string; author?: string}
   Topic: {topic: string}
-  MessagesConversation: {conversation: string; embed?: string; accept?: true}
+  MessagesConversation: {
+    conversation: string
+    /** A post URI to stage as a quoted-post embed. */
+    embed?: string
+    /** How the share menu picked this chat for `embed`, for metrics. */
+    embedSource?: 'recentChat' | 'chatSearch'
+    /**
+     * Text to stage in the message composer, e.g. a shared external URL. It's
+     * consumed once and never sent automatically.
+     */
+    text?: string
+    accept?: true
+  }
   MessagesConversationSettings: {conversation: string}
   MessagesJoinRequests: {conversation: string}
   MessagesSettings: undefined

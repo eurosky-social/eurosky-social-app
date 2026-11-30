@@ -19,6 +19,7 @@ import {Text} from '#/components/Typography'
 import {MomentRoom} from '#/features/mediaTime/components/MomentRoom'
 import {MomentStrip} from '#/features/mediaTime/components/MomentStrip'
 import {momentAt} from '#/features/mediaTime/moments'
+import {panelMomentSeconds} from '#/features/mediaTime/panelAddress'
 import {
   getOwnVideoEmbed,
   getVideoTitle,
@@ -47,7 +48,8 @@ export function PostMomentScreen(
       name={name}
       rkey={rkey}
       t={t}
-      openSeconds={parseMediaTimeParam(t) ?? 0}
+      openSeconds={panelMomentSeconds('PostMoment', props.route.params)}
+      onChangePanel={panel => props.navigation.setParams({panel})}
     />
   ) : (
     <PostMomentPage {...props} />

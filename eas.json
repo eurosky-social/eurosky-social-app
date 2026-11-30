@@ -62,6 +62,7 @@
         "buildArtifactPaths": ["ios/build/*"]
       },
       "android": {
+        "resourceClass": "large",
         "autoIncrement": true
       },
       "channel": "production",
@@ -85,12 +86,13 @@
     },
     "testflight-android": {
       "extends": "base",
-      "pnpm": "11.23.0",
+      "pnpm": "12.16.1",
       "ios": {
         "autoIncrement": true,
         "buildArtifactPaths": ["ios/build/*"]
       },
       "android": {
+        "resourceClass": "large",
         "autoIncrement": true,
         "buildType": "app-bundle",
         "gradleCommand": ":app:bundleRelease :app:assembleRelease",

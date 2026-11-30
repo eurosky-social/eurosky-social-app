@@ -74,9 +74,11 @@ or EAS commands error with a slug-mismatch.
    release to testing tracks; production release access is not needed.
    Securely obtain its JSON key and upload it to EAS with
    `pnpm dlx eas-cli@latest credentials -p android`, under Google Service Account
-   → Play Store submissions. `submit.testflight-android` uses the EAS-managed
-   key. The separate production profile still references the git-ignored
-   `./credentials/google-play-service-account.json` file.
+   → Play Store submissions. Do not add it to GitHub. `submit.testflight-android`
+   (internal track) uses the EAS-managed key, and so does the "Mu – Build and
+   Submit Android" workflow. The separate `submit.production` profile still
+   references the git-ignored `./credentials/google-play-service-account.json`
+   file and the `production` track; CI never uses it.
 4. The first manual Play upload is **already complete**: Play Console showed
    version **1.127.0 (14)** available to internal testers on July 16, 2026.
    Subsequent uploads can use EAS Submit once its service-account key is set up.
@@ -174,18 +176,23 @@ separate Play Console rollout after its store and policy requirements are met.
 
 ## 4. Firebase (Android push / FCM)
 
-Firebase can be deferred while push is intentionally unsupported. The app
-config omits `googleServicesFile` when `google-services.json` is absent, so an
-Android build can still compile, but remote Android push will not work.
+Configured; not yet confirmed by a push arriving on a device.
 
-1. Create a Firebase project for Eurosky, add an Android app with package
-   `social.mu.app`.
-2. Download the real `google-services.json` to the repo root. Its
-   `package_name` must be `social.mu.app`; do not use the upstream
-   `google-services.json.example` unchanged.
-3. Upload the FCM/APNs keys to your push backend as needed (the app sends
-   `appId: 'social.mu.app'` to the notification service —
-   `src/lib/notifications/notifications.ts`; the backend must accept that topic).
+Firebase project `mu-social-c7914` has an Android app `social.mu.app`. Its
+`google-services.json` is stored in EAS as the sensitive file variable
+`GOOGLE_SERVICES_JSON` in the **production** environment; `app.config.js`
+reads that path on the EAS builder. It reaches builds whose profile resolves
+to the production environment (`production`, `testflight-android`), not
+`preview` or `development`. A local `./google-services.json` still works as a
+fallback; with neither present, the build omits FCM and Android push does
+not work.
+
+To replace the file, update the EAS variable (Expo → project → Environment
+variables), not the repo.
+
+Upload the FCM/APNs keys to your push backend as needed (the app sends
+`appId: 'social.mu.app'` to the notification service —
+`src/lib/notifications/pushAppView.ts`; the backend must accept that topic).
 
 ## 5. CI (GitHub Actions)
 
@@ -197,10 +204,22 @@ Android build can still compile, but remote Android push will not work.
 - The upstream `build-submit-ios.yml` is kept identical to upstream and stays
   gated to `bluesky-social/social-app`, so upstream syncs do not conflict. It
   builds on a Bluesky-only macOS runner; do not un-gate it.
-- Android: "Build and Submit Android" was un-gated to run under
-  `eurosky-social/eurosky-social-app`.
-- Repo secrets: **`EXPO_TOKEN`** (Expo → access tokens, scoped to the org), and
-  for the iOS upload `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (the
+- Android: Actions → **"Mu – Build and Submit Android"**
+  (`mu-build-submit-android.yml`, `workflow_dispatch`). It builds on EAS with
+  the chosen profile (`production` or `testflight-android`) on a `large`
+  builder. Builds took about 100 minutes on the default builder; `large` has
+  not been timed yet. The job allows 240 minutes. With **submit** on (off by
+  default), it uploads the AAB with the `testflight-android` submit profile:
+  Play's **internal** track, using the service-account key stored in EAS (§3).
+  Before building, it checks that `eas.json` at the built ref still sets that
+  profile to `internal`. It never submits to the production track; promote
+  releases in Play Console. Run it with submit off until the key is in EAS.
+- The upstream `build-submit-android.yml` is gated to
+  `bluesky-social/social-app` like the iOS one. It needs a Bluesky-only
+  runner and secrets; do not un-gate it.
+- Repo secrets: **`EXPO_TOKEN`** (Expo → access tokens, scoped to the org;
+  the only secret the Android workflow needs), and for the iOS upload
+  `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (the
   `.p8` file, base64-encoded) of an App Manager team key.
 - Still gated to upstream (intentionally left off): the `bskyweb`/`embedr`/
   `ogcard`/`link` AWS/GHCR docker pushes, `sync-internal`, and the OTA
@@ -300,7 +319,7 @@ pnpm build-ios                     # eas build -p ios (bumps build number)
 pnpm build-android                 # eas build -p android
 # submit:
 eas submit -p ios --profile production
-eas submit -p android --profile production
+eas submit -p android --profile testflight-android   # internal track, EAS-stored key
 ```
 
 After the first `pnpm prebuild`, confirm the generated iOS scheme/product is

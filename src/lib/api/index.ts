@@ -6,14 +6,18 @@ import {
   toDatetimeString,
   type UriString,
 } from '@atproto/syntax'
-import {RichText} from '@bsky/sdk/richtext'
+import {type Facet, RichText} from '@bsky/sdk/richtext'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {type LinkResolvers} from '#/lib/api/resolve'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
-import {type EditedPostRecord} from '#/lib/edit-post'
+import {
+  type EditedPostRecord,
+  followTextChange,
+  mergeKeptFacets,
+} from '#/lib/edit-post'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
 import {logger} from '#/logger'
@@ -263,7 +267,19 @@ export class AlreadyEditedError extends Error {
 export async function editPost(
   appviewClient: Client,
   pdsClient: Client,
-  {uri, richtext}: {uri: string; richtext: RichText},
+  {
+    uri,
+    richtext,
+    keptFacets,
+  }: {
+    uri: string
+    richtext: RichText
+    /**
+     * Links from the post the user left alone and whose text can't give back
+     * their address, on `richtext`'s text (see `getEditableText`).
+     */
+    keptFacets?: Facet[]
+  },
 ) {
   const urip = new AtUri(uri)
   const did = pdsClient.assertDid
@@ -280,7 +296,7 @@ export async function editPost(
     throw new AlreadyEditedError()
   }
 
-  const rt = await resolveRT(appviewClient, richtext)
+  const rt = await resolveRT(appviewClient, richtext, keptFacets)
   const updated: EditedPostRecord = {
     ...record,
     text: rt.text,
@@ -312,16 +328,43 @@ export async function editPost(
   return {uri}
 }
 
-async function resolveRT(appviewClient: Client, richtext: RichText) {
-  const trimmedText = richtext.text
+async function resolveRT(
+  appviewClient: Client,
+  richtext: RichText,
+  /** Facets to save over the detected ones, on `richtext`'s text. */
+  keptFacets?: Facet[],
+) {
+  const withoutLeadingLines = richtext.text
     // Trim leading whitespace-only lines (but don't break ASCII art).
     .replace(/^(\s*\n)+/, '')
-    // Trim any trailing whitespace.
-    .trimEnd()
-  let rt = new RichText({text: trimmedText}, {cleanNewlines: true})
+  // Trim any trailing whitespace.
+  const trimmedText = withoutLeadingLines.trimEnd()
+  let rt = new RichText(
+    {
+      text: trimmedText,
+      /*
+       * Kept facets move with the trimming (each step only removes text from
+       * one end, which followTextChange follows exactly) and with the newline
+       * cleanup.
+       */
+      facets:
+        keptFacets &&
+        followTextChange(
+          followTextChange(keptFacets, richtext.text, withoutLeadingLines),
+          withoutLeadingLines,
+          trimmedText,
+        ),
+    },
+    {cleanNewlines: true},
+  )
+  const kept = rt.facets
   await rt.detectFacets(appviewClient)
+  if (kept?.length) {
+    rt.facets = mergeKeptFacets(kept, rt.facets)
+  }
 
-  rt = shortenLinks(rt)
+  // Links the edit left alone keep the text the post shows.
+  rt = shortenLinks(rt, kept)
   rt = stripInvalidMentions(rt)
   return rt
 }

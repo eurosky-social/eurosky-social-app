@@ -2,7 +2,7 @@ import {useCallback} from 'react'
 import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 import {deleteLike, deletePost, deleteRepost, like, repost} from '@bsky/sdk'
-import {type RichText} from '@bsky/sdk/richtext'
+import {type Facet, type RichText} from '@bsky/sdk/richtext'
 import {
   type QueryClient,
   useMutation,
@@ -383,9 +383,17 @@ export function useEditPostMutation() {
   const queryClient = useQueryClient()
   const appviewClient = useAppviewClient()
   const pdsClient = usePdsClient()
-  return useMutation<{uri: string}, Error, {uri: string; richtext: RichText}>({
-    mutationFn: async ({uri, richtext}) => {
-      const res = await editPost(appviewClient, pdsClient, {uri, richtext})
+  return useMutation<
+    {uri: string},
+    Error,
+    {uri: string; richtext: RichText; keptFacets?: Facet[]}
+  >({
+    mutationFn: async ({uri, richtext, keptFacets}) => {
+      const res = await editPost(appviewClient, pdsClient, {
+        uri,
+        richtext,
+        keptFacets,
+      })
       // The delete+recreate takes a moment to re-index. Wait for the edit to
       // land (it carries `updatedAt`) so the refetch doesn't pull the old one.
       await until(

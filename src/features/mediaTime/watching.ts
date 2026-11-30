@@ -1,3 +1,4 @@
+import {insightCounts} from './insights'
 import {
   isMoment,
   MIN_MOMENT_COMMENTS,
@@ -149,4 +150,18 @@ export function timelineRows(
     ...item,
     status: statuses[i],
   }))
+}
+
+/**
+ * The comments on the whole video, for the line under its moments: its
+ * direct replies (`replyCount`) less those along the video, as on the
+ * insights page (`insightCounts`). `plus` when some are along the video too.
+ * Undefined when there are none.
+ */
+export function wholeVideoComments(
+  groups: readonly Pick<Moment, 'count'>[],
+  replyCount: number | undefined,
+): {count: number; plus: boolean} | undefined {
+  const {linked, wholeVideo} = insightCounts(groups, replyCount)
+  return wholeVideo > 0 ? {count: wholeVideo, plus: linked > 0} : undefined
 }
