@@ -1,15 +1,23 @@
 // @ts-check
 const pkg = require('./package.json')
+const {getNativeQueries} = require('./src/components/ShareDialog/catalog.ts')
 
 /**
- * FCM config for Android push. Gitignored (see .gitignore) and provisioned
- * out-of-band - present for credentialed local/EAS builds, absent otherwise.
- * When absent we omit the key entirely so prebuild doesn't fail trying to copy
- * a missing file; Android remote push just isn't configured on that build. We
- * probe with `require.resolve` (module-relative, like the requires above) to
- * avoid importing the `fs`/`path` builtins, which the lint config forbids here.
+ * FCM config for Android push (Firebase project mu-social-c7914, app
+ * social.mu.app; Courier sends with the same project's key). Gitignored (see
+ * .gitignore), so EAS never uploads a local copy: EAS builds get it from the
+ * GOOGLE_SERVICES_JSON file variable of their EAS environment, which holds the
+ * path of the file on the builder. Local builds can still use
+ * ./google-services.json. When neither exists we omit the key entirely so
+ * prebuild doesn't fail trying to copy a missing file; Android remote push
+ * just isn't configured on that build. We probe with `require.resolve`
+ * (module-relative, like the requires above) to avoid importing the
+ * `fs`/`path` builtins, which the lint config forbids here.
  */
 const GOOGLE_SERVICES_FILE = (() => {
+  if (process.env.GOOGLE_SERVICES_JSON) {
+    return process.env.GOOGLE_SERVICES_JSON
+  }
   try {
     require.resolve('./google-services.json')
     return './google-services.json'
@@ -51,9 +59,16 @@ module.exports = function (_config) {
 
   const IS_TESTFLIGHT = process.env.EXPO_PUBLIC_ENV === 'testflight'
   const IS_PRODUCTION = process.env.EXPO_PUBLIC_ENV === 'production'
+  const IS_E2E = process.env.EXPO_PUBLIC_ENV === 'e2e'
   const IS_DEV = !IS_TESTFLIGHT && !IS_PRODUCTION
 
   const USE_SENTRY = Boolean(process.env.SENTRY_AUTH_TOKEN)
+
+  /**
+   * Apps the share sheet can detect, generated from the share platform
+   * catalog. Changing these needs a native build.
+   */
+  const SHARE_PLATFORM_QUERIES = getNativeQueries()
 
   const IOS_ICON_FILE =
     PLATFORM === 'web' // web build doesn't like .icon files
@@ -82,6 +97,7 @@ module.exports = function (_config) {
       userInterfaceStyle: 'automatic',
       primaryColor: BRAND_ACCENT.primary_500,
       ios: {
+        // iPhone-only for now; iPads run the iPhone layout in compatibility mode.
         supportsTablet: false,
         bundleIdentifier: 'social.mu.app',
         buildNumber: process.env.BSKY_IOS_BUILD_NUMBER ?? '1',
@@ -91,13 +107,13 @@ module.exports = function (_config) {
         },
         icon: IOS_ICON_FILE,
         infoPlist: {
+          UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'],
           CADisableMinimumFrameDurationOnPhone: true,
           UIBackgroundModes: ['remote-notification'],
           NSUserActivityTypes: ['INSendMessageIntent'],
+          LSApplicationQueriesSchemes: SHARE_PLATFORM_QUERIES.iosSchemes,
           NSCameraUsageDescription:
             'Used for profile pictures, posts, and other kinds of content.',
-          NSMicrophoneUsageDescription:
-            'Used for posts and other kinds of content.',
           NSPhotoLibraryAddUsageDescription:
             'Used to save images to your library.',
           NSPhotoLibraryUsageDescription:
@@ -150,7 +166,7 @@ module.exports = function (_config) {
         entitlements: {
           'com.apple.developer.kernel.increased-memory-limit': true,
           'com.apple.developer.kernel.extended-virtual-addressing': true,
-          'com.apple.security.application-groups': 'group.social.mu.app',
+          'com.apple.security.application-groups': ['group.social.mu.app'],
           'com.apple.developer.usernotifications.communication': true,
           // 'com.apple.developer.device-information.user-assigned-device-name': true,
           'com.apple.developer.declared-age-range': true,
@@ -207,9 +223,6 @@ module.exports = function (_config) {
           ],
         },
       },
-      androidStatusBar: {
-        barStyle: 'light-content',
-      },
       android: {
         icon: './assets/app-icons/android_icon_default_next.png',
         adaptiveIcon: {
@@ -219,16 +232,24 @@ module.exports = function (_config) {
         },
         googleServicesFile: GOOGLE_SERVICES_FILE,
         package: 'social.mu.app',
+        /*
+         * Uploads use the system picker; saves only write app-created media.
+         * Block permissions also contributed by native libraries/config plugins.
+         * Keep WRITE_EXTERNAL_STORAGE for saving on Android 10 and older.
+         */
+        blockedPermissions: [
+          'android.permission.READ_MEDIA_IMAGES',
+          'android.permission.READ_MEDIA_VIDEO',
+          'android.permission.READ_MEDIA_AUDIO',
+          'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+          'android.permission.READ_EXTERNAL_STORAGE',
+          'android.permission.ACCESS_MEDIA_LOCATION',
+          'android.permission.ACCESS_FINE_LOCATION',
+        ],
       },
       web: {
-        // Eurosky fork: web-only display name -> drives the static
-        // %WEB_TITLE% pre-boot tab title (@expo/webpack-config uses
-        // web.name ?? name). Native app name stays a later pass.
         name: brandMeta.name,
-        // mu favicon: the brand pink app-icon tile (rounded square, "mu"
-        // wordmark) from the brand kit. The pink fill reads on both light and
-        // dark browser themes. Standard Expo mechanism, same as upstream, so
-        // no custom <link> wiring and minimal merge surface.
+        bundler: 'metro',
         favicon: './assets/favicon.png',
         // Brand default-accent primary_500 (from src/config/brand.json).
         // Drives the PWA manifest theme_color and the <meta name="theme-color">,
@@ -246,12 +267,92 @@ module.exports = function (_config) {
         enabled: false,
       },
       plugins: [
-        'expo-video',
-        'expo-localization',
-        'expo-web-browser',
         [
-          'react-native-edge-to-edge',
-          {android: {enforceNavigationBarContrast: false}},
+          'expo-dev-client',
+          {
+            toolsButton: false,
+            ...(IS_E2E
+              ? {
+                  launchMode: 'most-recent',
+                  skipOnboarding: true,
+                  showMenuAtLaunch: false,
+                  ios: {
+                    defaultLaunchURL: 'http://localhost:8081',
+                  },
+                  android: {
+                    defaultLaunchURL: 'http://10.0.2.2:8081',
+                  },
+                }
+              : {}),
+          },
+        ],
+        'expo-asset',
+        'expo-sharing',
+        'expo-video',
+        [
+          'expo-camera',
+          {
+            microphonePermission: false,
+            recordAudioAndroid: false,
+          },
+        ],
+        [
+          'expo-image-picker',
+          {
+            microphonePermission: false,
+          },
+        ],
+        [
+          'expo-media-library',
+          {
+            preventAutomaticLimitedAccessAlert: true,
+          },
+        ],
+        [
+          'expo-localization',
+          {
+            /*
+             * React Native 0.88 fixed Android RTL detection, which until then
+             * always reported LTR. Opt out so Android keeps rendering LTR like
+             * iOS, until RTL layouts get a proper QA pass.
+             */
+            supportsRTL: false,
+          },
+        ],
+        'expo-web-browser',
+        // Upstream's trending topics widget (expo-widgets, expo-background-task,
+        // withTrendingWidget) is disabled in mu.
+        [
+          'react-native-nano-icons',
+          {
+            /*
+             * One font per codegen directory under `assets/icons/`, see
+             * `scripts/icons/README.md`.
+             */
+            iconSets: ['ui', 'brands', 'community'].map(lane => ({
+              inputDir: `./assets/icons/${lane}`,
+              outputDir: './assets/nano-icons/nanoicons',
+              fontFamily: `icons-${lane}`,
+            })),
+          },
+        ],
+        /*
+         * Mods run in reverse registration order. Register the system bars
+         * plugin before expo-navigation-bar, which removes
+         * `android:windowLightNavigationBar` when no `style` is set.
+         */
+        './plugins/withAndroidStylesSystemBarsPlugin.js',
+        ['expo-navigation-bar', {enforceContrast: false}],
+        /*
+         * Expo runs Gradle mods in reverse registration order. Keep Bitdrift
+         * before Sentry so its plugins block is prepended after Sentry's apply
+         * statement and remains at the top, as required by Gradle.
+         */
+        [
+          '@bitdrift/react-native',
+          {
+            networkInstrumentation: true,
+          },
         ],
         ...(USE_SENTRY
           ? [
@@ -261,6 +362,9 @@ module.exports = function (_config) {
                   organization: 'eurosky',
                   project: 'app',
                   url: 'https://sentry.io',
+                  experimental_android: {
+                    enableAndroidGradlePlugin: true,
+                  },
                 },
               ]),
             ]
@@ -282,10 +386,11 @@ module.exports = function (_config) {
               ],
             },
             android: {
-              compileSdkVersion: 36,
-              targetSdkVersion: 35,
-              buildToolsVersion: '35.0.0',
-              buildReactNativeFromSource: IS_PRODUCTION,
+              compileSdkVersion: 37,
+              targetSdkVersion: 36,
+              buildToolsVersion: '37.0.0',
+              buildReactNativeFromSource: true,
+              enableMinifyInReleaseBuilds: true,
             },
           },
         ],
@@ -297,37 +402,54 @@ module.exports = function (_config) {
             sounds: PLATFORM === 'ios' ? ['assets/dm.aiff'] : ['assets/dm.mp3'],
           },
         ],
-        'react-native-compressor',
-        [
-          '@bitdrift/react-native',
-          {
-            networkInstrumentation: true,
-          },
-        ],
         './plugins/withGradleJVMHeapSizeIncrease.js',
         './plugins/withAndroidManifestLargeHeapPlugin.js',
         './plugins/withAndroidManifestFCMIconPlugin.js',
         './plugins/withAndroidManifestIntentQueriesPlugin.js',
+        [
+          './plugins/withAndroidManifestSharePlatformQueriesPlugin.js',
+          {
+            packages: SHARE_PLATFORM_QUERIES.androidPackages,
+            schemes: SHARE_PLATFORM_QUERIES.androidSchemes,
+          },
+        ],
+        './plugins/withAndroidManifestOptionalCameraPlugin.js',
         './plugins/withAndroidStylesAccentColorPlugin.js',
         './plugins/withAndroidNoJitpackPlugin.js',
+        './plugins/withAndroidPreparedTextLayoutPlugin.js',
+        './plugins/withAndroidComposeVersion.js',
+        './plugins/withIOSWindowingControlStyle.js',
         './plugins/shareExtension/withShareExtensions.js',
         './plugins/notificationsExtension/withNotificationsExtension.js',
         [
           'expo-font',
           {
-            fonts: [
-              './assets/fonts/inter/InterVariable.woff2',
-              './assets/fonts/inter/InterVariable-Italic.woff2',
-              // Android only
-              './assets/fonts/inter/Inter-Regular.otf',
-              './assets/fonts/inter/Inter-Italic.otf',
-              './assets/fonts/inter/Inter-Medium.otf',
-              './assets/fonts/inter/Inter-MediumItalic.otf',
-              './assets/fonts/inter/Inter-SemiBold.otf',
-              './assets/fonts/inter/Inter-SemiBoldItalic.otf',
-              './assets/fonts/inter/Inter-Bold.otf',
-              './assets/fonts/inter/Inter-BoldItalic.otf',
-            ],
+            ios: {
+              /*
+               * Uncompressed TTF rather than WOFF2: iOS decompresses WOFF2
+               * fonts on every launch, which took ~200 ms of the startup
+               * critical path. These are the same Inter 4.001 fonts as the
+               * WOFF2 files used on web.
+               */
+              fonts: [
+                './assets/fonts/inter/InterVariable.ttf',
+                './assets/fonts/inter/InterVariable-Italic.ttf',
+              ],
+            },
+            android: {
+              fonts: [
+                './assets/fonts/inter/InterVariable.woff2',
+                './assets/fonts/inter/InterVariable-Italic.woff2',
+                './assets/fonts/inter/Inter-Regular.otf',
+                './assets/fonts/inter/Inter-Italic.otf',
+                './assets/fonts/inter/Inter-Medium.otf',
+                './assets/fonts/inter/Inter-MediumItalic.otf',
+                './assets/fonts/inter/Inter-SemiBold.otf',
+                './assets/fonts/inter/Inter-SemiBoldItalic.otf',
+                './assets/fonts/inter/Inter-Bold.otf',
+                './assets/fonts/inter/Inter-BoldItalic.otf',
+              ],
+            },
           },
         ],
         [
@@ -375,8 +497,19 @@ module.exports = function (_config) {
             },
           },
         ],
-        ['expo-screen-orientation', {initialOrientation: 'PORTRAIT_UP'}],
-        ['expo-location'],
+        ['expo-screen-orientation'],
+        [
+          'expo-location',
+          {
+            locationWhenInUsePermission:
+              'mu uses your approximate location via GPS to determine the content and features available in your region.',
+            locationAlwaysAndWhenInUsePermission: false,
+            locationAlwaysPermission: false,
+            motionUsagePermission: false,
+            locationFullAccuracyPermission: false,
+            isIosReducedAccuracyByDefault: true,
+          },
+        ],
         [
           'expo-contacts',
           {
@@ -417,6 +550,11 @@ module.exports = function (_config) {
           // Eurosky EAS project). Builds will fail until this is a real id.
           projectId: '52e14cdd-ab10-4b16-a0f4-fc918a9fa323',
         },
+      },
+      experiments: {
+        // Mu serves Metro's export at the origin root, not through bskyweb.
+        baseUrl: '',
+        buildCacheProvider: 'eas',
       },
     },
   }

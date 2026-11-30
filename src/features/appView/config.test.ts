@@ -1,10 +1,13 @@
-import {afterEach, describe, expect, it} from '@jest/globals'
+import {afterEach, describe, expect, it, jest} from '@jest/globals'
 
+import {BRAND} from '#/config/brand'
 import {device} from '#/storage'
 import {
   appViewUrlToDid,
+  getAgeAssuranceAppView,
   getAppViewDid,
   getAppViewProxyService,
+  getConfiguredAppView,
   getPublicAppViewUrl,
   normalizeAppViewUrl,
   resolveCustomAppView,
@@ -12,9 +15,23 @@ import {
 
 afterEach(() => {
   device.set(['appViewOverride'], undefined)
+  device.set(['appViewFailover'], undefined)
 })
 
 describe('AppView configuration', () => {
+  it('defaults to Bluesky for signed-in and logged-out reads', () => {
+    expect(getConfiguredAppView()).toEqual({
+      url: 'https://api.bsky.app',
+      did: 'did:web:api.bsky.app',
+    })
+    expect(
+      getAppViewProxyService(`${BRAND.services.appViewDid}#bsky_appview`),
+    ).toBe('did:web:api.bsky.app#bsky_appview')
+    expect(getPublicAppViewUrl(BRAND.services.publicApi)).toBe(
+      'https://public.api.bsky.app',
+    )
+  })
+
   it('normalizes base URLs and derives their did:web identifier', () => {
     expect(normalizeAppViewUrl(' https://api.example.com/ ')).toBe(
       'https://api.example.com',
@@ -83,5 +100,47 @@ describe('AppView configuration', () => {
     expect(getPublicAppViewUrl('https://public.default')).toBe(
       'https://api.example.com',
     )
+  })
+
+  it('keeps KWS age assurance on Bluesky when another AppView is selected', () => {
+    device.set(['appViewOverride'], {
+      url: 'https://api.eurosky.network',
+      did: 'did:web:api.eurosky.network',
+    })
+
+    expect(getAgeAssuranceAppView()).toEqual({
+      url: 'https://api.bsky.app',
+      did: 'did:web:api.bsky.app',
+      service: 'did:web:api.bsky.app#bsky_appview',
+      isDevEnv: false,
+    })
+  })
+
+  it('routes to an active failover without changing the preference', () => {
+    const eurosky = {
+      url: 'https://api.eurosky.network',
+      did: 'did:web:api.eurosky.network',
+    }
+
+    /* The failover is read when the module loads, i.e. at app start. */
+    jest.isolateModules(() => {
+      const storage = require('#/storage') as typeof import('#/storage')
+      storage.device.set(['appViewFailover'], eurosky)
+      const config = require('./config') as typeof import('./config')
+      expect(config.getActiveAppViewFailover()).toEqual(eurosky)
+      expect(config.getAppViewProxyService('default')).toBe(
+        'did:web:api.eurosky.network#bsky_appview',
+      )
+      expect(config.getPublicAppViewUrl('https://default.test')).toBe(
+        eurosky.url,
+      )
+      expect(config.getPreferredAppView()).toEqual(
+        config.getConfiguredAppView(),
+      )
+    })
+
+    /* Setting it later does not move a running process. */
+    device.set(['appViewFailover'], eurosky)
+    expect(getAppViewProxyService('default')).toBe('default')
   })
 })

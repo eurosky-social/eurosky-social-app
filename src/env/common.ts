@@ -99,6 +99,24 @@ export const APPVIEW_SHADOW_DID: string =
   process.env.EXPO_PUBLIC_APPVIEW_SHADOW_DID || 'did:web:api.eurosky.network'
 
 /**
+ * Percentage (0-100) of AppView responses whose images are also loaded from
+ * the candidate image CDN and discarded. Only applies while images load from
+ * the Bluesky CDN. Invalid values disable it; others are clamped to 0-100.
+ */
+const requestedImageCdnShadowPercentage = Number(
+  process.env.EXPO_PUBLIC_IMAGE_CDN_SHADOW_PERCENTAGE,
+)
+export const IMAGE_CDN_SHADOW_PERCENTAGE: number = Number.isFinite(
+  requestedImageCdnShadowPercentage,
+)
+  ? Math.min(100, Math.max(0, requestedImageCdnShadowPercentage))
+  : 0
+
+/** Candidate image CDN used for shadow loads. */
+export const IMAGE_CDN_SHADOW_URL: string =
+  process.env.EXPO_PUBLIC_IMAGE_CDN_SHADOW_URL || 'https://dev.cdn.mu.social'
+
+/**
  * The DID of the chat service to proxy to
  */
 export const CHAT_PROXY_DID: DidString =
@@ -120,22 +138,16 @@ export const HEALTH_PROBE_SERVICE: string =
   process.env.EXPO_PUBLIC_HEALTH_PROBE_SERVICE || OAUTH_SIGNUP_PDS_HOST
 
 /**
+ * The DID of the moderation service to proxy requests to.
+ */
+export const MOD_PROXY_DID: DidString | undefined =
+  process.env.EXPO_PUBLIC_MOD_PROXY_DID
+
+/**
  * Metrics API host
  */
 export const METRICS_API_HOST: string =
   process.env.EXPO_PUBLIC_METRICS_API_HOST || 'https://events.bsky.app'
-
-/**
- * Growthbook API host
- */
-export const GROWTHBOOK_API_HOST: string =
-  process.env.EXPO_PUBLIC_GROWTHBOOK_API_HOST || `${METRICS_API_HOST}/gb`
-
-/**
- * Growthbook client key
- */
-export const GROWTHBOOK_CLIENT_KEY: string =
-  process.env.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY || 'sdk-7gkUkGy9wguUjyFe'
 
 /**
  * Plausible Analytics site domain, as configured in Plausible's settings. When
@@ -167,6 +179,16 @@ export const PLAUSIBLE_DEBUG: boolean =
  * Sentry DSN for telemetry
  */
 export const SENTRY_DSN: string | undefined = process.env.EXPO_PUBLIC_SENTRY_DSN
+
+/**
+ * Sentry release name. Sentry only compares releases by version when they're
+ * named `package@version` - a bare version gets ordered by when its release
+ * record was created, which makes "resolved in release" regress on events
+ * from older builds. The package matches the native SDK's default release
+ * name. Source map uploads must use the same name, see `SENTRY_RELEASE` in
+ * the CI workflows, `Dockerfile` and `scripts/post-web-build.js`.
+ */
+export const SENTRY_RELEASE = `xyz.blueskyweb.app@${RELEASE_VERSION}`
 
 /**
  * Bitdrift API key. If undefined, Bitdrift should be disabled.
@@ -228,10 +250,15 @@ export const ENABLE_LIVE_EVENTS =
 export const ENABLE_APP_CONFIG =
   process.env.EXPO_PUBLIC_ENABLE_APP_CONFIG !== 'false'
 /**
- * Gates the product-analytics metrics client (the `ax.metric()` pipeline that
- * POSTs to `${METRICS_API_HOST}/t`). Disabling stops all event reporting,
- * including GrowthBook `experiment:viewed`/`feature:viewed` exposures. GrowthBook
- * flag *fetching* is unaffected - the SDK pulls gates directly, separate from
- * this client - so feature gating keeps working.
+ * Shows the image CDN picker in network settings. While hidden, a stored
+ * choice is ignored, so images always load from the build's default.
+ */
+export const ENABLE_IMAGE_CDN_SETTINGS =
+  process.env.EXPO_PUBLIC_ENABLE_IMAGE_CDN_SETTINGS !== 'false'
+/**
+ * Gates the web product-analytics metrics client (the `ax.metric()` pipeline
+ * that POSTs to `${METRICS_API_HOST}/t`). Native product analytics are always
+ * disabled, regardless of this value. Plausible and feed feedback are
+ * independent and unaffected.
  */
 export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS !== 'false'

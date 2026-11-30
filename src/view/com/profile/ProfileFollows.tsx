@@ -3,6 +3,7 @@ import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {useInitialNumToRender} from '#/lib/hooks/useInitialNumToRender'
+import {getTabNavigationAction} from '#/lib/routes/navigation'
 import {type NavigationProp} from '#/lib/routes/types'
 import {cleanError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
@@ -55,7 +56,7 @@ export function ProfileFollows({name}: {name: string}) {
     if (IS_WEB) {
       navigation.navigate('Search', {})
     } else {
-      navigation.navigate('SearchTab')
+      navigation.dispatch(getTabNavigationAction('Search'))
       navigation.popToTop()
     }
   }, [navigation])
@@ -229,7 +230,6 @@ export function ProfileFollows({name}: {name: string}) {
           onRetry={fetchNextPage}
         />
       }
-      // @ts-ignore our .web version only -prf
       desktopFixedHeight
       initialNumToRender={initialNumToRender}
       windowSize={11}

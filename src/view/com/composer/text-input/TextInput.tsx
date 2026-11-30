@@ -55,7 +55,7 @@ export function TextInput({
 }: TextInputProps) {
   const {t: l} = useLingui()
   const {theme: t, fonts} = useAlf()
-  const textInput = useRef<RNTextInput>(null)
+  const textInput = useRef<React.ComponentRef<typeof RNTextInput>>(null)
   const textInputSelection = useRef<Selection>({start: 0, end: 0})
   const theme = useTheme()
   const [activeAutocomplete, setActiveAutocomplete] =
@@ -102,6 +102,9 @@ export function TextInput({
           for (const feature of facet.features) {
             if (bsky.isType(app.bsky.richtext.facet.link, feature)) {
               if (isUriImage(feature.uri)) {
+                if (!onPhotoPasted) {
+                  continue
+                }
                 const res = await downloadAndResize({
                   uri: feature.uri,
                   ...IMAGE_SIZE_CONFIG_POSTS,
@@ -126,7 +129,7 @@ export function TextInput({
       )
       prevDetectedUris.current = nextDetectedUris
       if (suggestedUri) {
-        onNewLink(suggestedUri)
+        onNewLink?.(suggestedUri)
       }
       prevLength.current = newText.length
     },
@@ -140,7 +143,7 @@ export function TextInput({
         return
       }
 
-      if (payload.type === 'images') {
+      if (payload.type === 'images' && onPhotoPasted) {
         for (const uri of payload.uris) {
           if (isUriImage(uri)) {
             onPhotoPasted(uri)
@@ -187,21 +190,19 @@ export function TextInput({
      * Android impl of `PasteInput` doesn't support the array syntax for `fontVariant`
      */
     if (IS_ANDROID) {
-      // @ts-ignore
-      style.fontVariant = style.fontVariant
-        ? style.fontVariant.join(' ')
-        : undefined
+      style.fontVariant =
+        typeof style.fontVariant === 'string'
+          ? style.fontVariant
+          : style.fontVariant?.join(' ')
     }
     return style
   }, [t, fonts])
 
   const textDecorated = useMemo(() => {
-    let i = 0
-
-    return Array.from(richtext.segments()).map(segment => {
+    return Array.from(richtext.segments()).map((segment, i) => {
       return (
         <RNText
-          key={i++}
+          key={i}
           style={[
             inputTextStyle,
             {

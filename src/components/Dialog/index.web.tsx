@@ -4,6 +4,7 @@ import {
   useContext,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -19,7 +20,9 @@ import {
 } from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
-import {DismissableLayer, FocusGuards, FocusScope} from 'radix-ui/internal'
+import * as DismissableLayer from '@radix-ui/react-dismissable-layer'
+import * as FocusGuards from '@radix-ui/react-focus-guards'
+import * as FocusScope from '@radix-ui/react-focus-scope'
 import {RemoveScrollBar} from 'react-remove-scroll-bar'
 
 import {logger} from '#/logger'
@@ -54,6 +57,7 @@ export function Outer({
   control,
   onOpen,
   onClose,
+  preventDismiss = false,
   webOptions,
 }: React.PropsWithChildren<DialogOuterProps>) {
   const {_} = useLingui()
@@ -73,12 +77,18 @@ export function Outer({
       setIsOpen(false)
 
       try {
-        if (cb && typeof cb === 'function') {
-          // This timeout ensures that the callback runs at the same time as it would on native. I.e.
-          // console.log('Step 1') -> close(() => console.log('Step 3')) -> console.log('Step 2')
-          // This should always output 'Step 1', 'Step 2', 'Step 3', but without the timeout it would output
-          // 'Step 1', 'Step 3', 'Step 2'.
-          setTimeout(cb)
+        /*
+         * Nested rather than `&&`: React Compiler cannot lower a logical
+         * expression in a test position inside a `try`.
+         */
+        if (cb) {
+          if (typeof cb === 'function') {
+            // This timeout ensures that the callback runs at the same time as it would on native. I.e.
+            // console.log('Step 1') -> close(() => console.log('Step 3')) -> console.log('Step 2')
+            // This should always output 'Step 1', 'Step 2', 'Step 3', but without the timeout it would output
+            // 'Step 1', 'Step 3', 'Step 2'.
+            setTimeout(cb)
+          }
         }
       } catch (e: any) {
         logger.error(`Dialog closeCallback failed`, {
@@ -91,11 +101,23 @@ export function Outer({
     [control.id, onClose, setDialogIsOpen],
   )
 
+  /*
+   * When a press starts inside the dialog and ends on the backdrop, such as
+   * a drag to select text in a field, the browser fires the click on their
+   * common ancestor, which is outside the dialog. Only a press that started
+   * where it ended counts as a background press.
+   */
+  const pressStartTarget = useRef<unknown>(null)
+
   const handleBackgroundPress = useCallback(
     async (e: GestureResponderEvent) => {
+      const startTarget = pressStartTarget.current
+      pressStartTarget.current = null
+      if (startTarget && startTarget !== e.target) return
+      if (preventDismiss) return
       webOptions?.onBackgroundPress ? webOptions.onBackgroundPress(e) : close()
     },
-    [webOptions, close],
+    [webOptions, close, preventDismiss],
   )
 
   useImperativeHandle(
@@ -111,13 +133,17 @@ export function Outer({
     () => ({
       close,
       isNativeDialog: false,
+      presentationBottomOffset: 0,
+      isNativePopover: false,
       nativeSnapPoint: 0,
       disableDrag: false,
+      preventDismiss,
       setDisableDrag: () => {},
       isWithinDialog: true,
       isHeightConstrained: false,
+      setContentScrollViewTag: () => {},
     }),
-    [close],
+    [close, preventDismiss],
   )
 
   return (
@@ -129,6 +155,9 @@ export function Outer({
             <Pressable
               accessibilityHint={undefined}
               accessibilityLabel={_(msg`Close active dialog`)}
+              onPointerDown={e => {
+                pressStartTarget.current = e.target
+              }}
               onPress={handleBackgroundPress}>
               <View
                 style={[
@@ -181,7 +210,7 @@ export function Inner({
   contentContainerStyle,
 }: DialogInnerProps) {
   const t = useTheme()
-  const {close} = useContext(Context)
+  const {close, preventDismiss} = useContext(Context)
   const {gtMobile} = useBreakpoints()
   const {reduceMotionEnabled} = useA11y()
   FocusGuards.useFocusGuards()
@@ -193,14 +222,13 @@ export function Inner({
         aria-label={label}
         aria-labelledby={accessibilityLabelledBy}
         aria-describedby={accessibilityDescribedBy}
-        // @ts-expect-error web only -prf
         onClick={stopPropagation}
         onStartShouldSetResponder={_ => true}
         onTouchEnd={stopPropagation}
         // note: flatten is required for some reason -sfn
         style={flatten([
           a.relative,
-          a.rounded_md,
+          a.rounded_xl,
           a.w_full,
           a.border,
           t.atoms.bg,
@@ -218,7 +246,9 @@ export function Inner({
         <DismissableLayer.DismissableLayer
           onInteractOutside={preventDefault}
           onFocusOutside={preventDefault}
-          onDismiss={close}
+          onDismiss={() => {
+            if (!preventDismiss) close()
+          }}
           style={{height: '100%', display: 'flex', flexDirection: 'column'}}>
           {header}
           <View style={[gtMobile ? a.p_2xl : a.p_xl, contentContainerStyle]}>
@@ -239,7 +269,9 @@ export function Inner({
 export function ScrollableInner({
   ref: _ref,
   ...props
-}: DialogInnerProps & {ref?: React.Ref<ScrollView>}) {
+}: DialogInnerProps & {
+  ref?: React.Ref<React.ComponentRef<typeof ScrollView>>
+}) {
   return <Inner {...props} />
 }
 
@@ -324,7 +356,7 @@ export function FlatListFooter({
 
 export function Close() {
   const {_} = useLingui()
-  const {close} = useContext(Context)
+  const {close, preventDismiss} = useContext(Context)
   return (
     <View
       style={[
@@ -341,6 +373,7 @@ export function Close() {
         color="secondary"
         shape="round"
         onPress={() => close()}
+        disabled={preventDismiss}
         label={_(msg`Close active dialog`)}>
         <ButtonIcon icon={X} size="md" />
       </Button>

@@ -1,10 +1,18 @@
-import {type NavigationState, type PartialState} from '@react-navigation/native'
-import {type NativeStackNavigationProp} from '@react-navigation/native-stack'
+import {
+  type NavigationState,
+  type NavigatorScreenParams,
+  type PartialState,
+} from '@react-navigation/native'
 
 import {type SearchFilters} from '#/screens/Search/searchParams'
 import {type VideoFeedSourceContext} from '#/screens/VideoFeed/types'
 
 export type {NativeStackScreenProps} from '@react-navigation/native-stack'
+export type {
+  NavigationProp,
+  RootNavigationProp,
+  RootNavigatorParams,
+} from '#/lib/routes/navigation'
 
 /**
  * The advanced-search filter params are owned by searchParams.ts (the param
@@ -19,25 +27,71 @@ export type SearchParams = {
   tab?: 'user' | 'profile' | 'feed' | 'latest'
 } & SearchFilterParams
 
+export type ModerationInboxTab = 'reports' | 'account'
+
 export type CommonNavigatorParams = {
   NotFound: undefined
+  Atmosphere: undefined
+  AtmosphereActivityList: {uris: string}
   Lists: undefined
   NewsFeed: undefined
-  Newsroom: {name?: string}
+  NewsSettings: undefined
+  Frontpage: {name?: string; view?: 'conversation'}
+  NewsExplore: undefined
+  NewsOutlets: undefined
+  OutletDirectory: undefined
+  NewsArticle: {
+    url: string
+    title?: string
+    image?: string
+    description?: string
+    publishedAt?: string
+    outletName?: string
+    outletDid?: string
+    /** The outlet's slug at the news aggregator: its frontpage. */
+    outletSlug?: string
+    /** The story the article was opened from, for its other coverage. */
+    storyId?: string
+    storySource?: 'rss' | 'dutch'
+    /** How the story was read, to read its coverage the same way. */
+    storyView?: string
+  }
   Moderation: undefined
+  ModerationInbox: {tab?: ModerationInboxTab}
+  ModerationInboxSettings: undefined
+  ModerationInboxReportDetails: {moderationService: string; id: string}
+  ModerationInboxNoticeDetails: {moderationService: string; subject: string}
   ModerationModlists: undefined
   ModerationMutedAccounts: undefined
   ModerationBlockedAccounts: undefined
   ModerationInteractionSettings: undefined
   ModerationVerificationSettings: undefined
   Settings: undefined
-  Profile: {name: string; hideBackButton?: boolean}
+  Profile: {name: string; hideBackButton?: boolean; tab?: string}
   ProfileFollowers: {name: string}
   ProfileFollows: {name: string}
   ProfileKnownFollowers: {name: string}
   ProfileSearch: {name: string} & SearchParams
   ProfileList: {name: string; rkey: string}
-  PostThread: {name: string; rkey: string; view?: 'reader'}
+  PostThread: {
+    name: string
+    rkey: string
+    view?: 'reader'
+    /** Eurosky: second to play the post's video from (`?t=` on the web). */
+    t?: string
+  }
+  /**
+   * Eurosky: full-screen player for a post's video, from second `t`. `panel`:
+   * what the moments panel shows on a wide web window (`panelAddress.ts`).
+   */
+  PostVideo: {name: string; rkey: string; t?: string; panel?: string}
+  /**
+   * Eurosky: one moment of a post's video and its comments, at second `t`.
+   * `panel`: what the moments panel shows on a wide web window.
+   */
+  PostMoment: {name: string; rkey: string; t: string; panel?: string}
+  /** Eurosky: a video's insights for its author. */
+  PostInsights: {name: string; rkey: string}
   PostLikedBy: {name: string; rkey: string}
   PostRepostedBy: {name: string; rkey: string}
   PostQuotes: {name: string; rkey: string}
@@ -67,10 +121,10 @@ export type CommonNavigatorParams = {
   AppearanceSettings: undefined
   NetworkServicesSettings: undefined
   ContentServiceSettings: undefined
+  ImageCdnSettings: undefined
   AppViewTransferSettings: undefined
   PetCompanionSettings: undefined
   DecorationsSettings: undefined
-  BetaFeaturesSettings: undefined
   AccountSettings: undefined
   AutomationLabelSettings: undefined
   PrivacyAndSecuritySettings: undefined
@@ -86,7 +140,19 @@ export type CommonNavigatorParams = {
   Search: SearchParams
   Hashtag: {tag: string; author?: string}
   Topic: {topic: string}
-  MessagesConversation: {conversation: string; embed?: string; accept?: true}
+  MessagesConversation: {
+    conversation: string
+    /** A post URI to stage as a quoted-post embed. */
+    embed?: string
+    /** How the share menu picked this chat for `embed`, for metrics. */
+    embedSource?: 'recentChat' | 'chatSearch'
+    /**
+     * Text to stage in the message composer, e.g. a shared external URL. It's
+     * consumed once and never sent automatically.
+     */
+    text?: string
+    accept?: true
+  }
   MessagesConversationSettings: {conversation: string}
   MessagesJoinRequests: {conversation: string}
   MessagesSettings: undefined
@@ -95,7 +161,7 @@ export type CommonNavigatorParams = {
   LegacyNotificationSettings: undefined
   Feeds: undefined
   Start: {name: string; rkey: string}
-  StarterPack: {name: string; rkey: string; new?: boolean}
+  StarterPack: {name: string; rkey: string; new?: boolean; view?: 'posts'}
   StarterPackShort: {code: string}
   StarterPackWizard: {
     fromDialog?: boolean
@@ -108,12 +174,18 @@ export type CommonNavigatorParams = {
   FindContactsFlow: undefined
 }
 
-export type BottomTabNavigatorParams = CommonNavigatorParams & {
-  HomeTab: undefined
-  SearchTab: undefined
-  NotificationsTab: undefined
-  MyProfileTab: undefined
-  MessagesTab: undefined
+export type BottomTabNavigatorParams = {
+  HomeTab: NavigatorScreenParams<HomeTabNavigatorParams> | undefined
+  SearchTab: NavigatorScreenParams<SearchTabNavigatorParams> | undefined
+  NotificationsTab:
+    NavigatorScreenParams<NotificationsTabNavigatorParams> | undefined
+  MyProfileTab: NavigatorScreenParams<MyProfileTabNavigatorParams> | undefined
+  MessagesTab: NavigatorScreenParams<MessagesTabNavigatorParams> | undefined
+  AtmosphereTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  FeedsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  ListsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  BookmarksTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
+  SettingsTab: NavigatorScreenParams<CommonNavigatorParams> | undefined
 }
 
 export type HomeTabNavigatorParams = CommonNavigatorParams & {
@@ -133,11 +205,13 @@ export type MyProfileTabNavigatorParams = CommonNavigatorParams & {
 }
 
 export type MessagesTabNavigatorParams = CommonNavigatorParams & {
-  Messages: {
-    pushToConversation?: string
-    pushToNewGroupChat?: boolean
-    animation?: 'push' | 'pop'
-  }
+  Messages:
+    | {
+        pushToConversation?: string
+        pushToNewGroupChat?: boolean
+        animation?: 'push' | 'pop'
+      }
+    | undefined
 }
 
 export type FlatNavigatorParams = CommonNavigatorParams & {
@@ -145,35 +219,16 @@ export type FlatNavigatorParams = CommonNavigatorParams & {
   Search: SearchParams
   Feeds: undefined
   Notifications: undefined
-  Messages: {
-    pushToConversation?: string
-    pushToNewGroupChat?: boolean
-    animation?: 'push' | 'pop'
-  }
+  Messages: MessagesTabNavigatorParams['Messages']
 }
 
-export type AllNavigatorParams = CommonNavigatorParams & {
-  HomeTab: undefined
-  Home: undefined
-  SearchTab: undefined
-  Search: SearchParams
-  Feeds: undefined
-  NotificationsTab: undefined
-  Notifications: undefined
-  MyProfileTab: undefined
-  MessagesTab: undefined
-  Messages: {
-    pushToConversation?: string
-    pushToNewGroupChat?: boolean
-    animation?: 'push' | 'pop'
+/** A checked leaf destination for navigation from outside a screen stack. */
+export type CommonNavigationDestination = {
+  [Name in keyof CommonNavigatorParams]: {
+    name: Name
+    params: CommonNavigatorParams[Name]
   }
-}
-
-// NOTE
-// this isn't strictly correct but it should be close enough
-// a TS wizard might be able to get this 100%
-// -prf
-export type NavigationProp = NativeStackNavigationProp<AllNavigatorParams>
+}[keyof CommonNavigatorParams]
 
 export type State =
   NavigationState | Omit<PartialState<NavigationState>, 'stale'>
@@ -182,5 +237,5 @@ export type RouteParams = Record<string, string>
 export type MatchResult = {params: RouteParams}
 export type Route = {
   match: (path: string) => MatchResult | undefined
-  build: (params?: Record<string, any>) => string
+  build: (params?: Record<string, unknown>) => string
 }

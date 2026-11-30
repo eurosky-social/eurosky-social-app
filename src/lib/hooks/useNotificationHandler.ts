@@ -2,22 +2,28 @@ import {useEffect} from 'react'
 import * as Notifications from 'expo-notifications'
 import {AtUri} from '@atproto/syntax'
 import {useLingui} from '@lingui/react/macro'
-import {CommonActions, useNavigation} from '@react-navigation/native'
-import {useQueryClient} from '@tanstack/react-query'
+import {
+  CommonActions,
+  type NavigationState,
+  useNavigation,
+} from '@react-navigation/native'
 
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
+import {
+  MARK_READ_REASON,
+  readNotificationIds,
+} from '#/lib/notifications/markRead'
 import {logger as notyLogger} from '#/lib/notifications/util'
+import {getMessagesNavigationAction} from '#/lib/routes/navigation'
 import {type NavigationProp} from '#/lib/routes/types'
+import {emitPushNotificationOpened} from '#/state/events'
 import {useCurrentConvoId} from '#/state/messages/current-convo-id'
-import {RQKEY as RQKEY_NOTIFS} from '#/state/queries/notifications/feed'
-import {invalidateCachedUnreadPage} from '#/state/queries/notifications/unread'
-import {truncateAndInvalidate} from '#/state/queries/util'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useCloseAllActiveElements} from '#/state/util'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID, IS_IOS} from '#/env'
-import {resetToTab} from '#/Navigation'
+import {navigateToPath, resetToTab} from '#/Navigation'
 import {router} from '#/routes'
 
 export type NotificationReason =
@@ -37,6 +43,7 @@ export type NotificationReason =
   | 'repost-via-repost'
   | 'verified'
   | 'unverified'
+  | typeof MARK_READ_REASON
   | 'subscribed-post'
 
 type ChatNotificationReason = Extract<NotificationReason, `chat-${string}`>
@@ -49,9 +56,19 @@ type ChatNotificationReason = Extract<NotificationReason, `chat-${string}`>
 export type NotificationPayload =
   | undefined
   | {
-      reason: Exclude<NotificationReason, ChatNotificationReason>
+      reason: Exclude<
+        NotificationReason,
+        ChatNotificationReason | typeof MARK_READ_REASON
+      >
       uri: string
       subject: string
+      recipientDid: string
+    }
+  | {
+      /**
+       * Silent: the account's notifications were read on another device.
+       */
+      reason: typeof MARK_READ_REASON
       recipientDid: string
     }
   | {
@@ -93,6 +110,13 @@ const DEFAULT_HANDLER_OPTIONS = {
   shouldSetBadge: true,
 } satisfies Notifications.NotificationBehavior
 
+const SILENT_HANDLER_OPTIONS = {
+  shouldShowBanner: false,
+  shouldShowList: false,
+  shouldPlaySound: false,
+  shouldSetBadge: false,
+} satisfies Notifications.NotificationBehavior
+
 /**
  * Cached notification payload if we handled a notification while the user was
  * using a different account. This is consumed after we finish switching
@@ -109,7 +133,6 @@ export function useNotificationsHandler() {
   const ax = useAnalytics()
   // eslint-disable-next-line react-compiler/react-compiler
   const logger = ax.logger.useChild(ax.logger.Context.Notifications)
-  const queryClient = useQueryClient()
   const {currentAccount, accounts} = useSession()
   const {onPressSwitchAccount} = useAccountSwitcher()
   const navigation = useNavigation<NavigationProp>()
@@ -246,7 +269,7 @@ export function useNotificationsHandler() {
         ) {
           // chat-added-to-group routes to the convo because the recipient was
           // just added and now has access.
-          navigation.dispatch(state => {
+          navigation.dispatch((state: NavigationState) => {
             if (state.routes[0].name === 'Messages') {
               if (
                 state.routes[state.routes.length - 1].name ===
@@ -270,30 +293,24 @@ export function useNotificationsHandler() {
                 })
               }
             } else {
-              return CommonActions.navigate('MessagesTab', {
-                screen: 'Messages',
-                params: {
-                  pushToConversation: payload.convoId,
-                },
+              return getMessagesNavigationAction({
+                pushToConversation: payload.convoId,
               })
             }
           })
         } else {
           // chat-removed-from-group, chat-join-request-rejected: the convo is
           // no longer accessible to the recipient, so just open the list.
-          navigation.dispatch(
-            CommonActions.navigate('MessagesTab', {screen: 'Messages'}),
-          )
+          navigation.dispatch(getMessagesNavigationAction())
         }
       } else {
         const url = notificationToURL(payload)
 
         if (url === '/notifications') {
-          resetToTab('NotificationsTab')
+          resetToTab('Notifications')
         } else if (url) {
           const [screen, params] = router.matchPath(url)
-          // @ts-expect-error router is not typed :/ -sfn
-          navigation.navigate('HomeTab', {screen, params})
+          void navigateToPath(url)
           logger.debug(`useNotificationsHandler: navigate`, {
             screen,
             params,
@@ -309,6 +326,15 @@ export function useNotificationsHandler() {
         if (!payload) return Promise.resolve(DEFAULT_HANDLER_OPTIONS)
 
         logger.debug('useNotificationsHandler: incoming', {e, payload})
+
+        if (payload.reason === MARK_READ_REASON) {
+          /*
+           * Reaches JS only while the app is open on Android. On iOS, and on
+           * Android in the background, the native handlers clear instead.
+           */
+          void dismissReadNotifications(payload.recipientDid)
+          return Promise.resolve(SILENT_HANDLER_OPTIONS)
+        }
 
         if (
           isChatNotificationPayload(payload) &&
@@ -329,8 +355,6 @@ export function useNotificationsHandler() {
           } satisfies Notifications.NotificationBehavior)
         }
 
-        // Any notification other than a chat message should invalidate the unread page
-        invalidateCachedUnreadPage()
         return Promise.resolve(DEFAULT_HANDLER_OPTIONS)
       },
     })
@@ -360,15 +384,9 @@ export function useNotificationsHandler() {
             causedBoot: false,
           })
 
-          invalidateCachedUnreadPage()
-          void truncateAndInvalidate(queryClient, RQKEY_NOTIFS('all'))
-
-          if (
-            payload.reason === 'mention' ||
-            payload.reason === 'quote' ||
-            payload.reason === 'reply'
-          ) {
-            void truncateAndInvalidate(queryClient, RQKEY_NOTIFS('mentions'))
+          // The Notifications screen refreshes itself, as it decides what's seen
+          if (!isChatNotificationPayload(payload)) {
+            emitPushNotificationOpened()
           }
 
           logger.debug('Notifications: handleNotification', {
@@ -414,7 +432,6 @@ export function useNotificationsHandler() {
   }, [
     ax,
     logger,
-    queryClient,
     currentAccount,
     currentConvoId,
     accounts,
@@ -428,6 +445,25 @@ export function useNotificationsHandler() {
 
 export function storePayloadForAccountSwitch(payload: NotificationPayload) {
   storedAccountSwitchPayload = payload
+}
+
+/**
+ * Removes the shown notifications a "mark read" from another device covers.
+ */
+async function dismissReadNotifications(recipientDid: string) {
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync()
+    const ids = readNotificationIds(
+      presented.map(n => ({
+        identifier: n.request.identifier,
+        payload: getNotificationPayload(n),
+      })),
+      recipientDid,
+    )
+    await Promise.all(ids.map(id => Notifications.dismissNotificationAsync(id)))
+  } catch (error) {
+    notyLogger.error('dismissReadNotifications: failed', {safeMessage: error})
+  }
 }
 
 export function getNotificationPayload(

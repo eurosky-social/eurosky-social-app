@@ -114,7 +114,7 @@ export function TextInput({
   }, [onPressPublish, isActive])
 
   useEffect(() => {
-    if (!isActive) {
+    if (!isActive || !onPhotoPasted) {
       return
     }
     textInputWebEmitter.addListener('media-pasted', onPhotoPasted)
@@ -145,7 +145,7 @@ export function TextInput({
       const transfer = event.dataTransfer
 
       event.preventDefault()
-      if (transfer && transfer.types.includes('Files')) {
+      if (onPhotoPasted && transfer && transfer.types.includes('Files')) {
         setIsDropping(true)
       }
     }
@@ -165,7 +165,7 @@ export function TextInput({
       document.body.removeEventListener('dragover', handleDragEnter)
       document.body.removeEventListener('dragleave', handleDragLeave)
     }
-  }, [setIsDropping, isActive])
+  }, [setIsDropping, isActive, onPhotoPasted])
 
   const pastSuggestedUris = useRef(new Set<string>())
   const prevDetectedUris = useRef(new Map<string, LinkFacetMatch>())
@@ -247,7 +247,17 @@ export function TextInput({
                 // treats them as separate 'blocks' and we're using \n
                 // as a stand-in. bail out if the last grapheme is a newline
                 // to let the default behavior handle it -sfn
-                if (lastGrapheme !== '\n') {
+                //
+                // We also bail out for any grapheme that is a single UTF-16
+                // code unit. The deleteRange below is only needed when one
+                // visible character spans several code units (emoji, ZWJ
+                // sequences, combining marks), because the browser would
+                // otherwise delete them one code unit at a time.
+                //
+                // Overriding the browser's default behaviour can interfere
+                // with autocorrect unnecessarily, particularly on iOS
+                // Safari.
+                if (lastGrapheme !== '\n' && lastGrapheme.length > 1) {
                   // otherwise, delete the last grapheme using deleteRange,
                   // so that emojis are deleted as a whole
                   const deleteFrom = cursorPosition - lastGrapheme.length
@@ -295,7 +305,7 @@ export function TextInput({
         )
         prevDetectedUris.current = nextDetectedUris
         if (suggestedUri) {
-          onNewLink(suggestedUri)
+          onNewLink?.(suggestedUri)
         }
       },
     },
@@ -360,7 +370,7 @@ export function TextInput({
   return (
     <>
       <View style={[styles.container, hasRightPadding && styles.rightPadding]}>
-        {/* @ts-ignore inputStyle is fine */}
+        {/* @ts-expect-error inputStyle is fine */}
         <EditorContent editor={editor} style={inputStyle} />
       </View>
 
@@ -495,7 +505,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
     alignItems: 'center',
     justifyContent: 'center',
-    // @ts-ignore web only -prf
+    // @ts-expect-error web only -prf
     position: 'fixed',
     padding: 16,
     top: 0,
@@ -504,7 +514,6 @@ const styles = StyleSheet.create({
     right: 0,
   },
   dropModal: {
-    // @ts-ignore web only
     boxShadow: 'rgba(0, 0, 0, 0.3) 0px 5px 20px',
     padding: 8,
     borderWidth: 1,
