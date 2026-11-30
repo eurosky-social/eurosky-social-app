@@ -4,6 +4,7 @@ import {
   type CallerVerifier,
   type DecoDb,
   type GrantClient,
+  type ListItem,
   type MollieClient,
   type MolliePayment,
   type MollieSubscription,
@@ -915,10 +916,12 @@ export function createDecoService(deps: ServiceDependencies) {
 
     let orphansRemoved = 0
     let membershipsRestored = 0
+    let listComplete = false
     try {
       const result = await reconcileListItems(cutoff)
       orphansRemoved = result.removed
       membershipsRestored = result.restored
+      listComplete = result.complete
       for (const did of result.failed) failures.push(did)
     } catch (error) {
       failures.push('list')
@@ -930,6 +933,8 @@ export function createDecoService(deps: ServiceDependencies) {
       subscriptionsCreated,
       orphansRemoved,
       membershipsRestored,
+      /** False when the issuer's repo had more list items than one sweep reads. */
+      listComplete,
       failed: failures.length,
       hasMore: expired.length === SWEEP_LIMIT ||
         pending.length === SWEEP_LIMIT,
@@ -951,7 +956,9 @@ export function createDecoService(deps: ServiceDependencies) {
    */
   async function reconcileListItems(
     graceCutoff: string,
-  ): Promise<{ removed: number; restored: number; failed: string[] }> {
+  ): Promise<
+    { removed: number; restored: number; failed: string[]; complete: boolean }
+  > {
     const { items, complete } = await deps.grants.listItems()
     if (!complete) {
       console.warn('[deco] list items not fully read; some orphans remain')
@@ -960,18 +967,29 @@ export function createDecoService(deps: ServiceDependencies) {
     const oldEnough = now().valueOf() - ORPHAN_MIN_AGE_MS
     const failed: string[] = []
     let removed = 0
+    const candidates: ListItem[] = []
     for (const item of items) {
       if (item.list !== listUri) continue
       if (item.rkey !== await grantRkey(listUri, item.subject)) continue
       const createdAt = Date.parse(item.createdAt ?? '')
       if (!Number.isFinite(createdAt) || createdAt > oldEnough) continue
+      candidates.push(item)
+    }
+    // One query per hundred items rather than one per item.
+    const rows = new Map(
+      (await deps.db.getMany(candidates.map((item) => item.subject))).map(
+        (row) => [row.did, row],
+      ),
+    )
+    for (const item of candidates) {
+      const subscriber = rows.get(item.subject)
+      // A recorded membership is the expiry sweep's job.
+      if (subscriber?.grantUri) continue
+      if (subscriber?.paidUntil && subscriber.paidUntil > graceCutoff) {
+        continue
+      }
       try {
-        const subscriber = await deps.db.get(item.subject)
-        // A recorded membership is the expiry sweep's job.
-        if (subscriber?.grantUri) continue
-        if (subscriber?.paidUntil && subscriber.paidUntil > graceCutoff) {
-          continue
-        }
+        if (subscriber && await isPayingInMollie(subscriber)) continue
         await deps.grants.remove(item.subject, item.rkey)
         removed++
       } catch (error) {
@@ -1012,7 +1030,36 @@ export function createDecoService(deps: ServiceDependencies) {
         }
       }
     }
-    return { removed, restored, failed }
+    return { removed, restored, failed, complete }
+  }
+
+  /**
+   * Whether an orphaned list item belongs to someone Mollie is charging, for
+   * example after the database was down for longer than Mollie retried the
+   * webhook. A paid checkout that was never applied is applied now, which
+   * keeps the item; one with a renewing subscription is left for a person to
+   * look at rather than removed.
+   */
+  async function isPayingInMollie(subscriber: Subscriber): Promise<boolean> {
+    if (subscriber.checkoutPaymentId) {
+      const payment = await deps.mollie.getPayment(
+        subscriber.checkoutPaymentId,
+      )
+      if (payment.status === 'paid' && !isReversed(payment)) {
+        await processPayment(payment)
+        const after = await deps.db.get(subscriber.did)
+        if (after?.grantUri) return true
+      }
+    }
+    const renewing = await ourRenewingSubscriptions(subscriber.customerId)
+    if (renewing.length > 0) {
+      console.error('[deco] list item without a membership, still billed', {
+        did: subscriber.did,
+        subscriptions: renewing.map((subscription) => subscription.id),
+      })
+      return true
+    }
+    return false
   }
 
   /**

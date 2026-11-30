@@ -87,6 +87,8 @@ function fixture(db: DecoDb) {
     { subject: string; list: string; createdAt?: string }
   >()
   let applyFailures = 0
+  let listIncomplete = false
+  const dbCalls: string[] = []
   let mollieDown = false
   const grantsPut: string[] = []
   const grantsRemoved: string[] = []
@@ -205,7 +207,7 @@ function fixture(db: DecoDb) {
       await enter('grants.listItems')
       return {
         items: [...listRecords].map(([rkey, value]) => ({ rkey, ...value })),
-        complete: true,
+        complete: !listIncomplete,
       }
     },
   }
@@ -214,6 +216,7 @@ function fixture(db: DecoDb) {
     Object.entries(db).map(([name, method]) => [
       name,
       async (...args: unknown[]) => {
+        dbCalls.push(name)
         await enter(`db.${name}`)
         return (method as (...args: unknown[]) => unknown).apply(db, args)
       },
@@ -260,6 +263,10 @@ function fixture(db: DecoDb) {
     grantsPut,
     grantsRemoved,
     listRecords,
+    dbCalls,
+    setListIncomplete() {
+      listIncomplete = true
+    },
     failNextApply() {
       applyFailures++
     },
@@ -452,6 +459,7 @@ for (const [name, createStore] of Object.entries(stores)) {
       subscriptionsCreated: 0,
       orphansRemoved: 0,
       membershipsRestored: 0,
+      listComplete: true,
       failed: 0,
       hasMore: false,
     })
@@ -1052,13 +1060,37 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(f.counts().subscriptionCreates, 0)
   })
 
-  test('the sweep removes a list item that outlived its payment', async (f) => {
+  test('the sweep applies a paid payment whose webhook gave up', async (f) => {
     await f.checkout()
     // The list write succeeds, the database write fails until Mollie gives up.
     f.failNextApply()
     assertEquals((await f.pay('tr_1')).status, 500)
     assertEquals(f.memberships.has(did), true)
     assertEquals((await f.db.get(did))?.grantUri, undefined)
+    f.setTime('2026-02-03T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_1')
+    assertEquals((await (await f.status()).json()).active, true)
+  })
+
+  test('the sweep keeps an orphaned item while Mollie still bills', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // The row lost its membership, but sub_1 still renews in Mollie.
+    await f.db.markLapsed({ did, cutoff: '2026-12-31', now: '2026-02-01' })
+    f.setTime('2026-03-10T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
+    assertEquals(f.memberships.has(did), true)
+  })
+
+  test('the sweep removes a list item no payment accounts for', async (f) => {
+    await f.checkout()
+    f.failNextApply()
+    await f.pay('tr_1')
+    // Refunded, and the refund webhook's list removal never happened.
+    f.payments.get('tr_1')!.amountRefunded = { currency: 'EUR', value: '3.00' }
+    f.subscriptions.get('sub_1')!.status = 'canceled'
     // Still within Mollie's retries: kept.
     f.setTime('2026-02-01T12:00:00.000Z')
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
@@ -1066,6 +1098,26 @@ for (const [name, createStore] of Object.entries(stores)) {
     f.setTime('2026-02-03T12:00:00.000Z')
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 1)
     assertEquals(f.memberships.has(did), false)
+  })
+
+  test('the sweep reports a list it could not read in full', async (f) => {
+    f.setListIncomplete()
+    assertEquals((await (await f.sweep()).json()).listComplete, false)
+  })
+
+  test('the sweep looks orphan rows up in batches', async (f) => {
+    const listUri = f.config.subscriberListUri
+    for (let index = 0; index < 250; index++) {
+      const subject = `did:plc:orphan${index}`
+      f.listRecords.set(await grantRkey(listUri, subject), {
+        subject,
+        list: listUri,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      })
+    }
+    f.dbCalls.length = 0
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 250)
+    assertEquals(f.dbCalls.filter((name) => name === 'get').length, 0)
   })
 
   test('concurrent checkouts collapse to one payment', async (f) => {

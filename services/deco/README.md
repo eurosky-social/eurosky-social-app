@@ -121,12 +121,19 @@ manually created list items count equally.
 The sweep also reconciles the list with the database. It reads every list item
 in the issuer's repo and removes an item only if all of these hold: it is in the
 configured list, its rkey is exactly the service's deterministic rkey for that
-subject, it is more than two days old (longer than Mollie retries a webhook),
-and no membership row accounts for it. That catches a list write whose database
-write kept failing until Mollie stopped retrying. Items added by hand have
-clock-based TIDs, which never equal the derived one, so they are never touched,
-nor are items in other lists. In the other direction, a paid membership whose
-item is missing from a fully read list gets it back.
+subject, it is more than two days old (longer than Mollie retries a webhook), no
+membership row accounts for it, and Mollie is not charging for it. A checkout
+payment that is paid but was never applied (its database write kept failing
+until Mollie stopped retrying) is applied instead, keeping the item; an item
+whose customer still has a renewing subscription is kept and logged as an error
+for a person to look at. Rows are looked up a hundred at a time. The sweep reads
+at most 10,000 list items (100 pages) and reports `listComplete:
+false` when
+there were more; items past that point are not reconciled until the list is
+shorter or the limit raised. Items added by hand have clock-based TIDs, which
+never equal the derived one, so they are never touched, nor are items in other
+lists. In the other direction, a paid membership whose item is missing from a
+fully read list gets it back.
 
 The expiry sweep lapses a row only while its paid period is still over, in the
 same statement, and removes the list item afterwards. A renewal or new payment

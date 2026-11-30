@@ -46,6 +46,8 @@ export type PaidPayment = {
 export interface DecoDb {
   get(did: string): Promise<Subscriber | null>
   getByCustomerId(customerId: string): Promise<Subscriber | null>
+  /** The rows of several DIDs at once; missing ones are left out. */
+  getMany(dids: string[]): Promise<Subscriber[]>
   hasProcessedPayment(paymentId: string): Promise<boolean>
   /** Whether a chargeback or full refund of the payment was fully handled. */
   hasReversal(paymentId: string): Promise<boolean>

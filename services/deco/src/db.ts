@@ -145,6 +145,19 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
       )
       return fromRow(rows[0])
     },
+    async getMany(dids) {
+      const result: Subscriber[] = []
+      // Well below SQLite's bound-parameter limit.
+      for (let index = 0; index < dids.length; index += 100) {
+        const chunk = dids.slice(index, index + 100)
+        const { rows } = await sql.execute(
+          `${SELECT} WHERE did IN (${chunk.map(() => '?').join(', ')})`,
+          chunk,
+        )
+        for (const row of rows) result.push(fromRow(row)!)
+      }
+      return result
+    },
     async hasProcessedPayment(paymentId) {
       const { rows } = await sql.execute(
         'SELECT payment_id FROM deco_processed_payments WHERE payment_id = ?',
@@ -421,6 +434,12 @@ export function createMemoryDb(): DecoDb {
         (item) => item.customerId === customerId,
       )
       return value ? clone(value) : null
+    },
+    async getMany(dids) {
+      return dids.flatMap((did) => {
+        const value = subscribers.get(did)
+        return value ? [clone(value)] : []
+      })
     },
     async hasProcessedPayment(paymentId) {
       return processedPayments.has(paymentId)
