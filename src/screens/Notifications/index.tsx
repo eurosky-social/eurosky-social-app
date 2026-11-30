@@ -72,7 +72,11 @@ export function NotificationsScreen({}: Props) {
   const {openComposer} = useOpenComposer()
 
   return (
-    <Layout.Screen testID="notificationsScreen" noInsetTop={IS_NATIVE}>
+    /*
+     * The fixed header pads past the top inset itself, and the lists start
+     * below its measured height, so the screen mustn't add the inset again
+     */
+    <Layout.Screen testID="notificationsScreen" noInsetTop>
       <HomeHeaderModeProvider>
         <NotificationsScreenInner />
       </HomeHeaderModeProvider>
@@ -641,7 +645,15 @@ function NotificationsHeader({
         </Animated.View>
       )}
       <Animated.View
-        style={[IS_NATIVE && {paddingTop: insets.top}, titleStyle]}
+        style={[
+          /*
+           * Native extends the header under the status bar. Eurosky fork: on
+           * web (incl. standalone PWA) the fixed header must also pad past the
+           * notch/Dynamic Island, as the home header does.
+           */
+          {paddingTop: insets.top},
+          titleStyle,
+        ]}
         onLayout={onTitleLayout}>
         {IS_WEB && (
           <Layout.Center
