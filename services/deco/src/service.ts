@@ -76,6 +76,16 @@ function sameAmount(
   return left.currency === right.currency && left.value === right.value
 }
 
+/**
+ * A chargeback, or a refund of the whole amount. A partial refund is a
+ * deliberate gesture from us and leaves the membership alone.
+ */
+function isReversed(payment: MolliePayment): boolean {
+  const chargedBack = Number(payment.amountChargedBack?.value || 0)
+  const refunded = Number(payment.amountRefunded?.value || 0)
+  return chargedBack > 0 || refunded >= Number(payment.amount.value)
+}
+
 function isCheckoutPending(payment: MolliePayment): boolean {
   return payment.status === 'open' || payment.status === 'pending'
 }
@@ -257,6 +267,81 @@ export function createDecoService(deps: ServiceDependencies) {
     return json(statusBody(await deps.db.get(did)))
   }
 
+  /** The supporter a Mollie payment belongs to, or null if it is not ours. */
+  async function findSubscriber(
+    payment: MolliePayment,
+  ): Promise<Subscriber | null> {
+    const didFromMetadata = metadataDid(payment.metadata)
+    let subscriber = didFromMetadata ? await deps.db.get(didFromMetadata) : null
+    if (!subscriber && payment.customerId) {
+      subscriber = await deps.db.getByCustomerId(payment.customerId)
+    }
+    if (!subscriber || subscriber.customerId !== payment.customerId) return null
+    return subscriber
+  }
+
+  /** IDs of the subscriptions a payment paid for or started. */
+  async function subscriptionsOfPayment(
+    payment: MolliePayment,
+    customerId: string,
+  ): Promise<string[]> {
+    if (payment.sequenceType === 'recurring') {
+      return payment.subscriptionId ? [payment.subscriptionId] : []
+    }
+    return (await deps.mollie.listSubscriptions(customerId))
+      .filter((subscription) =>
+        metadataFirstPaymentId(subscription.metadata) === payment.id
+      )
+      .map((subscription) => subscription.id)
+  }
+
+  /**
+   * A chargeback or full refund: stop the billing agreement the payment
+   * belongs to. When that is the current agreement, the paid period ends now
+   * and the list item goes at once, without a grace period. A dispute over an
+   * old, already replaced agreement leaves the current one alone.
+   */
+  async function reversePayment(payment: MolliePayment): Promise<void> {
+    if (await deps.db.hasReversal(payment.id)) return
+    const subscriber = await findSubscriber(payment)
+    if (!subscriber) {
+      console.warn('[deco] ignoring reversal of an unknown payment', {
+        paymentId: payment.id,
+      })
+      return
+    }
+    const current = payment.sequenceType === 'recurring'
+      ? !!payment.subscriptionId &&
+        payment.subscriptionId === subscriber.subscriptionId
+      : !subscriber.agreementPaymentId ||
+        subscriber.agreementPaymentId === payment.id
+
+    const toCancel = new Set(
+      await subscriptionsOfPayment(payment, subscriber.customerId),
+    )
+    if (current && subscriber.subscriptionId) {
+      toCancel.add(subscriber.subscriptionId)
+    }
+    for (const id of toCancel) {
+      const subscription = await deps.mollie.getSubscription(
+        subscriber.customerId,
+        id,
+      )
+      if (subscription && RENEWING_STATUSES.has(subscription.status)) {
+        await deps.mollie.cancelSubscription(subscriber.customerId, id)
+      }
+    }
+    if (current) await deps.grants.remove(subscriber.did, subscriber.grantRkey)
+    await deps.db.applyReversal({
+      paymentId: payment.id,
+      did: subscriber.did,
+      now: now().toISOString(),
+      endMembership: current,
+      cancelStored: !!subscriber.subscriptionId &&
+        toCancel.has(subscriber.subscriptionId),
+    })
+  }
+
   async function webhookPayment(request: Request): Promise<Response> {
     const contentLength = Number(request.headers.get('content-length') || 0)
     if (contentLength > MAX_WEBHOOK_BODY) {
@@ -282,31 +367,28 @@ export function createDecoService(deps: ServiceDependencies) {
     // is the authenticity check; no caller-supplied payment details are trusted.
     const payment = await deps.mollie.getPayment(paymentId)
     /*
+     * Reversals first: a chargeback usually arrives for a payment that was
+     * already processed. Mollie's current state is always re-fetched, so a
+     * replayed or late "paid" notification for a reversed payment ends here.
+     */
+    if (isReversed(payment)) {
+      await reversePayment(payment)
+      return json({ received: true })
+    }
+    /*
      * Check before any subscription or PDS side effects. A replay after expiry
      * must not restore list membership or overwrite a newer subscription.
      */
     if (await deps.db.hasProcessedPayment(payment.id)) {
       return json({ received: true })
     }
-    const reversedAmount = Math.max(
-      Number(payment.amountChargedBack?.value || 0),
-      Number(payment.amountRefunded?.value || 0),
-    )
-    if (payment.status !== 'paid' || reversedAmount > 0) {
-      // Failed/reversed payments never extend entitlement. Existing paid time
-      // is left untouched and the sweep removes its membership after expiry.
+    if (payment.status !== 'paid') {
+      // Failed, expired and canceled payments never extend entitlement.
       return json({ received: true })
     }
-    const didFromMetadata = metadataDid(payment.metadata)
-    let subscriber = didFromMetadata ? await deps.db.get(didFromMetadata) : null
-    if (!subscriber && payment.customerId) {
-      subscriber = await deps.db.getByCustomerId(payment.customerId)
-    }
-    if (
-      !subscriber ||
-      !payment.customerId ||
-      subscriber.customerId !== payment.customerId
-    ) {
+
+    const subscriber = await findSubscriber(payment)
+    if (!subscriber || !payment.customerId) {
       throw new HttpError(
         400,
         'UnknownPayment',

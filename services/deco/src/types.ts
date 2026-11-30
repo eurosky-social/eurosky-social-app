@@ -6,6 +6,8 @@ export type Subscriber = {
   subscriptionId?: string
   /** When the stored subscription was canceled. Lapse does not change it. */
   subscriptionCanceledAt?: string
+  /** The first payment that started the current billing agreement. */
+  agreementPaymentId?: string
   checkoutNonce?: string
   checkoutPaymentId?: string
   checkoutUrl?: string
@@ -34,6 +36,19 @@ export interface DecoDb {
   get(did: string): Promise<Subscriber | null>
   getByCustomerId(customerId: string): Promise<Subscriber | null>
   hasProcessedPayment(paymentId: string): Promise<boolean>
+  hasReversal(paymentId: string): Promise<boolean>
+  /**
+   * Records a chargeback or full refund once. `endMembership` ends the paid
+   * period now and clears the list item; `cancelStored` marks the stored
+   * subscription canceled.
+   */
+  applyReversal(args: {
+    paymentId: string
+    did: string
+    now: string
+    endMembership: boolean
+    cancelStored: boolean
+  }): Promise<void>
   putCustomer(did: string, customerId: string, now: string): Promise<Subscriber>
   beginCheckout(args: {
     did: string

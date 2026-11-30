@@ -218,6 +218,15 @@ function fixture(db: DecoDb) {
         }),
       ),
     webhook,
+    /** Marks a payment charged back or refunded, then notifies the service. */
+    reverse(id: string, kind: 'chargeback' | 'refund', value?: string) {
+      const payment = payments.get(id)
+      assert(payment)
+      const amount = { ...payment.amount, value: value ?? payment.amount.value }
+      if (kind === 'chargeback') payment.amountChargedBack = amount
+      else payment.amountRefunded = amount
+      return webhook(id)
+    },
     pay(id: string) {
       const payment = payments.get(id)
       assert(payment)
@@ -570,6 +579,71 @@ for (const [name, createStore] of Object.entries(stores)) {
     })
     assertEquals(f.payments.get('tr_2')?.amount.value, '4.00')
   })
+
+  test('a chargeback after activation ends the membership at once', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-02-10T12:00:00.000Z')
+    assertEquals((await f.reverse('tr_1', 'chargeback')).status, 200)
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    const status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [false, false])
+    assertEquals(status.paidUntil, '2026-02-10T12:00:00.000Z')
+    // Replays and retries do nothing more.
+    assertEquals((await f.webhook('tr_1')).status, 200)
+    assertEquals(f.counts().cancellationCalls, 1)
+    assertEquals(f.grantsRemoved, [did])
+    assertEquals((await (await f.sweep()).json()).swept, 0)
+  })
+
+  test('a full refund of the current renewal ends it; a partial one does not', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-02-28T12:00:00.000Z')
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    await f.pay('tr_renewal')
+    await f.reverse('tr_renewal', 'refund', '1.00')
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await (await f.status()).json()).renewing, true)
+    assertEquals(await f.db.hasReversal('tr_renewal'), false)
+    await f.reverse('tr_renewal', 'refund', '3.00')
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+  })
+
+  test('reversing a payment of a replaced agreement leaves the current one', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    await f.cancel()
+    f.setTime('2026-03-10T12:00:00.000Z')
+    await f.sweep()
+    await f.checkout()
+    await f.pay('tr_2')
+    await f.reverse('tr_1', 'chargeback')
+    assertEquals(f.memberships.has(did), true)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    const status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [true, true])
+    assertEquals(await f.db.hasReversal('tr_1'), true)
+  })
+
+  test('a payment charged back before it was processed grants nothing', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    await f.reverse('tr_1', 'chargeback')
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    assertEquals((await f.webhook('tr_1')).status, 200)
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(await f.db.hasProcessedPayment('tr_1'), false)
+  })
 }
 
 /** Runs `run` with the given environment, restoring the previous values. */
@@ -685,6 +759,11 @@ Deno.test('migrate carries a legacy cancellation over exactly once', async () =>
       (await db.get('did:plc:renewing'))?.subscriptionCanceledAt,
       undefined,
     )
+    assertEquals(
+      (await db.get('did:plc:renewing'))?.agreementPaymentId,
+      undefined,
+    )
+    assertEquals(await db.hasReversal('tr_x'), false)
     // A later resubscription clears it; starting again must not restore it.
     sqlite.exec(`UPDATE deco_subscribers SET subscription_canceled_at = NULL
       WHERE did = 'did:plc:canceled'`)

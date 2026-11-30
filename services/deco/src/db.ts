@@ -13,6 +13,7 @@ const SCHEMA = [
     mollie_customer_id       TEXT NOT NULL UNIQUE,
     mollie_subscription_id   TEXT,
     subscription_canceled_at TEXT,
+    agreement_payment_id     TEXT,
     checkout_nonce           TEXT,
     checkout_payment_id      TEXT,
     checkout_url             TEXT,
@@ -30,11 +31,17 @@ const SCHEMA = [
     did        TEXT NOT NULL,
     paid_at    TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS deco_payment_reversals (
+    payment_id  TEXT PRIMARY KEY,
+    did         TEXT NOT NULL,
+    reversed_at TEXT NOT NULL
+  )`,
 ]
 
 /** Columns added to `deco_subscribers` after the first release. */
 const ADDED_COLUMNS: [name: string, type: string][] = [
   ['subscription_canceled_at', 'TEXT'],
+  ['agreement_payment_id', 'TEXT'],
 ]
 
 type Row = Record<string, unknown>
@@ -90,6 +97,7 @@ function fromRow(row: Row | undefined): Subscriber | null {
     customerId: String(row.mollie_customer_id),
     subscriptionId: text(row.mollie_subscription_id),
     subscriptionCanceledAt: text(row.subscription_canceled_at),
+    agreementPaymentId: text(row.agreement_payment_id),
     checkoutNonce: text(row.checkout_nonce),
     checkoutPaymentId: text(row.checkout_payment_id),
     checkoutUrl: text(row.checkout_url),
@@ -103,7 +111,8 @@ function fromRow(row: Row | undefined): Subscriber | null {
 }
 
 const SELECT = `SELECT did, mollie_customer_id, mollie_subscription_id,
-  subscription_canceled_at, checkout_nonce, checkout_payment_id, checkout_url,
+  subscription_canceled_at, agreement_payment_id, checkout_nonce,
+  checkout_payment_id, checkout_url,
   paid_until, grant_rkey, grant_uri, status, created_at, updated_at
   FROM deco_subscribers`
 
@@ -126,6 +135,47 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
         [paymentId],
       )
       return rows.length > 0
+    },
+    async hasReversal(paymentId) {
+      const { rows } = await sql.execute(
+        'SELECT payment_id FROM deco_payment_reversals WHERE payment_id = ?',
+        [paymentId],
+      )
+      return rows.length > 0
+    },
+    async applyReversal({ paymentId, did, now, endMembership, cancelStored }) {
+      await sql.batch([
+        {
+          sql: `INSERT OR IGNORE INTO deco_payment_reversals
+                  (payment_id, did, reversed_at) VALUES (?, ?, ?)`,
+          args: [paymentId, did, now],
+        },
+        {
+          sql: `UPDATE deco_subscribers SET
+                  subscription_canceled_at = CASE WHEN ? = 1
+                    THEN COALESCE(subscription_canceled_at, ?)
+                    ELSE subscription_canceled_at END,
+                  paid_until = CASE WHEN ? = 1 AND paid_until > ? THEN ?
+                    ELSE paid_until END,
+                  grant_rkey = CASE WHEN ? = 1 THEN NULL ELSE grant_rkey END,
+                  grant_uri = CASE WHEN ? = 1 THEN NULL ELSE grant_uri END,
+                  status = CASE WHEN ? = 1 THEN 'lapsed' ELSE status END,
+                  updated_at = ?
+                WHERE did = ?`,
+          args: [
+            cancelStored ? 1 : 0,
+            now,
+            endMembership ? 1 : 0,
+            now,
+            now,
+            endMembership ? 1 : 0,
+            endMembership ? 1 : 0,
+            endMembership ? 1 : 0,
+            now,
+            did,
+          ],
+        },
+      ])
     },
     async putCustomer(did, customerId, now) {
       await sql.execute(
@@ -185,6 +235,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                     ELSE COALESCE(mollie_subscription_id, ?) END,
                   subscription_canceled_at = CASE WHEN ? = 1 THEN NULL
                     ELSE subscription_canceled_at END,
+                  agreement_payment_id = CASE WHEN ? = 1 THEN ?
+                    ELSE agreement_payment_id END,
                   paid_until = CASE
                     WHEN paid_until IS NULL OR paid_until < ? THEN ?
                     ELSE paid_until END,
@@ -202,6 +254,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             payment.subscriptionId ?? null,
             payment.subscriptionId ?? null,
             first,
+            first,
+            payment.paymentId,
             payment.paidUntil,
             payment.paidUntil,
             payment.grantRkey,
@@ -248,6 +302,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
 export function createMemoryDb(): DecoDb {
   const subscribers = new Map<string, Subscriber>()
   const processedPayments = new Set<string>()
+  const reversals = new Set<string>()
 
   const clone = (value: Subscriber): Subscriber => ({ ...value })
   const save = (value: Subscriber) => subscribers.set(value.did, clone(value))
@@ -265,6 +320,31 @@ export function createMemoryDb(): DecoDb {
     },
     async hasProcessedPayment(paymentId) {
       return processedPayments.has(paymentId)
+    },
+    async hasReversal(paymentId) {
+      return reversals.has(paymentId)
+    },
+    async applyReversal({ paymentId, did, now, endMembership, cancelStored }) {
+      reversals.add(paymentId)
+      const value = subscribers.get(did)
+      if (!value) return
+      save({
+        ...value,
+        subscriptionCanceledAt: cancelStored
+          ? value.subscriptionCanceledAt ?? now
+          : value.subscriptionCanceledAt,
+        ...(endMembership
+          ? {
+            paidUntil: value.paidUntil && value.paidUntil > now
+              ? now
+              : value.paidUntil,
+            grantRkey: undefined,
+            grantUri: undefined,
+            status: 'lapsed' as const,
+          }
+          : {}),
+        updatedAt: now,
+      })
     },
     async putCustomer(did, customerId, now) {
       const existing = subscribers.get(did)
@@ -331,6 +411,9 @@ export function createMemoryDb(): DecoDb {
           ? payment.subscriptionId
           : value.subscriptionId ?? payment.subscriptionId,
         subscriptionCanceledAt,
+        agreementPaymentId: payment.isFirst
+          ? payment.paymentId
+          : value.agreementPaymentId,
         paidUntil: !value.paidUntil || value.paidUntil < payment.paidUntil
           ? payment.paidUntil
           : value.paidUntil,

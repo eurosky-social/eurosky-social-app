@@ -58,13 +58,23 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    subscription up in Mollie first, so one canceled elsewhere is only recorded.
    Cancellation is kept apart from lapse: the sweep ends a membership but never
    clears a cancellation.
-5. Failed, expired, canceled, or charged-back payment notifications do not
-   extend entitlement. The daily sweep removes the service-owned membership
-   after the grace period, including when a new checkout is pending/abandoned.
-6. Successfully applied payment IDs are checked before any subscription/PDS
+5. Failed, expired and canceled payments never extend entitlement. The daily
+   sweep removes the service-owned membership after the grace period,
+   including when a new checkout is pending or abandoned.
+6. A chargeback, or a refund of the whole amount, stops the billing agreement
+   the payment belongs to: its subscription is canceled and, when it is the
+   current agreement, the paid period ends at once and the list item is
+   removed without a grace period. A reversal of a payment from an older,
+   replaced agreement leaves the current one alone. A partial refund changes
+   nothing. Each reversal is recorded once, before the processed-payment check,
+   so replays and retries do nothing more. SEPA direct-debit returns (for
+   example for insufficient funds) arrive as chargebacks, so they end the
+   subscription too; the supporter can subscribe again. A chargeback that is
+   later reversed in our favour does not restore the subscription.
+7. Successfully applied payment IDs are checked before any subscription/PDS
    side effects. Replaying an old webhook cannot restore swept membership or
    overwrite a newer subscription. Failed membership writes remain retryable.
-7. A new first payment creates a new recurring subscription, rather than
+8. A new first payment creates a new recurring subscription, rather than
    reusing a canceled subscription ID retained in the subscriber row. Only a
    first payment changes the stored subscription ID, so a late payment from a
    canceled subscription cannot hide the current one from `cancel`.
@@ -84,6 +94,7 @@ and carries the old `cancel_at_period_end` flag over once.
   `paidUntil`, service-owned list-item identity, and cancellation state.
 - `deco_processed_payments` - payment IDs observed by the service for auditing
   and idempotency.
+- `deco_payment_reversals` - chargebacks and full refunds already handled.
 
 `DB_URL` and `DB_TOKEN` point to Bunny Database/libSQL. With no `DB_URL`, local
 dev uses an ephemeral in-memory implementation. Production must always set a
