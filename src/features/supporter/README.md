@@ -1,14 +1,25 @@
 # Supporter subscriptions
 
-A single paid supporter tier: members receive a fixed heart badge beside their
-name, distinct from the verification checkmark. There are no cosmetic choices,
-avatar frames, name gradients, or per-user decoration settings.
+A single paid supporter tier: members get a small mark beside their name - the
+brand logo on a neutral tile - meaning "mu supporter". It is distinct from the
+round accent verification check. There are no cosmetic choices, avatar frames,
+name gradients, or per-user settings.
 
-## Badge rendering
+## Where the mark renders
 
-`ProfileBadges` calls `useIsSupporter(did)`, so the heart appears wherever the
-app already displays profile badges: profiles, posts, cards, lists, etc. The
-interactive variant explains that support is not identity verification.
+`SupporterBadge` (`src/components/SupporterBadge.tsx`) draws the mark at the
+same size as the verification check. `ProfileBadges` calls
+`useIsSupporter(did)` and puts the mark right after the check, so it appears
+wherever profile badges do: profile header, posts in feeds and threads,
+profile cards and hover cards, lists, search, notifications and chat. Headers
+that render the check on their own (news frontpage and newsroom mastheads, the
+editorial frontpage, the article byline) use `VerificationAndSupporterBadges`,
+and the automation-label settings preview adds the mark by hand.
+
+Where the check is pressable, so is the mark: it explains in one sentence that
+the person supports mu and that it is not identity verification.
+
+## Entitlement
 
 Entitlement is membership in an exact `app.bsky.graph.list` URI configured in
 `BRAND.decorations.subscriberListUris`. Constellation's `getManyToMany` checks

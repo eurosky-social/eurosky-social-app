@@ -1,7 +1,6 @@
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
-import {HITSLOP_20} from '#/lib/constants'
 import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
@@ -12,8 +11,8 @@ import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Divider} from '#/components/Divider'
 import {Link} from '#/components/Link'
 import * as ProfileCard from '#/components/ProfileCard'
+import {VerificationAndSupporterBadges} from '#/components/SupporterBadge'
 import {Text} from '#/components/Typography'
-import {VerificationCheckButton} from '#/components/verification/VerificationCheckButton'
 import {toSingleParagraph} from '#/features/news/text'
 import {type app} from '#/lexicons'
 import {getPublisherName, type NewsroomPublisher} from './publishers'
@@ -153,19 +152,13 @@ function PublisherFollowButton({
 }
 
 // Split out so the profile-shadow hook only runs once the publisher's real
-// profile has loaded; renders the standard verification badge (and nothing when
-// the account isn't verified).
+// profile has loaded; renders the standard verification badge and supporter
+// mark (and nothing when the account has neither).
 function PublisherVerification({
   profile,
 }: {
   profile: app.bsky.actor.defs.ProfileViewDetailed
 }) {
   const shadowed = useProfileShadow(profile)
-  return (
-    <VerificationCheckButton
-      profile={shadowed}
-      width={18}
-      hitSlop={HITSLOP_20}
-    />
-  )
+  return <VerificationAndSupporterBadges profile={shadowed} width={18} />
 }

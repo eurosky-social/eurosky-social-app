@@ -231,7 +231,7 @@
     "serviceDid": "did:web:age.mu.social"
   },
   "decorations": {
-    "$comment": "Supporter subscriptions and fixed heart badges. The legacy decorations key and EXPO_PUBLIC_DECO_* overrides are retained for deployment compatibility. Set enabled=false to remove the UI and badge queries. subscriberListUris are exact app.bsky.graph.list records whose members receive the badge.",
+    "$comment": "Supporter subscriptions and the supporter mark beside names. The legacy decorations key and EXPO_PUBLIC_DECO_* overrides are retained for deployment compatibility. Set enabled=false to remove the UI and badge queries. subscriberListUris are exact app.bsky.graph.list records whose members get the mark.",
     "enabled": false,
     "subscriberListUris": [],
     "serviceUrl": "https://deco.mu.social",

@@ -1,4 +1,5 @@
 import {act, render, screen} from '@testing-library/react-native'
+import {type ReactTestRendererJSON} from 'react-test-renderer'
 
 import {Provider as ClockProvider} from '#/state/shell/tick-every-minute'
 import {ProfileBadges} from '#/components/ProfileBadges'
@@ -274,5 +275,23 @@ it('shares the hit area between the verification and supporter badges', () => {
     width: 18,
     interactive: true,
     hitSlop: {top: 20, bottom: 20, left: 4, right: 20},
+  })
+})
+
+it('places the supporter mark right after the check, before other badges', () => {
+  mockVerified = true
+  mockBot = true
+  mockSupporter = true
+  render(<ProfileBadges profile={profile} size="md" interactive />)
+  const root = screen.toJSON() as ReactTestRendererJSON
+  const order = (root.children as ReactTestRendererJSON[]).map(
+    child => child.props.testID,
+  )
+  expect(order).toEqual(['verificationButton', 'supporterBadge', 'botButton'])
+  expect(screen.getByTestId('supporterBadge').props.hitSlop).toEqual({
+    top: 20,
+    bottom: 20,
+    left: 4,
+    right: 4,
   })
 })

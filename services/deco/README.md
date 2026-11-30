@@ -1,11 +1,11 @@
 # Mu supporter subscription service
 
-Mollie subscription backend for the fixed heart badge in
+Mollie subscription backend for the mu supporter mark in
 `src/features/supporter/`. It runs as a Bunny Edge Script, stores subscription
 state in Bunny Database/libSQL, and manages membership in an exact Bluesky
 subscriber list owned by the supporter issuer account.
 
-Membership alone grants the badge. There are no cosmetic choices or user
+Membership alone grants the mark. There are no cosmetic choices or user
 settings records. Paid entitlement is a standard `app.bsky.graph.listitem`
 pointing to the exact `DECO_SUBSCRIBER_LIST_URI`. Memberships added manually
 through an ordinary Bluesky client are valid too. Membership is public.

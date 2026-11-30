@@ -65,11 +65,12 @@ export function ProfileBadges({
   const tick = useTickEveryMinute(Boolean(shadowed.createdAt))
   const showCake = isCakeDay(shadowed.createdAt, tick || Date.now())
   const isSupporter = useIsSupporter(profile.did)
+  // In render order: the supporter mark sits right after the check.
   const badgeVisibility = [
     verification.showBadge,
+    isSupporter,
     isBotAccount(shadowed),
     showCake,
-    isSupporter,
   ]
   const badgeCount = badgeVisibility.filter(Boolean).length
   const nativeScaleMultiplier = useNativeFontScale()
@@ -119,39 +120,36 @@ export function ProfileBadges({
         style,
       ]}>
       {interactive ? (
-        <>
-          <VerificationCheckButton
-            profile={shadowed}
-            width={verificationIconWidth}
-            hitSlop={hitSlops[0]}
-          />
-          <BotBadgeButton
-            profile={shadowed}
-            width={botIconWidth}
-            hitSlop={hitSlops[1]}
-          />
-        </>
+        <VerificationCheckButton
+          profile={shadowed}
+          width={verificationIconWidth}
+          hitSlop={hitSlops[0]}
+        />
+      ) : verification.showBadge ? (
+        <VerificationCheck
+          verifier={verification.role === 'verifier'}
+          width={verificationIconWidth}
+        />
+      ) : null}
+      {isSupporter && (
+        <SupporterBadge
+          width={verificationIconWidth}
+          interactive={interactive}
+          hitSlop={hitSlops[1]}
+        />
+      )}
+      {interactive ? (
+        <BotBadgeButton
+          profile={shadowed}
+          width={botIconWidth}
+          hitSlop={hitSlops[2]}
+        />
       ) : (
-        <>
-          {verification.showBadge ? (
-            <VerificationCheck
-              verifier={verification.role === 'verifier'}
-              width={verificationIconWidth}
-            />
-          ) : null}
-          <BotBadge profile={shadowed} width={botIconWidth} />
-        </>
+        <BotBadge profile={shadowed} width={botIconWidth} />
       )}
       {showCake && (
         <CakeDayBadge
           width={botIconWidth}
-          interactive={interactive}
-          hitSlop={hitSlops[2]}
-        />
-      )}
-      {isSupporter && (
-        <SupporterBadge
-          width={verificationIconWidth}
           interactive={interactive}
           hitSlop={hitSlops[3]}
         />

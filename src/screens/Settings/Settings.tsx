@@ -54,6 +54,7 @@ import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsHorizontal} from '#/components
 import {Earth_Stroke2_Corner2_Rounded as EarthIcon} from '#/components/icons/Globe'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Lock_Stroke2_Corner2_Rounded as LockIcon} from '#/components/icons/Lock'
+import {Mark as BrandMarkIcon} from '#/components/icons/Logo'
 import {PaintRoller_Stroke2_Corner2_Rounded as PaintRollerIcon} from '#/components/icons/PaintRoller'
 import {
   Person_Stroke2_Corner2_Rounded as PersonIcon,
@@ -270,7 +271,7 @@ export function SettingsScreen({}: Props) {
             <SettingsList.LinkItem
               to="/settings/supporter"
               label={l`Support ${BRAND.name}`}>
-              <SettingsList.ItemIcon icon={HeartIcon} />
+              <SettingsList.ItemIcon icon={BrandMarkIcon} />
               <SettingsList.ItemText>
                 <Trans>Support {BRAND.name}</Trans>
               </SettingsList.ItemText>

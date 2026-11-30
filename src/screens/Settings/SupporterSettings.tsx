@@ -9,10 +9,10 @@ import {useSession} from '#/state/session'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
-import {Heart2_Filled_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import * as Prompt from '#/components/Prompt'
+import {SupporterMark} from '#/components/SupporterBadge'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
@@ -143,13 +143,13 @@ function SubscriptionSection() {
   return (
     <SettingsList.Group contentContainerStyle={[a.gap_md]}>
       <View style={[a.flex_row, a.align_center, a.gap_sm, a.w_full]}>
-        <HeartIcon width={24} fill={t.palette.pink} />
+        <SupporterMark width={24} />
         <Text style={[a.text_md, a.font_bold]}>{l`${appName} supporter`}</Text>
       </View>
       <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
         <Trans>
-          Help support {appName} and get a small heart badge beside your name.
-          The badge shows your support, not identity verification.
+          Support {appName} and get this mark beside your name. It shows your
+          support, not identity verification.
         </Trans>
       </Text>
       <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
@@ -256,7 +256,7 @@ function SubscriptionSection() {
       <Prompt.Basic
         control={cancelPrompt}
         title={l`Cancel subscription?`}
-        description={l`Your supporter badge will remain through your paid period and any grace period.`}
+        description={l`Your supporter mark stays until the end of the period you paid for.`}
         onConfirm={onCancel}
         confirmButtonCta={l`Cancel subscription`}
         confirmButtonColor="negative"
