@@ -282,6 +282,19 @@ function setProgress(episodeId: string, entry: EpisodeProgress) {
   write('progress', next)
 }
 
+/**
+ * Set where an episode starts from next, as when a comment's time is tapped.
+ * Unlike `saveProgress` it clears "played": the listener asked for that
+ * second, finished episode or not.
+ */
+export function setResumePosition(episodeId: string, seconds: number) {
+  setProgress(episodeId, {
+    position: Math.max(0, Math.floor(seconds)),
+    duration: getProgress(episodeId)?.duration,
+    updatedAt: Date.now(),
+  })
+}
+
 /** Where to start an episode from: where it was left, unless it was finished. */
 export function resumePosition(episodeId: string): number {
   const progress = getProgress(episodeId)

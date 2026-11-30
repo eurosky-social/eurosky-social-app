@@ -185,6 +185,7 @@ import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
 import {PODCASTS_ENABLED} from '#/features/podcasts/config'
+import {PodcastEpisodeScreen} from '#/features/podcasts/PodcastEpisodeScreen'
 import {PodcastShowScreen} from '#/features/podcasts/PodcastShowScreen'
 import {PodcastsScreen} from '#/features/podcasts/PodcastsScreen'
 import {router} from '#/routes'
@@ -263,6 +264,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           PODCASTS_ENABLED ? PodcastShowScreen : NotFoundScreen
         }
         options={{title: title(msg`Podcast`)}}
+      />
+      <Stack.Screen
+        name="PodcastEpisode"
+        getComponent={() =>
+          PODCASTS_ENABLED ? PodcastEpisodeScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Podcast episode`)}}
       />
       <Stack.Screen
         name="Frontpage"

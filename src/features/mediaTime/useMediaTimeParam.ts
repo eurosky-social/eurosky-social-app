@@ -3,6 +3,7 @@ import {useNavigation} from '@react-navigation/native'
 
 import {type NavigationProp} from '#/lib/routes/types'
 import {IS_WEB} from '#/env'
+import {anchorRkey} from '#/features/podcasts/moments/anchor'
 import {MEDIA_TIME_ENABLED} from './config'
 import {queueSeek, seekIfVisible} from './playback'
 import {parseMediaTimeParam} from './record'
@@ -32,6 +33,14 @@ export function useMediaTimeParam({
     const seconds = parseMediaTimeParam(t)
     if (seconds === undefined) return
     handled.current = true
+    // A podcast episode's post has no player in its thread: open its page.
+    const anchor = anchorRkey(postUri)
+    if (anchor) {
+      if (!seekIfVisible(postUri, seconds)) {
+        navigation.navigate('PodcastEpisode', {anchor, t: String(seconds)})
+      }
+      return
+    }
     if (IS_WEB) {
       if (!seekIfVisible(postUri, seconds)) {
         queueSeek(postUri, seconds)

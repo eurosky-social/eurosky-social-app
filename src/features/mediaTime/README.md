@@ -263,4 +263,12 @@ only for the author.
 Chapters and highlighted comments, also in the design, need records of their
 own and aren't built.
 
+## Podcast episodes
+
+The podcast player uses these parts for comments on episodes, with an
+episode's "anchor" post in place of a video post and its own player reporting
+to `playback.ts`. See "Comments on episodes" in
+`#/features/podcasts/README.md`. The changes here for it are marked in
+`composer.ts`, `useJumpToMediaTime.ts` and `useMediaTimeParam.ts`.
+
 Tests: `pnpm test src/features/mediaTime src/lib/api/__tests__/post.test.ts`.

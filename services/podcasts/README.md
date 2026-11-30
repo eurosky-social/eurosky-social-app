@@ -44,6 +44,42 @@ Without them search still works, through fyyd's much smaller index. The
 response says which directory answered (`source`), and the app credits
 Podcast Index under its results.
 
+## Episode comments
+
+`POST ?anchor` with a JSON body `{"feedUrl": "...", "id": "..."}` makes sure
+an episode has the post its comments reply to, and answers `{uri, cid}`. The
+app calls it when someone writes an episode's first comment. See "Comments on
+episodes" in `src/features/podcasts/README.md`.
+
+The post is written by an account mu runs, so the service is careful about
+what anyone can make that account say:
+
+- the show must be listed in Podcast Index and not marked dead (needs the
+  search key above; without it the service refuses, unless
+  `ANCHOR_ALLOW_UNLISTED=true`, which is for local use only);
+- the episode must be in that show's feed, read at that moment;
+- the post holds only the show's and the episode's titles, cut to length.
+
+It does not check who is asking, and it has no rate limit of its own. Before
+this is switched on in production, put one in front of it, and decide who
+watches the account: a feed's titles are its publisher's words, and Podcast
+Index lists almost anything submitted to it.
+
+Settings (the repo's `.env` locally, Env Configuration on Bunny):
+
+| Name                    | What                                                            |
+| ----------------------- | --------------------------------------------------------------- |
+| `ANCHOR_IDENTIFIER`     | The account's handle or DID. Without it, no episode comments.   |
+| `ANCHOR_APP_PASSWORD`   | An app password for it. A secret.                               |
+| `ANCHOR_PDS_URL`        | Its PDS. Default `https://eurosky.social`.                      |
+| `PUBLIC_APP_URL`        | Where episode pages are. Default `https://mu.social`.           |
+| `ANCHOR_ALLOW_UNLISTED` | `true` skips the Podcast Index check. Local only.               |
+
+The app needs the same account's DID as `EXPO_PUBLIC_PODCAST_ANCHOR_DID`. The
+service signs in once and keeps the session while its process lives; a PDS
+limits sign-ins per account per day, so a host that restarts the script for
+every request would run into that.
+
 ## Production
 
 `bunny/index.ts` is the production equivalent (Bunny Edge Scripting), set up

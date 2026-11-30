@@ -1,8 +1,11 @@
 import {Pressable, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 
+import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
+import {Bubble_Stroke2_Corner2_Rounded as BubbleIcon} from '#/components/icons/Bubble'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {CircleCheck_Stroke2_Corner0_Rounded as CircleCheckIcon} from '#/components/icons/CircleCheck'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons/DotGrid'
@@ -13,6 +16,7 @@ import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icon
 import * as Menu from '#/components/Menu'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
+import {PODCAST_MOMENTS_ENABLED} from '../config'
 import {fraction, wholeMinutes} from '../format'
 import {markPlayed, removeRecent, useEpisodeProgress} from '../library'
 import {
@@ -43,6 +47,7 @@ export function EpisodeRow({
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
+  const navigation = useNavigation<NavigationProp>()
   const progress = useEpisodeProgress(track.id)
   const isCurrent = usePlayerSelector(s => s.track?.id === track.id)
   const isPlaying = usePlayerSelector(
@@ -170,6 +175,27 @@ export function EpisodeRow({
         </Menu.Trigger>
         <Menu.Outer>
           <Menu.Group>
+            <Menu.Item
+              label={
+                PODCAST_MOMENTS_ENABLED
+                  ? l`Open episode and comments`
+                  : l`Open episode`
+              }
+              onPress={() =>
+                navigation.navigate('PodcastEpisode', {
+                  feed: track.feedUrl,
+                  id: track.id,
+                })
+              }>
+              <Menu.ItemText>
+                {PODCAST_MOMENTS_ENABLED ? (
+                  <Trans>Episode and comments</Trans>
+                ) : (
+                  <Trans>Episode page</Trans>
+                )}
+              </Menu.ItemText>
+              <Menu.ItemIcon icon={BubbleIcon} />
+            </Menu.Item>
             {!isCurrent && (
               <Menu.Item
                 label={l`Add to queue`}

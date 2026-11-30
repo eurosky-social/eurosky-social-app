@@ -5,6 +5,7 @@ import {usePdsClient, useSession} from '#/state/session'
 import {MiniPlayer} from './components/MiniPlayer'
 import {PODCASTS_ENABLED} from './config'
 import {setLibraryScope, subscribeLibrary} from './library'
+import {startMomentsBridge} from './moments/bridge'
 import {restorePlayer} from './player/store'
 import {hasUnsyncedChanges, syncPodcastsQuietly} from './sync'
 
@@ -39,6 +40,7 @@ function PodcastPlayerInner() {
   useEffect(() => {
     setLibraryScope(did)
     restorePlayer()
+    startMomentsBridge()
   }, [did])
 
   // After the effect above, so the library is this account's when it runs.

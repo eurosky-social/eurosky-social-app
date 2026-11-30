@@ -1,5 +1,6 @@
 import {useState} from 'react'
 
+import {isPodcastAnchorUri} from '#/features/podcasts/moments/anchor'
 import {MEDIA_TIME_ENABLED} from './config'
 import {
   getMediaTimeLinkGraphemes,
@@ -59,6 +60,11 @@ export function resolveComposerMediaTime({
   getWatchedSeconds: (postUri: string) => number | undefined
 }): number | undefined {
   if (!MEDIA_TIME_ENABLED || !replyTo) return undefined
+  // A podcast episode's post has no video of its own: its audio is in the
+  // podcast player, which reports under the post like a video player does.
+  if (isPodcastAnchorUri(replyTo.uri)) {
+    return explicit ?? getWatchedSeconds(replyTo.uri)
+  }
   const video = getOwnVideoEmbed(replyTo.embed)
   if (!video || video.presentation === 'gif') return undefined
   return explicit ?? getWatchedSeconds(replyTo.uri)

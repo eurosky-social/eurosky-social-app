@@ -27,6 +27,8 @@ JavaScript is bundled.
 | Video picture                       | `player/VideoSurface.tsx`, `.web.tsx`               |
 | Cover sizes                         | `cover.ts`                                          |
 | Feed proxy for web                  | `services/podcasts/`                                |
+| An episode (`/podcasts/episode`)    | `PodcastEpisodeScreen.tsx`                          |
+| Comments on episodes                | `moments/`                                          |
 
 A show is identified by its feed address and nothing else. The listener finds
 one by searching, from the starter shelf, by pasting a feed address, or by
@@ -58,6 +60,65 @@ terms for its API at all, which is a reason not to depend on it.
 
 Results show each show's own cover: fyyd's thumbnails refuse to load on other
 sites.
+
+## Comments on episodes
+
+An episode has a page of its own (`/podcasts/episode?feed=<url>&id=<id>`,
+opened from an episode's menu and from "Comments" in the full player). With
+`PODCAST_MOMENTS_ENABLED` it carries comments linked to a second of the
+episode, grouped into moments, on top of the comments built for video posts
+(`#/features/mediaTime`, whose README explains moments).
+
+That feature needs a post to reply to, and an episode is not a post. So each
+episode gets one, its **anchor**:
+
+- **Who writes it:** an account mu runs (`EXPO_PUBLIC_PODCAST_ANCHOR_DID`),
+  through the feed proxy (`POST ?anchor`), the first time someone comments.
+  Until then the page says nobody has commented.
+- **Where it is:** its record key is worked out from the feed address and the
+  episode's id (`moments/anchor.ts`), so the app knows an episode's post
+  without a lookup, and a second request never writes a second post. The
+  proxy holds the same sums; `__tests__/anchor.test.ts` pins three answers
+  that both must give. Changing them orphans every comment made so far.
+- **What it says:** the show's and the episode's title, a link card to the
+  episode's page, and a field `network.eurosky.podcastEpisode` with
+  `{feedUrl, guid, title, showTitle}`, which is how a link to the post finds
+  the episode.
+- **A comment** is an ordinary reply to the anchor from the listener's own
+  account, with `network.eurosky.mediaTime` and the visible `▶ 12:41` link,
+  exactly as on a video. It is public, unlike the library.
+
+How the video parts are made to fit:
+
+- `moments/bridge.ts` reports the podcast player to mediaTime's playback
+  register under the anchor's address, and registers it as the thing that
+  can jump. So the strip, the timeline, the comment field and a moment's
+  comments (`MomentStrip`, `MomentsTimeline`, `ComposerField`, `MomentRoom`)
+  follow the episode unchanged, given the anchor post in place of a video
+  post (`moments/EpisodeMoments.tsx`).
+- Three small changes in `#/features/mediaTime`, each marked: the composer
+  lets a reply to an anchor carry a time, and a time link or a thread opened
+  with `?t=` for an anchor opens the episode's page (`?anchor=<rkey>&t=`)
+  when its episode is not the one in the player.
+- Moments come from the same AppView endpoint
+  (`network.eurosky.feed.getMoments`), which answers for any post.
+
+Known limits:
+
+- The shared parts still say "video" in places ("Comments along the video",
+  "comments on the whole video").
+- A show followed under two feed addresses has two sets of anchors. The
+  show's `podcast:guid` would be a steadier key where feeds give one.
+- Shows that splice in different adverts per listener do not have the same
+  second for everyone, so comments can sit a little off.
+- An episode that has dropped out of the feed's newest 150 cannot be opened,
+  though its comments still exist.
+- The anchor account is the "author" of every episode, so the host badge,
+  "With <author>" and the insights page never apply.
+- The field has no lexicon file yet; `lexicons/` is generated from a
+  manifest, so adding one is its own change.
+- Not run end to end: there is no anchor account yet. See "Checks" in the
+  pull request.
 
 ## Video podcasts
 
