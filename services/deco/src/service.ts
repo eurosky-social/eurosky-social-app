@@ -1,5 +1,5 @@
 import { type DecoConfig } from './config.ts'
-import { stableRkey } from './grants.ts'
+import { grantRkey, stableRkey } from './grants.ts'
 import {
   type CallerVerifier,
   type DecoDb,
@@ -16,6 +16,13 @@ export const CANCEL = 'social.mu.deco.cancel'
 
 const MAX_WEBHOOK_BODY = 8 * 1024
 const SWEEP_LIMIT = 100
+const DAY_MS = 24 * 60 * 60 * 1000
+/**
+ * An orphaned list item must be older than this before the sweep removes it.
+ * Longer than Mollie's 26 hours of webhook retries, so a payment whose
+ * database write is still being retried keeps its list item.
+ */
+const ORPHAN_MIN_AGE_MS = 2 * DAY_MS
 
 /** Subscription states in which Mollie can still take a payment. */
 const RENEWING_STATUSES = new Set(['pending', 'active', 'suspended'])
@@ -552,7 +559,7 @@ export function createDecoService(deps: ServiceDependencies) {
     }
 
     const cutoff = new Date(
-      now().valueOf() - deps.config.graceDays * 24 * 60 * 60 * 1000,
+      now().valueOf() - deps.config.graceDays * DAY_MS,
     ).toISOString()
     const expired = await deps.db.listExpired(cutoff, SWEEP_LIMIT)
     const failures: string[] = []
@@ -585,13 +592,67 @@ export function createDecoService(deps: ServiceDependencies) {
       }
     }
 
+    let orphansRemoved = 0
+    try {
+      const result = await removeOrphanedListItems(cutoff)
+      orphansRemoved = result.removed
+      for (const did of result.failed) failures.push(did)
+    } catch (error) {
+      failures.push('list')
+      console.error('[deco] failed to list subscriber list items', { error })
+    }
+
     return json({
       swept,
       subscriptionsCreated,
+      orphansRemoved,
       failed: failures.length,
       hasMore: expired.length === SWEEP_LIMIT ||
         pending.length === SWEEP_LIMIT,
     })
+  }
+
+  /**
+   * Removes service-created list items that no membership row accounts for,
+   * for example when the database write after a list write failed for longer
+   * than Mollie retries the webhook. Only items with the service's own
+   * deterministic rkey for the configured list are considered, so items added
+   * by hand, and items in other lists, are never touched.
+   */
+  async function removeOrphanedListItems(
+    graceCutoff: string,
+  ): Promise<{ removed: number; failed: string[] }> {
+    const { items, complete } = await deps.grants.listItems()
+    if (!complete) {
+      console.warn('[deco] list items not fully read; some orphans remain')
+    }
+    const listUri = deps.config.subscriberListUri
+    const oldEnough = now().valueOf() - ORPHAN_MIN_AGE_MS
+    const failed: string[] = []
+    let removed = 0
+    for (const item of items) {
+      if (item.list !== listUri) continue
+      if (item.rkey !== await grantRkey(listUri, item.subject)) continue
+      const createdAt = Date.parse(item.createdAt ?? '')
+      if (!Number.isFinite(createdAt) || createdAt > oldEnough) continue
+      try {
+        const subscriber = await deps.db.get(item.subject)
+        // A recorded membership is the expiry sweep's job.
+        if (subscriber?.grantUri) continue
+        if (subscriber?.paidUntil && subscriber.paidUntil > graceCutoff) {
+          continue
+        }
+        await deps.grants.remove(item.subject, item.rkey)
+        removed++
+      } catch (error) {
+        failed.push(item.subject)
+        console.error('[deco] failed to remove an orphaned list item', {
+          did: item.subject,
+          error,
+        })
+      }
+    }
+    return { removed, failed }
   }
 
   /**

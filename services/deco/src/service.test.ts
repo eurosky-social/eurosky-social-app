@@ -74,6 +74,12 @@ function fixture(db: DecoDb) {
   const mandates = new Map<string, 'valid' | 'pending' | 'invalid'>()
   let onGetMandate: (() => Promise<void>) | undefined
   const memberships = new Set<string>()
+  /** The issuer's list-item records by rkey, in every list. */
+  const listRecords = new Map<
+    string,
+    { subject: string; list: string; createdAt?: string }
+  >()
+  let applyFailures = 0
   const grantsPut: string[] = []
   const grantsRemoved: string[] = []
 
@@ -151,21 +157,47 @@ function fixture(db: DecoDb) {
         grantFailures--
         throw new Error('Temporary PDS failure')
       }
+      const rkey = await grantRkey(config.subscriberListUri, subjectDid)
+      listRecords.set(rkey, {
+        subject: subjectDid,
+        list: config.subscriberListUri,
+        createdAt: currentTime.toISOString(),
+      })
       memberships.add(subjectDid)
       grantsPut.push(subjectDid)
       return {
-        rkey: 'sub-hash',
-        uri: 'at://did:plc:issuer/app.bsky.graph.listitem/sub-hash',
+        rkey,
+        uri: `at://did:plc:issuer/app.bsky.graph.listitem/${rkey}`,
       }
     },
-    async remove(subjectDid) {
+    async remove(subjectDid, rkey) {
+      listRecords.delete(
+        rkey ?? await grantRkey(config.subscriberListUri, subjectDid),
+      )
       memberships.delete(subjectDid)
       grantsRemoved.push(subjectDid)
+    },
+    async listItems() {
+      return {
+        items: [...listRecords].map(([rkey, value]) => ({ rkey, ...value })),
+        complete: true,
+      }
+    },
+  }
+  // The database write after a list write can fail (database outage).
+  const serviceDb: DecoDb = {
+    ...db,
+    async applyPaidPayment(payment) {
+      if (applyFailures > 0) {
+        applyFailures--
+        throw new Error('Temporary database failure')
+      }
+      return db.applyPaidPayment(payment)
     },
   }
   const app = createDecoService({
     config,
-    db,
+    db: serviceDb,
     mollie,
     grants,
     verifier: {
@@ -192,6 +224,10 @@ function fixture(db: DecoDb) {
     memberships,
     grantsPut,
     grantsRemoved,
+    listRecords,
+    failNextApply() {
+      applyFailures++
+    },
     canceledSubscriptions,
     mandates,
     onGetMandate(hook: (() => Promise<void>) | undefined) {
@@ -348,6 +384,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(await (await f.sweep()).json(), {
       swept: 1,
       subscriptionsCreated: 0,
+      orphansRemoved: 0,
       failed: 0,
       hasMore: false,
     })
@@ -730,6 +767,47 @@ for (const [name, createStore] of Object.entries(stores)) {
     await f.sweep()
     assertEquals(f.counts().subscriptionCreates, 0)
   })
+
+  test('the sweep removes a list item that outlived its payment', async (f) => {
+    await f.checkout()
+    // The list write succeeds, the database write fails until Mollie gives up.
+    f.failNextApply()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await f.db.get(did))?.grantUri, undefined)
+    // Still within Mollie's retries: kept.
+    f.setTime('2026-02-01T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
+    assertEquals(f.memberships.has(did), true)
+    f.setTime('2026-02-03T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 1)
+    assertEquals(f.memberships.has(did), false)
+  })
+
+  test('the sweep never touches manual items, other lists or paid members', async (f) => {
+    const listUri = f.config.subscriberListUri
+    const otherList = 'at://did:plc:issuer/app.bsky.graph.list/other'
+    const old = '2026-01-01T00:00:00.000Z'
+    // Added by hand in a Bluesky client: a TID rkey.
+    f.listRecords.set('3lmanualtid22', {
+      subject: 'did:plc:manual',
+      list: listUri,
+      createdAt: old,
+    })
+    // The service's rkey scheme, but for another list.
+    f.listRecords.set(await grantRkey(otherList, 'did:plc:other'), {
+      subject: 'did:plc:other',
+      list: otherList,
+      createdAt: old,
+    })
+    // A paying supporter.
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-02-10T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
+    assertEquals(f.listRecords.size, 3)
+    assertEquals(f.memberships.has(did), true)
+  })
 }
 
 /** Runs `run` with the given environment, restoring the previous values. */
@@ -864,5 +942,44 @@ Deno.test('migrate carries a legacy cancellation over exactly once', async () =>
     )
   } finally {
     sqlite.close()
+  }
+})
+
+Deno.test('listItems reads every page of the issuer repo', async () => {
+  const { createGrantClient } = await import('./grants.ts')
+  const originalFetch = globalThis.fetch
+  const requested: string[] = []
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input))
+    requested.push(url.searchParams.get('cursor') ?? '')
+    const first = !url.searchParams.get('cursor')
+    return new Response(
+      JSON.stringify({
+        records: [{
+          uri: `at://did:plc:issuer/app.bsky.graph.listitem/${
+            first ? 'sub-a' : '3ltid'
+          }`,
+          value: {
+            subject: first ? 'did:plc:a' : 'did:plc:b',
+            list: 'at://did:plc:issuer/app.bsky.graph.list/x',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        }],
+        ...(first ? { cursor: 'next' } : {}),
+      }),
+      { headers: { 'content-type': 'application/json' } },
+    )
+  }) as typeof fetch
+  try {
+    const { items, complete } = await createGrantClient(baseConfig)
+      .listItems()
+    assert(complete)
+    assertEquals(requested, ['', 'next'])
+    assertEquals(items.map((item) => [item.rkey, item.subject]), [
+      ['sub-a', 'did:plc:a'],
+      ['3ltid', 'did:plc:b'],
+    ])
+  } finally {
+    globalThis.fetch = originalFetch
   }
 })

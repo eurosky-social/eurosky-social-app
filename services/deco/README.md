@@ -29,8 +29,8 @@ Other routes:
 - `POST /mollie/webhook` - Mollie sends a payment ID as form data. The service
   re-fetches the payment with its Mollie API key before trusting anything.
 - `GET /sweep` - removes service-owned memberships whose
-  `paidUntil + GRACE_DAYS` has passed, and creates subscriptions whose
-  mandate was still pending at payment. `GRACE_DAYS` defaults to 10: SEPA
+  `paidUntil + GRACE_DAYS` has passed, creates subscriptions whose mandate
+  was still pending at payment, and removes orphaned list items (see below). `GRACE_DAYS` defaults to 10: SEPA
   direct-debit renewals can take about five business days to reach `paid`.
   Requires `Authorization: Bearer <SWEEP_SECRET>`.
 - `GET /.well-known/did.json` - did:web service identity.
@@ -89,6 +89,14 @@ Service-created list-item rkeys are deterministic (`sub-` plus SHA-256 of the
 list URI and subject DID). This makes webhook writes idempotent and permits the
 same account to own separate test and production lists. The client does not rely
 on that rkey: manually created list items use normal TIDs and count equally.
+
+The sweep also reconciles the list with the database. It reads every list item
+in the issuer's repo and removes an item only if all of these hold: it is in the
+configured list, its rkey is exactly the service's deterministic rkey for that
+subject, it is more than two days old (longer than Mollie retries a webhook),
+and no membership row accounts for it. That catches a list write whose database
+write kept failing until Mollie stopped retrying. Items added by hand have TID
+rkeys and are never touched, nor are items in other lists.
 
 ## Storage
 

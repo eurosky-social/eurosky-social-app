@@ -146,9 +146,22 @@ export interface MollieClient {
   cancelSubscription(customerId: string, subscriptionId: string): Promise<void>
 }
 
+/** An `app.bsky.graph.listitem` record in the issuer's repo. */
+export type ListItem = {
+  rkey: string
+  subject: string
+  list: string
+  createdAt?: string
+}
+
 export interface GrantClient {
   put(subjectDid: string): Promise<{ rkey: string; uri: string }>
   remove(subjectDid: string, rkey?: string): Promise<void>
+  /**
+   * Every list item in the issuer's repo, in any list. `complete` is false
+   * when there were more pages than the client reads in one go.
+   */
+  listItems(): Promise<{ items: ListItem[]; complete: boolean }>
 }
 
 export interface CallerVerifier {

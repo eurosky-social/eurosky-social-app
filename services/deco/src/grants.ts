@@ -1,7 +1,9 @@
 import { type DecoConfig } from './config.ts'
-import { type GrantClient } from './types.ts'
+import { type GrantClient, type ListItem } from './types.ts'
 
 const SUBSCRIBER_LIST_ITEM_COLLECTION = 'app.bsky.graph.listitem'
+/** 100 records each; enough for the sweep to see the whole repo. */
+const MAX_LIST_PAGES = 100
 
 type Session = { did: string; accessJwt: string; refreshJwt: string }
 
@@ -67,6 +69,26 @@ export function createGrantClient(config: DecoConfig): GrantClient {
       )
     }
     return json as T
+  }
+
+  async function query<T>(
+    method: string,
+    params: Record<string, string>,
+  ): Promise<T> {
+    const url = new URL(`${config.issuerPdsUrl}/xrpc/${method}`)
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, value)
+    }
+    const response = await fetch(url, {
+      headers: { accept: 'application/json' },
+    })
+    if (!response.ok) {
+      throw new PdsError(
+        `${method} failed (${response.status})`,
+        response.status,
+      )
+    }
+    return (await response.json()) as T
   }
 
   async function login(): Promise<Session> {
@@ -139,6 +161,42 @@ export function createGrantClient(config: DecoConfig): GrantClient {
         uri: result.uri ||
           `at://${config.issuerDid}/${SUBSCRIBER_LIST_ITEM_COLLECTION}/${rkey}`,
       }
+    },
+    async listItems() {
+      const items: ListItem[] = []
+      let cursor: string | undefined
+      for (let page = 0; page < MAX_LIST_PAGES; page++) {
+        const result = await query<{
+          records?: { uri: string; value?: Record<string, unknown> }[]
+          cursor?: string
+        }>('com.atproto.repo.listRecords', {
+          repo: config.issuerDid,
+          collection: SUBSCRIBER_LIST_ITEM_COLLECTION,
+          limit: '100',
+          ...(cursor ? { cursor } : {}),
+        })
+        for (const record of result.records ?? []) {
+          const value = record.value ?? {}
+          if (
+            typeof value.subject !== 'string' || typeof value.list !== 'string'
+          ) {
+            continue
+          }
+          items.push({
+            rkey: record.uri.split('/').pop()!,
+            subject: value.subject,
+            list: value.list,
+            createdAt: typeof value.createdAt === 'string'
+              ? value.createdAt
+              : undefined,
+          })
+        }
+        cursor = result.cursor
+        if (!cursor || !result.records?.length) {
+          return { items, complete: true }
+        }
+      }
+      return { items, complete: false }
     },
     async remove(subjectDid, knownRkey) {
       const rkey = knownRkey ||
