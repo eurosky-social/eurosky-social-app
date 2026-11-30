@@ -1,6 +1,6 @@
 import { createClient } from '@libsql/client/web'
 
-import { env } from './config.ts'
+import { env, timedFetch } from './config.ts'
 import { type DecoDb, type Subscriber } from './types.ts'
 
 /**
@@ -674,7 +674,7 @@ async function createConfiguredDb(): Promise<DecoDb> {
     return createMemoryDb()
   }
 
-  const client = createClient({ url, authToken })
+  const client = createClient({ url, authToken, fetch: timedFetch() })
   const sql: SqlClient = {
     async execute(statement, args = []) {
       const result = await client.execute({

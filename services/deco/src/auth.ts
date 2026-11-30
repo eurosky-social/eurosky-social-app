@@ -9,10 +9,15 @@ import {
 // @ts-types="./xrpc-auth.d.ts"
 import { ServiceJwtVerifier } from '@atcute/xrpc-server/auth'
 
-import { type DecoConfig } from './config.ts'
+import { type DecoConfig, timedFetch } from './config.ts'
 import { CallerAuthError, type CallerVerifier } from './types.ts'
 
-const MAX_TOKEN_AGE_SECONDS = 3900
+/**
+ * The app asks the PDS for tokens that live 60 seconds. A stolen token is
+ * bound to one method and this service, so this only bounds how long it can
+ * be replayed.
+ */
+const MAX_TOKEN_AGE_SECONDS = 300
 const CLOCK_LEEWAY_SECONDS = 60
 
 export function createCallerVerifier(config: DecoConfig): CallerVerifier {
@@ -22,8 +27,11 @@ export function createCallerVerifier(config: DecoConfig): CallerVerifier {
     clockLeeway: CLOCK_LEEWAY_SECONDS,
     resolver: new CompositeDidDocumentResolver({
       methods: {
-        plc: new PlcDidDocumentResolver({ apiUrl: config.plcDirectoryUrl }),
-        web: new WebDidDocumentResolver(),
+        plc: new PlcDidDocumentResolver({
+          apiUrl: config.plcDirectoryUrl,
+          fetch: timedFetch(),
+        }),
+        web: new WebDidDocumentResolver({ fetch: timedFetch() }),
       },
     }),
   })

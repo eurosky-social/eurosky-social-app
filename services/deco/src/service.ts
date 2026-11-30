@@ -142,11 +142,16 @@ function isCheckoutInFlight(payment: MolliePayment): boolean {
   return payment.status === 'pending' || payment.status === 'authorized'
 }
 
-function safeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) return false
+/** Compares digests, so neither the content nor the length leaks by timing. */
+async function safeEqual(left: string, right: string): Promise<boolean> {
+  const digest = async (value: string) =>
+    new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
+    )
+  const [a, b] = await Promise.all([digest(left), digest(right)])
   let difference = 0
-  for (let index = 0; index < left.length; index++) {
-    difference |= left.charCodeAt(index) ^ right.charCodeAt(index)
+  for (let index = 0; index < a.length; index++) {
+    difference |= a[index] ^ b[index]
   }
   return difference === 0
 }
@@ -900,8 +905,8 @@ export function createDecoService(deps: ServiceDependencies) {
   async function sweep(request: Request): Promise<Response> {
     const supplied = request.headers
       .get('authorization')
-      ?.replace(/^Bearer\s+/i, '')
-    if (!supplied || !safeEqual(supplied, deps.config.sweepSecret)) {
+      ?.match(/^Bearer\s+(\S+)$/i)?.[1]
+    if (!supplied || !(await safeEqual(supplied, deps.config.sweepSecret))) {
       throw new HttpError(401, 'AuthRequired', 'Invalid sweep token')
     }
 

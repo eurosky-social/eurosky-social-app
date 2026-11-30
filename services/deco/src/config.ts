@@ -11,14 +11,18 @@ export type HttpOptions = {
   timeoutMs?: number
 }
 
-/** `fetch` with a timeout on every request. */
+/** `fetch` with a timeout on every request, on top of the caller's signal. */
 export function timedFetch(options: HttpOptions = {}): typeof fetch {
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS
-  return (input, init) =>
-    (options.fetch ?? fetch)(input, {
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(timeoutMs)
+    const own = init?.signal ??
+      (input instanceof Request ? input.signal : undefined)
+    return (options.fetch ?? fetch)(input, {
       ...init,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: own ? AbortSignal.any([own, timeout]) : timeout,
     })
+  }
 }
 
 export type DecoConfig = {

@@ -1769,6 +1769,28 @@ Deno.test('a revoked upstream key is a logged 500, a bad caller token a 401', as
   assertEquals((await response.json()).error, 'AuthRequired')
 })
 
+Deno.test('the sweep needs the secret as a Bearer token', async () => {
+  const f = fixture(createMemoryDb())
+  const sweep = (authorization: string) =>
+    f.app(
+      new Request('https://deco.example.com/sweep', {
+        headers: { authorization },
+      }),
+    )
+  assertEquals((await sweep('sweep-secret')).status, 401)
+  assertEquals((await sweep('Bearer sweep-secre')).status, 401)
+  assertEquals((await sweep('Bearer sweep-secret')).status, 200)
+})
+
+Deno.test('a timed request still honours the caller abort signal', async () => {
+  const { timedFetch } = await import('./config.ts')
+  const fetch = timedFetch({ fetch: hangingFetch, timeoutMs: 10_000 })
+  const controller = new AbortController()
+  const request = fetch('https://example.com', { signal: controller.signal })
+  controller.abort()
+  assertEquals(await settles(request), 'rejected')
+})
+
 Deno.test('a malformed JSON webhook body is a 400, not a 500', async () => {
   const f = fixture(createMemoryDb())
   for (const body of ['{', 'null']) {
