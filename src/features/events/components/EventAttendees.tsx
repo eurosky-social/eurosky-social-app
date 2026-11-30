@@ -2,6 +2,7 @@ import {moderateProfile} from '@bsky/sdk/moderation'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
+import {useApplyProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useProfilesQuery} from '#/state/queries/profile'
 import {atoms as a, useTheme} from '#/alf'
@@ -30,6 +31,7 @@ export function EventAttendees({
   const t = useTheme()
   const {t: l} = useLingui()
   const moderationOpts = useModerationOpts()
+  const applyProfileShadow = useApplyProfileShadow()
   const dids = getHydratedAttendees(event)
   const {data} = useProfilesQuery({handles: dids})
 
@@ -38,7 +40,8 @@ export function EventAttendees({
   if (goingCount === 0 && interestedCount === 0) return null
 
   const profiles = moderationOpts
-    ? [...(data?.profiles ?? [])]
+    ? (data?.profiles ?? [])
+        .map(applyProfileShadow)
         .filter(
           profile =>
             !moderateProfile(profile, moderationOpts).ui('profileList').filter,

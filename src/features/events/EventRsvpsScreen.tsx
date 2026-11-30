@@ -9,6 +9,7 @@ import {
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
 import {cleanError} from '#/lib/strings/errors'
+import {useApplyProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {Pager} from '#/view/com/pager/Pager'
 import {TabBar} from '#/view/com/pager/TabBar'
@@ -150,6 +151,7 @@ function EventRsvpsTab({
   const {t: l} = useLingui()
   const initialNumToRender = useInitialNumToRender()
   const moderationOpts = useModerationOpts()
+  const applyProfileShadow = useApplyProfileShadow()
   const [isPTRing, setIsPTRing] = useState(false)
   const {
     data,
@@ -167,16 +169,16 @@ function EventRsvpsTab({
    * out, as in any other list of people.
    */
   const seen = new Set<string>()
-  const profiles = (data?.pages.flatMap(page => page.profiles) ?? []).filter(
-    profile => {
+  const profiles = (data?.pages.flatMap(page => page.profiles) ?? [])
+    .map(applyProfileShadow)
+    .filter(profile => {
       if (seen.has(profile.did)) return false
       seen.add(profile.did)
       return (
         !moderationOpts ||
         !moderateProfile(profile, moderationOpts).ui('profileList').filter
       )
-    },
-  )
+    })
 
   /*
    * A page can come back with nobody left to show. The list can't reach its

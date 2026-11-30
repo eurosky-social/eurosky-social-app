@@ -31,6 +31,10 @@ import {isEventsDiscoverEnabled} from './flag'
 import {getEventRecordFromPds, resolveHostPds} from './hostPds'
 import {type EventRef, makeEventUri, parseEventUri} from './links'
 import {
+  eventRsvpsQueryKeyRoot,
+  eventsDiscoverQueryKeyRoot,
+} from './profileCache'
+import {
   applyRsvpChange,
   collectViewerRsvps,
   planRsvpWrite,
@@ -53,8 +57,6 @@ import {
 const eventQueryKeyRoot = 'event'
 const eventHostPdsQueryKeyRoot = 'eventHostPds'
 const viewerEventRsvpsQueryKeyRoot = 'viewerEventRsvps'
-const eventRsvpsQueryKeyRoot = 'eventRsvps'
-const eventsDiscoverQueryKeyRoot = 'eventsDiscover'
 
 export const createEventQueryKey = (args: {uri: string}) =>
   createQueryKey(eventQueryKeyRoot, args)
@@ -501,25 +503,6 @@ export function useEventRsvpsQuery({
     getNextPageParam: page => page.cursor,
     staleTime: STALE.MINUTES.FIVE,
   })
-}
-
-/**
- * Every cached copy of `did`'s profile in the RSVP lists, so profile shadows
- * (e.g. following someone from the list) apply to them.
- */
-export function* findAllProfilesInQueryData(
-  queryClient: QueryClient,
-  did: string,
-): Generator<ProfileView, void> {
-  for (const [_key, data] of queryClient.getQueriesData<
-    InfiniteData<{profiles: ProfileView[]}>
-  >({queryKey: [eventRsvpsQueryKeyRoot]})) {
-    for (const page of data?.pages ?? []) {
-      for (const profile of page.profiles) {
-        if (profile.did === did) yield profile
-      }
-    }
-  }
 }
 
 const DISCOVER_SORT_PARAMS = {

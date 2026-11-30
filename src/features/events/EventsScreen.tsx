@@ -7,6 +7,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {useDebouncedValue} from '#/lib/hooks/useDebouncedValue'
 import {cleanError} from '#/lib/strings/errors'
 import {sanitizeHandle} from '#/lib/strings/handles'
+import {useApplyProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {List} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
@@ -92,6 +93,7 @@ function EventsList({
 }) {
   const t = useTheme()
   const moderationOpts = useModerationOpts()
+  const applyProfileShadow = useApplyProfileShadow()
   const {
     data,
     error,
@@ -105,7 +107,15 @@ function EventsList({
 
   const items =
     data && moderationOpts
-      ? getEventsDiscoverItems(data.pages, moderationOpts, new Date())
+      ? getEventsDiscoverItems(
+          // Shadowed, so blocking or muting a host here applies at once.
+          data.pages.map(page => ({
+            ...page,
+            hosts: page.hosts.map(applyProfileShadow),
+          })),
+          moderationOpts,
+          new Date(),
+        )
       : []
 
   /*

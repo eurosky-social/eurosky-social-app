@@ -5,6 +5,7 @@ import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
 import {getErrorStatus} from '#/lib/xrpc-error'
+import {useMaybeProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useProfileQuery} from '#/state/queries/profile'
 import {atoms as a, useTheme} from '#/alf'
@@ -48,7 +49,9 @@ export function AtmoRsvpEmbed({
     resolveError,
     did,
   } = useEventByRefQuery(ref)
-  const {data: host, error: hostError} = useProfileQuery({did})
+  const {data: hostUnshadowed, error: hostError} = useProfileQuery({did})
+  // Shadowed, so blocking or muting the host elsewhere applies here at once.
+  const host = useMaybeProfileShadow(hostUnshadowed)
   const parsed = event ? parseEvent(event.value) : undefined
   const moderation =
     host && moderationOpts ? moderateProfile(host, moderationOpts) : undefined
