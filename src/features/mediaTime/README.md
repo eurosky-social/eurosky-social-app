@@ -167,6 +167,11 @@ names a second, not a moment). Its comments read as one conversation
 - the comments sorted by Top (most liked) or Newest, each with its own second
   as a chip next to the name (the "▶ 0:41" link is left out of its text),
   Reply, likes and the post menu;
+- "With" the video's author ("With you" for the author): only the comments
+  they wrote or answered directly, most liked first (`hostConversations`).
+  The AppView marks the answered ones (`authorReplied` in `getMoments`). The
+  option shows only when there is at least one; on a moment without any it
+  goes back to Top (`listMomentPosts`);
 - under each comment, up to two of its replies, the video author's first
   with a "Host" badge, then the most liked (`pickCommentReplies`), and a
   link to the rest in the comment's thread. They load per comment, while it

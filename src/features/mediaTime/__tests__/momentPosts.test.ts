@@ -5,6 +5,8 @@ import {describe, expect, it, jest} from '@jest/globals'
 import {type app} from '#/lexicons'
 import {
   fetchMomentPosts,
+  hostConversations,
+  listMomentPosts,
   MISSING_POSTS_RETRIES,
   MISSING_POSTS_RETRY_MS,
   missingPostsRetryInterval,
@@ -135,6 +137,66 @@ describe('sortMomentPosts', () => {
     const given = [old, liked]
     sortMomentPosts(given, 'top')
     expect(order(given)).toEqual(order([old, liked]))
+  })
+})
+
+describe("only the comments the video's author took part in", () => {
+  const HOST = 'did:plc:a1'
+  const byHost = post(1, {likes: 2})
+  const answered = post(2, {likes: 1})
+  const answeredMore = post(3, {likes: 7})
+  const other = post(4, {likes: 9})
+  const visible = [byHost, answered, answeredMore, other]
+  const comments = [
+    {uri: uri(1), seconds: 10},
+    {uri: uri(2), seconds: 11, authorReplied: true},
+    {uri: uri(3), seconds: 12, authorReplied: true},
+    {uri: uri(4), seconds: 13},
+  ]
+  const order = (posts: PostView[]) => posts.map(p => p.uri)
+
+  it('are those the author wrote or answered', () => {
+    expect(order(hostConversations(visible, comments, HOST))).toEqual(
+      order([byHost, answered, answeredMore]),
+    )
+  })
+
+  it('leave out comments the moments service did not mark as answered', () => {
+    expect(
+      order(
+        hostConversations(
+          visible,
+          comments.map(({uri: u, seconds}) => ({uri: u, seconds})),
+          HOST,
+        ),
+      ),
+    ).toEqual(order([byHost]))
+  })
+
+  it('are listed most liked first', () => {
+    const withHost = hostConversations(visible, comments, HOST)
+    expect(listMomentPosts(visible, withHost, 'host')).toEqual({
+      posts: [answeredMore, byHost, answered],
+      sort: 'host',
+    })
+  })
+
+  it('fall back to the top comments when the author took no part', () => {
+    expect(listMomentPosts(visible, [], 'host')).toEqual({
+      posts: [other, answeredMore, byHost, answered],
+      sort: 'top',
+    })
+  })
+
+  it('leave the other sorts as they were', () => {
+    const withHost = hostConversations(visible, comments, HOST)
+    expect(listMomentPosts(visible, withHost, 'top').posts).toEqual(
+      sortMomentPosts(visible, 'top'),
+    )
+    expect(listMomentPosts(visible, withHost, 'newest')).toEqual({
+      posts: sortMomentPosts(visible, 'newest'),
+      sort: 'newest',
+    })
   })
 })
 

@@ -16,7 +16,7 @@ import {
 } from '#/state/cache/post-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {usePostLikeMutationQueue} from '#/state/queries/post'
-import {useRequireAuth} from '#/state/session'
+import {useRequireAuth, useSession} from '#/state/session'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
 import {List} from '#/view/com/util/List'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
@@ -41,6 +41,8 @@ import {Text} from '#/components/Typography'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
+  hostConversations,
+  listMomentPosts,
   type MomentSort,
   momentTitleQuote,
   pickCommentReplies,
@@ -59,8 +61,9 @@ type PostView = app.bsky.feed.defs.PostView
 /**
  * One moment of a video and its comments, as one conversation (design canvas
  * "One moment's room"): the moment's span (tap to play from its start), a
- * title, how many comments it has, the comments sorted by top or newest, and
- * a field to add one at the second being watched.
+ * title, how many comments it has, the comments sorted by top or newest, or
+ * only those the video's author took part in, and a field to add one at the
+ * second being watched.
  *
  * `layout="sheet"` (phones) draws it as a sheet under the video: its top
  * stays put, the comments scroll, and the field sits at the bottom.
@@ -124,7 +127,15 @@ export function MomentRoom({
         : [],
     [posts.data, moderationOpts, hiddenUris],
   )
-  const sorted = useMemo(() => sortMomentPosts(visible, sort), [visible, sort])
+  const hostDid = videoPost.author.did
+  const withHost = useMemo(
+    () => hostConversations(visible, moment?.comments ?? [], hostDid),
+    [visible, moment, hostDid],
+  )
+  const listed = useMemo(
+    () => listMomentPosts(visible, withHost, sort),
+    [visible, withHost, sort],
+  )
 
   const top = (
     <RoomTop
@@ -132,8 +143,10 @@ export function MomentRoom({
       moments={moments}
       seconds={seconds}
       visible={visible}
-      videoPostUri={videoPost.uri}
-      sort={sort}
+      videoPost={videoPost}
+      videoModeration={videoModeration}
+      hasHostConversations={withHost.length > 0}
+      sort={listed.sort}
       onSort={setSort}
       onClose={onClose}
     />
@@ -187,14 +200,14 @@ export function MomentRoom({
 
   const list = (
     <List
-      data={sorted}
+      data={listed.posts}
       keyExtractor={(post: PostView) => post.uri}
       renderItem={({item}: {item: PostView}) => (
         <MomentComment
           post={item}
           seconds={secondsByUri.get(item.uri)}
           videoPostUri={videoPost.uri}
-          hostDid={videoPost.author.did}
+          hostDid={hostDid}
           threadgateRecord={threadgateRecord}
           hiddenUris={hiddenUris}
         />
@@ -298,14 +311,16 @@ export function MomentRoom({
 
 /**
  * The moment's span, a tag, its title and count, the close button and the
- * sort pills.
+ * sort pills: Top, Newest, and "With" the video's author when they took part.
  */
 function RoomTop({
   moment,
   moments,
   seconds,
   visible,
-  videoPostUri,
+  videoPost,
+  videoModeration,
+  hasHostConversations,
   sort,
   onSort,
   onClose,
@@ -314,7 +329,10 @@ function RoomTop({
   moments: Moment[]
   seconds: number
   visible: PostView[]
-  videoPostUri: string
+  videoPost: PostView
+  videoModeration: ModerationDecision
+  /** Whether the video's author wrote or answered any listed comment. */
+  hasHostConversations: boolean
   sort: MomentSort
   onSort: (sort: MomentSort) => void
   onClose?: () => void
@@ -323,6 +341,13 @@ function RoomTop({
   const {t: l} = useLingui()
   const jump = useJumpToMediaTime()
   const moderationOpts = useModerationOpts()
+  const {currentAccount} = useSession()
+  const videoPostUri = videoPost.uri
+  const hostIsViewer = currentAccount?.did === videoPost.author.did
+  const hostName = sanitizeDisplayName(
+    videoPost.author.displayName || videoPost.author.handle,
+    videoModeration.ui('displayName'),
+  )
 
   const startSeconds = moment?.startSeconds ?? seconds
   const start = formatMediaTime(startSeconds)
@@ -433,6 +458,31 @@ function RoomTop({
             selected={sort === 'newest'}
             onPress={() => onSort('newest')}
           />
+          {hasHostConversations ? (
+            <Pill
+              testID="momentWithHost"
+              label={
+                hostIsViewer
+                  ? l`Only comments you wrote or answered`
+                  : l`Only comments ${hostName} wrote or answered`
+              }
+              text={
+                hostIsViewer
+                  ? l({
+                      message: `With you`,
+                      comment:
+                        "Sort option on a video moment: only the comments the video's author (here: you) wrote or answered",
+                    })
+                  : l({
+                      message: `With ${hostName}`,
+                      comment:
+                        "Sort option on a video moment: only the comments the video's author wrote or answered, e.g. With funk",
+                    })
+              }
+              selected={sort === 'host'}
+              onPress={() => onSort('host')}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -856,23 +906,29 @@ function Pill({
   text,
   selected,
   onPress,
+  testID,
 }: {
   label: string
   text: string
   selected?: boolean
   onPress: () => void
+  testID?: string
 }) {
   const t = useTheme()
   return (
     <Pressable
+      testID={testID}
       accessibilityRole={selected === undefined ? 'button' : 'radio'}
       accessibilityState={
         selected === undefined ? undefined : {checked: selected}
       }
+      // the web reads only aria-checked, as in `forms/Toggle`
+      aria-checked={selected}
       accessibilityLabel={label}
       accessibilityHint=""
       onPress={onPress}
       style={[
+        a.flex_shrink,
         a.rounded_full,
         a.border,
         a.justify_center,
@@ -882,6 +938,8 @@ function Pill({
           : [t.atoms.bg, t.atoms.border_contrast_low],
       ]}>
       <Text
+        emoji
+        numberOfLines={1}
         style={[
           a.text_sm,
           a.font_semi_bold,
