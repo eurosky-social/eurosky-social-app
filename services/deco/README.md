@@ -125,15 +125,17 @@ subject, it is more than two days old (longer than Mollie retries a webhook), no
 membership row accounts for it, and Mollie is not charging for it. A checkout
 payment that is paid but was never applied (its database write kept failing
 until Mollie stopped retrying) is applied instead, keeping the item; an item
-whose customer still has a renewing subscription is kept and logged as an error
-for a person to look at. Rows are looked up a hundred at a time. The sweep reads
-at most 10,000 list items (100 pages) and reports `listComplete:
-false` when
-there were more; items past that point are not reconciled until the list is
-shorter or the limit raised. Items added by hand have clock-based TIDs, which
-never equal the derived one, so they are never touched, nor are items in other
-lists. In the other direction, a paid membership whose item is missing from a
-fully read list gets it back.
+whose customer still has a renewing subscription from a first payment that was
+never applied is kept and logged as an error for a person to look at. A
+subscription whose first payment was applied does not count: after a failed
+renewal Mollie keeps it active, but the membership has ended. Rows are looked up
+a hundred at a time. The sweep reads at most 10,000 list items (100 pages) and
+reports `listComplete:
+false` when there were more; items past that point are
+not reconciled until the list is shorter or the limit raised. Items added by
+hand have clock-based TIDs, which never equal the derived one, so they are never
+touched, nor are items in other lists. In the other direction, a paid membership
+whose item is missing from a fully read list gets it back.
 
 The expiry sweep lapses a row only while its paid period is still over, in the
 same statement, and removes the list item afterwards. A renewal or new payment

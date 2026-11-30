@@ -1125,7 +1125,24 @@ export function createDecoService(deps: ServiceDependencies) {
         if (after?.grantUri) return true
       }
     }
-    const renewing = await ourRenewingSubscriptions(subscriber.customerId)
+    /*
+     * Only a subscription whose first payment was never applied is a payment
+     * the database lost. One whose first payment was applied has had its
+     * membership ended by the expiry sweep: Mollie keeps a subscription
+     * active after a failed renewal, and that is no reason to keep the mark.
+     */
+    const renewing: MollieSubscription[] = []
+    for (
+      const subscription of await ourRenewingSubscriptions(
+        subscriber.customerId,
+      )
+    ) {
+      const firstPaymentId = metadataFirstPaymentId(subscription.metadata)
+      if (firstPaymentId && await deps.db.hasProcessedPayment(firstPaymentId)) {
+        continue
+      }
+      renewing.push(subscription)
+    }
     if (renewing.length > 0) {
       console.error('[deco] list item without a membership, still billed', {
         did: subscriber.did,

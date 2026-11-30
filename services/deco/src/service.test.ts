@@ -1200,11 +1200,50 @@ for (const [name, createStore] of Object.entries(stores)) {
   test('the sweep keeps an orphaned item while Mollie still bills', async (f) => {
     await f.checkout()
     await f.pay('tr_1')
-    // The row lost its membership, but sub_1 still renews in Mollie.
     await f.db.markLapsed({ did, cutoff: '2026-12-31', now: '2026-02-01' })
+    /*
+     * A first payment whose database write never landed, and which is not
+     * the stored checkout, still has its subscription renewing.
+     */
+    f.subscriptions.set('sub_lost', {
+      id: 'sub_lost',
+      status: 'active',
+      amount: { currency: 'EUR', value: '3.00' },
+      metadata: { did, product: 'deco', firstPaymentId: 'tr_lost' },
+    })
+    f.payments.set('tr_lost', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_lost',
+      paidAt: '2026-02-01T12:00:00.000Z',
+    })
     f.setTime('2026-03-10T12:00:00.000Z')
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
     assertEquals(f.memberships.has(did), true)
+  })
+
+  test('a failed list removal after a failed renewal does not keep a free mark', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // The Feb 28 renewal is declined; Mollie keeps sub_1 active.
+    f.setTime('2026-03-10T12:00:00.000Z')
+    // The sweep lapses the row, then the list removal fails.
+    f.on('grants.remove', () => {
+      throw new Error('Temporary PDS failure')
+    })
+    const result = await (await f.sweep()).json()
+    assertEquals([result.swept, result.failed], [0, 1])
+    assertEquals((await f.db.get(did))?.grantUri, undefined)
+    // The orphan pass removes it, though sub_1 is still active in Mollie.
+    assertEquals(result.orphansRemoved, 1)
+    assertEquals(f.memberships.has(did), false)
+    f.setTime('2026-06-10T12:00:00.000Z')
+    await f.sweep()
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'active')
+    // Replays change nothing.
+    await f.webhook('tr_1')
+    await f.sweep()
+    assertEquals(f.memberships.has(did), false)
   })
 
   test('the sweep removes a list item no payment accounts for', async (f) => {
