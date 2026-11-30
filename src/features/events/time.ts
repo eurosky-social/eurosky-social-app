@@ -8,11 +8,38 @@ export type EventPhase = 'upcoming' | 'ongoing' | 'past'
 /** Most events don't publish an end time; treat them as running this long. */
 const ASSUMED_DURATION_MS = 4 * 60 * 60 * 1000
 
-/** Whether the event is still to come, happening now or over. */
+/** `date`'s calendar day in `timeZone` (the device's by default). */
+function dayIn(date: Date, timeZone?: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      timeZone,
+    }).formatToParts(date)
+    const get = (type: string) => parts.find(p => p.type === type)?.value
+    return `${get('year')}-${get('month')}-${get('day')}`
+  } catch {
+    // Not every JS engine the app runs on has formatToParts.
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    return local.toISOString().slice(0, 10)
+  }
+}
+
+/**
+ * Whether the event is still to come, happening now or over. All-day events
+ * go by the viewer's calendar day.
+ */
 export function getEventPhase(
-  event: Pick<ParsedEvent, 'startsAt' | 'endsAt'>,
+  event: Pick<ParsedEvent, 'startsAt' | 'endsAt' | 'allDay'>,
   now: Date,
+  viewerTimeZone?: string,
 ): EventPhase | undefined {
+  if (event.allDay) {
+    const today = dayIn(now, viewerTimeZone)
+    if (today < event.allDay.start) return 'upcoming'
+    return today <= event.allDay.end ? 'ongoing' : 'past'
+  }
   if (!event.startsAt) return undefined
   if (now < event.startsAt) return 'upcoming'
   const end =
@@ -46,10 +73,18 @@ export function formatEventTime(
   i18n: I18n,
   event: Pick<
     ParsedEvent,
-    'startsAt' | 'endsAt' | 'timezone' | 'mode' | 'placeName' | 'address'
+    | 'startsAt'
+    | 'endsAt'
+    | 'allDay'
+    | 'timezone'
+    | 'mode'
+    | 'placeName'
+    | 'address'
   >,
   {now = new Date(), viewerTimeZone}: Options = {},
 ): EventTime | undefined {
+  // The same days wherever the viewer is, so there's no other time to show.
+  if (event.allDay) return {viewer: formatDays(i18n, event.allDay, now)}
   if (!event.startsAt) return undefined
   const viewer = formatRange(i18n, event, now, viewerTimeZone)
   const isOnlineOnly =
@@ -86,7 +121,9 @@ function formatRange(
       timeZone,
     })
   const yearOf = (date: Date) => i18n.date(date, {year: 'numeric', timeZone})
-  const sameYear = yearOf(start) === yearOf(now)
+  const sameYear =
+    yearOf(start) === yearOf(now) &&
+    (!endsAt || yearOf(endsAt) === yearOf(start))
   const dateTime: Intl.DateTimeFormatOptions = {
     weekday: 'short',
     month: 'short',
@@ -112,10 +149,55 @@ function formatRange(
   )
 }
 
+/** The days of an all-day event, e.g. “Fri, Dec 4 – Sun, Dec 6”. */
+function formatDays(
+  i18n: I18n,
+  {start, end}: NonNullable<ParsedEvent['allDay']>,
+  now: Date,
+): string {
+  // Midday UTC is the same day in UTC, which formats it.
+  const startDate = new Date(`${start}T12:00:00Z`)
+  const endDate = new Date(`${end}T12:00:00Z`)
+  const thisYear = dayIn(now).slice(0, 4)
+  const showYear =
+    start.slice(0, 4) !== thisYear || end.slice(0, 4) !== thisYear
+  const format: Intl.DateTimeFormatOptions = {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: showYear ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  }
+  const startText = i18n.date(startDate, format)
+  if (start === end) return startText
+  const endText = i18n.date(endDate, format)
+  return i18n._(
+    msg({
+      message: `${startText} – ${endText}`,
+      comment:
+        'Days of an event that lasts whole days, e.g. “Fri, Dec 4 – Sun, Dec 6”',
+    }),
+  )
+}
+
+/** IANA areas whose zones are named after a city or an island. */
+const GEOGRAPHIC_AREAS = [
+  'Africa',
+  'America',
+  'Antarctica',
+  'Arctic',
+  'Asia',
+  'Atlantic',
+  'Australia',
+  'Europe',
+  'Indian',
+  'Pacific',
+]
+
 /**
  * A readable name for a timezone: the city of an IANA zone
  * (`America/New_York` -> “New York”), or the zone's short name for zones that
- * aren't a place, such as `UTC`.
+ * aren't a place, such as `UTC` or the legacy `US/Eastern`.
  */
 export function getTimeZonePlace(
   i18n: I18n,
@@ -123,7 +205,7 @@ export function getTimeZonePlace(
   at: Date,
 ): string {
   const segments = timeZone.split('/')
-  if (segments.length > 1 && segments[0] !== 'Etc') {
+  if (segments.length > 1 && GEOGRAPHIC_AREAS.includes(segments[0])) {
     return segments[segments.length - 1].replace(/_/g, ' ')
   }
   try {

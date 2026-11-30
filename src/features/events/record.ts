@@ -19,12 +19,25 @@ export type EventImage = {
   isBanner: boolean
 }
 
+/** Calendar days, as `YYYY-MM-DD`. */
+export type AllDay = {
+  start: string
+  /** The last day, inclusive; the same as `start` for a one-day event. */
+  end: string
+}
+
 export type ParsedEvent = {
   name: string
   description?: string
   startsAt?: Date
   /** Only set when after `startsAt`. */
   endsAt?: Date
+  /**
+   * Set for events that take whole days rather than hours: a start given as
+   * a bare date, or a start and end both at midnight. They're shown as dates,
+   * the same days wherever the viewer is.
+   */
+  allDay?: AllDay
   /** A valid IANA timezone, e.g. `Europe/Amsterdam`. */
   timezone?: string
   mode?: EventMode
@@ -41,6 +54,7 @@ export type ParsedEvent = {
 }
 
 const TOKEN_PREFIX = 'community.lexicon.calendar.event#'
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /*
  * Records come from anyone. Long enough for any real event, short enough that
@@ -92,11 +106,91 @@ function asString(
   return `${trimmed.slice(0, end).trimEnd()}…`
 }
 
-function asDate(value: unknown): Date | undefined {
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const DATE_TIME_RE =
+  /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i
+
+type ParsedDate = {
+  date: Date
+  /** The calendar day as written, `YYYY-MM-DD`. */
+  day: string
+  /** Whether it was a bare date. */
+  dateOnly: boolean
+  /** Whether it was a time of exactly midnight. */
+  midnight: boolean
+}
+
+/** Whether `day` (`YYYY-MM-DD`) is a real calendar day. */
+function isRealDay(day: string): boolean {
+  const match = DATE_RE.exec(day)
+  if (!match) return false
+  const date = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3]))
+  return date.toISOString().slice(0, 10) === day
+}
+
+/**
+ * Reads an ISO 8601 date-time or a bare date, and nothing looser: engines
+ * disagree on anything else, e.g. `new Date('1')`. A time without an offset
+ * is taken as UTC.
+ */
+function asDate(value: unknown): ParsedDate | undefined {
   const str = asString(value)
   if (!str) return undefined
-  const date = new Date(str)
-  return isNaN(date.getTime()) ? undefined : date
+  if (DATE_RE.test(str)) {
+    if (!isRealDay(str)) return undefined
+    return {
+      date: new Date(`${str}T00:00:00Z`),
+      day: str,
+      dateOnly: true,
+      midnight: true,
+    }
+  }
+  const match = DATE_TIME_RE.exec(str)
+  if (!match || !isRealDay(match[1])) return undefined
+  const [, day, hours, minutes, seconds = '00', offset = 'Z'] = match
+  if (+hours > 23 || +minutes > 59 || +seconds > 59) return undefined
+  const normalizedOffset =
+    offset.toUpperCase() === 'Z'
+      ? 'Z'
+      : offset.replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')
+  const date = new Date(
+    `${day}T${hours}:${minutes}:${seconds}${normalizedOffset}`,
+  )
+  if (isNaN(date.getTime())) return undefined
+  return {
+    date,
+    day,
+    dateOnly: false,
+    midnight: hours === '00' && minutes === '00' && seconds === '00',
+  }
+}
+
+/** The day before `day`, both `YYYY-MM-DD`. */
+function dayBefore(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - 1)
+  return date.toISOString().slice(0, 10)
+}
+
+/**
+ * The days of an all-day event, or undefined for one with times. A bare end
+ * date is the last day; a midnight end is when the event is over, so the
+ * day before.
+ */
+function getAllDay(
+  start: ParsedDate | undefined,
+  end: ParsedDate | undefined,
+): AllDay | undefined {
+  if (!start) return undefined
+  if (start.dateOnly) {
+    if (!end) return {start: start.day, end: start.day}
+    const last = end.dateOnly ? end.day : dayBefore(end.day)
+    return {start: start.day, end: last > start.day ? last : start.day}
+  }
+  if (start.midnight && end?.midnight && end.day > start.day) {
+    return {start: start.day, end: dayBefore(end.day)}
+  }
+  return undefined
 }
 
 export function isValidTimeZone(value: string): boolean {
@@ -178,8 +272,18 @@ export function parseEvent(value: unknown): ParsedEvent | undefined {
   const name = asString(record?.name, MAX_NAME_LENGTH)
   if (!record || !name) return undefined
 
-  const startsAt = asDate(record.startsAt)
-  let endsAt = asDate(record.endsAt)
+  const start = asDate(record.startsAt)
+  const end = asDate(record.endsAt)
+  const allDay = getAllDay(start, end)
+  const startsAt = start?.date
+  /*
+   * A bare date says nothing about where it is, so it starts and ends at
+   * midnight UTC. The phase and the text of all-day events go by `allDay`.
+   */
+  let endsAt =
+    allDay && start?.dateOnly
+      ? new Date(new Date(`${allDay.end}T00:00:00Z`).getTime() + DAY_MS)
+      : end?.date
   if (endsAt && (!startsAt || endsAt <= startsAt)) endsAt = undefined
   const timezone = asString(record.timezone)
   const mode = asToken(record.mode, MODES)
@@ -234,6 +338,7 @@ export function parseEvent(value: unknown): ParsedEvent | undefined {
     description: asString(record.description, MAX_DESCRIPTION_LENGTH),
     startsAt,
     endsAt,
+    allDay,
     timezone: timezone && isValidTimeZone(timezone) ? timezone : undefined,
     mode,
     status: asToken(record.status, STATUSES),

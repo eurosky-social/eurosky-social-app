@@ -175,8 +175,104 @@ describe('formatEventTime', () => {
     expect(plain(time?.viewer)).toBe('Thu, Apr 29, 2027, 7:00 AM')
   })
 
+  it('names the year of both ends when the event crosses into the next', () => {
+    const time = formatEventTime(
+      i18n,
+      event({
+        startsAt: '2026-12-31T22:00:00Z',
+        endsAt: '2027-01-01T03:00:00Z',
+      }),
+      {now: NOW, viewerTimeZone: 'UTC'},
+    )
+    expect(plain(time?.viewer)).toBe(
+      'Thu, Dec 31, 2026, 10:00 PM – Fri, Jan 1, 2027, 3:00 AM',
+    )
+  })
+
   it('is undefined without a start', () => {
     expect(formatEventTime(i18n, event({}))).toBeUndefined()
+  })
+})
+
+describe('all-day events', () => {
+  it('shows a bare date as that day, wherever the viewer is', () => {
+    const day = event({startsAt: '2026-12-04'})
+    expect(day.allDay).toEqual({start: '2026-12-04', end: '2026-12-04'})
+    for (const viewerTimeZone of ['America/New_York', 'Pacific/Auckland']) {
+      expect(
+        plain(formatEventTime(i18n, day, {now: NOW, viewerTimeZone})?.viewer),
+      ).toBe('Fri, Dec 4')
+    }
+  })
+
+  it('shows a range of bare dates, the end included', () => {
+    const days = event({startsAt: '2026-12-04', endsAt: '2026-12-06'})
+    expect(plain(formatEventTime(i18n, days, {now: NOW})?.viewer)).toBe(
+      'Fri, Dec 4 – Sun, Dec 6',
+    )
+  })
+
+  it('reads midnight to midnight as whole days, without times', () => {
+    // As atmo.rsvp has them: no timezone, an offset on each end.
+    const days = event({
+      startsAt: '2026-11-30T00:00:00-05:00',
+      endsAt: '2026-12-01T00:00:00-05:00',
+    })
+    expect(days.allDay).toEqual({start: '2026-11-30', end: '2026-11-30'})
+    const time = formatEventTime(i18n, days, {
+      now: NOW,
+      viewerTimeZone: 'Europe/Amsterdam',
+    })
+    expect(plain(time?.viewer)).toBe('Mon, Nov 30')
+    expect(time?.local).toBeUndefined()
+  })
+
+  it('names the year when the days are not this year’s', () => {
+    const days = event({startsAt: '2026-12-30', endsAt: '2027-01-02'})
+    expect(plain(formatEventTime(i18n, days, {now: NOW})?.viewer)).toBe(
+      'Wed, Dec 30, 2026 – Sat, Jan 2, 2027',
+    )
+  })
+
+  it('is on for the whole day in the viewer’s own calendar', () => {
+    const day = event({startsAt: '2026-12-04'})
+    const at = (iso: string, tz: string) =>
+      getEventPhase(day, new Date(iso), tz)
+    expect(at('2026-12-04T04:00:00Z', 'America/New_York')).toBe('upcoming')
+    expect(at('2026-12-05T04:00:00Z', 'America/New_York')).toBe('ongoing')
+    expect(at('2026-12-05T05:00:00Z', 'America/New_York')).toBe('past')
+  })
+
+  it('keeps an evening that starts at midnight as a timed event', () => {
+    const night = event({
+      startsAt: '2026-12-05T00:00:00Z',
+      endsAt: '2026-12-05T03:00:00Z',
+    })
+    expect(night.allDay).toBeUndefined()
+  })
+})
+
+describe('parsing times', () => {
+  it.each([
+    '1',
+    'December 4, 2026',
+    '2026-13-01',
+    '2026-02-30',
+    '2026-12-04T25:00Z',
+  ])('rejects %p', startsAt => {
+    expect(event({startsAt}).startsAt).toBeUndefined()
+  })
+
+  it('reads ISO 8601 date-times with any offset', () => {
+    expect(event({startsAt: '2026-12-04T18:00:00+01:00'}).startsAt).toEqual(
+      new Date('2026-12-04T17:00:00Z'),
+    )
+    expect(event({startsAt: '2026-12-04T17:00:00.123Z'}).startsAt).toEqual(
+      new Date('2026-12-04T17:00:00.000Z'),
+    )
+    expect(event({startsAt: '2026-12-04T17:00'}).startsAt).toEqual(
+      new Date('2026-12-04T17:00:00Z'),
+    )
   })
 })
 
@@ -191,5 +287,8 @@ describe('getTimeZonePlace', () => {
   it('falls back to the zone’s short name when it is not a place', () => {
     expect(getTimeZonePlace(i18n, 'UTC', NOW)).toBe('UTC')
     expect(getTimeZonePlace(i18n, 'Etc/GMT+5', NOW)).toBe('GMT-5')
+    expect(getTimeZonePlace(i18n, 'US/Eastern', NOW)).toBe('EST')
+    // Not “Mountain”: legacy zones aren't named after a place.
+    expect(getTimeZonePlace(i18n, 'Canada/Mountain', NOW)).toMatch(/^M[SD]T$/)
   })
 })
