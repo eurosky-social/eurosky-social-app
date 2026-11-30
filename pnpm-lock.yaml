@@ -811,8 +811,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.2
       '@dasl/tile-server':
-        specifier: ^4.3.0
-        version: 4.3.0(supports-color@8.1.1)
+        specifier: ^4.3.1
+        version: 4.3.1(supports-color@8.1.1)
       '@eloqnt/cli':
         specifier: 0.6.26
         version: 0.6.26
@@ -2069,8 +2069,8 @@ packages:
   '@dasl/tile-loader@5.0.0':
     resolution: {integrity: sha512-KoIsq87jf6EcwARri7pb2zvCccEabb697wEaCsDudUFZv4Mvh97EgKJ6rN/n6gOx+CokTLfB6s7Nesr93xM0nw==}
 
-  '@dasl/tile-server@4.3.0':
-    resolution: {integrity: sha512-TbUbC9ftcXc9hKSK4fgc9rfFeMvqvcvjmtlXxXaJozpz6WqqDftRa8XSZ+6jY3sVTxB5No/q9p08tTuZ/3TEmA==}
+  '@dasl/tile-server@4.3.1':
+    resolution: {integrity: sha512-epzi0g+a+KdgOIrcX/IGXHaMM67gS2HRVpqqzkApOt7hnxeWJcokpgXpYihMqgFpZEcoklJpz970MlQJG00/0A==}
     hasBin: true
 
   '@eloqnt/cli@0.6.26':
@@ -11774,7 +11774,7 @@ snapshots:
     transitivePeerDependencies:
       - '@atcute/cbor'
 
-  '@dasl/tile-server@4.3.0(supports-color@8.1.1)':
+  '@dasl/tile-server@4.3.1(supports-color@8.1.1)':
     dependencies:
       '@dasl/tile-lexicon': 4.1.0
       express: 5.3.0(supports-color@8.1.1)
