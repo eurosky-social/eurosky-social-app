@@ -81,7 +81,7 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'eurosky-social/eurosky-social-app'
+    if: github.repository == 'bluesky-social/social-app'
     name: Build Android
     runs-on: ${{ inputs.runner || 'Linux-x64-32core' }}
     concurrency:
@@ -326,7 +326,7 @@ jobs:
     name: Attach APK to GitHub Release
     runs-on: ubuntu-latest
     needs: [build, universalApk]
-    if: ${{ inputs.profile == 'production' && github.ref_type == 'tag' && github.repository == 'eurosky-social/eurosky-social-app' }}
+    if: ${{ inputs.profile == 'production' && github.ref_type == 'tag' && github.repository == 'bluesky-social/social-app' }}
     permissions:
       contents: write
     steps:
@@ -364,7 +364,7 @@ jobs:
 
       - name: 🏷️ Rename APK for release
         if: ${{ steps.release-check.outputs.exists == 'true' }}
-        run: cp build.apk "mu-${{ needs.build.outputs.package-version }}.apk"
+        run: cp build.apk "Bluesky-${{ needs.build.outputs.package-version }}.apk"
 
       - name: 📎 Attach APK to GitHub Release
         id: attach
@@ -373,7 +373,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          APK: mu-${{ needs.build.outputs.package-version }}.apk
+          APK: Bluesky-${{ needs.build.outputs.package-version }}.apk
         run: |
           gh release upload "$TAG" "$APK" --clobber
           url=$(gh release view "$TAG" --json url --jq .url)
@@ -387,4 +387,4 @@ jobs:
           webhook-type: incoming-webhook
           payload-templated: true
           payload: |
-            {"text": "Android APK attached to GitHub Release ${{ github.ref_name }}!\n```Asset: mu-${{ needs.build.outputs.package-version }}.apk\nRelease: ${{ steps.attach.outputs.url }}```"}
+            {"text": "Android APK attached to GitHub Release ${{ github.ref_name }}!\n```Asset: Bluesky-${{ needs.build.outputs.package-version }}.apk\nRelease: ${{ steps.attach.outputs.url }}```"}
