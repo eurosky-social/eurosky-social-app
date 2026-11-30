@@ -1,11 +1,16 @@
 import {setupI18n} from '@lingui/core'
 import {I18nProvider} from '@lingui/react'
-import {render} from '@testing-library/react-native'
+import {fireEvent, render} from '@testing-library/react-native'
 
 import {EventRsvpButtons} from '../components/EventRsvpButtons'
 
 let mockHasSession = true
-let mockViewerRsvps: {isSuccess: boolean; data?: unknown}
+let mockViewerRsvps: {
+  isSuccess: boolean
+  isError?: boolean
+  data?: unknown
+  refetch?: () => void
+}
 const mockMutate = jest.fn()
 
 jest.mock('#/state/session', () => ({
@@ -57,6 +62,25 @@ describe('EventRsvpButtons', () => {
     const screen = renderButtons()
     expect(isDisabled('eventGoingBtn', screen)).toBe(true)
     expect(isDisabled('eventInterestedBtn', screen)).toBe(true)
+  })
+
+  it('offers a retry when they fail to load, and stays disabled', () => {
+    const refetch = jest.fn()
+    mockViewerRsvps = {isSuccess: false, isError: true, refetch}
+    const screen = renderButtons()
+    expect(isDisabled('eventGoingBtn', screen)).toBe(true)
+    fireEvent.press(screen.getByTestId('eventRsvpRetryBtn'), {
+      preventDefault: () => {},
+      stopPropagation: () => {},
+    })
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no retry while loading or once loaded', () => {
+    mockViewerRsvps = {isSuccess: false}
+    expect(renderButtons().queryByTestId('eventRsvpRetryBtn')).toBeNull()
+    mockViewerRsvps = {isSuccess: true}
+    expect(renderButtons().queryByTestId('eventRsvpRetryBtn')).toBeNull()
   })
 
   it('is enabled once they have loaded', () => {

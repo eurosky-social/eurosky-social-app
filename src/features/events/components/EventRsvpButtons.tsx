@@ -5,6 +5,7 @@ import {useHaptics} from '#/lib/haptics'
 import {useRequireAuth, useSession} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {ArrowRotateClockwise_Stroke2_Corner0_Rounded as RetryIcon} from '#/components/icons/Arrow'
 import {CircleCheck_Stroke2_Corner0_Rounded as GoingIcon} from '#/components/icons/Circle'
 import {Star_Stroke2_Corner0_Rounded as InterestedIcon} from '#/components/icons/Star'
 import {useEventRsvpMutation, useViewerEventRsvp} from '../queries'
@@ -13,7 +14,8 @@ import {type EventRecord, type RsvpStatus} from '../types'
 
 /**
  * “Going” and “Interested” toggles showing the viewer's RSVP. Pressing the
- * active one removes it. Signed-out viewers are asked to sign in.
+ * active one removes it. Signed-out viewers are asked to sign in. When the
+ * viewer's RSVPs fail to load, the toggles stay off and a retry shows.
  */
 export function EventRsvpButtons({
   event,
@@ -26,7 +28,13 @@ export function EventRsvpButtons({
   const haptics = useHaptics()
   const requireAuth = useRequireAuth()
   const {hasSession} = useSession()
-  const {data: viewerRsvp, isSuccess} = useViewerEventRsvp(event.uri)
+  const {
+    data: viewerRsvp,
+    isSuccess,
+    isError,
+    isRefetching,
+    refetch,
+  } = useViewerEventRsvp(event.uri)
   const {mutate} = useEventRsvpMutation(event.uri)
   const status = viewerRsvp?.status
   /*
@@ -35,6 +43,13 @@ export function EventRsvpButtons({
    * way are queued behind it.
    */
   const disabled = hasSession && !isSuccess
+  const canRetry = hasSession && isError
+
+  const onRetry = (e: GestureResponderEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    void refetch()
+  }
 
   const onPress = (e: GestureResponderEvent, pressed: RsvpStatus) => {
     // Don't let the press reach a surrounding link.
@@ -89,6 +104,18 @@ export function EventRsvpButtons({
           </Trans>
         </ButtonText>
       </Button>
+      {canRetry && (
+        <Button
+          label={l`Couldn’t load your RSVP. Try again`}
+          size={size}
+          shape="round"
+          color="secondary"
+          disabled={isRefetching}
+          onPress={onRetry}
+          testID="eventRsvpRetryBtn">
+          <ButtonIcon icon={RetryIcon} />
+        </Button>
+      )}
     </View>
   )
 }
