@@ -22,7 +22,8 @@ import {HomeFeedAPI} from '#/lib/api/feed/home'
 import {LikesFeedAPI} from '#/lib/api/feed/likes'
 import {ListFeedAPI} from '#/lib/api/feed/list'
 import {MergeFeedAPI} from '#/lib/api/feed/merge'
-import {NewsFeedAPI} from '#/lib/api/feed/news'
+import {NewsFeedAPI as AggregatorNewsFeedAPI} from '#/lib/api/feed/news'
+import {NewsFeedAPI as LegacyNewsFeedAPI} from '#/lib/api/feed/newsLegacy'
 import {PostListFeedAPI} from '#/lib/api/feed/posts'
 import {type FeedAPI, type ReasonFeedSource} from '#/lib/api/feed/types'
 import {aggregateUserInterests} from '#/lib/api/feed/utils'
@@ -40,6 +41,7 @@ import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
+import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {useFeedTuners} from '../preferences/feed-tuners'
@@ -49,12 +51,17 @@ import {
   didOrHandleUriMatches,
   embedViewRecordToPostView,
   getEmbeddedPost,
+  hasReachedPageFillLimit,
   useAutoPagination,
 } from './util'
+
+/** The original news feed's merge, kept for builds without the news hub. */
+const NewsFeedAPI = NEWS_V2_ENABLED ? AggregatorNewsFeedAPI : LegacyNewsFeedAPI
 
 type ActorDid = string
 export type AuthorFilter =
   | 'posts_with_replies'
+  | 'posts_and_replies_only'
   | 'posts_no_replies'
   | 'posts_and_author_threads'
   | 'posts_with_media'
@@ -71,7 +78,7 @@ export type FeedDescriptor =
   | `list|${ListUri}`
   | `posts|${PostsUriList}`
   | `newsfeed|${string}`
-  | `newsroom|${string}`
+  | `frontpage|${string}`
   | 'demo'
 export interface FeedParams {
   mergeFeedEnabled?: boolean
@@ -130,9 +137,9 @@ export interface FeedPage {
 }
 
 /**
- * The minimum number of posts we want in a single "page" of results. Since we
- * filter out unwanted content, we may fetch more than this number to ensure
- * that we get _at least_ this number.
+ * The number of posts we ask for in a single "page" of results. Since we filter
+ * out unwanted content, a page can end up with fewer. If it ends up with fewer
+ * than half, `useAutoPagination` fetches another page.
  */
 const MIN_POSTS = 30
 
@@ -380,9 +387,25 @@ export function usePostFeedQuery(
       itemCount += slice.items.length
     }
   }
-  useAutoPagination(query, itemCount, MIN_POSTS)
+  /**
+   * Repost-heavy profiles can leave Replies sparse even with server filtering.
+   * Keep this five-request hard stop Replies-only; other feeds can be sparse
+   * due to moderation but retain their existing pagination behavior.
+   */
+  const isPageFillLimited =
+    feedDesc.startsWith('author|') &&
+    feedDesc.endsWith('|posts_and_replies_only') &&
+    hasReachedPageFillLimit(query.data?.pages, MIN_POSTS)
+  const paginatedQuery = {
+    ...query,
+    isPageFillLimited,
+    hasNextPage: query.hasNextPage && !isPageFillLimited,
+    fetchNextPage: (...args: Parameters<typeof query.fetchNextPage>) =>
+      isPageFillLimited ? Promise.resolve(query) : query.fetchNextPage(...args),
+  }
+  useAutoPagination(paginatedQuery, itemCount, MIN_POSTS)
 
-  return query
+  return paginatedQuery
 }
 
 export async function pollLatest(page: FeedPage | undefined) {
@@ -467,13 +490,13 @@ function createApi({
     const [__, uriList] = feedDesc.split('|')
     return new PostListFeedAPI({
       client,
-      feedParams: {uris: uriList.split(',') as AtUriString[]},
+      feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
   } else if (feedDesc.startsWith('newsfeed')) {
     const [__, dids] = feedDesc.split('|')
     return new NewsFeedAPI({client, dids: dids ? dids.split(',') : []})
-  } else if (feedDesc.startsWith('newsroom')) {
-    // A newsroom page merges its publisher account and reporters the same way
+  } else if (feedDesc.startsWith('frontpage')) {
+    // A frontpage merges its publisher account and reporters the same way
     // the news feed merges its sources: round-robin across author feeds.
     const [__, dids] = feedDesc.split('|')
     return new NewsFeedAPI({client, dids: dids ? dids.split(',') : []})

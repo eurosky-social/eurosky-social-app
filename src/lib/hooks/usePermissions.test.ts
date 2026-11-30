@@ -1,6 +1,6 @@
-import * as MediaLibrary from 'expo-media-library/legacy'
 import {renderHook} from '@testing-library/react-native'
 
+import * as MediaLibrary from '#/lib/media/media-library'
 import {Alert} from '#/view/com/util/Alert'
 import * as env from '#/env'
 import {
@@ -14,7 +14,7 @@ jest.mock('#/env', () => ({
   IS_WEB: false,
 }))
 jest.mock('#/view/com/util/Alert', () => ({Alert: {alert: jest.fn()}}))
-jest.mock('expo-media-library/legacy', () => {
+jest.mock('#/lib/media/media-library', () => {
   const requestPermissionsAsync = jest.fn()
   return {
     requestPermissionsAsync,

@@ -8,7 +8,7 @@ This module wraps native bottom sheet components to provide a React Native inter
 
 Key features:
 - Native bottom sheet presentation on iOS and Android
-- Automatic content height detection (no JS bridge round-trip)
+- Native content-height tracking, including content capped at the sheet height (iOS)
 - Configurable snap points (hidden, partial, full)
 - Drag-to-dismiss with prevention controls
 - Portal-based rendering for proper z-index layering
@@ -17,7 +17,7 @@ Key features:
 
 ## Platform Support
 
-- **iOS**: Uses `UISheetPresentationController` (iOS 15+)
+- **iOS**: Uses `UISheetPresentationController` (iOS 16.4+)
 - **Android**: Uses Material Design `BottomSheetDialog` with `BottomSheetBehavior`
 - **Web**: Not supported (throws error)
 
@@ -41,7 +41,7 @@ The component uses a class-based approach to expose imperative methods (`present
 
 - **BottomSheetModule.swift**: Expo module definition with event handlers and prop bindings
 - **SheetView.swift**: Main view component that creates and manages `SheetViewController`
-  - Observes content height via KVO (Key-Value Observing) on bounds
+  - Observes content height via KVO (Key-Value Observing) on the content's bounds and its ScrollView's content size
   - Manages sheet lifecycle and state transitions
   - Implements `UISheetPresentationControllerDelegate` for drag events
 - **SheetViewController.swift**: UIViewController subclass with sheet presentation
@@ -62,36 +62,35 @@ The component uses a class-based approach to expose imperative methods (`present
 - **DialogRootViewGroup.kt**: Custom ViewGroup acting as RootView for the dialog
   - Forwards touch events to React Native event system
   - Reports its measured width to `BottomSheetView` so the content canvas can follow it
-  - Also carries the legacy `UIManagerModule.updateNodeSize()` shadow node sizing, which only runs on the old architecture
   - Based on React Native's ReactModalHostView pattern
 - **SheetManager.kt**: Singleton for tracking sheets (same pattern as iOS)
 
 ### Content Height Detection
 
-Both platforms detect content height changes natively without JS bridge round-trips:
+Content height updates natively on both platforms:
 
-- **iOS**: KVO observation on the content view's `bounds` property
-- **Android**: `OnLayoutChangeListener` on child views (catches React Native's direct `layout()` calls)
+- **iOS**: KVO observes the content view's `bounds` and updates the detent. `Dialog.ScrollableInner` also passes its ScrollView's React tag as `contentScrollViewTag`. `SheetView` then observes that ScrollView's `contentSize` and frame too, and measures the content's natural height as the content's height plus the part of the ScrollView's content that doesn't fit in it. Fabric mounts a layout change as several updates, so the measurement is coalesced onto the next main-queue turn. UIKit's adaptation callback supplies the actual sheet controller to configure; an explicit form-sheet adaptation can use a different controller from the popover's default `adaptiveSheetPresentationController`.
+- **Android**: `OnLayoutChangeListener` on child views catches React Native's direct `layout()` calls and updates the sheet natively.
 
-This eliminates layout jank when content changes (e.g., keyboard appearance, dynamic content loading).
+Measuring through the ScrollView lets the sheet's detent follow the content's natural height while the React content viewport stays constrained to the presentation size. The content's own bounds alone can't do that: capping the content would also cap the measured height. Without the cap, content taller than the large detent overflows the sheet and its ScrollView can't scroll (APP-3704). The cap is also important for dynamic content and keyboard-driven layout changes. Content without a `contentScrollViewTag` isn't capped, and is measured from its bounds alone.
 
 ### Content Canvas Sizing
 
-The "canvas" is the size the sheet content is laid out on by Yoga. **On Android the native side owns it**; on iOS it is still sized from JS.
+The "canvas" is the size the sheet content is laid out on by Yoga. Native presentation bounds own it on both platforms, so content is measured at the width it will actually occupy. On iOS, the canvas remains tall enough to measure intrinsic content while the React content viewport is separately constrained to the visible presentation height. On iOS, `containerBackgroundColor` is also applied to the presented controller's native view. That native fill tracks UIKit resizing synchronously, keeping the sheet covered while React catches up with the new viewport size. Transparent surfaces stay clear so UIKit's presentation material remains visible.
 
-- **Android**: JS renders unsized `flex: 1` content and `BottomSheetView` pushes the canvas size into the Fabric shadow tree through `ExpoView`'s `setViewSize` state channel (`shadowNodeProxy.setViewSize()`). Only native knows the real sheet frame - Material caps the frame at 640dp on tablets and centers it, and it changes on rotation.
-- **iOS**: `BottomSheetNativeComponent` sets `height: screenHeight - insets.top` and `width: '100%'` on the native view. Moving iOS onto the same state channel is deferred: it needs on-device iteration on iOS 26 sheet geometry (large-detent and floating-card metrics, where the visible sheet is shorter than the window minus the top inset).
+- **Android**: JS renders unsized `flex: 1` content and `BottomSheetView` pushes the canvas size into the Fabric shadow tree through ExpoView's `setViewSize` state channel (`shadowNodeProxy.setViewSize()`). Only native knows the real sheet frame - Material caps the frame at 640dp on tablets and centers it, and it changes on rotation.
+- **iOS**: The native view seeds a tall canvas from the current window, using the preferred popover width when forced or when the current size class allows an adaptive popover. After UIKit lays out the presentation, `SheetView` reports the usable content frame to JS and pushes its width into the native canvas. For popovers, this frame follows UIKit's safe-area layout guide so content stays clear of the arrow regardless of its side; the event reports zero content-relative safe-area insets and measures `bottomOffset` from that frame. Adaptive sheets use the full controller bounds and retain their native insets. The canvas remains tall rather than shrinking to the current detent, so Yoga can measure content beyond the visible viewport. When the content has a `contentScrollViewTag`, JS uses the reported presentation height to constrain the React content viewport, while `SheetView` measures the natural content height for the native detent. The width is updated for narrower form sheets or popovers, adaptation, and rotation.
 
 How the Android path works:
 
-- The JS style on the native view **must not set `width` or `height`** on Android. `ExpoViewComponentDescriptor::adopt()` only applies the state size on an axis where the style leaves that dimension undefined, so a style dimension would silently win.
+- The JS style on the native view **must not set `width` or `height` on Android**. `ExpoViewComponentDescriptor::adopt()` only applies the state size on an axis where the style leaves that dimension undefined, so a style dimension would silently win.
 - The two axes come from different places, and the distinction is load-bearing:
   - **Width** is authoritatively the dialog container's measured width, reported through `DialogRootViewGroup`'s size-change listener - that is the real sheet width, with the horizontal window insets and Material's 640dp cap already applied. It is seeded from `min(window width, material_bottom_sheet_max_width)` on the first `onLayout` so content has something to lay out in before the dialog exists.
   - **Height** is always computed natively as `screenHeight - statusBarHeight` (matching the behavior's `expandedOffset`) - the whole expanded frame, **never** the dialog's measured height. The canvas has to be room for the content to grow *into*, because the content's height is what drives the snap points. Sizing it from the dialog's own height is circular: `BottomSheetBehavior` measures the container against the sheet, so the canvas collapses onto the content height and the content is then pinned - extra `ScrollView` padding (the Android keyboard path) or a longer list becomes scroll extent instead of a height change, `OnLayoutChangeListener` never fires, and the sheet stops responding to its content.
-- Seeding runs once per open cycle - re-seeding would fight the width the dialog reported and the two would push each other back and forth.
+- Seeding runs once per open cycle - re-seeding would fight the dimensions reported by the presentation controller and cause the two layouts to push each other back and forth.
 - Because the content measures 0x0 until that first state commit lands, `present()` bails out early when the content height is still zero. The commit resizes the native view, which re-fires `onLayout`, which re-enters `present()` - so presentation self-retries rather than needing an explicit callback. Full-height sheets skip the check, since they don't need a content measurement.
 - Rotation is handled by the container push: the RN activity handles configuration changes itself, so the view is never recreated. `screenHeight` is read per access so the computed height follows the rotation, and the container reports the new width (plus a deferred `updateLayout()` to reposition the sheet).
-- On the **old architecture** there is no state channel (`stateWrapper` is null, so `setViewSize` no-ops) and Android falls back to `DialogRootViewGroup`'s legacy `UIManagerModule.updateNodeSize()` path. The `present()` gate is skipped there for the same reason - nothing would ever resize the view.
+- `present()` only applies that gate when the view has a state channel (`stateWrapper`). Without one, `setViewSize` no-ops and nothing would ever resize the view, so the sheet would wait forever.
 
 ## Props
 
@@ -114,13 +113,17 @@ interface BottomSheetViewProps {
   minHeight?: number                // Minimum height in dp
   maxHeight?: number                // Maximum height in dp
   
-  // iOS 26+ transition
-  sourceViewTag?: number            // View tag for zoom transition origin
+  // iOS presentation
+  sourceViewTag?: number            // Anchor for popovers, or iOS 26+ zoom transition origin
+  popover?: 'always' | 'adaptive' | 'never' // iOS presentation policy (default 'never')
+  popoverWidth?: number             // Preferred popover width in points (default 320)
+  colorScheme?: 'light' | 'dark'    // App colour scheme for the native chrome
   
   // Events
   onAttemptDismiss?: (event: BottomSheetAttemptDismissEvent) => void
   onSnapPointChange?: (event: BottomSheetSnapPointChangeEvent) => void
   onStateChange?: (event: BottomSheetStateChangeEvent) => void
+  onPresentationSizeChange?: (event: BottomSheetPresentationSizeChangeEvent) => void
 }
 ```
 
@@ -142,7 +145,7 @@ interface BottomSheetViewProps {
 ### Basic Example
 
 ```tsx
-import {BottomSheet, BottomSheetProvider, BottomSheetOutlet} from '@modules/bottom-sheet'
+import {BottomSheet, BottomSheetProvider, BottomSheetOutlet} from '@bsky.app/bottom-sheet'
 
 // In your app root:
 function App() {
@@ -204,7 +207,7 @@ The module supports nesting sheets by using `BottomSheetPortalProvider` within s
 ### Dismiss All Sheets
 
 ```tsx
-import {BottomSheetNativeComponent} from '@modules/bottom-sheet'
+import {BottomSheetNativeComponent} from '@bsky.app/bottom-sheet'
 
 BottomSheetNativeComponent.dismissAll()
 ```
@@ -213,11 +216,9 @@ BottomSheetNativeComponent.dismissAll()
 
 ### iOS Specific
 
-1. **iOS 15 Compatibility**: On iOS 15, custom detents are not available, so the module uses `.medium()` detent and applies extra styling to prevent visual issues.
+1. **iOS 26+ Zoom Transitions**: When `sourceViewTag` is provided on iOS 26+, the sheet zooms from the specified view.
 
-2. **iOS 26+ Zoom Transitions**: When `sourceViewTag` is provided on iOS 26+, the sheet zooms from the specified view.
-
-3. **Detent Selection**: The module automatically chooses between custom detents, `.medium()`, and `.large()` based on content height and screen size.
+2. **Detent Selection**: The module automatically chooses between custom detents and `.large()` based on content height and screen size.
 
 ### Android Specific
 
@@ -234,13 +235,16 @@ BottomSheetNativeComponent.dismissAll()
 
 5. **Tablet Width**: Material caps the sheet frame at 640dp (`material_bottom_sheet_max_width`, the `android:maxWidth` on `Widget.MaterialComponents.BottomSheet`) and centers it horizontally, so on tablets the sheet is narrower than the screen. `BottomSheetView` reads that cap from resources when seeding the canvas width, and the dialog container's measured width then corrects it - see [Content Canvas Sizing](#content-canvas-sizing).
 
-6. **Rotation**: The RN activity handles configuration changes itself, so a rotation resizes the display without recreating `BottomSheetView`. Screen height is therefore read per access rather than cached, and `maxHeight` is stored unclamped and clamped against the current screen at use time.
+6. **Rotation**: The RN activity handles configuration changes itself, so a rotation resizes the display without recreating `BottomSheetView`. iOS derives default height from the active presentation container/window at use time; an explicit `maxHeight` is clamped against those current bounds. Android reads screen height per access rather than caching it.
 
 ### Platform Differences
 
 - **cornerRadius**: Applied to sheet on iOS, to content wrapper on Android (Android clips with `overflow: hidden`)
 - **disableDrag**: Android-only prop (iOS drag behavior is controlled via `preventDismiss` + `preventExpansion`)
-- **sourceViewTag**: iOS 26+ only (ignored on Android)
+- **sourceViewTag**: iOS popover anchor and iOS 26+ zoom transition source (ignored on Android)
+- **popover** and **popoverWidth**: iOS only (ignored on Android). `'never'` (the default) uses a sheet; `'adaptive'` uses a popover in regular width and a form sheet in compact width; `'always'` keeps the anchored popover even on iPhone or compact iPad windows. `Menu.Outer` defaults to `popover="adaptive"` and can opt into either alternative; `Dialog.Outer` configures the policy through `nativeOptions.popover`.
+- **containerBackgroundColor**: iOS native presentation-view fill; defaults to `backgroundColor`. Android continues to paint the React content background as before.
+- **colorScheme**: iOS only (ignored on Android). Overrides the user interface style of the presented controller and of the presentation's container view, so the popover's glass and the sheet chrome follow the app's theme rather than the system appearance. `Dialog.Outer` passes the current theme's scheme.
 
 ## Files Reference
 

@@ -1,18 +1,15 @@
 import {Component, createRef} from 'react'
 import {
-  Dimensions,
-  type LayoutChangeEvent,
   type NativeSyntheticEvent,
   Platform,
   type StyleProp,
-  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native'
-import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {requireNativeModule, requireNativeViewManager} from 'expo-modules-core'
 
 import {
+  type BottomSheetPresentationSizeChangeEvent,
   type BottomSheetState,
   type BottomSheetViewProps,
 } from './BottomSheet.types'
@@ -30,16 +27,11 @@ const NativeView: React.ComponentType<
 
 const NativeModule = requireNativeModule('BottomSheet')
 
-const IS_IOS15 =
-  Platform.OS === 'ios' &&
-  // semvar - can be 3 segments, so can't use Number(Platform.Version)
-  Number(Platform.Version.split('.').at(0)) < 16
-
 export class BottomSheetNativeComponent extends Component<
   BottomSheetViewProps,
   {
     open: boolean
-    viewHeight?: number
+    presentationSize?: BottomSheetPresentationSizeChangeEvent['nativeEvent']
   }
 > {
   ref = createRef<any>()
@@ -50,11 +42,12 @@ export class BottomSheetNativeComponent extends Component<
     super(props)
     this.state = {
       open: false,
+      presentationSize: undefined,
     }
   }
 
   present() {
-    this.setState({open: true})
+    this.setState({open: true, presentationSize: undefined})
   }
 
   dismiss() {
@@ -66,8 +59,18 @@ export class BottomSheetNativeComponent extends Component<
   ) => {
     const {state} = event.nativeEvent
     const isOpen = state !== 'closed'
-    this.setState({open: isOpen})
+    this.setState({
+      open: isOpen,
+      presentationSize: isOpen ? this.state.presentationSize : undefined,
+    })
     this.props.onStateChange?.(event)
+  }
+
+  private onPresentationSizeChange = (
+    event: BottomSheetPresentationSizeChangeEvent,
+  ) => {
+    this.setState({presentationSize: event.nativeEvent})
+    this.props.onPresentationSizeChange?.(event)
   }
 
   static dismissAll = async () => {
@@ -86,36 +89,14 @@ export class BottomSheetNativeComponent extends Component<
       return null
     }
 
-    let extraStyles
-    if (IS_IOS15 && this.state.viewHeight) {
-      const screenHeight = Dimensions.get('screen').height
-      const {viewHeight} = this.state
-      const cornerRadius = this.props.cornerRadius ?? 0
-      if (viewHeight < screenHeight / 2) {
-        extraStyles = {
-          height: viewHeight,
-          marginTop: screenHeight / 2 - viewHeight,
-          borderTopLeftRadius: cornerRadius,
-          borderTopRightRadius: cornerRadius,
-        }
-      }
-    }
-
     return (
       <Portal>
         <BottomSheetNativeComponentInner
           {...this.props}
           nativeViewRef={this.ref}
           onStateChange={this.onStateChange}
-          extraStyles={extraStyles}
-          onLayout={
-            IS_IOS15
-              ? e => {
-                  const {height} = e.nativeEvent.layout
-                  this.setState({viewHeight: height})
-                }
-              : undefined
-          }
+          onPresentationSizeChange={this.onPresentationSizeChange}
+          presentationSize={this.state.presentationSize}
         />
       </Portal>
     )
@@ -125,28 +106,70 @@ export class BottomSheetNativeComponent extends Component<
 function BottomSheetNativeComponentInner({
   children,
   backgroundColor,
+  containerBackgroundColor,
+  contentScrollViewTag,
   maxHeight,
-  onLayout,
   onStateChange,
+  onPresentationSizeChange,
+  popover = 'never',
+  popoverWidth,
+  presentationSize,
   nativeViewRef,
-  extraStyles,
   ...rest
 }: BottomSheetViewProps & {
-  extraStyles?: StyleProp<ViewStyle>
   onStateChange: (
     event: NativeSyntheticEvent<{state: BottomSheetState}>,
   ) => void
+  onPresentationSizeChange: BottomSheetViewProps['onPresentationSizeChange']
+  presentationSize?: BottomSheetPresentationSizeChangeEvent['nativeEvent']
   nativeViewRef: React.RefObject<View>
-  onLayout?: (event: LayoutChangeEvent) => void
 }) {
-  const insets = useSafeAreaInsets()
   const cornerRadius = rest.cornerRadius ?? 0
-  const {height: screenHeight} = useWindowDimensions()
-  const isHeightConstrained = maxHeight != null || rest.fullHeight === true
+  const presentationHeight =
+    Platform.OS === 'ios' ? presentationSize?.height : undefined
+  const hasPresentedPopover = presentationSize?.isPopover === true
+  /*
+   * Content measured through its ScrollView can be capped at the presented
+   * height, since the cap doesn't change the measured height. It isn't
+   * stretched to fill the presentation, though: content shorter than the sheet
+   * keeps its natural height, so it doesn't follow the sheet around while it's
+   * dragged or resized.
+   */
+  const usesMeasuredContentHeight =
+    Platform.OS === 'ios' &&
+    presentationHeight != null &&
+    contentScrollViewTag != null
+  const isHeightConstrained =
+    maxHeight != null || rest.fullHeight === true || hasPresentedPopover
+  const viewportMaxHeight =
+    maxHeight != null
+      ? presentationHeight != null
+        ? Math.min(maxHeight, presentationHeight)
+        : maxHeight
+      : (rest.fullHeight === true || hasPresentedPopover) &&
+          presentationHeight != null
+        ? presentationHeight
+        : undefined
+
+  const effectiveViewportMaxHeight =
+    viewportMaxHeight ??
+    (usesMeasuredContentHeight ? presentationHeight : undefined)
+  const nativeContainerBackgroundColor =
+    Platform.OS === 'ios'
+      ? (containerBackgroundColor ?? backgroundColor)
+      : backgroundColor
 
   return (
     <NativeView
       {...rest}
+      {...(Platform.OS === 'ios'
+        ? {
+            contentScrollViewTag,
+            popover,
+            popoverWidth,
+            onPresentationSizeChange,
+          }
+        : {})}
       maxHeight={maxHeight}
       onStateChange={onStateChange}
       ref={nativeViewRef}
@@ -160,42 +183,51 @@ function BottomSheetNativeComponentInner({
        * axis where the style leaves that dimension undefined, so a style dimension
        * would silently win and clip the content again.
        *
-       * iOS still sizes the canvas from JS. Moving it onto the same state channel
-       * needs on-device iteration on iOS 26 sheet geometry (large-detent and
-       * floating-card metrics), so it is deferred.
+       * iOS now uses the same native sizing path. UIKit knows the actual presented
+       * controller bounds, including popover width, form-sheet width, and changes
+       * after adaptation or rotation.
+       *
+       * `left` and `right` are a fallback for when that state size hasn't landed.
+       * Without them an unsized absolute view shrinks to fit its content, which
+       * squeezes `flex: 1` rows down to their icons (APP-3602). The state size
+       * still wins, since a defined width takes precedence over the insets.
        */
-      style={
-        Platform.OS === 'ios'
-          ? {
-              position: 'absolute',
-              height: screenHeight - insets.top,
-              width: '100%',
-            }
-          : {position: 'absolute'}
-      }
-      containerBackgroundColor={backgroundColor}>
+      style={{position: 'absolute', left: 0, right: 0}}
+      containerBackgroundColor={nativeContainerBackgroundColor}>
       <View
         style={[
           {
             flex: 1,
-            backgroundColor,
+            backgroundColor:
+              Platform.OS === 'ios' ? 'transparent' : backgroundColor,
           },
-          maxHeight != null && {maxHeight},
+          effectiveViewportMaxHeight != null && {
+            maxHeight: effectiveViewportMaxHeight,
+          },
           Platform.OS === 'android' && {
             /*
              * The native canvas is sized after the first layout. Allow content
              * measured without a height constraint to shrink to that canvas.
+             * Yoga keeps a child's flex basis from that first, unsized pass, so
+             * a `flex: 1` view stays as tall as its content unless it can
+             * shrink. Every `flex: 1` wrapper between here and a height
+             * constrained scroll view needs this too.
              */
             flexShrink: 1,
             borderTopLeftRadius: cornerRadius,
             borderTopRightRadius: cornerRadius,
             overflow: 'hidden',
           },
-          extraStyles,
         ]}>
         <View
-          onLayout={onLayout}
-          style={isHeightConstrained ? {flex: 1} : undefined}>
+          style={[
+            isHeightConstrained && {flex: 1},
+            effectiveViewportMaxHeight != null && {
+              maxHeight: effectiveViewportMaxHeight,
+            },
+            // see the flexShrink note on the wrapper above
+            isHeightConstrained && Platform.OS === 'android' && {flexShrink: 1},
+          ]}>
           <BottomSheetPortalProvider>{children}</BottomSheetPortalProvider>
         </View>
       </View>

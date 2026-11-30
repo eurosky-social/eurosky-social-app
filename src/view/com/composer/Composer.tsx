@@ -29,7 +29,6 @@ import Animated, {
   FadeOut,
   interpolateColor,
   LayoutAnimationConfig,
-  LinearTransition,
   scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
@@ -46,11 +45,12 @@ import * as FileSystem from 'expo-file-system'
 import {type ImagePickerAsset} from 'expo-image-picker'
 import {type Client, type UriString} from '@atproto/lex'
 import {AtUri, type AtUriString} from '@atproto/syntax'
+import {BottomSheetPortalProvider} from '@bsky.app/bottom-sheet'
 import {type RichText} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
-import {useQueries, useQueryClient} from '@tanstack/react-query'
+import {useQueries, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import * as apilib from '#/lib/api/index'
 import {EmbeddingDisabledError} from '#/lib/api/resolve'
@@ -138,15 +138,17 @@ import {useAnalytics} from '#/analytics'
 import {
   IS_ANDROID,
   IS_IOS,
+  IS_IPAD,
   IS_LIQUID_GLASS,
   IS_NATIVE,
   IS_WEB,
   IS_WEB_SAFARI,
 } from '#/env'
 import {type Gif} from '#/features/gifPicker/types'
+import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
+import {useComposerMediaTime} from '#/features/mediaTime/composer'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {BottomSheetPortalProvider} from '../../../../modules/bottom-sheet'
 import {
   draftToComposerPosts,
   extractLocalRefs,
@@ -257,6 +259,7 @@ export const ComposePost = ({
   onPost,
   onPostSuccess,
   quote: initQuote,
+  quoteUri: initQuoteUri,
   mention: initMention,
   text: initText,
   externalUri: initExternalUri,
@@ -265,6 +268,7 @@ export const ComposePost = ({
   openGallery,
   logContext,
   editPost: initEditPost,
+  mediaTime: initMediaTime,
   cancelRef,
 }: Props & {
   cancelRef?: React.RefObject<CancelRef | null>
@@ -291,7 +295,7 @@ export const ComposePost = ({
   const discardPromptControl = Prompt.usePromptControl()
   const emptyPostsPromptControl = Prompt.usePromptControl()
   const skipEmptyConfirmedRef = useRef(false)
-  const {mutateAsync: saveDraft, isPending: _isSavingDraft} =
+  const {mutateAsync: saveDraft, isPending: isSavingDraft} =
     useSaveDraftMutation()
   const {mutateAsync: editPostMutate} = useEditPostMutation()
   const {mutate: cleanupPublishedDraft} = useCleanupPublishedDraftMutation()
@@ -302,6 +306,10 @@ export const ComposePost = ({
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishingStage, setPublishingStage] = useState('')
   const [error, setError] = useState('')
+  // Eurosky: optional link of the reply to a second of the replied-to video.
+  const mediaTime = useComposerMediaTime(
+    replyTo && !initEditPost ? initMediaTime : undefined,
+  )
 
   /**
    * Track when a draft was created so we can measure draft age in metrics.
@@ -312,11 +320,10 @@ export const ComposePost = ({
   >(null)
 
   /**
-   * A temporary local reference to a language suggestion that the user has
-   * accepted. This overrides the global post language preference, but is not
-   * stored permanently.
+   * A manual selection or accepted suggestion applies only to this composer
+   * session, without changing the primary language preference.
    */
-  const [acceptedLanguageSuggestion, setAcceptedLanguageSuggestion] = useState<
+  const [selectedPostLanguage, setSelectedPostLanguage] = useState<
     string | null
   >(null)
 
@@ -328,24 +335,23 @@ export const ComposePost = ({
   )
 
   /**
-   * The currently selected languages of the post. Prefer local temporary
-   * language suggestion over global lang prefs, if available.
+   * Default to the primary language, ignoring the legacy sticky post language
+   * preference. Manual selections and accepted suggestions apply locally.
    */
   const currentLanguages = useMemo(
     () =>
-      acceptedLanguageSuggestion
-        ? [acceptedLanguageSuggestion]
-        : toPostLanguages(langPrefs.postLanguage),
-    [acceptedLanguageSuggestion, langPrefs.postLanguage],
+      selectedPostLanguage
+        ? toPostLanguages(selectedPostLanguage)
+        : [langPrefs.primaryLanguage],
+    [selectedPostLanguage, langPrefs.primaryLanguage],
   )
 
   /**
    * When the user selects a language from the composer language selector,
-   * clear any temporary language suggestions they may have selected
-   * previously, and any we might try to suggest to them.
+   * override the current selection and clear reply language suggestions.
    */
-  const onSelectLanguage = () => {
-    setAcceptedLanguageSuggestion(null)
+  const onSelectLanguage = (language: string) => {
+    setSelectedPostLanguage(language)
     setReplyToLanguages([])
   }
 
@@ -367,7 +373,7 @@ export const ComposePost = ({
     composerReducer,
     {
       initImageUris,
-      initQuoteUri: initQuote?.uri,
+      initQuoteUri: initQuote?.uri ?? initQuoteUri,
       initText,
       initExternalUri,
       initMention,
@@ -379,6 +385,57 @@ export const ComposePost = ({
 
   const isEditMode = !!composerState.editPost
   const thread = composerState.thread
+
+  /*
+   * A quote opened by URI (from a deep link) skips the quote button's checks,
+   * so run them once the post resolves. When it can't be quoted, drop the
+   * quote and keep whatever else came with it.
+   */
+  const [uncheckedQuoteUri] = useState(() =>
+    initQuoteUri && !initQuote ? thread.posts[0].embed.quote?.uri : undefined,
+  )
+  const {data: uncheckedQuote, error: uncheckedQuoteError} = useQuery({
+    ...resolveLinkQueryOptions(
+      {appviewClient: client, chatClient},
+      uncheckedQuoteUri ?? '',
+    ),
+    enabled: !!uncheckedQuoteUri,
+  })
+  useEffect(() => {
+    if (!uncheckedQuoteUri) return
+    let problem: {message: string; type: 'error' | 'warning'} | undefined
+    if (uncheckedQuoteError) {
+      problem =
+        uncheckedQuoteError instanceof EmbeddingDisabledError
+          ? {
+              message: l`This post's author has disabled quote posts.`,
+              type: 'warning',
+            }
+          : {message: l`Couldn’t load the post to quote`, type: 'error'}
+    } else if (
+      uncheckedQuote?.type === 'record' &&
+      uncheckedQuote.kind === 'post'
+    ) {
+      const author = uncheckedQuote.view.author.viewer
+      if (author?.blocking || author?.blockedBy || author?.blockingByList) {
+        problem = {
+          message: l`Cannot interact with a blocked user`,
+          type: 'warning',
+        }
+      }
+    }
+    if (!problem) return
+    const post = thread.posts.find(
+      p => p.embed.quote?.uri === uncheckedQuoteUri,
+    )
+    if (!post) return
+    composerDispatch({
+      type: 'update_post',
+      postId: post.id,
+      postAction: {type: 'embed_remove_quote'},
+    })
+    Toast.show(problem.message, {type: problem.type})
+  }, [uncheckedQuoteUri, uncheckedQuote, uncheckedQuoteError, thread, l])
 
   // Clear error when composer content changes, but only if all posts are
   // back within the character limit.
@@ -503,7 +560,7 @@ export const ComposePost = ({
     ax.metric('composer:open', {
       logContext: logContext ?? 'Other',
       isReply: !!replyTo,
-      hasQuote: !!initQuote,
+      hasQuote: !!initQuote || !!initQuoteUri,
       hasDraft: false,
     })
   })()
@@ -882,13 +939,16 @@ export const ComposePost = ({
   const insets = useSafeAreaInsets()
   const viewStyles = useMemo(
     () => ({
-      paddingTop: IS_ANDROID ? insets.top : 0,
+      paddingTop: IS_ANDROID || IS_IPAD ? insets.top : 0,
       paddingBottom: insets.bottom,
     }),
     [insets.top, insets.bottom],
   )
 
   const onPressCancel = useCallback(() => {
+    if (isSavingDraft) {
+      return
+    }
     if (textInputRef.current?.maybeClosePopup()) {
       return
     }
@@ -909,6 +969,7 @@ export const ComposePost = ({
       onClose()
     }
   }, [
+    isSavingDraft,
     thread,
     composerState.draftId,
     composerState.isDirty,
@@ -989,9 +1050,11 @@ export const ComposePost = ({
     !hasUnavailableChatInvite &&
     thread.posts.some(post => !isEmptyPost(post)) &&
     thread.posts.every(
-      post =>
+      (post, index) =>
         isEmptyPost(post) ||
-        (post.shortenedGraphemeLength <= MAX_GRAPHEME_LENGTH &&
+        (post.shortenedGraphemeLength +
+          (index === 0 ? mediaTime.reservedGraphemes : 0) <=
+          MAX_GRAPHEME_LENGTH &&
           !(
             post.embed.media?.type === 'video' &&
             post.embed.media.video.status === 'error'
@@ -1029,7 +1092,7 @@ export const ComposePost = ({
   }, [thread])
 
   const onPressPublish = useCallback(async () => {
-    if (isPublishing) {
+    if (isPublishing || isSavingDraft) {
       return
     }
 
@@ -1040,14 +1103,18 @@ export const ComposePost = ({
     if (composerState.editPost) {
       const richtext = thread.posts[0].richtext
       // Nothing changed - don't spend the one edit on a no-op.
-      if (initEditPost && richtext.text === initEditPost.text) {
+      if (richtext.text === composerState.editPost.initialText) {
         onClose()
         return
       }
       setError('')
       setIsPublishing(true)
       try {
-        await editPostMutate({uri: composerState.editPost.uri, richtext})
+        await editPostMutate({
+          uri: composerState.editPost.uri,
+          richtext,
+          keptFacets: composerState.editPost.keptFacets,
+        })
       } catch (e) {
         setIsPublishing(false)
         setError(
@@ -1101,6 +1168,10 @@ export const ComposePost = ({
           appviewClient: client,
           chatClient,
           pdsClient,
+          mediaTime:
+            replyTo && mediaTime.value !== undefined
+              ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
+              : undefined,
         })
       ).uris[0]
 
@@ -1244,7 +1315,7 @@ export const ComposePost = ({
         originalLocalRefs: composerState.originalLocalRefs,
       })
     }
-    setLangPrefs.savePostLanguageToHistory()
+    setLangPrefs.savePostLanguageToHistory(fromPostLanguages(currentLanguages))
     if (initQuote) {
       // We want to wait for the quote count to update before we call `onPost`, which will refetch data
       void whenAppViewReady(client, initQuote.uri, res => {
@@ -1299,6 +1370,7 @@ export const ComposePost = ({
     pdsClient,
     canPost,
     isPublishing,
+    isSavingDraft,
     currentLanguages,
     onClose,
     onPost,
@@ -1317,9 +1389,9 @@ export const ComposePost = ({
     getFilteredThread,
     composerState.editPost,
     editPostMutate,
-    initEditPost,
     thread,
     linkQueries,
+    mediaTime.value,
   ])
 
   const handleConfirmSkipEmpty = () => {
@@ -1423,7 +1495,7 @@ export const ComposePost = ({
         text={activePost.richtext.text}
         replyToLanguages={replyToLanguages}
         currentLanguages={currentLanguages}
-        onAcceptSuggestedLanguage={setAcceptedLanguageSuggestion}
+        onAcceptSuggestedLanguage={setSelectedPostLanguage}
         onNudge={onLanguageNudge}
       />
       {isEditMode ? (
@@ -1443,6 +1515,11 @@ export const ComposePost = ({
       )}
       <ComposerFooter
         post={activePost}
+        reservedGraphemes={
+          activePost.id === thread.posts[0]?.id
+            ? mediaTime.reservedGraphemes
+            : 0
+        }
         dispatch={dispatch}
         isEditMode={isEditMode}
         showAddButton={
@@ -1473,6 +1550,7 @@ export const ComposePost = ({
         testID="composePostView"
         behavior={IS_IOS ? 'padding' : 'height'}
         keyboardVerticalOffset={keyboardVerticalOffset}
+        automaticOffset={IS_IPAD}
         style={a.flex_1}>
         <View
           style={[a.flex_1, viewStyles]}
@@ -1484,6 +1562,7 @@ export const ComposePost = ({
             isEditMode={isEditMode}
             isPublishQueued={publishOnUpload}
             isPublishing={isPublishing}
+            isSavingDraft={isSavingDraft}
             isThread={thread.posts.length > 1}
             publishingStage={publishingStage}
             topBarAnimatedStyle={topBarAnimatedStyle}
@@ -1512,7 +1591,6 @@ export const ComposePost = ({
 
           <Animated.ScrollView
             ref={scrollViewRef}
-            layout={native(LinearTransition)}
             onScroll={scrollHandler}
             contentContainerStyle={a.flex_grow}
             style={[
@@ -1531,6 +1609,7 @@ export const ComposePost = ({
             onContentSizeChange={onScrollViewContentSizeChange}
             onLayout={onScrollViewLayout}>
             {replyTo ? <ComposerReplyTo replyTo={replyTo} /> : undefined}
+            <ComposerMediaTime state={mediaTime} />
             {thread.posts.map((post, index) => (
               <Fragment key={post.id + (composerState.draftId ?? '')}>
                 <ComposerPost
@@ -1542,6 +1621,7 @@ export const ComposePost = ({
                   isPartOfThread={thread.posts.length > 1}
                   isReply={index > 0 || !!replyTo}
                   isActive={post.id === activePost.id}
+                  isEditMode={isEditMode}
                   canRemovePost={thread.posts.length > 1}
                   canRemoveQuote={index > 0 || !initQuote}
                   onSelectVideo={selectVideo}
@@ -1634,6 +1714,7 @@ let ComposerPost = memo(function ComposerPost({
   dispatch,
   textInputRef,
   isActive,
+  isEditMode,
   isReply,
   isFirstPost,
   isLastPost,
@@ -1649,6 +1730,8 @@ let ComposerPost = memo(function ComposerPost({
   dispatch: (action: ComposerAction) => void
   textInputRef: React.RefObject<TextInputRef | null> | null
   isActive: boolean
+  /** An edit saves only the text, so links and pasted media attach nothing. */
+  isEditMode: boolean
   isReply: boolean
   isFirstPost: boolean
   isLastPost: boolean
@@ -1767,8 +1850,10 @@ let ComposerPost = memo(function ComposerPost({
               postId: post.id,
             })
           }}
-          onPhotoPasted={uri => void onPhotoPasted(uri)}
-          onNewLink={onNewLink}
+          onPhotoPasted={
+            isEditMode ? undefined : uri => void onPhotoPasted(uri)
+          }
+          onNewLink={isEditMode ? undefined : onNewLink}
           onError={onError}
           onPressPublish={onPublish}
           accessible={true}
@@ -1841,6 +1926,7 @@ function ComposerTopBar({
   isEditMode,
   isPublishQueued,
   isPublishing,
+  isSavingDraft,
   isThread,
   publishingStage,
   onCancel,
@@ -1857,6 +1943,7 @@ function ComposerTopBar({
   children,
 }: {
   isPublishing: boolean
+  isSavingDraft: boolean
   publishingStage: string
   canPost: boolean
   isReply: boolean
@@ -1880,9 +1967,7 @@ function ComposerTopBar({
   const {t: l} = useLingui()
 
   return (
-    <Animated.View
-      style={topBarAnimatedStyle}
-      layout={native(LinearTransition)}>
+    <Animated.View style={topBarAnimatedStyle}>
       <View
         style={[
           a.flex_row,
@@ -1899,6 +1984,7 @@ function ComposerTopBar({
           style={[{paddingLeft: 7, paddingRight: 7}]}
           hoverStyle={[a.bg_transparent, {opacity: 0.5}]}
           onPress={onCancel}
+          disabled={isSavingDraft}
           accessibilityHint={l`Closes post composer and discards post draft`}>
           <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
             <Trans>Cancel</Trans>
@@ -1924,6 +2010,7 @@ function ComposerTopBar({
                 isEmpty={isEmpty}
                 isDirty={isDirty}
                 isEditingDraft={isEditingDraft}
+                isSaving={isSavingDraft}
                 canSaveDraft={canSaveDraft}
                 textLength={textLength}
               />
@@ -1964,7 +2051,7 @@ function ComposerTopBar({
               color="primary"
               size="small"
               onPress={onPublish}
-              disabled={!canPost || isPublishQueued}>
+              disabled={!canPost || isPublishQueued || isSavingDraft}>
               <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
                 {isEditMode ? (
                   <Trans context="action">Save Edit</Trans>
@@ -2182,6 +2269,7 @@ function ComposerPills({
 
 function ComposerFooter({
   post,
+  reservedGraphemes = 0,
   dispatch,
   isEditMode,
   showAddButton,
@@ -2194,6 +2282,11 @@ function ComposerFooter({
   textInputRef,
 }: {
   post: PostDraft
+  /**
+   * Characters the app adds to this post on publish (Eurosky: the time link
+   * of a reply linked to a second of a video).
+   */
+  reservedGraphemes?: number
   dispatch: (action: PostAction) => void
   isEditMode: boolean
   showAddButton: boolean
@@ -2204,7 +2297,7 @@ function ComposerFooter({
   ) => void | Promise<void>
   onAddPost: () => void
   currentLanguages: string[]
-  onSelectLanguage?: (language: string) => void
+  onSelectLanguage: (language: string) => void
   languageNudgeAt: number
   openGallery?: boolean
   textInputRef: React.RefObject<TextInputRef | null>
@@ -2377,7 +2470,7 @@ function ComposerFooter({
           />
         )}
         <CharProgress
-          count={post.shortenedGraphemeLength}
+          count={post.shortenedGraphemeLength + reservedGraphemes}
           style={{width: 65}}
         />
       </View>
@@ -2524,6 +2617,9 @@ function useKeyboardVerticalOffset() {
   // the keyboardavoidingview has bottom padding to avoid being obscured by the safe area when keyboard is closed.
   // however, this leads to a gap when the keyboard is open. we account for that by subtracting the bottom inset when open.
   let keyboardVerticalOffset = insets.bottom * -1
+
+  // iPad sheets measure their own position via automaticOffset.
+  if (IS_IPAD) return keyboardVerticalOffset
 
   // iOS requires a bit of extra offset to account for the native sheet not being at the top of the screen
   if (IS_IOS) {

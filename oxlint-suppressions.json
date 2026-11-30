@@ -1,37 +1,10 @@
 {
-  "bskylink/src/db/index.ts": {
-    "typescript/only-throw-error": {
-      "count": 2
-    },
-    "typescript/require-await": {
-      "count": 1
-    }
-  },
   "bskylink/src/routes/redirect.ts": {
-    "typescript/no-base-to-string": {
-      "count": 5
-    },
     "typescript/no-misused-promises": {
       "count": 1
     }
   },
-  "bskylink/src/routes/shortLink.ts": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "bskylink/src/routes/util.ts": {
-    "typescript/await-thenable": {
-      "count": 2
-    },
-    "typescript/no-misused-promises": {
-      "count": 2
-    }
-  },
-  "bskylink/src/shutdown.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
+  "bskylink/src/routes/safelinkCheck.ts": {
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -73,17 +46,6 @@
       "count": 2
     }
   },
-  "modules/expo-bluesky-swiss-army/src/SharedPrefs/index.native.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    },
-    "typescript/no-unsafe-call": {
-      "count": 9
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 9
-    }
-  },
   "modules/expo-bluesky-swiss-army/src/VisibilityView/index.native.tsx": {
     "typescript/no-unsafe-call": {
       "count": 1
@@ -112,21 +74,7 @@
       "count": 2
     }
   },
-  "src/analytics/identifiers/session.test.ts": {
-    "typescript/no-unsafe-call": {
-      "count": 9
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 9
-    }
-  },
   "src/analytics/metrics/client.test.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 8
-    },
     "typescript/require-await": {
       "count": 5
     }
@@ -281,11 +229,6 @@
       "count": 1
     }
   },
-  "src/components/PostControls/ShareMenu/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "src/components/ProfileHoverCard/index.web.tsx": {
     "typescript/no-explicit-any": {
       "count": 2
@@ -338,11 +281,6 @@
   },
   "src/components/StarterPack/Wizard/WizardEditListDialog.tsx": {
     "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/WhoCanReply.tsx": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -483,23 +421,7 @@
   },
   "src/components/images/Gallery/index.tsx": {
     "typescript/no-explicit-any": {
-      "count": 5
-    },
-    "typescript/no-unsafe-call": {
       "count": 1
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 4
-    }
-  },
-  "src/components/images/Gallery/useKeyboardHandlers.ts": {
-    "typescript/no-explicit-any": {
-      "count": 6
-    }
-  },
-  "src/components/images/Gallery/usePointerHandlers.ts": {
-    "typescript/no-explicit-any": {
-      "count": 6
     }
   },
   "src/components/images/ImageLayoutGrid.tsx": {
@@ -515,6 +437,11 @@
   "src/components/verification/VerificationRemovePrompt.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
+    }
+  },
+  "src/features/feedFeedback/index.tsx": {
+    "typescript/no-explicit-any": {
+      "count": 3
     }
   },
   "src/features/liveEvents/preferences.ts": {
@@ -576,11 +503,6 @@
   },
   "src/lib/getUserDisplayName.ts": {
     "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/lib/haptics.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -660,17 +582,9 @@
       "count": 1
     }
   },
-  "src/lib/link-meta/link-meta.ts": {
-    "typescript/no-unsafe-member-access": {
-      "count": 9
-    }
-  },
   "src/lib/media/manip.ts": {
     "typescript/no-explicit-any": {
       "count": 1
-    },
-    "typescript/no-floating-promises": {
-      "count": 3
     }
   },
   "src/lib/media/manip.web.ts": {
@@ -684,11 +598,6 @@
   "src/lib/media/picker.web.tsx": {
     "typescript/require-await": {
       "count": 2
-    }
-  },
-  "src/lib/media/save-image.ios.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
     }
   },
   "src/lib/media/save-image.ts": {
@@ -721,11 +630,6 @@
     }
   },
   "src/lib/routes/router.ts": {
-    "typescript/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/lib/routes/types.ts": {
     "typescript/no-explicit-any": {
       "count": 1
     }
@@ -823,7 +727,7 @@
   },
   "src/screens/Profile/Header/EditProfileDialog.tsx": {
     "typescript/no-explicit-any": {
-      "count": 3
+      "count": 2
     }
   },
   "src/screens/Profile/Header/ProfileHeaderLabeler.tsx": {
@@ -925,11 +829,6 @@
       "count": 4
     }
   },
-  "src/screens/Settings/components/ChangePasswordDialog.tsx": {
-    "typescript/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/screens/Settings/components/CopyButton.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -1001,11 +900,6 @@
   "src/state/cache/types.ts": {
     "typescript/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/state/feed-feedback.tsx": {
-    "typescript/no-explicit-any": {
-      "count": 3
     }
   },
   "src/state/gallery.ts": {
@@ -1144,20 +1038,9 @@
       "count": 2
     }
   },
-  "src/state/queries/notifications/feed.ts": {
-    "typescript/no-explicit-any": {
-      "count": 2
-    },
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "src/state/queries/notifications/unread.tsx": {
     "typescript/no-floating-promises": {
-      "count": 4
+      "count": 2
     },
     "typescript/no-misused-promises": {
       "count": 1
@@ -1222,11 +1105,6 @@
       "count": 1
     },
     "typescript/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
-  "src/state/shell/composer/index.tsx": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -1382,9 +1260,6 @@
   "src/view/com/post-thread/PostQuotes.tsx": {
     "typescript/no-misused-promises": {
       "count": 2
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 1
     }
   },
   "src/view/com/post-thread/PostRepostedBy.tsx": {
@@ -1489,21 +1364,11 @@
       "count": 1
     }
   },
-  "src/view/screens/Notifications.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    }
-  },
   "src/view/screens/Storybook/ListContained.tsx": {
     "typescript/no-unsafe-call": {
       "count": 1
     },
     "typescript/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
-  "src/view/shell/Drawer.tsx": {
-    "typescript/no-floating-promises": {
       "count": 2
     }
   },
@@ -1521,17 +1386,6 @@
     },
     "typescript/no-unsafe-member-access": {
       "count": 3
-    }
-  },
-  "webpack.config.js": {
-    "import/no-nodejs-modules": {
-      "count": 1
-    },
-    "typescript/no-unsafe-call": {
-      "count": 12
-    },
-    "typescript/no-unsafe-member-access": {
-      "count": 33
     }
   }
 }

@@ -12,7 +12,7 @@
  * `keyset: undefined` in its `super()` call), so prod assembles the base
  * `OAuthClient` with our keyset + a fork-owned runtime + IndexedDB stores.
  *
- * Both paths are exposed through one small interface (`signIn`/`init`/
+ * Both paths are exposed through one small interface (`signIn`/`callback`/
  * `restore`) so oauth-web-callback.ts and oauth-agent.ts stay untouched.
  */
 import {
@@ -38,6 +38,7 @@ import {
 } from '#/config/oauth'
 import {createIdentityResolver} from './identity-resolver'
 import {describeOAuthError} from './oauth-logging'
+import {getOAuthUiLocales} from './oauth-ui-locales'
 import {
   createEuroskyOAuthRuntime,
   createOAuthSessionStore,
@@ -51,7 +52,14 @@ import {createOAuthRemoteKey} from './oauthRemoteKey'
  */
 export interface WebOAuthClient {
   signIn(input: string, options?: AuthorizeOptions): Promise<void>
-  init(): Promise<{session: OAuthSession; state?: string | null} | undefined>
+  /**
+   * Finish an authorization from callback params the caller has already taken
+   * off the URL (see oauth-web-callback.ts), so a parallel startup run can
+   * never read and replay the same one-time code.
+   */
+  callback(
+    params: URLSearchParams,
+  ): Promise<{session: OAuthSession; state?: string | null}>
   restore(sub: string, refresh?: boolean): Promise<OAuthSession>
   /**
    * Revoke the session's tokens at the authorization server and delete the
@@ -72,28 +80,15 @@ function isLoopback(): boolean {
   )
 }
 
-// Session lifecycle hooks. @atproto/oauth-client-browser ^0.3 exposes
-// onDelete/onUpdate via constructor SessionHooks. "Telemetry dropped" means
-// Blacksky's bespoke OAuth growthbook telemetry was NOT ported - it does NOT
-// mean this logger is inert: logger.* feeds the live Sentry transport, so we
-// must keep PII (DID/sub) and raw error objects out of it (MED-1).
+/*
+ * Session lifecycle hooks. logger.* feeds the live Sentry transport, so keep
+ * PII (DID/sub) and raw error objects out of it (MED-1).
+ */
 const sessionHooks = {
   onDelete(_sub: string, cause: unknown) {
     logger.warn('oauth: session deleted', describeOAuthError(cause))
   },
   onUpdate(_sub: string) {},
-}
-
-/** Callback params arrive in the hash fragment (response_mode=fragment) or query. */
-function readCallbackParams(): URLSearchParams | null {
-  if (typeof window === 'undefined') return null
-  const hash = new URLSearchParams(window.location.hash.slice(1))
-  const query = new URLSearchParams(window.location.search)
-  const params = hash.has('state') ? hash : query
-  if (params.has('state') && (params.has('code') || params.has('error'))) {
-    return params
-  }
-  return null
 }
 
 // -- Dev / loopback: public BrowserOAuthClient -------------------------------
@@ -133,9 +128,13 @@ function createLoopbackClient(): WebOAuthClient {
     async signIn(input, options) {
       // REQUEST only OAUTH_SCOPE by default even though the metadata DECLARES
       // the wider OAUTH_HANDLE_SCOPE; the step-up overrides via options.scope.
-      await client.signIn(input, {scope: OAUTH_SCOPE, ...options})
+      await client.signIn(input, {
+        scope: OAUTH_SCOPE,
+        ...getOAuthUiLocales(),
+        ...options,
+      })
     },
-    init: () => client.init(),
+    callback: params => client.callback(params),
     restore: (sub, refresh) => client.restore(sub, refresh),
     revoke: sub => client.revoke(sub),
   }
@@ -221,15 +220,14 @@ function createConfidentialClient(): WebOAuthClient {
       // future handle-scope step-up).
       const url = await client.authorize(input, {
         scope: OAUTH_SCOPE,
+        ...getOAuthUiLocales(),
         ...options,
       })
       window.location.assign(url.href)
       // Navigation is underway; never resolve so callers don't act further.
       await new Promise<never>(() => {})
     },
-    async init() {
-      const params = readCallbackParams()
-      if (!params) return undefined
+    async callback(params) {
       const {session, state} = await client.callback(params)
       return {session, state}
     },

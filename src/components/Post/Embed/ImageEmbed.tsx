@@ -1,5 +1,5 @@
 import {useRef} from 'react'
-import {InteractionManager, View} from 'react-native'
+import {View} from 'react-native'
 import {type AnimatedRef} from 'react-native-reanimated'
 import {Image} from 'expo-image'
 
@@ -15,6 +15,7 @@ import {type Dimensions} from '#/components/Lightbox/types'
 import {ImageContextMenu} from '#/components/Post/Embed/ImageContextMenu'
 import {PostEmbedViewContext} from '#/components/Post/Embed/types'
 import {useAnalytics} from '#/analytics'
+import {IS_ANDROID} from '#/env'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type EmbedType} from '#/types/bsky/post'
@@ -24,9 +25,12 @@ const MAX_GRID_IMAGES = 4
 
 export function ImageEmbed({
   embed,
+  imageLayout,
   ...rest
 }: CommonProps & {
   embed: EmbedType<'images'> | EmbedType<'gallery'>
+  /** Override the default multi-image layout for a specific surface. */
+  imageLayout?: 'grid' | 'carousel'
 }) {
   const ax = useAnalytics()
   const {openLightbox} = useLightboxControls()
@@ -41,8 +45,9 @@ export function ImageEmbed({
             aspectRatio: item.aspectRatio,
           }))
       : embed.view.images
-  const useExpandedLayout =
-    embed.type === 'gallery'
+  const useExpandedLayout = imageLayout
+    ? imageLayout === 'carousel'
+    : embed.type === 'gallery'
       ? images.length > MAX_GRID_IMAGES
       : ax.features.enabled(ax.features.PostGalleryEmbedEnable)
 
@@ -76,6 +81,7 @@ export function ImageEmbed({
       index: number,
       refs: AnimatedRef[],
       fetchedDims: (Dimensions | null)[],
+      onIndexChange?: (index: number) => void,
     ) => {
       if (postContext) {
         ax.metric('post:photoEmbed:open', {
@@ -85,21 +91,34 @@ export function ImageEmbed({
           ...postContext,
         })
       }
+      /** Screen-reader galleries supply only the selected image's thumbnail. */
+      const selectedOnly = refs.length === 1 && images.length > 1
       openLightbox({
         images: items.map((item, i) => ({
           ...item,
           thumbRect: null,
-          thumbRef: refs[i] ?? null,
-          thumbDimensions: fetchedDims[i] ?? null,
+          thumbRef: selectedOnly
+            ? i === index
+              ? refs[0]
+              : null
+            : (refs[i] ?? null),
+          thumbDimensions: selectedOnly
+            ? i === index
+              ? (fetchedDims[0] ?? null)
+              : null
+            : (fetchedDims[i] ?? null),
           thumbBorderRadius: tokens.borderRadius.md,
           type: 'image',
         })),
         index,
         metricsContext,
+        onIndexChange,
       })
     }
     const onPressIn = (_: number) => {
-      InteractionManager.runAfterInteractions(() => {
+      // Glide can't reuse the prefetch for the lightbox, so it'd just download twice
+      if (IS_ANDROID) return
+      setImmediate(() => {
         void Image.prefetch(
           items.map(i => i.uri),
           'memory',

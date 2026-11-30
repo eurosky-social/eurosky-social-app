@@ -1,6 +1,8 @@
 import {
   forwardRef,
   useCallback,
+  useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -19,24 +21,48 @@ import {
   View,
   type ViewStyle,
 } from 'react-native'
+import {GestureHandlerRootView} from 'react-native-gesture-handler'
 import {useReanimatedKeyboardAnimation} from 'react-native-keyboard-controller'
 import Animated, {
   type ScrollEvent,
   useAnimatedStyle,
 } from 'react-native-reanimated'
-import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context'
 import {scheduleOnRN} from 'react-native-worklets'
+import {BottomSheet, BottomSheetSnapPoint} from '@bsky.app/bottom-sheet'
+import {
+  type BottomSheetPresentationSizeChangeEvent,
+  type BottomSheetSnapPointChangeEvent,
+  type BottomSheetStateChangeEvent,
+} from '@bsky.app/bottom-sheet/src/BottomSheet.types'
+import {type BottomSheetNativeComponent} from '@bsky.app/bottom-sheet/src/BottomSheetNativeComponent'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
+import {mergeRefs} from '#/lib/merge-refs'
 import {ScrollProvider} from '#/lib/ScrollContext'
 import {logger} from '#/logger'
 import {useA11y} from '#/state/a11y'
 import {useDialogStateControlContext} from '#/state/dialogs'
 import {List, type ListMethods, type ListProps} from '#/view/com/util/List'
-import {android, atoms as a, ios, platform, tokens, useTheme} from '#/alf'
+import {
+  android,
+  atoms as a,
+  BreakpointWidthContext,
+  ios,
+  platform,
+  tokens,
+  useTheme,
+} from '#/alf'
 import {useThemeName} from '#/alf/util/useColorModeTheme'
 import {Context, useDialogContext} from '#/components/Dialog/context'
+import {
+  getDialogSourceViewTag,
+  getNativeViewTag,
+} from '#/components/Dialog/sourceViewTag'
 import {
   type DialogControlProps,
   type DialogInnerProps,
@@ -45,12 +71,6 @@ import {
 import {createInput} from '#/components/forms/TextField'
 import {useOnKeyboard} from '#/components/hooks/useOnKeyboard'
 import {IS_ANDROID, IS_IOS, IS_LIQUID_GLASS} from '#/env'
-import {BottomSheet, BottomSheetSnapPoint} from '../../../modules/bottom-sheet'
-import {
-  type BottomSheetSnapPointChangeEvent,
-  type BottomSheetStateChangeEvent,
-} from '../../../modules/bottom-sheet/src/BottomSheet.types'
-import {type BottomSheetNativeComponent} from '../../../modules/bottom-sheet/src/BottomSheetNativeComponent'
 
 export {useDialogContext, useDialogControl} from '#/components/Dialog/context'
 export * from '#/components/Dialog/shared'
@@ -64,6 +84,7 @@ export function Outer({
   control,
   onOpen,
   onClose,
+  preventDismiss = false,
   nativeOptions,
   testID,
 }: React.PropsWithChildren<DialogOuterProps>) {
@@ -73,15 +94,38 @@ export function Outer({
   const closeCallbacks = useRef<(() => void)[]>([])
   const {setDialogIsOpen, setFullyExpandedCount} =
     useDialogStateControlContext()
+  const safeAreaInsets = useSafeAreaInsets()
 
   const prevSnapPoint = useRef<BottomSheetSnapPoint>(
     BottomSheetSnapPoint.Hidden,
   )
+  /** Whether this dialog is registered as open in the global dialog state. */
+  const isRegisteredOpen = useRef(false)
 
   const [disableDrag, setDisableDrag] = useState(false)
+  const [presentation, setPresentation] =
+    useState<BottomSheetPresentationSizeChangeEvent['nativeEvent']>()
+  const [sourceViewTag, setSourceViewTag] = useState<number>()
   const [snapPoint, setSnapPoint] = useState<BottomSheetSnapPoint>(
     BottomSheetSnapPoint.Partial,
   )
+  const [contentScrollViewTag, setContentScrollViewTag] = useState<number>()
+  /*
+   * On iOS, `ScrollableInner` hands its ScrollView to the sheet, which then
+   * measures the content's natural height from the ScrollView's content size.
+   * That doesn't depend on the ScrollView's frame, so the content can be capped
+   * at the presented height and the ScrollView scrolls when the content is
+   * taller than the sheet (APP-3704). Full-height sheets are always at the
+   * large detent, so they don't need it.
+   */
+  const measuredScrollViewTag =
+    IS_IOS && !nativeOptions?.fullHeight ? contentScrollViewTag : undefined
+
+  /*
+   * Only user dismissal paths are blocked natively; the imperative `close`
+   * below still dismisses the sheet.
+   */
+  const shouldPreventDismiss = preventDismiss || !!nativeOptions?.preventDismiss
 
   const callQueuedCallbacks = useCallback(() => {
     for (const cb of closeCallbacks.current) {
@@ -95,13 +139,45 @@ export function Outer({
     closeCallbacks.current = []
   }, [])
 
-  const open = useCallback<DialogControlProps['open']>(() => {
-    // Run any leftover callbacks that might have been queued up before calling `.open()`
-    callQueuedCallbacks()
-    onOpen?.()
-    setDialogIsOpen(control.id, true)
-    ref.current?.present()
-  }, [setDialogIsOpen, control.id, callQueuedCallbacks, onOpen])
+  const open = useCallback<DialogControlProps['open']>(
+    options => {
+      // Run any leftover callbacks that might have been queued up before calling `.open()`
+      callQueuedCallbacks()
+      setSourceViewTag(
+        getDialogSourceViewTag({
+          popover: nativeOptions?.popover,
+          nativeSourceViewTag: nativeOptions?.sourceViewTag,
+          options,
+        }),
+      )
+      /*
+       * A full-height sheet only has the large detent, so it always opens at
+       * Full. Set that before the content mounts rather than waiting for
+       * onSnapPointChange: an autofocused input raises the keyboard mid-present,
+       * and ScrollView ignores that keyboard notification if
+       * automaticallyAdjustKeyboardInsets is still false, leaving the content
+       * unscrollable until the keyboard reopens.
+       */
+      setSnapPoint(
+        nativeOptions?.fullHeight
+          ? BottomSheetSnapPoint.Full
+          : BottomSheetSnapPoint.Partial,
+      )
+      onOpen?.()
+      setDialogIsOpen(control.id, true)
+      isRegisteredOpen.current = true
+      ref.current?.present()
+    },
+    [
+      setDialogIsOpen,
+      control.id,
+      callQueuedCallbacks,
+      onOpen,
+      nativeOptions?.popover,
+      nativeOptions?.sourceViewTag,
+      nativeOptions?.fullHeight,
+    ],
+  )
 
   // This is the function that we call when we want to dismiss the dialog.
   const close = useCallback<DialogControlProps['close']>(cb => {
@@ -117,6 +193,7 @@ export function Outer({
     // This removes the dialog from our list of stored dialogs. Not super necessary on iOS, but on Android this
     // tells us that we need to toggle the accessibility overlay setting
     setDialogIsOpen(control.id, false)
+    isRegisteredOpen.current = false
     callQueuedCallbacks()
     onClose?.()
   }, [callQueuedCallbacks, control.id, onClose, setDialogIsOpen])
@@ -139,9 +216,17 @@ export function Outer({
     prevSnapPoint.current = snapPoint
   }
 
+  const onPresentationSizeChange = useCallback(
+    (e: BottomSheetPresentationSizeChangeEvent) => {
+      setPresentation(e.nativeEvent)
+    },
+    [setPresentation],
+  )
+
   const onStateChange = (e: BottomSheetStateChangeEvent) => {
     if (e.nativeEvent.state === 'closed') {
       onCloseAnimationComplete()
+      setPresentation(undefined)
 
       if (prevSnapPoint.current === BottomSheetSnapPoint.Full) {
         setFullyExpandedCount(c => c - 1)
@@ -159,20 +244,70 @@ export function Outer({
     [open, close],
   )
 
+  /*
+   * If this unmounts while the sheet is open, the native side dismisses the
+   * orphaned sheet without sending a "closed" event, since the view is already
+   * gone from React. Release the global dialog state that event would have
+   * released.
+   */
+  const releaseOpenDialogState = useEffectEvent(() => {
+    if (!isRegisteredOpen.current) return
+    isRegisteredOpen.current = false
+    setDialogIsOpen(control.id, false)
+    if (prevSnapPoint.current === BottomSheetSnapPoint.Full) {
+      setFullyExpandedCount(c => c - 1)
+    }
+  })
+  useEffect(() => () => releaseOpenDialogState(), [])
+
+  /*
+   * Full-height and max-height sheets and popovers fill their presentation.
+   * Content measured through its ScrollView is only capped at it (see
+   * `BottomSheetNativeComponentInner`), and its ScrollView shrinks by default.
+   */
   const isHeightConstrained =
-    nativeOptions?.maxHeight != null || nativeOptions?.fullHeight === true
+    nativeOptions?.maxHeight != null ||
+    nativeOptions?.fullHeight === true ||
+    presentation?.isPopover === true
+  const presentationMaxHeight =
+    presentation?.height != null &&
+    (presentation?.isPopover === true ||
+      nativeOptions?.fullHeight === true ||
+      nativeOptions?.maxHeight != null ||
+      measuredScrollViewTag != null)
+      ? Math.min(
+          nativeOptions?.maxHeight ?? presentation.height,
+          presentation.height,
+        )
+      : undefined
 
   const context = useMemo(
     () => ({
       close,
       isNativeDialog: true,
+      availableWidth: presentation?.width,
+      presentationBottomOffset: presentation?.bottomOffset ?? 0,
+      isNativePopover: IS_IOS && presentation?.isPopover === true,
       nativeSnapPoint: snapPoint,
       disableDrag,
+      preventDismiss: shouldPreventDismiss,
       setDisableDrag,
       isWithinDialog: true,
       isHeightConstrained,
+      setContentScrollViewTag,
     }),
-    [close, snapPoint, disableDrag, setDisableDrag, isHeightConstrained],
+    [
+      close,
+      presentation,
+      snapPoint,
+      disableDrag,
+      shouldPreventDismiss,
+      setDisableDrag,
+      isHeightConstrained,
+      setContentScrollViewTag,
+      presentation?.isPopover,
+      nativeOptions?.popover,
+    ],
   )
 
   return (
@@ -181,18 +316,61 @@ export function Outer({
       // device-bezel radius when undefined
       cornerRadius={IS_LIQUID_GLASS ? undefined : 20}
       backgroundColor={t.atoms.bg.backgroundColor}
+      colorScheme={t.scheme}
       {...nativeOptions}
+      preventDismiss={shouldPreventDismiss}
+      sourceViewTag={sourceViewTag ?? nativeOptions?.sourceViewTag}
       onSnapPointChange={onSnapPointChange}
       onStateChange={onStateChange}
+      onPresentationSizeChange={onPresentationSizeChange}
+      contentScrollViewTag={measuredScrollViewTag}
       disableDrag={disableDrag}>
-      <Context.Provider value={context}>
-        <View
-          testID={testID}
-          style={[a.relative, isHeightConstrained && a.flex_1]}>
-          {children}
-        </View>
-      </Context.Provider>
+      <SafeAreaInsetsContext.Provider
+        value={presentation?.safeAreaInsets ?? safeAreaInsets}>
+        <Context.Provider value={context}>
+          <BreakpointWidthContext.Provider value={presentation?.width}>
+            {/*
+             * On Android the sheet canvas is sized after the first layout, and
+             * a `flex: 1` view keeps the height it measured then. Without
+             * shrinking, a long ScrollableInner stays as tall as its content
+             * and can't scroll. See BottomSheetNativeComponent.
+             */}
+            <SheetGestureRoot
+              style={isHeightConstrained && [a.flex_1, a.flex_shrink]}>
+              <View
+                testID={testID}
+                style={[
+                  a.relative,
+                  isHeightConstrained && [a.flex_1, android(a.flex_shrink)],
+                  presentationMaxHeight != null && {
+                    maxHeight: presentationMaxHeight,
+                  },
+                ]}>
+                {children}
+              </View>
+            </SheetGestureRoot>
+          </BreakpointWidthContext.Provider>
+        </Context.Provider>
+      </SafeAreaInsetsContext.Provider>
     </BottomSheet>
+  )
+}
+
+/**
+ * On Android the sheet is its own window with its own React root, outside the
+ * app's `GestureHandlerRootView`, so gesture-handler gestures inside it (like
+ * dragging to reorder) never activate without a root of their own.
+ */
+function SheetGestureRoot({
+  style,
+  children,
+}: {
+  style?: StyleProp<ViewStyle>
+  children: React.ReactNode
+}) {
+  if (!IS_ANDROID) return children
+  return (
+    <GestureHandlerRootView style={style}>{children}</GestureHandlerRootView>
   )
 }
 
@@ -214,9 +392,16 @@ export function ScrollableInner({
 }: DialogInnerProps & {
   ref?: React.Ref<React.ComponentRef<typeof ScrollView>>
 }) {
-  const {nativeSnapPoint, disableDrag, setDisableDrag, isHeightConstrained} =
-    useDialogContext()
-  const isAtMaxSnapPoint = nativeSnapPoint === BottomSheetSnapPoint.Full
+  const {
+    nativeSnapPoint,
+    disableDrag,
+    setDisableDrag,
+    isHeightConstrained,
+    isNativePopover,
+    setContentScrollViewTag,
+  } = useDialogContext()
+  const isAtMaxSnapPoint =
+    nativeSnapPoint === BottomSheetSnapPoint.Full || isNativePopover
   const insets = useSafeAreaInsets()
   const [keyboardHeight, setKeyboardHeight] = useState(() =>
     IS_ANDROID ? (Keyboard.metrics()?.height ?? 0) : 0,
@@ -255,7 +440,13 @@ export function ScrollableInner({
           }),
           contentContainerStyle,
         ]}
-        ref={ref}
+        ref={mergeRefs([
+          ref,
+          (node: React.ComponentRef<typeof ScrollView> | null) => {
+            setContentScrollViewTag(getNativeViewTag(node))
+            return () => setContentScrollViewTag(undefined)
+          },
+        ])}
         showsVerticalScrollIndicator={IS_ANDROID ? false : undefined}
         contentInsetAdjustmentBehavior={
           isAtMaxSnapPoint ? 'automatic' : 'never'
@@ -295,9 +486,11 @@ export const InnerFlatList = forwardRef<
   ref,
 ) {
   const insets = useSafeAreaInsets()
-  const {nativeSnapPoint, disableDrag, setDisableDrag} = useDialogContext()
+  const {nativeSnapPoint, disableDrag, setDisableDrag, isNativePopover} =
+    useDialogContext()
 
-  const isAtMaxSnapPoint = nativeSnapPoint === BottomSheetSnapPoint.Full
+  const isAtMaxSnapPoint =
+    nativeSnapPoint === BottomSheetSnapPoint.Full || isNativePopover
 
   const onScroll = (e: ScrollEvent) => {
     'worklet'
@@ -353,12 +546,20 @@ export function FlatListFooter({
 }) {
   const t = useTheme()
   const {bottom} = useSafeAreaInsets()
+  const {presentationBottomOffset} = useDialogContext()
   const {height} = useReanimatedKeyboardAnimation()
 
   const animatedStyle = useAnimatedStyle(() => {
     if (!IS_IOS) return {}
     return {
-      transform: [{translateY: Math.min(0, height.get() + bottom - 10)}],
+      transform: [
+        {
+          translateY: Math.min(
+            0,
+            height.get() + bottom + presentationBottomOffset - 10,
+          ),
+        },
+      ],
     }
   })
 
@@ -395,7 +596,7 @@ export function Handle({
   const t = useTheme()
   const {_} = useLingui()
   const {screenReaderEnabled} = useA11y()
-  const {close} = useDialogContext()
+  const {close, isNativePopover} = useDialogContext()
 
   return (
     <View style={[a.absolute, a.w_full, a.align_center, a.z_10, {height: 20}]}>
@@ -404,29 +605,31 @@ export function Handle({
         onPress={() => close()}
         accessibilityLabel={_(msg`Dismiss`)}
         accessibilityHint={_(msg`Double tap to close the dialog`)}>
-        <View
-          style={[
-            a.rounded_sm,
-            {
-              top: tokens.space._2xl / 2 - 2.5,
-              width: 35,
-              height: 5,
-              alignSelf: 'center',
-            },
-            difference
-              ? {
-                  // TODO: mixBlendMode is only available on the new architecture -sfn
-                  // backgroundColor: t.palette.white,
-                  // mixBlendMode: 'difference',
-                  backgroundColor: t.palette.white,
-                  opacity: 0.75,
-                }
-              : {
-                  backgroundColor: fill || t.palette.contrast_975,
-                  opacity: 0.5,
-                },
-          ]}
-        />
+        {!isNativePopover && (
+          <View
+            style={[
+              a.rounded_sm,
+              {
+                top: tokens.space._2xl / 2 - 2.5,
+                width: 35,
+                height: 5,
+                alignSelf: 'center',
+              },
+              difference
+                ? {
+                    // TODO: mixBlendMode is only available on the new architecture -sfn
+                    // backgroundColor: t.palette.white,
+                    // mixBlendMode: 'difference',
+                    backgroundColor: t.palette.white,
+                    opacity: 0.75,
+                  }
+                : {
+                    backgroundColor: fill || t.palette.contrast_975,
+                    opacity: 0.5,
+                  },
+            ]}
+          />
+        )}
       </Pressable>
     </View>
   )

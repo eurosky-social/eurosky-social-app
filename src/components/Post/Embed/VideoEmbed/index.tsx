@@ -5,6 +5,8 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
+import {createPlaybackDurationTracker} from '#/lib/media/video/analytics'
 import {
   createPlaybackTelemetry,
   type PlaybackTelemetry,
@@ -16,6 +18,8 @@ import {useThrottledValue} from '#/components/hooks/useThrottledValue'
 import {ConstrainedImage} from '#/components/images/AutoSizedImage'
 import {PlayButtonIcon} from '#/components/video/PlayButtonIcon'
 import {useAnalytics} from '#/analytics'
+import {MEDIA_TIME_ENABLED} from '#/features/mediaTime/config'
+import {reportPlaybackPosition} from '#/features/mediaTime/playback'
 import {type app} from '#/lexicons'
 import {GifPresentationControls} from './GifPresentationControls'
 import {VideoEmbedInnerNative} from './VideoEmbedInner/VideoEmbedInnerNative'
@@ -89,11 +93,31 @@ function InnerWrapper({embed, post}: Props) {
   const telemetryRef = useRef<PlaybackTelemetry | null>(null)
   const impressionTrackedRef = useRef(false)
   const playbackStartTrackedRef = useRef(false)
+  const [durationTracker] = useState(() => {
+    const tracker = createPlaybackDurationTracker({
+      enabled: embed.presentation !== 'gif',
+      onSegment: segment => {
+        ax.metric('video:playback:duration', {
+          ...segment,
+          postUri: post?.uri,
+          postAuthorDid: post?.author.did,
+          context: 'embed',
+          presentation: embed.presentation === 'gif' ? 'gif' : 'video',
+        })
+      },
+    })
+    tracker.setForeground(getCurrentState() === 'active')
+    return tracker
+  })
+  useOnAppStateChange(state => {
+    durationTracker.setForeground(state === 'active')
+  })
   useEffect(() => {
     return () => {
       telemetryRef.current?.deactivated()
+      durationTracker.flush('unmounted')
     }
-  }, [])
+  }, [durationTracker])
 
   const showOverlay =
     !isActive ||
@@ -111,18 +135,21 @@ function InnerWrapper({embed, post}: Props) {
         embed={embed}
         setStatus={s => {
           setStatus(s)
+          durationTracker.setPlaying(s === 'playing')
           if (s === 'playing') {
             telemetryRef.current?.playing()
           }
         }}
         setIsLoading={loading => {
           setIsLoading(loading)
+          durationTracker.setBuffering(loading)
           if (!loading) {
             telemetryRef.current?.ready()
           }
         }}
         setIsActive={active => {
           setIsActive(active)
+          durationTracker.setActive(active)
           if (active) {
             if (!impressionTrackedRef.current) {
               impressionTrackedRef.current = true
@@ -155,7 +182,15 @@ function InnerWrapper({embed, post}: Props) {
             autoplay,
           })
         }}
+        onPlaybackProgress={progressSeconds => {
+          durationTracker.observeProgress(progressSeconds)
+          // Eurosky: lets a reply be linked to the second being watched.
+          if (MEDIA_TIME_ENABLED && post && embed.presentation !== 'gif') {
+            reportPlaybackPosition(post.uri, progressSeconds)
+          }
+        }}
         onError={error => {
+          durationTracker.flush('error')
           telemetryRef.current?.error(error)
           ax.metric('video:playback:failed', {
             surface: 'feed',

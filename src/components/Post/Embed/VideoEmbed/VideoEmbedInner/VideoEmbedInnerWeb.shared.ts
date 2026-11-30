@@ -1,3 +1,4 @@
+import {type MediaTimeSeekBridge} from '#/features/mediaTime/webPlayer'
 import {type app} from '#/lexicons'
 
 export type VideoEmbedInnerWebProps = {
@@ -7,6 +8,18 @@ export type VideoEmbedInnerWebProps = {
   onScreen: boolean
   lastKnownTime: React.RefObject<number | undefined>
   onPlaybackStart: (autoplay: boolean) => void
+  /** Eurosky: `durationSeconds` lets moments be drawn along the video. */
+  onPlaybackProgress: (
+    progressSeconds: number,
+    durationSeconds?: number,
+  ) => void
+  onPlaybackStateChange: (state: 'playing' | 'paused' | 'buffering') => void
+  onPlaybackEnd: () => void
+  /**
+   * Eurosky: lets the card make this player jump to a second (media time
+   * comments).
+   */
+  mediaTimeSeekBridge?: MediaTimeSeekBridge
 }
 
 export class HLSUnsupportedError extends Error {
