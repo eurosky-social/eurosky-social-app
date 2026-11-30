@@ -36,7 +36,7 @@ function assertEquals(actual: unknown, expected: unknown) {
   if (left !== right) throw new Error(`expected ${right}, got ${left}`)
 }
 
-const config: DecoConfig = {
+const baseConfig: DecoConfig = {
   serviceDid: 'did:web:deco.example.com',
   publicUrl: 'https://deco.example.com',
   allowedOrigin: '*',
@@ -60,6 +60,7 @@ const config: DecoConfig = {
 const did = 'did:plc:subscriber'
 
 function fixture(db: DecoDb) {
+  const config = { ...baseConfig }
   let currentTime = new Date('2026-01-31T12:00:00.000Z')
   let paymentCreates = 0
   let subscriptionCreates = 0
@@ -79,6 +80,10 @@ function fixture(db: DecoDb) {
       return { id: 'cst_1' }
     },
     async createFirstPayment({ did: paymentDid, customerId }) {
+      const amount = {
+        currency: config.mollieCurrency,
+        value: config.mollieAmount,
+      }
       const id = `tr_${++paymentCreates}`
       const payment: MolliePayment = {
         id,
@@ -86,7 +91,7 @@ function fixture(db: DecoDb) {
         sequenceType: 'first',
         customerId,
         createdAt: currentTime.toISOString(),
-        amount: { currency: 'EUR', value: '3.00' },
+        amount,
         metadata: { did: paymentDid },
         _links: { checkout: { href: `https://checkout.mollie.test/${id}` } },
       }
@@ -109,6 +114,10 @@ function fixture(db: DecoDb) {
       return subscription ? { ...subscription } : null
     },
     async createSubscription({ idempotencyKey, firstPaymentId }) {
+      const amount = {
+        currency: config.mollieCurrency,
+        value: config.mollieAmount,
+      }
       const cached = idempotentSubscriptions.get(idempotencyKey)
       if (cached && currentTime.valueOf() - cached.at < 60 * 60 * 1000) {
         return { id: cached.id }
@@ -116,7 +125,7 @@ function fixture(db: DecoDb) {
       const subscription: MollieSubscription = {
         id: `sub_${++subscriptionCreates}`,
         status: 'active',
-        amount: { currency: 'EUR', value: '3.00' },
+        amount,
         metadata: { did, product: 'deco', firstPaymentId },
       }
       subscriptions.set(subscription.id, subscription)
@@ -174,6 +183,7 @@ function fixture(db: DecoDb) {
 
   return {
     db,
+    config,
     payments,
     subscriptions,
     memberships,
@@ -507,6 +517,58 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await f.cancel()).status, 200)
     assertEquals(f.counts().cancellationCalls, 0)
     assertEquals((await (await f.status()).json()).renewing, false)
+  })
+
+  test('a price change does not cut off renewals at the old price', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.config.mollieAmount = '4.00'
+    f.setTime('2026-02-28T12:00:00.000Z')
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    assertEquals((await f.pay('tr_renewal')).status, 200)
+    assertEquals((await f.db.get(did))?.paidUntil, '2026-03-28T12:00:00.000Z')
+  })
+
+  test('a renewal must match its own subscription amount', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.payments.set('tr_odd', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_odd',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+      amount: { currency: 'EUR', value: '0.01' },
+    })
+    assertEquals((await f.pay('tr_odd')).status, 400)
+    f.payments.set('tr_orphan', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_orphan',
+      sequenceType: 'recurring',
+      subscriptionId: undefined,
+    })
+    assertEquals((await f.pay('tr_orphan')).status, 400)
+    assertEquals(await f.db.hasProcessedPayment('tr_odd'), false)
+  })
+
+  test('a first payment must be at the current price', async (f) => {
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    assertEquals((await f.pay('tr_1')).status, 400)
+    assertEquals(f.memberships.has(did), false)
+  })
+
+  test('a checkout opened before a price change is not offered again', async (f) => {
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    assertEquals(await (await f.checkout()).json(), {
+      checkoutUrl: 'https://checkout.mollie.test/tr_2',
+    })
+    assertEquals(f.payments.get('tr_2')?.amount.value, '4.00')
   })
 }
 

@@ -69,6 +69,13 @@ function metadataFirstPaymentId(metadata: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined
 }
 
+function sameAmount(
+  left: { currency: string; value: string },
+  right: { currency: string; value: string },
+): boolean {
+  return left.currency === right.currency && left.value === right.value
+}
+
 function isCheckoutPending(payment: MolliePayment): boolean {
   return payment.status === 'open' || payment.status === 'pending'
 }
@@ -94,6 +101,13 @@ export function createDecoService(deps: ServiceDependencies) {
     'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'authorization, content-type',
     'access-control-max-age': '86400',
+  }
+
+  function currentPrice() {
+    return {
+      currency: deps.config.mollieCurrency,
+      value: deps.config.mollieAmount,
+    }
   }
 
   function json(body: unknown, status = 200): Response {
@@ -149,7 +163,10 @@ export function createDecoService(deps: ServiceDependencies) {
       const payment = await deps.mollie.getPayment(
         subscriber.checkoutPaymentId,
       )
-      if (isCheckoutPending(payment)) {
+      // A checkout opened before a price change is not offered again.
+      if (
+        isCheckoutPending(payment) && sameAmount(payment.amount, currentPrice())
+      ) {
         const checkoutUrl = payment._links?.checkout?.href ||
           subscriber.checkoutUrl
         if (checkoutUrl) return json({ checkoutUrl })
@@ -280,17 +297,6 @@ export function createDecoService(deps: ServiceDependencies) {
       // is left untouched and the sweep removes its membership after expiry.
       return json({ received: true })
     }
-    if (
-      payment.amount.currency !== deps.config.mollieCurrency ||
-      payment.amount.value !== deps.config.mollieAmount
-    ) {
-      throw new HttpError(
-        400,
-        'UnexpectedPayment',
-        'Payment amount does not match the subscription price',
-      )
-    }
-
     const didFromMetadata = metadataDid(payment.metadata)
     let subscriber = didFromMetadata ? await deps.db.get(didFromMetadata) : null
     if (!subscriber && payment.customerId) {
@@ -310,6 +316,34 @@ export function createDecoService(deps: ServiceDependencies) {
 
     const isFirst = payment.sequenceType === 'first' ||
       payment.id === subscriber.checkoutPaymentId
+    /*
+     * A first payment must be at the current price. A renewal is checked
+     * against its own subscription, so a price change does not cut off
+     * subscribers who signed up at the old price.
+     */
+    if (isFirst) {
+      if (!sameAmount(payment.amount, currentPrice())) {
+        throw new HttpError(
+          400,
+          'UnexpectedPayment',
+          'Payment amount does not match the subscription price',
+        )
+      }
+    } else {
+      const subscription = payment.subscriptionId
+        ? await deps.mollie.getSubscription(
+          payment.customerId,
+          payment.subscriptionId,
+        )
+        : null
+      if (!subscription || !sameAmount(payment.amount, subscription.amount)) {
+        throw new HttpError(
+          400,
+          'UnexpectedPayment',
+          'Payment amount does not match its subscription',
+        )
+      }
+    }
     /*
      * A fresh first payment starts a new billing agreement. The previous
      * subscription may have been canceled, even if its ID is still stored.
