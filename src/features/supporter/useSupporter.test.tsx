@@ -77,13 +77,13 @@ it('does not reuse entitlement cached for different trusted lists', async () => 
   unmount()
 })
 
-it('keeps old checkout redirects working while using the new supporter route', () => {
+it('serves the subscription page at /settings/supporter only', () => {
   expect(router.matchName('SupporterSettings')?.build()).toBe(
     '/settings/supporter',
   )
-  expect(router.matchPath('/settings/supporter')[0]).toBe('SupporterSettings')
-  expect(router.matchPath('/settings/decorations?checkout=return')).toEqual([
+  expect(router.matchPath('/settings/supporter?checkout=return')).toEqual([
     'SupporterSettings',
     {checkout: 'return'},
   ])
+  expect(router.matchPath('/settings/decorations')[0]).toBe('NotFound')
 })

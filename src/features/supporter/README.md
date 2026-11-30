@@ -16,9 +16,8 @@ both list-item links and verifies that the linking record belongs to the list
 owner. Manually added list memberships work too.
 
 One per-DID React Query lookup is shared across badge instances, with a 30-minute
-stale time. The key includes the trusted list URIs. No Slingshot lookup or
-`social.mu.deco.settings` record is required. Old cosmetic settings are ignored;
-we do not delete users' records.
+stale time. The key includes the trusted list URIs. Nothing is read from or
+written to the member's own repo.
 
 ## Subscription page
 
@@ -27,7 +26,6 @@ price/status, starts Mollie checkout on web, polls after the redirect, and
 supports cancellation. It discloses that supporter membership is public.
 Native builds show web-management instructions instead of selling digital access.
 
-`/settings/decorations` remains a route alias for existing checkout redirects.
 After activation, badge queries are invalidated immediately and after indexing
 delays. These timers are cleaned up on unmount/account change.
 

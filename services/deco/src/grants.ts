@@ -76,7 +76,7 @@ export function createGrantClient(config: DecoConfig): GrantClient {
     })
     if (next.did !== config.issuerDid) {
       throw new Error(
-        `Decoration issuer login returned ${next.did}, expected ${config.issuerDid}`,
+        `Supporter list issuer login returned ${next.did}, expected ${config.issuerDid}`,
       )
     }
     session = next

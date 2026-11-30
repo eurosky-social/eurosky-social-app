@@ -90,7 +90,7 @@ export const router = new Router<AllNavigatableRoutes>({
   ImageCdnSettings: '/settings/network-services/image-cdn',
   AppViewTransferSettings: '/settings/network-services/transfer-app-data',
   PetCompanionSettings: '/settings/pet-companion',
-  SupporterSettings: ['/settings/supporter', '/settings/decorations'],
+  SupporterSettings: '/settings/supporter',
   SavedFeeds: '/settings/saved-feeds',
   AccountSettings: '/settings/account',
   AutomationLabelSettings: '/settings/automation-label',

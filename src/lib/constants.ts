@@ -329,14 +329,6 @@ export const VERIFICATION_DENYLIST_DIDS = new Set([
  */
 export const CONSTELLATION_SERVICE = 'https://constellation.microcosm.blue'
 
-/**
- * Microcosm Slingshot - a cached atproto record fetcher: getRecord for any
- * repo/collection, resolved via the subject's PDS and edge-cached. Used where
- * the appview can't help because it only serves collections it indexes
- * (app.bsky.*), e.g. avatar decoration settings records.
- * https://slingshot.microcosm.blue/
- */
-export const SLINGSHOT_SERVICE = 'https://slingshot.microcosm.blue'
 export const PUBLIC_STAGING_APPVIEW_DID = 'did:web:api.staging.bsky.dev'
 
 export const DEV_ENV_APPVIEW =
