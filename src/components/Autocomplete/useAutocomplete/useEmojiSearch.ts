@@ -5,11 +5,17 @@ import Fuse from 'fuse.js'
 import {useGetEmojis} from '#/lib/useGetEmojis'
 import {type AutocompleteEmoji} from '#/components/Autocomplete/types'
 
+type EmojiIndex = {
+  /** Every emoji in picker order, so the common faces come first. */
+  emojis: Emoji[]
+  fuse: Fuse<Emoji>
+}
+
 /*
- * Lazily loaded Fuse instance for emoji search. Built once on first search,
- * then reused for all subsequent searches.
+ * Lazily built search index. Built once on first search, then reused for all
+ * subsequent searches.
  */
-let emojiFuseInstance: Fuse<Emoji> | null = null
+let emojiIndex: EmojiIndex | null = null
 
 export type EmojiSearch = (
   query: string,
@@ -30,6 +36,84 @@ export function findExactEmoji(
   return typeof aliasId === 'string' ? data.emojis[aliasId] : undefined
 }
 
+export function createEmojiIndex(
+  data: Pick<EmojiMartData, 'emojis' | 'categories'>,
+): EmojiIndex {
+  const emojis = data.categories.flatMap(category =>
+    category.emojis.map(id => data.emojis[id]),
+  )
+  return {
+    emojis,
+    fuse: new Fuse(emojis, {
+      keys: ['id', 'name', 'keywords'],
+      threshold: 0.3,
+    }),
+  }
+}
+
+/**
+ * Whether a keyword is the two-letter country code of a flag. Those match
+ * the start of a lot of short queries ("sm", "la") without being what the
+ * person is after.
+ */
+function isFlagCountryCode(emoji: Emoji, keyword: string) {
+  return emoji.id.startsWith('flag-') && keyword.length === 2
+}
+
+/**
+ * Ranks emojis for a shortcode query. The first result is what Enter
+ * inserts, so predictable matches go first: the exact shortcode or alias,
+ * then shortcodes starting with the query, then shortcodes or keywords with
+ * a word starting with the query, and only then fuzzy matches.
+ */
+export function searchEmojis(
+  data: Pick<EmojiMartData, 'emojis' | 'aliases'>,
+  index: EmojiIndex,
+  query: string,
+  limit: number,
+): Emoji[] {
+  const normalizedQuery = query.toLowerCase()
+  if (!normalizedQuery) return []
+
+  const shortcodePrefix: Emoji[] = []
+  const wordPrefix: Emoji[] = []
+
+  for (const emoji of index.emojis) {
+    if (emoji.id.startsWith(normalizedQuery)) {
+      shortcodePrefix.push(emoji)
+    } else if (
+      emoji.id.split(/[_-]/).some(word => word.startsWith(normalizedQuery)) ||
+      emoji.keywords.some(
+        keyword =>
+          !isFlagCountryCode(emoji, keyword) &&
+          keyword.startsWith(normalizedQuery),
+      )
+    ) {
+      wordPrefix.push(emoji)
+    }
+  }
+
+  const results: Emoji[] = []
+  const seen = new Set<string>()
+  const add = (emoji: Emoji | undefined) => {
+    if (!emoji || seen.has(emoji.id) || results.length >= limit) return
+    seen.add(emoji.id)
+    results.push(emoji)
+  }
+
+  add(findExactEmoji(data, normalizedQuery))
+  shortcodePrefix.forEach(add)
+  wordPrefix.forEach(add)
+
+  if (results.length < limit) {
+    index.fuse
+      .search(normalizedQuery, {limit: limit + results.length})
+      .forEach(result => add(result.item))
+  }
+
+  return results
+}
+
 function toAutocompleteEmoji(emoji: Emoji): AutocompleteEmoji {
   return {
     key: emoji.id,
@@ -45,27 +129,17 @@ export function useEmojiSearch(): EmojiSearch {
   return useCallback(
     async (query: string, limit: number = 8, exactOnly: boolean = false) => {
       const data = await getEmojis()
-      const exactEmoji = findExactEmoji(data, query)
 
       if (exactOnly) {
+        const exactEmoji = findExactEmoji(data, query)
         return exactEmoji ? [toAutocompleteEmoji(exactEmoji)] : []
       }
 
-      if (!emojiFuseInstance) {
-        emojiFuseInstance = new Fuse(Object.values(data.emojis), {
-          keys: ['id', 'name', 'keywords'],
-          threshold: 0.3,
-        })
-      }
+      emojiIndex ??= createEmojiIndex(data)
 
-      const results = emojiFuseInstance
-        .search(query, {limit})
-        .map(result => result.item)
-        .filter(emoji => emoji.id !== exactEmoji?.id)
-
-      if (exactEmoji) results.unshift(exactEmoji)
-
-      return results.slice(0, limit).map(toAutocompleteEmoji)
+      return searchEmojis(data, emojiIndex, query, limit).map(
+        toAutocompleteEmoji,
+      )
     },
     [getEmojis],
   )
