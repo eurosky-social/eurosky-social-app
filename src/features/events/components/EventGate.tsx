@@ -19,7 +19,7 @@ import {Error} from '#/components/Error'
 import {ListMaybePlaceholder} from '#/components/Lists'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {type app} from '#/lexicons'
-import {toEventRef} from '../links'
+import {toEventRefFromRoute} from '../links'
 import {getEventScreenModeration} from '../moderation'
 import {useEventByRefQuery} from '../queries'
 import {type ParsedEvent, parseEvent} from '../record'
@@ -45,6 +45,7 @@ export type LoadedEvent = {
  * `children` once the event can be shown.
  */
 export function EventGate({
+  /** The route's `name` and `rkey` params, still percent-encoded. */
   actor,
   rkey,
   header,
@@ -59,7 +60,7 @@ export function EventGate({
   const {t: l} = useLingui()
   const moderationOpts = useModerationOpts()
   // Route params are untrusted: they end up in an AT-URI.
-  const ref = toEventRef(actor, rkey)
+  const ref = toEventRefFromRoute(actor, rkey)
   const {
     data: event,
     error: eventError,

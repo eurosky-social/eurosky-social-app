@@ -92,6 +92,23 @@ export function toEventRef(actor: string, rkey: string): EventRef | undefined {
 }
 
 /**
+ * An event reference from the `name` and `rkey` params of an event route. The
+ * router leaves them percent-encoded, as in `/events/did%3Aplc%3Aabc/3kxyz`.
+ * Anything that doesn't decode, or decodes to something invalid (an encoded
+ * `/`, say), is undefined.
+ */
+export function toEventRefFromRoute(
+  name: string,
+  rkey: string,
+): EventRef | undefined {
+  try {
+    return toEventRef(decodeURIComponent(name), decodeURIComponent(rkey))
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The host DID and record key of an event's AT-URI, or undefined when it
  * isn't one. Never throws, so it is safe to call while rendering.
  */

@@ -8,6 +8,7 @@ import {
   parseEventUri,
   parseEventUrl,
   toEventRef,
+  toEventRefFromRoute,
 } from '../links'
 
 const host = `https://${BRAND.web.hosts[0]}`
@@ -109,6 +110,30 @@ describe('makeEventLink', () => {
 })
 
 describe('event routes', () => {
+  it('reads percent-encoded params', () => {
+    const [, params] = router.matchPath(
+      '/events/did%3Aplc%3A3xewinw4wtimo2lqfy5fm5sw/3mw74r4r3gsej',
+    )
+    expect(toEventRefFromRoute(params.name, params.rkey)).toEqual({
+      actor: 'did:plc:3xewinw4wtimo2lqfy5fm5sw',
+      rkey: '3mw74r4r3gsej',
+    })
+    expect(toEventRefFromRoute('alice.test', '3k%7Exyz')).toEqual({
+      actor: 'alice.test',
+      rkey: '3k~xyz',
+    })
+  })
+
+  it.each([
+    ['alice.test', '%E0%A4%A'],
+    ['alice.test', 'a%2Fb'],
+    ['alice.test', '%2E%2E'],
+    ['did%3Aweb%3A127.0.0.1%253A8080', '1'],
+    ['did%3Afoo', '1'],
+  ])('rejects %p / %p', (name, rkey) => {
+    expect(toEventRefFromRoute(name, rkey)).toBeUndefined()
+  })
+
   it('routes the RSVP list of an event', () => {
     expect(router.matchPath('/events/alice.test/3kxyz/rsvps')).toEqual([
       'EventRsvps',
