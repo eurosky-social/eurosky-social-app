@@ -30,6 +30,56 @@ async function fetchAnchor(
   return (data.posts[0] as AnchorPost | undefined) ?? null
 }
 
+/** Requests made within this long share one call. */
+const BATCH_WINDOW = 50
+/** The most posts `app.bsky.feed.getPosts` takes at once. */
+const BATCH_SIZE = 25
+
+type Waiting = {
+  resolve: (post: AnchorPost | null) => void
+  reject: (error: unknown) => void
+}
+let waiting = new Map<string, Waiting[]>()
+let batchTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * `fetchAnchor`, for many at once: a list of episodes asks for each row's
+ * post, and asking one by one would be a request per row.
+ */
+function fetchAnchorBatched(
+  client: Client,
+  uri: string,
+): Promise<AnchorPost | null> {
+  return new Promise((resolve, reject) => {
+    waiting.set(uri, [...(waiting.get(uri) ?? []), {resolve, reject}])
+    batchTimer ??= setTimeout(() => {
+      batchTimer = undefined
+      const batch = waiting
+      waiting = new Map()
+      const uris = [...batch.keys()]
+      for (let i = 0; i < uris.length; i += BATCH_SIZE) {
+        const chunk = uris.slice(i, i + BATCH_SIZE)
+        client
+          .call(app.bsky.feed.getPosts, {uris: chunk as AtUriString[]})
+          .then(data => {
+            const found = new Map<string, unknown>(
+              data.posts.map(post => [post.uri, post]),
+            )
+            for (const one of chunk) {
+              const post = (found.get(one) as AnchorPost | undefined) ?? null
+              batch.get(one)?.forEach(w => w.resolve(post))
+            }
+          })
+          .catch((error: unknown) => {
+            for (const one of chunk) {
+              batch.get(one)?.forEach(w => w.reject(error))
+            }
+          })
+      }
+    }, BATCH_WINDOW)
+  })
+}
+
 /**
  * An episode's anchor post, the one its comments reply to. `null` when
  * nobody has commented on the episode yet: the post is written with the
@@ -46,7 +96,7 @@ export function useEpisodeAnchorQuery({
   const uri = episodeAnchorUri(feedUrl, episodeId) ?? ''
   return useQuery({
     queryKey: createEpisodeAnchorQueryKey({uri}),
-    queryFn: () => fetchAnchor(client, uri),
+    queryFn: () => fetchAnchorBatched(client, uri),
     enabled: PODCAST_MOMENTS_ENABLED && !!uri && !!episodeId,
     staleTime: STALE.MINUTES.ONE,
   })

@@ -11,6 +11,7 @@ import {Play_Filled_Corner0_Rounded as PlayIcon} from '#/components/icons/Play'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {fraction} from '../format'
+import {EpisodeCommentsButton} from '../moments/EpisodeCommentsButton'
 import {togglePlayback, usePlayer} from '../player/store'
 import {Artwork} from './Artwork'
 import {NowPlayingDialog} from './NowPlayingDialog'
@@ -104,6 +105,7 @@ export function MiniPlayer() {
               </Text>
             </View>
           </Pressable>
+          <EpisodeCommentsButton track={track} />
           <Button
             label={player.isPlaying ? l`Pause` : l`Play`}
             size="small"

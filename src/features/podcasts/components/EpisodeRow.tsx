@@ -19,6 +19,7 @@ import {Text} from '#/components/Typography'
 import {PODCAST_MOMENTS_ENABLED} from '../config'
 import {fraction, wholeMinutes} from '../format'
 import {markPlayed, removeRecent, useEpisodeProgress} from '../library'
+import {EpisodeCommentsButton} from '../moments/EpisodeCommentsButton'
 import {
   enqueue,
   playTrack,
@@ -158,6 +159,8 @@ export function EpisodeRow({
           </View>
         )}
       </Pressable>
+
+      <EpisodeCommentsButton track={track} />
 
       <Menu.Root>
         <Menu.Trigger label={l`More options for ${track.title}`}>

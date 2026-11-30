@@ -7,19 +7,15 @@ import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
-import {Bubble_Stroke2_Corner2_Rounded as BubbleIcon} from '#/components/icons/Bubble'
 import {Pause_Filled_Corner0_Rounded as PauseIcon} from '#/components/icons/Pause'
 import {Play_Filled_Corner0_Rounded as PlayIcon} from '#/components/icons/Play'
 import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icons/Times'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
-import {
-  PLAYBACK_RATES,
-  PODCAST_MOMENTS_ENABLED,
-  SLEEP_TIMER_OPTIONS,
-} from '../config'
+import {PLAYBACK_RATES, SLEEP_TIMER_OPTIONS} from '../config'
 import {formatRate, wholeMinutes} from '../format'
 import {usePodcastQueue, usePodcastSettings} from '../library'
+import {EpisodeCommentsButton} from '../moments/EpisodeCommentsButton'
 import {
   closePlayer,
   playTrack,
@@ -114,25 +110,10 @@ function Inner() {
               }>
               <ButtonText emoji>{track.showTitle}</ButtonText>
             </Button>
-            {PODCAST_MOMENTS_ENABLED && (
-              <Button
-                label={l`Open this episode’s comments`}
-                size="small"
-                color="secondary"
-                onPress={() =>
-                  control.close(() =>
-                    navigation.navigate('PodcastEpisode', {
-                      feed: track.feedUrl,
-                      id: track.id,
-                    }),
-                  )
-                }>
-                <ButtonIcon icon={BubbleIcon} />
-                <ButtonText>
-                  <Trans>Comments</Trans>
-                </ButtonText>
-              </Button>
-            )}
+            <EpisodeCommentsButton
+              track={track}
+              wrapNavigate={go => control.close(go)}
+            />
           </View>
         </View>
 
