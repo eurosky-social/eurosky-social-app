@@ -1103,14 +1103,18 @@ export const ComposePost = ({
     if (composerState.editPost) {
       const richtext = thread.posts[0].richtext
       // Nothing changed - don't spend the one edit on a no-op.
-      if (initEditPost && richtext.text === initEditPost.text) {
+      if (richtext.text === composerState.editPost.initialText) {
         onClose()
         return
       }
       setError('')
       setIsPublishing(true)
       try {
-        await editPostMutate({uri: composerState.editPost.uri, richtext})
+        await editPostMutate({
+          uri: composerState.editPost.uri,
+          richtext,
+          keptFacets: composerState.editPost.keptFacets,
+        })
       } catch (e) {
         setIsPublishing(false)
         setError(
@@ -1385,7 +1389,6 @@ export const ComposePost = ({
     getFilteredThread,
     composerState.editPost,
     editPostMutate,
-    initEditPost,
     thread,
     linkQueries,
     mediaTime.value,
@@ -1618,6 +1621,7 @@ export const ComposePost = ({
                   isPartOfThread={thread.posts.length > 1}
                   isReply={index > 0 || !!replyTo}
                   isActive={post.id === activePost.id}
+                  isEditMode={isEditMode}
                   canRemovePost={thread.posts.length > 1}
                   canRemoveQuote={index > 0 || !initQuote}
                   onSelectVideo={selectVideo}
@@ -1710,6 +1714,7 @@ let ComposerPost = memo(function ComposerPost({
   dispatch,
   textInputRef,
   isActive,
+  isEditMode,
   isReply,
   isFirstPost,
   isLastPost,
@@ -1725,6 +1730,8 @@ let ComposerPost = memo(function ComposerPost({
   dispatch: (action: ComposerAction) => void
   textInputRef: React.RefObject<TextInputRef | null> | null
   isActive: boolean
+  /** An edit saves only the text, so links and pasted media attach nothing. */
+  isEditMode: boolean
   isReply: boolean
   isFirstPost: boolean
   isLastPost: boolean
@@ -1843,8 +1850,10 @@ let ComposerPost = memo(function ComposerPost({
               postId: post.id,
             })
           }}
-          onPhotoPasted={uri => void onPhotoPasted(uri)}
-          onNewLink={onNewLink}
+          onPhotoPasted={
+            isEditMode ? undefined : uri => void onPhotoPasted(uri)
+          }
+          onNewLink={isEditMode ? undefined : onNewLink}
           onError={onError}
           onPressPublish={onPublish}
           accessible={true}

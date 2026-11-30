@@ -807,6 +807,7 @@ let PostMenuItems = ({
                           editPost: {
                             uri: postUri,
                             text: record.text,
+                            facets: record.facets,
                           },
                         })
                       }>

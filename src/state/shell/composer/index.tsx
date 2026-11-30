@@ -56,6 +56,7 @@ export type ComposerLogContext =
 export interface ComposerOptsEditPost {
   uri: string
   text: string
+  facets?: app.bsky.richtext.facet.Main[]
 }
 
 export interface ComposerOpts {
