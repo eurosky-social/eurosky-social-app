@@ -217,6 +217,16 @@ describe('getHydratedAttendees', () => {
     expect(getHydratedAttendees(event)).toEqual(['a', 'b', 'c'])
   })
 
+  it('skips null and malformed entries from the index', () => {
+    const event = {
+      rsvps: {
+        [RSVP_GOING]: [null, {did: 'a'}, {}, 3],
+        [RSVP_INTERESTED]: 'nope',
+      },
+    } as unknown as EventRecord
+    expect(getHydratedAttendees(event)).toEqual(['a'])
+  })
+
   it('is empty without hydrated RSVPs', () => {
     expect(getHydratedAttendees({} as EventRecord)).toEqual([])
   })

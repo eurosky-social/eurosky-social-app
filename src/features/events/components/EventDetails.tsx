@@ -51,6 +51,7 @@ export function EventDetails({
   const {alerts} = getEventScreenModeration(moderation)
   // The event's image is the host's, so it follows their banner's moderation.
   const image = moderation.ui('banner').blur ? undefined : parsed.image
+  const imageUrl = image && getEventImageUrl(event.did, image.cid)
   const imageAspectRatio = image?.aspectRatio ?? (image?.isBanner ? 16 / 9 : 1)
   const isBanner = imageAspectRatio >= BANNER_MIN_ASPECT_RATIO
   const hostName =
@@ -61,9 +62,9 @@ export function EventDetails({
 
   return (
     <View style={[a.gap_lg, a.px_xl, a.py_lg]}>
-      {image && isBanner && (
+      {image && imageUrl && isBanner && (
         <Image
-          source={{uri: getEventImageUrl(event.did, image.cid)}}
+          source={{uri: imageUrl}}
           alt={image.alt}
           accessibilityIgnoresInvertColors
           contentFit="cover"
@@ -134,9 +135,9 @@ export function EventDetails({
       {canRsvp && <EventRsvpButtons event={event} size="large" />}
       <EventAttendees event={event} hostHandle={host.handle} />
 
-      {image && !isBanner && (
+      {image && imageUrl && !isBanner && (
         <Image
-          source={{uri: getEventImageUrl(event.did, image.cid)}}
+          source={{uri: imageUrl}}
           alt={image.alt}
           accessibilityIgnoresInvertColors
           contentFit="cover"

@@ -1,6 +1,18 @@
-import {getPlaceLabel, parseEvent} from '../record'
+import {
+  asWebUrl,
+  getPlaceLabel,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_LINKS,
+  MAX_NAME_LENGTH,
+  MAX_PLACE_LENGTH,
+  parseEvent,
+} from '../record'
 
 const TOKEN = 'community.lexicon.calendar.event#'
+
+const CID_A = 'bafkreibmegvwjwelv63k2khvaystnkhyd2ugo7xkfnuxwm6bc2k72us7ra'
+const CID_B = 'bafkreibmegvwjwelv63k2khvaystnkhyd2ugo7xkfnuxwm6bc2k72us7rb'
+const CID_C = 'bafkreibmegvwjwelv63k2khvaystnkhyd2ugo7xkfnuxwm6bc2k72us7rc'
 
 describe('parseEvent', () => {
   it('needs nothing but a name', () => {
@@ -152,7 +164,7 @@ describe('parseEvent', () => {
     })
     expect(fromLocation?.onlineUrl).toBe('https://meet.example/room')
     expect(fromLocation?.links).toEqual([
-      {uri: 'https://example.com', name: 'Website'},
+      {uri: 'https://example.com/', name: 'Website'},
     ])
 
     const fromLink = parseEvent({
@@ -165,7 +177,7 @@ describe('parseEvent', () => {
     })
     expect(fromLink?.onlineUrl).toBe('https://stream.example/live')
     expect(fromLink?.links).toEqual([
-      {uri: 'https://example.com', name: undefined},
+      {uri: 'https://example.com/', name: undefined},
     ])
   })
 
@@ -182,7 +194,7 @@ describe('parseEvent', () => {
     expect(event?.onlineUrl).toBeUndefined()
     expect(event?.links).toEqual([
       {uri: 'https://example.com/tickets', name: 'Tickets'},
-      {uri: 'https://example.com', name: undefined},
+      {uri: 'https://example.com/', name: undefined},
     ])
   })
 
@@ -201,35 +213,99 @@ describe('parseEvent', () => {
     expect(
       parseEvent({
         name: 'x',
-        media: [video, image(undefined, 'a'), image('thumbnail', 'b')],
+        media: [video, image(undefined, CID_A), image('thumbnail', CID_B)],
       })?.image,
-    ).toEqual({cid: 'b', alt: 'alt b', aspectRatio: 2, isBanner: false})
+    ).toEqual({
+      cid: CID_B,
+      alt: `alt ${CID_B}`,
+      aspectRatio: 2,
+      isBanner: false,
+    })
     expect(
       parseEvent({
         name: 'x',
-        media: [image('thumbnail', 'b'), image('banner', 'c')],
+        media: [image('thumbnail', CID_B), image('banner', CID_C)],
       })?.image,
-    ).toMatchObject({cid: 'c', isBanner: true})
+    ).toMatchObject({cid: CID_C, isBanner: true})
     expect(
-      parseEvent({name: 'x', media: [video, image('other', 'a')]})?.image?.cid,
-    ).toBe('a')
+      parseEvent({name: 'x', media: [video, image('other', CID_A)]})?.image
+        ?.cid,
+    ).toBe(CID_A)
   })
 
-  it('ignores an impossible aspect ratio', () => {
+  it.each([
+    [{width: 0, height: 'tall'}],
+    [{width: Infinity, height: Infinity}],
+    [{width: 1e308, height: 1e-308}],
+    [{width: 1, height: 1e308 * 10}],
+    [{width: -2, height: 1}],
+  ])('ignores an impossible aspect ratio: %p', aspect_ratio => {
     const event = parseEvent({
       name: 'x',
       media: [
-        {
-          content: {ref: {$link: 'a'}, mimeType: 'image/jpeg'},
-          aspect_ratio: {width: 0, height: 'tall'},
-        },
+        {content: {ref: {$link: CID_A}, mimeType: 'image/jpeg'}, aspect_ratio},
       ],
     })
     expect(event?.image).toEqual({
-      cid: 'a',
+      cid: CID_A,
       alt: undefined,
       aspectRatio: undefined,
       isBanner: false,
     })
   })
+
+  it.each([
+    '../../did:plc:other/bafkreiother@jpeg#',
+    'bafkrei?x=1',
+    'bafkrei/abc',
+    'not a cid',
+    '',
+  ])('ignores an image whose CID is %p', cid => {
+    expect(
+      parseEvent({
+        name: 'x',
+        media: [{content: {ref: {$link: cid}, mimeType: 'image/png'}}],
+      })?.image,
+    ).toBeUndefined()
+  })
+
+  it('caps the length of text and the number of links', () => {
+    const event = parseEvent({
+      name: 'n'.repeat(10000),
+      description: 'd'.repeat(500000),
+      locations: [{name: 'p'.repeat(10000)}],
+      uris: Array.from({length: 5000}, (_, i) => ({
+        uri: `https://example.com/${i}`,
+      })),
+    })!
+    expect(event.name.length).toBeLessThanOrEqual(MAX_NAME_LENGTH + 1)
+    expect(event.name.endsWith('…')).toBe(true)
+    expect(event.description!.length).toBeLessThanOrEqual(
+      MAX_DESCRIPTION_LENGTH + 1,
+    )
+    expect(event.placeName!.length).toBeLessThanOrEqual(MAX_PLACE_LENGTH + 1)
+    expect(event.links).toHaveLength(MAX_LINKS)
+  })
+
+  it('does not cut an emoji in half', () => {
+    const name = `${'n'.repeat(MAX_NAME_LENGTH - 1)}😀`
+    const parsed = parseEvent({name: `${name}tail`})!.name
+    expect(parsed).toBe(`${'n'.repeat(MAX_NAME_LENGTH - 1)}…`)
+  })
+})
+
+describe('asWebUrl', () => {
+  it('returns the URL as it will be opened', () => {
+    expect(asWebUrl('https://exa\nmple.com/a\tb')).toBe(
+      'https://example.com/ab',
+    )
+    expect(asWebUrl(' HTTPS://Example.com ')).toBe('https://example.com/')
+  })
+
+  it.each(['javascript:alert(1)', 'ftp://example.com', 'nope', 3])(
+    'rejects %p',
+    value => {
+      expect(asWebUrl(value)).toBeUndefined()
+    },
+  )
 })

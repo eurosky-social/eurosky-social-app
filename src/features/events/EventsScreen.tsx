@@ -176,6 +176,8 @@ function EventListItem({item}: {item: EventsDiscoverItem}) {
   const {t: l} = useLingui()
   const precacheEvent = usePrecacheEvent()
   const image = moderation.ui('banner').blur ? undefined : parsed.image
+  const imageUrl =
+    image && getEventImageUrl(event.did, image.cid, 'feed_thumbnail')
   const goingCount = event.rsvpsGoingCount ?? 0
   const byline = [
     sanitizeHandle(host.handle, '@'),
@@ -212,11 +214,9 @@ function EventListItem({item}: {item: EventsDiscoverItem}) {
                 {byline}
               </Text>
             </View>
-            {image && (
+            {image && imageUrl && (
               <Image
-                source={{
-                  uri: getEventImageUrl(event.did, image.cid, 'feed_thumbnail'),
-                }}
+                source={{uri: imageUrl}}
                 alt={image.alt}
                 accessibilityIgnoresInvertColors
                 contentFit="cover"

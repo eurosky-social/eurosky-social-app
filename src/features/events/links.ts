@@ -10,6 +10,7 @@ import {toShareUrl} from '#/lib/strings/url-helpers'
 import {BRAND} from '#/config/brand'
 import {getImageCdn} from '#/features/imageCdn/config'
 import {EVENT_NSID} from './config'
+import {isValidCid} from './record'
 
 export type EventRef = {
   /** Handle or DID of the host, as it appears in the link. */
@@ -157,12 +158,16 @@ export function getEventShareUrl(
 
 /**
  * An image blob of the host's, through the image CDN. Blobs live on the host's
- * PDS; the CDN fetches them from there and serves resized JPEGs.
+ * PDS; the CDN fetches them from there and serves resized JPEGs. Undefined
+ * unless `did` and `cid` are valid, so neither can change the URL's path.
  */
 export function getEventImageUrl(
   did: string,
   cid: string,
   preset: 'feed_thumbnail' | 'feed_fullsize' = 'feed_fullsize',
-) {
+): string | undefined {
+  if (!isValidCid(cid) || !isValidEventActor(did) || !did.startsWith('did:')) {
+    return undefined
+  }
   return `${getImageCdn()}/img/${preset}/plain/${did}/${cid}@jpeg`
 }

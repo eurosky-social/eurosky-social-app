@@ -1,6 +1,7 @@
 import {BRAND} from '#/config/brand'
 import {router} from '#/routes'
 import {
+  getEventImageUrl,
   getEventShareUrl,
   isValidEventActor,
   makeEventLink,
@@ -139,6 +140,25 @@ describe('event routes', () => {
       'EventRsvps',
       {name: 'alice.test', rkey: '3kxyz'},
     ])
+  })
+})
+
+describe('getEventImageUrl', () => {
+  const cid = 'bafkreibmegvwjwelv63k2khvaystnkhyd2ugo7xkfnuxwm6bc2k72us7ru'
+
+  it('points at the image CDN', () => {
+    expect(getEventImageUrl('did:plc:abc', cid, 'feed_thumbnail')).toMatch(
+      new RegExp(`/img/feed_thumbnail/plain/did:plc:abc/${cid}@jpeg$`),
+    )
+  })
+
+  it.each([
+    ['did:plc:abc', '../../did:plc:other/bafkreiother@jpeg#'],
+    ['did:plc:abc', `${cid}?x=1`],
+    ['did:plc:abc/../x', cid],
+    ['alice.test', cid],
+  ])('won’t build one from %p / %p', (did, badCid) => {
+    expect(getEventImageUrl(did, badCid)).toBeUndefined()
   })
 })
 

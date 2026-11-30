@@ -161,8 +161,10 @@ export function applyRsvpChange<T extends EventRecord>(
 export function getHydratedAttendees(event: EventRecord): string[] {
   const dids = new Set<string>()
   for (const status of [RSVP_GOING, RSVP_INTERESTED] as const) {
-    for (const rsvp of event.rsvps?.[status] ?? []) {
-      if (typeof rsvp.did === 'string') dids.add(rsvp.did)
+    const list: unknown = event.rsvps?.[status]
+    for (const rsvp of Array.isArray(list) ? list : []) {
+      const did = (rsvp as {did?: unknown} | null)?.did
+      if (typeof did === 'string') dids.add(did)
     }
   }
   return [...dids]

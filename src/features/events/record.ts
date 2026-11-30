@@ -41,6 +41,27 @@ export type ParsedEvent = {
 }
 
 const TOKEN_PREFIX = 'community.lexicon.calendar.event#'
+
+/*
+ * Records come from anyone. Long enough for any real event, short enough that
+ * rendering one can't stall the screen.
+ */
+export const MAX_NAME_LENGTH = 300
+export const MAX_DESCRIPTION_LENGTH = 5000
+export const MAX_PLACE_LENGTH = 300
+export const MAX_LINKS = 10
+/** Entries of `locations` and `uris` looked at, of any kind. */
+const MAX_ITEMS_READ = 50
+
+/**
+ * A CID as blob refs carry it: CIDv1 in base32 (`bafk…`) or CIDv0 (`Qm…`).
+ * It goes into an image URL, so nothing else gets through.
+ */
+const CID_RE = /^(b[a-z2-7]{20,200}|Qm[1-9A-HJ-NP-Za-km-z]{44})$/
+
+export function isValidCid(value: unknown): value is string {
+  return typeof value === 'string' && CID_RE.test(value)
+}
 const MODES: EventMode[] = ['inperson', 'virtual', 'hybrid']
 const STATUSES: EventStatus[] = [
   'planned',
@@ -56,10 +77,19 @@ function asObject(value: unknown): Record<string, unknown> | undefined {
     : undefined
 }
 
-function asString(value: unknown): string | undefined {
+function asString(
+  value: unknown,
+  maxLength = MAX_PLACE_LENGTH,
+): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
-  return trimmed || undefined
+  if (!trimmed) return undefined
+  if (trimmed.length <= maxLength) return trimmed
+  // Don't cut a surrogate pair in half.
+  const end = /[\uD800-\uDBFF]/.test(trimmed[maxLength - 1])
+    ? maxLength - 1
+    : maxLength
+  return `${trimmed.slice(0, end).trimEnd()}…`
 }
 
 function asDate(value: unknown): Date | undefined {
@@ -78,12 +108,19 @@ export function isValidTimeZone(value: string): boolean {
   }
 }
 
+/** Longest link kept. */
+const MAX_URL_LENGTH = 2000
+
+/** An http(s) URL, normalised the way it'll be opened. */
 export function asWebUrl(value: unknown): string | undefined {
-  const str = asString(value)
+  if (typeof value !== 'string' || value.length > MAX_URL_LENGTH) return
+  const str = value.trim()
   if (!str) return undefined
   try {
-    const {protocol} = new URL(str)
-    return protocol === 'https:' || protocol === 'http:' ? str : undefined
+    const url = new URL(str)
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.href
+      : undefined
   } catch {
     return undefined
   }
@@ -99,7 +136,7 @@ function asToken<T extends string>(value: unknown, known: T[]): T | undefined {
 }
 
 function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+  return Array.isArray(value) ? value.slice(0, MAX_ITEMS_READ) : []
 }
 
 function getImage(media: unknown): EventImage | undefined {
@@ -109,7 +146,7 @@ function getImage(media: unknown): EventImage | undefined {
       const content = asObject(m?.content)
       return (
         !!content &&
-        !!asString(asObject(content.ref)?.$link) &&
+        isValidCid(asObject(content.ref)?.$link) &&
         (asString(content.mimeType)?.startsWith('image/') ?? false)
       )
     })
@@ -120,21 +157,25 @@ function getImage(media: unknown): EventImage | undefined {
     images[0]
   if (!image) return undefined
 
-  const cid = asString(asObject(asObject(image.content)?.ref)?.$link)!
+  const cid = asObject(asObject(image.content)?.ref)?.$link as string
   const ratio = asObject(image.aspect_ratio)
   const width = Number(ratio?.width)
   const height = Number(ratio?.height)
+  const aspectRatio = width / height
   return {
     cid,
-    alt: asString(image.alt),
-    aspectRatio: width > 0 && height > 0 ? width / height : undefined,
+    alt: asString(image.alt, MAX_DESCRIPTION_LENGTH),
+    aspectRatio:
+      width > 0 && height > 0 && Number.isFinite(aspectRatio) && aspectRatio > 0
+        ? aspectRatio
+        : undefined,
     isBanner: image.role === 'banner',
   }
 }
 
 export function parseEvent(value: unknown): ParsedEvent | undefined {
   const record = asObject(value)
-  const name = asString(record?.name)
+  const name = asString(record?.name, MAX_NAME_LENGTH)
   if (!record || !name) return undefined
 
   const startsAt = asDate(record.startsAt)
@@ -163,7 +204,7 @@ export function parseEvent(value: unknown): ParsedEvent | undefined {
         location.region,
         location.country,
       ]
-        .map(asString)
+        .map(part => asString(part))
         .filter((part): part is string => !!part && part !== placeName)
       if (parts.length) address = parts.join(', ')
     }
@@ -190,7 +231,7 @@ export function parseEvent(value: unknown): ParsedEvent | undefined {
 
   return {
     name,
-    description: asString(record.description),
+    description: asString(record.description, MAX_DESCRIPTION_LENGTH),
     startsAt,
     endsAt,
     timezone: timezone && isValidTimeZone(timezone) ? timezone : undefined,
@@ -199,7 +240,7 @@ export function parseEvent(value: unknown): ParsedEvent | undefined {
     placeName,
     address,
     onlineUrl,
-    links: otherLinks,
+    links: otherLinks.slice(0, MAX_LINKS),
     image: getImage(record.media),
   }
 }
