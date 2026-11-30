@@ -75,8 +75,16 @@ export interface DecoDb {
     subscriptionId: string | null
     now: string
   }): Promise<void>
-  markLapsed(did: string, now: string): Promise<void>
+  /**
+   * Ends a membership whose paid period ended on or before `cutoff`. Returns
+   * false, changing nothing, when the row was paid again meanwhile.
+   */
+  markLapsed(
+    args: { did: string; cutoff: string; now: string },
+  ): Promise<boolean>
   listExpired(cutoff: string, limit: number): Promise<Subscriber[]>
+  /** Rows with a list item whose paid period runs past `cutoff`. */
+  listMembers(cutoff: string): Promise<Subscriber[]>
   listPendingSubscriptions(limit: number): Promise<Subscriber[]>
   /**
    * Stores the subscription created for a pending first payment. Returns

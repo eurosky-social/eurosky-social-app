@@ -607,9 +607,27 @@ export function createDecoService(deps: ServiceDependencies) {
     let swept = 0
     for (const subscriber of expired) {
       try {
+        /*
+         * Lapse first, guarded by the paid period: a renewal or a new first
+         * payment applied since `listExpired` keeps the row and its item.
+         */
+        const lapsed = await deps.db.markLapsed({
+          did: subscriber.did,
+          cutoff,
+          now: now().toISOString(),
+        })
+        if (!lapsed) continue
         await deps.grants.remove(subscriber.did, subscriber.grantRkey)
-        await deps.db.markLapsed(subscriber.did, now().toISOString())
         swept++
+        /*
+         * A payment applied between the two steps wrote the same rkey that
+         * was just removed. Put it back; a payment still between its list
+         * write and its database write is repaired by the next sweep.
+         */
+        const after = await deps.db.get(subscriber.did)
+        if (after?.grantUri && after.paidUntil && after.paidUntil > cutoff) {
+          await deps.grants.put(subscriber.did)
+        }
       } catch (error) {
         failures.push(subscriber.did)
         console.error('[deco] failed to remove expired membership', {
@@ -634,9 +652,11 @@ export function createDecoService(deps: ServiceDependencies) {
     }
 
     let orphansRemoved = 0
+    let membershipsRestored = 0
     try {
-      const result = await removeOrphanedListItems(cutoff)
+      const result = await reconcileListItems(cutoff)
       orphansRemoved = result.removed
+      membershipsRestored = result.restored
       for (const did of result.failed) failures.push(did)
     } catch (error) {
       failures.push('list')
@@ -647,6 +667,7 @@ export function createDecoService(deps: ServiceDependencies) {
       swept,
       subscriptionsCreated,
       orphansRemoved,
+      membershipsRestored,
       failed: failures.length,
       hasMore: expired.length === SWEEP_LIMIT ||
         pending.length === SWEEP_LIMIT,
@@ -654,15 +675,21 @@ export function createDecoService(deps: ServiceDependencies) {
   }
 
   /**
+   * Brings the list in line with the database in both directions.
+   *
    * Removes service-created list items that no membership row accounts for,
    * for example when the database write after a list write failed for longer
    * than Mollie retries the webhook. Only items with the service's own
    * deterministic rkey for the configured list are considered, so items added
    * by hand, and items in other lists, are never touched.
+   *
+   * Puts back the item of a paid membership that is missing from the list,
+   * for example after an expiry sweep removed it while a payment was between
+   * its list write and its database write.
    */
-  async function removeOrphanedListItems(
+  async function reconcileListItems(
     graceCutoff: string,
-  ): Promise<{ removed: number; failed: string[] }> {
+  ): Promise<{ removed: number; restored: number; failed: string[] }> {
     const { items, complete } = await deps.grants.listItems()
     if (!complete) {
       console.warn('[deco] list items not fully read; some orphans remain')
@@ -693,7 +720,37 @@ export function createDecoService(deps: ServiceDependencies) {
         })
       }
     }
-    return { removed, failed }
+
+    // Absence is only known when the whole list was read.
+    let restored = 0
+    if (complete) {
+      const present = new Set(
+        items.filter((item) => item.list === listUri).map((item) => item.rkey),
+      )
+      for (const member of await deps.db.listMembers(graceCutoff)) {
+        if (member.grantRkey && present.has(member.grantRkey)) continue
+        try {
+          await deps.grants.put(member.did)
+          // Ended meanwhile (a reversal or the expiry sweep): take it back.
+          const after = await deps.db.get(member.did)
+          if (
+            !after?.grantUri || !after.paidUntil ||
+            after.paidUntil <= graceCutoff
+          ) {
+            await deps.grants.remove(member.did)
+          } else {
+            restored++
+          }
+        } catch (error) {
+          failed.push(member.did)
+          console.error('[deco] failed to restore a list item', {
+            did: member.did,
+            error,
+          })
+        }
+      }
+    }
+    return { removed, restored, failed }
   }
 
   /**

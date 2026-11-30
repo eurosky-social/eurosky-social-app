@@ -292,14 +292,18 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
         [now, now, now, did, subscriptionId],
       )
     },
-    async markLapsed(did, now) {
+    async markLapsed({ did, cutoff, now }) {
       // Lapse ends the membership only; cancellation is tracked separately.
-      await sql.execute(
+      const { rows } = await sql.execute(
         `UPDATE deco_subscribers SET status = 'lapsed',
            grant_rkey = NULL, grant_uri = NULL,
-           updated_at = ? WHERE did = ?`,
-        [now, did],
+           updated_at = ?
+         WHERE did = ? AND paid_until IS NOT NULL AND paid_until <= ?
+           AND grant_uri IS NOT NULL
+         RETURNING did`,
+        [now, did, cutoff],
       )
+      return rows.length > 0
     },
     async listExpired(cutoff, limit) {
       // Checkout state must not hide an expired membership from the sweep.
@@ -307,6 +311,13 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
         `${SELECT} WHERE paid_until IS NOT NULL AND paid_until <= ?
           AND grant_uri IS NOT NULL ORDER BY paid_until ASC LIMIT ?`,
         [cutoff, limit],
+      )
+      return rows.map((row) => fromRow(row)!)
+    },
+    async listMembers(cutoff) {
+      const { rows } = await sql.execute(
+        `${SELECT} WHERE grant_uri IS NOT NULL AND paid_until > ?`,
+        [cutoff],
       )
       return rows.map((row) => fromRow(row)!)
     },
@@ -492,9 +503,13 @@ export function createMemoryDb(): DecoDb {
         updatedAt: now,
       })
     },
-    async markLapsed(did, now) {
+    async markLapsed({ did, cutoff, now }) {
       const value = subscribers.get(did)
-      if (!value) return
+      if (
+        !value?.grantUri || !value.paidUntil || value.paidUntil > cutoff
+      ) {
+        return false
+      }
       save({
         ...value,
         status: 'lapsed',
@@ -502,6 +517,7 @@ export function createMemoryDb(): DecoDb {
         grantUri: undefined,
         updatedAt: now,
       })
+      return true
     },
     async listExpired(cutoff, limit) {
       return [...subscribers.values()]
@@ -513,6 +529,13 @@ export function createMemoryDb(): DecoDb {
         )
         .sort((a, b) => a.paidUntil!.localeCompare(b.paidUntil!))
         .slice(0, limit)
+        .map(clone)
+    },
+    async listMembers(cutoff) {
+      return [...subscribers.values()]
+        .filter((value) =>
+          !!value.grantUri && !!value.paidUntil && value.paidUntil > cutoff
+        )
         .map(clone)
     },
     async listPendingSubscriptions(limit) {

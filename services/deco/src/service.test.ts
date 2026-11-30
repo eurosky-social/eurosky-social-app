@@ -73,6 +73,12 @@ function fixture(db: DecoDb) {
   const canceledSubscriptions: string[] = []
   const mandates = new Map<string, 'valid' | 'pending' | 'invalid'>()
   let onGetMandate: (() => Promise<void>) | undefined
+  /** One-shot hooks run when a fake Mollie or PDS method is entered. */
+  const hooks = new Map<string, (() => Promise<unknown>)[]>()
+  const enter = async (name: string) => {
+    const hook = hooks.get(name)?.shift()
+    if (hook) await hook()
+  }
   const memberships = new Set<string>()
   /** The issuer's list-item records by rkey, in every list. */
   const listRecords = new Map<
@@ -86,9 +92,11 @@ function fixture(db: DecoDb) {
 
   const mollie: MollieClient = {
     async createCustomer() {
+      await enter('mollie.createCustomer')
       return { id: 'cst_1' }
     },
     async createFirstPayment({ did: paymentDid, customerId }) {
+      await enter('mollie.createFirstPayment')
       const amount = {
         currency: config.mollieCurrency,
         value: config.mollieAmount,
@@ -108,23 +116,28 @@ function fixture(db: DecoDb) {
       return payment
     },
     async getPayment(id) {
+      await enter('mollie.getPayment')
       if (mollieDown) throw new Error('Mollie is unreachable')
       const payment = payments.get(id)
       if (!payment) throw new Error(`unknown payment ${id}`)
       return payment
     },
     async getMandate(_customerId, mandateId) {
+      await enter('mollie.getMandate')
       await onGetMandate?.()
       return { id: mandateId, status: mandates.get(mandateId) ?? 'valid' }
     },
     async listSubscriptions() {
+      await enter('mollie.listSubscriptions')
       return [...subscriptions.values()].map((value) => ({ ...value }))
     },
     async getSubscription(_customerId, subscriptionId) {
+      await enter('mollie.getSubscription')
       const subscription = subscriptions.get(subscriptionId)
       return subscription ? { ...subscription } : null
     },
     async createSubscription({ idempotencyKey, firstPaymentId }) {
+      await enter('mollie.createSubscription')
       const amount = {
         currency: config.mollieCurrency,
         value: config.mollieAmount,
@@ -147,6 +160,7 @@ function fixture(db: DecoDb) {
       return { id: subscription.id }
     },
     async cancelSubscription(_customerId, subscriptionId) {
+      await enter('mollie.cancelSubscription')
       cancellationCalls++
       canceledSubscriptions.push(subscriptionId)
       const subscription = subscriptions.get(subscriptionId)
@@ -155,6 +169,7 @@ function fixture(db: DecoDb) {
   }
   const grants: GrantClient = {
     async put(subjectDid) {
+      await enter('grants.put')
       if (grantFailures > 0) {
         grantFailures--
         throw new Error('Temporary PDS failure')
@@ -173,6 +188,7 @@ function fixture(db: DecoDb) {
       }
     },
     async remove(subjectDid, rkey) {
+      await enter('grants.remove')
       listRecords.delete(
         rkey ?? await grantRkey(config.subscriberListUri, subjectDid),
       )
@@ -180,6 +196,7 @@ function fixture(db: DecoDb) {
       grantsRemoved.push(subjectDid)
     },
     async listItems() {
+      await enter('grants.listItems')
       return {
         items: [...listRecords].map(([rkey, value]) => ({ rkey, ...value })),
         complete: true,
@@ -187,14 +204,23 @@ function fixture(db: DecoDb) {
     },
   }
   // The database write after a list write can fail (database outage).
+  const hookedDb = Object.fromEntries(
+    Object.entries(db).map(([name, method]) => [
+      name,
+      async (...args: unknown[]) => {
+        await enter(`db.${name}`)
+        return (method as (...args: unknown[]) => unknown).apply(db, args)
+      },
+    ]),
+  ) as unknown as DecoDb
   const serviceDb: DecoDb = {
-    ...db,
+    ...hookedDb,
     async applyPaidPayment(payment) {
       if (applyFailures > 0) {
         applyFailures--
         throw new Error('Temporary database failure')
       }
-      return db.applyPaidPayment(payment)
+      return hookedDb.applyPaidPayment(payment)
     },
   }
   const app = createDecoService({
@@ -240,6 +266,10 @@ function fixture(db: DecoDb) {
       onGetMandate = hook
     },
     counts: () => ({ paymentCreates, subscriptionCreates, cancellationCalls }),
+    /** Runs `hook` once, the next time the named fake method is entered. */
+    on(name: string, hook: () => Promise<unknown>) {
+      hooks.set(name, [...hooks.get(name) ?? [], hook])
+    },
     setTime(value: string) {
       currentTime = new Date(value)
     },
@@ -415,6 +445,7 @@ for (const [name, createStore] of Object.entries(stores)) {
       swept: 1,
       subscriptionsCreated: 0,
       orphansRemoved: 0,
+      membershipsRestored: 0,
       failed: 0,
       hasMore: false,
     })
@@ -837,6 +868,52 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
     assertEquals(f.listRecords.size, 3)
     assertEquals(f.memberships.has(did), true)
+  })
+
+  test('a renewal applied while the sweep runs keeps its list item', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // The Feb 28 renewal settles late, just as the sweep reaches this row.
+    f.setTime('2026-03-06T12:00:00.000Z')
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    f.on('db.markLapsed', () => f.pay('tr_renewal'))
+    assertEquals((await (await f.sweep()).json()).swept, 0)
+    assertEquals(f.memberships.has(did), true)
+    const row = await f.db.get(did)
+    assertEquals([row?.status, row?.paidUntil], [
+      'active',
+      '2026-04-06T12:00:00.000Z',
+    ])
+    assert(row?.grantUri)
+  })
+
+  test('a payment applied between lapse and list removal gets its item back', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-03-06T12:00:00.000Z')
+    await f.checkout()
+    // The new first payment lands after the row lapsed, before the removal.
+    f.on('grants.remove', () => f.pay('tr_2'))
+    await f.sweep()
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await f.db.get(did))?.status, 'active')
+  })
+
+  test('the sweep restores a paid member missing from the list', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // Lost while a payment was between its list and database writes.
+    f.listRecords.clear()
+    f.memberships.delete(did)
+    const result = await (await f.sweep()).json()
+    assertEquals(result.membershipsRestored, 1)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await (await f.sweep()).json()).membershipsRestored, 0)
   })
 
   test('getStatus reports the state of a pending checkout', async (f) => {

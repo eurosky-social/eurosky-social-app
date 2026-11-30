@@ -101,7 +101,13 @@ subject, it is more than two days old (longer than Mollie retries a webhook),
 and no membership row accounts for it. That catches a list write whose database
 write kept failing until Mollie stopped retrying. Items added by hand have
 clock-based TIDs, which never equal the derived one, so they are never touched,
-nor are items in other lists.
+nor are items in other lists. In the other direction, a paid membership whose
+item is missing from a fully read list gets it back.
+
+The expiry sweep lapses a row only while its paid period is still over, in the
+same statement, and removes the list item afterwards. A renewal or new payment
+applied meanwhile keeps the row; one applied between the two steps has its item
+put back at once or by the next sweep.
 
 ## Storage
 
