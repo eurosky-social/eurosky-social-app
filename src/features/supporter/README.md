@@ -36,8 +36,11 @@ written to the member's own repo.
 ## Subscription page
 
 Settings -> Support Mu (`/settings/supporter`) displays the service-provided
-price/status, starts Mollie checkout on web, polls after the redirect, and
-supports cancellation. The cancel button follows `renewing`, not `active`: after
+price/status, starts Mollie checkout on web, and supports cancellation. After
+Mollie redirects back (`?checkout=return`), `useCheckoutReturn` polls until the
+payment is applied, or stops at once when the checkout was canceled, expired or
+failed and says which. After a minute it gives up, saying the payment was not
+completed (still open) or is still processing. The cancel button follows `renewing`, not `active`: after
 a failed renewal the paid period is over but Mollie would still charge again. It tells the user that supporters are listed publicly
 before they pay. The page and its settings row exist on web only: the app stores
 do not allow selling digital goods outside their own billing, so native builds

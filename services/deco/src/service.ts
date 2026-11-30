@@ -24,6 +24,17 @@ const DAY_MS = 24 * 60 * 60 * 1000
  */
 const ORPHAN_MIN_AGE_MS = 2 * DAY_MS
 
+/** Payment states reported for a pending checkout. */
+const CHECKOUT_STATUSES = new Set([
+  'open',
+  'pending',
+  'authorized',
+  'paid',
+  'canceled',
+  'expired',
+  'failed',
+])
+
 /** Subscription states in which Mollie can still take a payment. */
 const RENEWING_STATUSES = new Set(['pending', 'active', 'suspended'])
 
@@ -202,9 +213,34 @@ export function createDecoService(deps: ServiceDependencies) {
     }
   }
 
+  /**
+   * The state of a checkout that has not been applied yet, so the page can
+   * tell a canceled or failed payment from one still being processed. Read
+   * from Mollie; left out when Mollie cannot be reached.
+   */
+  async function checkoutState(
+    subscriber: Subscriber | null,
+  ): Promise<{ status: string } | undefined> {
+    if (!subscriber?.checkoutPaymentId) return undefined
+    try {
+      const payment = await deps.mollie.getPayment(subscriber.checkoutPaymentId)
+      return CHECKOUT_STATUSES.has(payment.status)
+        ? { status: payment.status }
+        : undefined
+    } catch (error) {
+      console.warn('[deco] could not read the checkout payment', { error })
+      return undefined
+    }
+  }
+
   async function getStatus(request: Request): Promise<Response> {
     const did = await deps.verifier.verify(request, GET_STATUS)
-    return json(statusBody(await deps.db.get(did)))
+    const subscriber = await deps.db.get(did)
+    const checkout = await checkoutState(subscriber)
+    return json({
+      ...statusBody(subscriber),
+      ...(checkout ? { checkout } : {}),
+    })
   }
 
   async function createCheckout(request: Request): Promise<Response> {

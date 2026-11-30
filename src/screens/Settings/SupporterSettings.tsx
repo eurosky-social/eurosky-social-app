@@ -1,11 +1,8 @@
-import {useEffect, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
-import {useQueryClient} from '@tanstack/react-query'
 
 import {type CommonNavigatorParams} from '#/lib/routes/types'
-import {useSession} from '#/state/session'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -18,22 +15,14 @@ import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
 import {IS_WEB} from '#/env'
 import {
-  createSupporterQueryKey,
   getSubscriptionActions,
   SupporterSubscriptionError,
   useCancelSupporterSubscriptionMutation,
+  useCheckoutReturn,
   useCreateSupporterCheckoutMutation,
-  useSupporterSubscriptionQuery,
 } from '#/features/supporter'
 
 const appName = BRAND.name
-
-function clearCheckoutReturn() {
-  if (!IS_WEB) return
-  const url = new URL(window.location.href)
-  url.searchParams.delete('checkout')
-  window.history.replaceState(window.history.state, '', url.toString())
-}
 
 export function SupporterSettingsScreen({}: NativeStackScreenProps<
   CommonNavigatorParams,
@@ -61,49 +50,13 @@ export function SupporterSettingsScreen({}: NativeStackScreenProps<
 function SubscriptionSection() {
   const {i18n, t: l} = useLingui()
   const t = useTheme()
-  const queryClient = useQueryClient()
-  const {currentAccount} = useSession()
-  const did = currentAccount?.did
   const cancelPrompt = Prompt.usePromptControl()
-  const [awaitingActivation, setAwaitingActivation] = useState(
-    () =>
-      IS_WEB &&
-      new URL(window.location.href).searchParams.get('checkout') === 'return',
-  )
-  const subscription = useSupporterSubscriptionQuery({
-    pollUntilActive: awaitingActivation,
-  })
+  const {subscription, awaitingActivation, awaitActivation} =
+    useCheckoutReturn()
   const createCheckout = useCreateSupporterCheckoutMutation()
   const cancelSubscription = useCancelSupporterSubscriptionMutation()
   const status = subscription.data
   const actions = getSubscriptionActions(status)
-
-  useEffect(() => {
-    if (!awaitingActivation) return
-    if (status?.active) {
-      clearCheckoutReturn()
-      setAwaitingActivation(false)
-      Toast.show(l`Thank you for supporting ${appName}!`)
-      return
-    }
-    const timeout = setTimeout(() => {
-      clearCheckoutReturn()
-      setAwaitingActivation(false)
-      Toast.show(l`Payment is still processing. Check again shortly.`)
-    }, 60_000)
-    return () => clearTimeout(timeout)
-  }, [awaitingActivation, l, status?.active])
-
-  useEffect(() => {
-    if (!status?.active || !did) return
-    const queryKey = createSupporterQueryKey(did)
-    void queryClient.invalidateQueries({queryKey})
-    // Constellation needs a moment to index the new list item.
-    const timers = [8_000, 30_000].map(delay =>
-      setTimeout(() => void queryClient.invalidateQueries({queryKey}), delay),
-    )
-    return () => timers.forEach(clearTimeout)
-  }, [did, queryClient, status?.active])
 
   function onSubscribe() {
     createCheckout.mutate(undefined, {
@@ -116,8 +69,7 @@ function SubscriptionSection() {
           (error.code === 'PaymentProcessing' ||
             error.code === 'SubscriptionActive')
         ) {
-          setAwaitingActivation(true)
-          void subscription.refetch()
+          awaitActivation()
         } else {
           Toast.show(l`Could not start checkout. Try again.`)
         }

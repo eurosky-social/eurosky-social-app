@@ -80,6 +80,7 @@ function fixture(db: DecoDb) {
     { subject: string; list: string; createdAt?: string }
   >()
   let applyFailures = 0
+  let mollieDown = false
   const grantsPut: string[] = []
   const grantsRemoved: string[] = []
 
@@ -107,6 +108,7 @@ function fixture(db: DecoDb) {
       return payment
     },
     async getPayment(id) {
+      if (mollieDown) throw new Error('Mollie is unreachable')
       const payment = payments.get(id)
       if (!payment) throw new Error(`unknown payment ${id}`)
       return payment
@@ -227,6 +229,9 @@ function fixture(db: DecoDb) {
     listRecords,
     failNextApply() {
       applyFailures++
+    },
+    setMollieDown(value: boolean) {
+      mollieDown = value
     },
     canceledSubscriptions,
     mandates,
@@ -807,6 +812,24 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 0)
     assertEquals(f.listRecords.size, 3)
     assertEquals(f.memberships.has(did), true)
+  })
+
+  test('getStatus reports the state of a pending checkout', async (f) => {
+    await f.checkout()
+    assertEquals((await (await f.status()).json()).checkout, { status: 'open' })
+    f.payments.get('tr_1')!.status = 'canceled'
+    assertEquals((await (await f.status()).json()).checkout, {
+      status: 'canceled',
+    })
+    // Without Mollie the rest of the status still comes back.
+    f.setMollieDown(true)
+    const response = await f.status()
+    assertEquals(response.status, 200)
+    assertEquals((await response.json()).checkout, undefined)
+    f.setMollieDown(false)
+    // Once applied, there is no pending checkout to report.
+    await f.pay('tr_1')
+    assertEquals((await (await f.status()).json()).checkout, undefined)
   })
 }
 

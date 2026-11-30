@@ -21,11 +21,42 @@ export type SupporterSubscriptionStatus = {
    * when a renewal failed.
    */
   renewing: boolean
+  /** The checkout payment not applied yet, if any, as Mollie reports it. */
+  checkout?: {status: CheckoutStatus}
   plan: {
     amount: string
     currency: string
     billingMonths: number
   }
+}
+
+export type CheckoutStatus =
+  'open' | 'pending' | 'authorized' | 'paid' | 'canceled' | 'expired' | 'failed'
+
+/** A checkout that ended without a payment, or undefined. */
+export function failedCheckoutStatus(
+  status: SupporterSubscriptionStatus | undefined,
+): 'canceled' | 'expired' | 'failed' | undefined {
+  const checkout = status?.checkout?.status
+  return checkout === 'canceled' ||
+    checkout === 'expired' ||
+    checkout === 'failed'
+    ? checkout
+    : undefined
+}
+
+/**
+ * How often to poll after returning from checkout: until the subscription is
+ * active, or the checkout ended without a payment.
+ */
+export function checkoutPollInterval(
+  status: SupporterSubscriptionStatus | undefined,
+  pollUntilActive: boolean,
+): number | false {
+  if (!pollUntilActive || status?.active || failedCheckoutStatus(status)) {
+    return false
+  }
+  return 2_000
 }
 
 /** What the subscription page offers for a status. */
@@ -104,7 +135,7 @@ export function useSupporterSubscriptionQuery({
     queryFn: () =>
       request<SupporterSubscriptionStatus>(pdsClient, GET_STATUS, 'GET'),
     refetchInterval: query =>
-      pollUntilActive && !query.state.data?.active ? 2_000 : false,
+      checkoutPollInterval(query.state.data, pollUntilActive),
   })
 }
 

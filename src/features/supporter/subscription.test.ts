@@ -1,4 +1,4 @@
-import {getSubscriptionActions} from './subscription'
+import {checkoutPollInterval, getSubscriptionActions} from './subscription'
 
 jest.mock('#/state/session', () => ({}))
 jest.mock('#/config/brand', () => ({BRAND: {decorations: {}}}))
@@ -32,5 +32,35 @@ describe('getSubscriptionActions', () => {
       canCancel: false,
       canSubscribe: true,
     })
+  })
+})
+
+describe('checkoutPollInterval', () => {
+  it('stops polling once the checkout ended without a payment', () => {
+    for (const status of ['canceled', 'expired', 'failed'] as const) {
+      expect(
+        checkoutPollInterval(
+          {active: false, renewing: false, plan, checkout: {status}},
+          true,
+        ),
+      ).toBe(false)
+    }
+  })
+
+  it('polls while the payment is open or processing', () => {
+    expect(
+      checkoutPollInterval(
+        {active: false, renewing: false, plan, checkout: {status: 'open'}},
+        true,
+      ),
+    ).toBe(2_000)
+    expect(checkoutPollInterval(undefined, true)).toBe(2_000)
+  })
+
+  it('stops once active, and never polls unless asked', () => {
+    expect(
+      checkoutPollInterval({active: true, renewing: true, plan}, true),
+    ).toBe(false)
+    expect(checkoutPollInterval(undefined, false)).toBe(false)
   })
 })

@@ -20,7 +20,7 @@ DID as `aud` and the method NSID as `lxm`:
 
 | Method | Endpoint | Result |
 | --- | --- | --- |
-| GET | `/xrpc/social.mu.deco.getStatus` | `active`, `paidUntil`, `renewing` and the current plan price |
+| GET | `/xrpc/social.mu.deco.getStatus` | `active`, `paidUntil`, `renewing`, the current plan price, and `checkout.status` of a checkout not applied yet (read from Mollie, left out if Mollie fails) |
 | POST | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout |
 | POST | `/xrpc/social.mu.deco.cancel` | Stops renewal, keeping the paid period; allowed whenever the subscription still renews |
 

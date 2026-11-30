@@ -17,7 +17,19 @@
               "type": "boolean",
               "description": "Mollie will charge again. Can be true after the paid period has ended, when a renewal failed."
             },
-            "plan": { "ref": "#plan" }
+            "checkout": {
+      "type": "object",
+      "description": "The checkout payment not applied yet, read from Mollie. Absent when there is none or Mollie cannot be reached.",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "knownValues": ["open", "pending", "authorized", "paid", "canceled", "expired", "failed"]
+        }
+      }
+    },
+    "plan": { "ref": "#plan" },
+            "checkout": { "ref": "#checkout" }
           }
         }
       }
