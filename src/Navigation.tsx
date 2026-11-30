@@ -182,6 +182,9 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {PODCASTS_ENABLED} from '#/features/podcasts/config'
+import {PodcastShowScreen} from '#/features/podcasts/PodcastShowScreen'
+import {PodcastsScreen} from '#/features/podcasts/PodcastsScreen'
 import {router} from '#/routes'
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
@@ -235,6 +238,20 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsSettingsScreen : NotFoundScreen
         }
         options={{title: title(msg`News preferences`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Podcasts"
+        getComponent={() =>
+          PODCASTS_ENABLED ? PodcastsScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Podcasts`)}}
+      />
+      <Stack.Screen
+        name="PodcastShow"
+        getComponent={() =>
+          PODCASTS_ENABLED ? PodcastShowScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Podcast`)}}
       />
       <Stack.Screen
         name="Frontpage"

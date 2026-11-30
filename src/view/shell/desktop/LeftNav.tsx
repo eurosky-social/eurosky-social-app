@@ -76,6 +76,10 @@ import {
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
 } from '#/components/icons/Hashtag'
 import {
+  Headphones_Filled_Corner0_Rounded as HeadphonesFilledIcon,
+  Headphones_Stroke2_Corner0_Rounded as HeadphonesIcon,
+} from '#/components/icons/Headphones'
+import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilledIcon,
   HomeOpen_Stroke2_Corner0_Rounded as HomeIcon,
 } from '#/components/icons/Home'
@@ -114,6 +118,7 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {PODCASTS_ENABLED} from '#/features/podcasts/config'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -451,6 +456,9 @@ const NEWS_HUB_ROUTES = [
   'NewsArticle',
 ]
 
+/** Both podcast screens, so the nav item stays lit on a show's page. */
+const PODCAST_ROUTES = ['Podcasts', 'PodcastShow']
+
 function NavItem({
   count,
   hasNew,
@@ -763,6 +771,19 @@ export function DesktopLeftNav({
               active: NewspaperFilledIcon,
             }}
           />
+          {PODCASTS_ENABLED && (
+            <NavItem
+              label={l`Podcasts`}
+              href="/podcasts"
+              navItem="podcasts"
+              relatedRoutes={PODCAST_ROUTES}
+              minimal={leftNavMinimal}
+              icons={{
+                inactive: HeadphonesIcon,
+                active: HeadphonesFilledIcon,
+              }}
+            />
+          )}
           <NavItem
             label={l`Explore`}
             href="/search"

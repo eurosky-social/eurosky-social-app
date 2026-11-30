@@ -280,7 +280,15 @@ module.exports = function (_config) {
         ],
         'expo-asset',
         'expo-sharing',
-        'expo-video',
+        /*
+         * The podcast player keeps playing with the app in the background and
+         * shows the episode on the lock screen. That needs the audio background
+         * mode on iOS and a media playback service on Android, which are only
+         * declared in builds that ship the player.
+         */
+        process.env.EXPO_PUBLIC_ENABLE_PODCASTS === 'true'
+          ? ['expo-video', {supportsBackgroundPlayback: true}]
+          : 'expo-video',
         [
           'expo-camera',
           {
