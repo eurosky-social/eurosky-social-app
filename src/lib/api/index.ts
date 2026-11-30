@@ -342,7 +342,11 @@ async function resolveRT(
   let rt = new RichText(
     {
       text: trimmedText,
-      // Kept facets move with the trimming, and with the newline cleanup.
+      /*
+       * Kept facets move with the trimming (each step only removes text from
+       * one end, which followTextChange follows exactly) and with the newline
+       * cleanup.
+       */
       facets:
         keptFacets &&
         followTextChange(

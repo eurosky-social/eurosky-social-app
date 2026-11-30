@@ -134,12 +134,15 @@ export function getEditableText({
 
 /**
  * Moves facets along with one change to the text, such as typing or pasting,
- * and drops the ones the change touched.
- *
- * The changed part is what's left once the start and end both texts share
- * are taken off. That is exact for a single change; for several at once it
- * can only drop more facets than needed. A facet that is kept always covers
+ * and drops the ones the change touched. A facet that is kept always covers
  * the same text as before.
+ *
+ * The change is found from the start and end both texts share, on whole
+ * characters. That is exact for a single change; for several at once it can
+ * only drop more facets than needed. When text was only added or only
+ * removed, the change could sit anywhere the shared start and end overlap
+ * (typing "c" before "click" also reads as "c" + "c" + "lick"), so each facet
+ * is placed outside it if any such reading allows.
  */
 export function followTextChange(
   facets: Facet[],
@@ -150,32 +153,39 @@ export function followTextChange(
   const prev = new UnicodeString(prevText).utf8
   const next = new UnicodeString(nextText).utf8
   const shorter = Math.min(prev.length, next.length)
-  let changeStart = 0
-  while (changeStart < shorter && prev[changeStart] === next[changeStart]) {
-    changeStart++
+  let sameStart = 0
+  while (sameStart < shorter && prev[sameStart] === next[sameStart]) {
+    sameStart++
   }
+  while (!isCharStart(prev, sameStart)) sameStart--
   let sameEnd = 0
   while (
-    sameEnd < shorter - changeStart &&
+    sameEnd < shorter &&
     prev[prev.length - 1 - sameEnd] === next[next.length - 1 - sameEnd]
   ) {
     sameEnd++
   }
-  const changeEnd = prev.length - sameEnd
+  while (!isCharStart(prev, prev.length - sameEnd)) sameEnd--
+
   const shift = next.length - prev.length
-  return facets.flatMap(facet => {
+  const stayed: Facet[] = []
+  const moved: Facet[] = []
+  for (const facet of facets) {
     const {byteStart, byteEnd} = facet.index
-    if (byteEnd <= changeStart) return [facet]
-    if (byteStart >= changeEnd) {
-      return [
-        {
-          ...facet,
-          index: {byteStart: byteStart + shift, byteEnd: byteEnd + shift},
-        },
-      ]
+    if (byteEnd <= sameStart) {
+      stayed.push(facet)
+    } else if (byteStart >= prev.length - sameEnd) {
+      moved.push({
+        ...facet,
+        index: {byteStart: byteStart + shift, byteEnd: byteEnd + shift},
+      })
     }
-    return []
-  })
+  }
+  // After a removal, two readings can put facets on the same text.
+  return [
+    ...stayed,
+    ...moved.filter(m => !stayed.some(s => overlaps(s.index, m.index))),
+  ]
 }
 
 /**
@@ -191,14 +201,17 @@ export function mergeKeptFacets(
   return [
     ...kept,
     ...detected.filter(
-      facet =>
-        !kept.some(
-          k =>
-            facet.index.byteStart < k.index.byteEnd &&
-            k.index.byteStart < facet.index.byteEnd,
-        ),
+      facet => !kept.some(k => overlaps(k.index, facet.index)),
     ),
-  ].sort((a, b) => a.index.byteStart - b.index.byteStart)
+  ].sort(byStart)
+}
+
+function byStart(a: Facet, b: Facet): number {
+  return a.index.byteStart - b.index.byteStart
+}
+
+function overlaps(a: Facet['index'], b: Facet['index']): boolean {
+  return a.byteStart < b.byteEnd && b.byteStart < a.byteEnd
 }
 
 function getLinkUri(facet: Facet): string | undefined {

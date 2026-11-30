@@ -252,6 +252,60 @@ describe('followTextChange', () => {
     expect(followTextChange(facets, text, '')).toEqual([])
   })
 
+  it('finds the change on whole characters', () => {
+    // An em dash and the play symbol both start with the UTF-8 byte 0xE2.
+    const typed = `Look —${TIME_TEXT} then`
+    const moved = followTextChange(facets, text, typed)
+    expect(labels(typed, moved)).toEqual([TIME_TEXT])
+    expect(labels(text, followTextChange(moved, typed, text))).toEqual([
+      TIME_TEXT,
+    ])
+    // Emoji share their first two bytes.
+    const hot = '🔥 hot deal'
+    const hotFacets = [facetOn(hot, hot, link('https://example.com'))]
+    expect(
+      labels(`🎉${hot}`, followTextChange(hotFacets, hot, `🎉${hot}`)),
+    ).toEqual([hot])
+  })
+
+  it('puts text typed right before a facet outside it, however it starts', () => {
+    const click = 'click here'
+    const clickFacets = [facetOn(click, click, link('https://example.com'))]
+    for (const next of ['cclick here', 'check click here']) {
+      expect(labels(next, followTextChange(clickFacets, click, next))).toEqual([
+        click,
+      ])
+    }
+  })
+
+  it('follows trimming the start or end of the text exactly', () => {
+    const prev = ' \n hello '
+    const hello = [facetOn(prev, ' hello', link('https://example.com'))]
+    expect(labels(' hello ', followTextChange(hello, prev, ' hello '))).toEqual(
+      [' hello'],
+    )
+    expect(
+      labels(' \n hello', followTextChange(hello, prev, ' \n hello')),
+    ).toEqual([' hello'])
+  })
+
+  it('keeps one facet when one of two identical ones is deleted', () => {
+    const two = `${TIME_TEXT}${TIME_TEXT}`
+    const both = [
+      facetOn(two, TIME_TEXT, link(TIME_URL)),
+      {
+        index: {
+          byteStart: new UnicodeString(TIME_TEXT).length,
+          byteEnd: new UnicodeString(two).length,
+        },
+        features: [link(TIME_URL)],
+      },
+    ]
+    expect(labels(TIME_TEXT, followTextChange(both, two, TIME_TEXT))).toEqual([
+      TIME_TEXT,
+    ])
+  })
+
   it('keeps facets on both sides of a change between them', () => {
     const two = `${TIME_TEXT} and my site`
     const both = [
