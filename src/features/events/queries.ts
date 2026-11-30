@@ -1,0 +1,489 @@
+import {type Client, lexToJson} from '@atproto/lex'
+import {type AtIdentifierString, AtUri} from '@atproto/syntax'
+import {useLingui} from '@lingui/react/macro'
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+
+import {createServiceClient} from '#/lib/lexClient'
+import {isNetworkError} from '#/lib/strings/errors'
+import {logger} from '#/logger'
+import {STALE} from '#/state/queries'
+import {useResolveDidQuery} from '#/state/queries/resolve-uri'
+import {createQueryKey} from '#/state/queries/util'
+import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
+import {resolveDidAndPds} from '#/state/session/resolve-pds'
+import * as Toast from '#/components/Toast'
+import {app, com} from '#/lexicons'
+import {getEvent, listEvents, listRsvps} from './api'
+import {
+  EVENT_ATTENDEES_SHOWN,
+  EVENT_NSID,
+  EVENT_RSVPS_PAGE_SIZE,
+  EVENTS_DISCOVER_MIN_RSVPS,
+  EVENTS_PAGE_SIZE,
+  RSVP_NSID,
+} from './config'
+import {type EventsDiscoverPage} from './discover'
+import {isEventsDiscoverEnabled} from './flag'
+import {type EventRef, makeEventUri} from './links'
+import {
+  applyRsvpChange,
+  collectViewerRsvps,
+  planRsvpWrite,
+  type RSVP_GOING,
+  type RSVP_INTERESTED,
+} from './rsvp'
+import {combineEventSources, type StoredEvent} from './source'
+import {
+  type EventData,
+  type EventRecord,
+  type RsvpStatus,
+  type ViewerRsvp,
+  type ViewerRsvps,
+} from './types'
+
+const eventQueryKeyRoot = 'event'
+const eventHostPdsQueryKeyRoot = 'eventHostPds'
+const viewerEventRsvpsQueryKeyRoot = 'viewerEventRsvps'
+const eventRsvpsQueryKeyRoot = 'eventRsvps'
+const eventsDiscoverQueryKeyRoot = 'eventsDiscover'
+
+export const createEventQueryKey = (args: {uri: string}) =>
+  createQueryKey(eventQueryKeyRoot, args)
+
+export const createViewerEventRsvpsQueryKey = (args: {did?: string}) =>
+  createQueryKey(viewerEventRsvpsQueryKeyRoot, args)
+
+export const createEventRsvpsQueryKey = (args: {
+  uri: string
+  status: RsvpStatus
+}) => createQueryKey(eventRsvpsQueryKeyRoot, args)
+
+export type EventsDiscoverSort = 'soonest' | 'popular'
+
+export const createEventsDiscoverQueryKey = (args: {
+  sort: EventsDiscoverSort
+  search: string
+  startsAtMin: string
+}) => createQueryKey(eventsDiscoverQueryKeyRoot, args)
+
+/**
+ * Reads the record from the host's own PDS. The PDS endpoint is cached: it
+ * rarely changes and resolving it takes a DID document fetch.
+ */
+async function getStoredEvent(
+  queryClient: QueryClient,
+  did: string,
+  rkey: string,
+  signal?: AbortSignal,
+): Promise<StoredEvent> {
+  const {pds} = await queryClient.fetchQuery({
+    queryKey: createQueryKey(eventHostPdsQueryKeyRoot, {did}),
+    queryFn: () => resolveDidAndPds(did),
+    staleTime: STALE.HOURS.ONE,
+  })
+  const res = await createServiceClient(pds).call(
+    com.atproto.repo.getRecord,
+    {repo: did as AtIdentifierString, collection: EVENT_NSID, rkey},
+    {signal},
+  )
+  /*
+   * The client decodes blob refs into CID objects. Back to plain JSON, the
+   * form the index serves and the cache can store.
+   */
+  return {cid: res.cid, value: lexToJson(res.value)}
+}
+
+/**
+ * One event, from the events index and the host's PDS side by side; see
+ * `combineEventSources`. Waits while `uri` is undefined, e.g. until a handle
+ * in a link has resolved.
+ */
+export function useEventQuery({uri}: {uri?: string}) {
+  const queryClient = useQueryClient()
+  return useQuery<EventData>({
+    queryKey: createEventQueryKey({uri: uri ?? ''}),
+    enabled: !!uri,
+    queryFn: async ({signal}) => {
+      const {host: did, rkey} = new AtUri(uri!)
+      const [indexed, stored] = await Promise.allSettled([
+        getEvent({uri: uri!, hydrateRsvps: EVENT_ATTENDEES_SHOWN}, signal),
+        getStoredEvent(queryClient, did, rkey, signal),
+      ])
+      return combineEventSources({uri: uri!, did, rkey}, indexed, stored)
+    },
+    staleTime: STALE.MINUTES.ONE,
+    retry: (count, error) => error.name !== 'EventNotFoundError' && count < 2,
+  })
+}
+
+/** The event a link or route points to, resolving a handle first. */
+export function useEventByRefQuery(ref: EventRef | undefined) {
+  const {
+    data: did,
+    error: resolveError,
+    refetch: refetchDid,
+  } = useResolveDidQuery(ref?.actor)
+  const uri = did && ref ? makeEventUri(did, ref.rkey) : undefined
+  const query = useEventQuery({uri})
+  return {
+    ...query,
+    uri,
+    resolveError,
+    // Until the handle resolves there is no event to refetch.
+    refetch: (): Promise<unknown> => (uri ? query.refetch() : refetchDid()),
+  }
+}
+
+/**
+ * Seeds the cache for a single event with the record a list already has, so
+ * its page renders straight away. It is marked stale, so the page still checks
+ * the host's PDS.
+ */
+export function usePrecacheEvent() {
+  const queryClient = useQueryClient()
+  return (event: EventRecord) => {
+    const key = createEventQueryKey({uri: event.uri})
+    if (queryClient.getQueryData(key)) return
+    queryClient.setQueryData<EventData>(
+      key,
+      {...event, counted: true},
+      {updatedAt: 0},
+    )
+  }
+}
+
+/** Upper bound on the pages of the viewer's RSVP records we read. */
+const VIEWER_RSVPS_MAX_PAGES = 10
+
+/**
+ * All of the signed-in user's RSVPs, read from their own repo rather than the
+ * index, which lags behind writes and other apps.
+ */
+export function useViewerEventRsvpsQuery<T = ViewerRsvps>({
+  select,
+}: {
+  select?: (data: ViewerRsvps) => T
+} = {}) {
+  const pdsClient = usePdsClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did
+
+  return useQuery({
+    queryKey: createViewerEventRsvpsQueryKey({did}),
+    enabled: !!did,
+    queryFn: async ({signal}) => {
+      const rsvps: ViewerRsvps = {}
+      let cursor: string | undefined
+      let pages = 0
+      do {
+        const res = await pdsClient.call(
+          com.atproto.repo.listRecords,
+          {
+            repo: did as AtIdentifierString,
+            collection: RSVP_NSID,
+            limit: 100,
+            cursor,
+          },
+          {signal},
+        )
+        // Records come newest first, so the first one per event wins.
+        collectViewerRsvps(res.records, rsvps)
+        cursor = res.cursor
+      } while (cursor && ++pages < VIEWER_RSVPS_MAX_PAGES)
+      return rsvps
+    },
+    select,
+    staleTime: STALE.MINUTES.FIVE,
+  })
+}
+
+/** The signed-in user's RSVP to one event, if any. */
+export function useViewerEventRsvp(eventUri: string | undefined) {
+  return useViewerEventRsvpsQuery({
+    select: rsvps => (eventUri ? rsvps[eventUri] : undefined),
+  })
+}
+
+type DiscoverData = InfiniteData<EventsDiscoverPage>
+
+/**
+ * Sets the signed-in user's RSVP to an event, or removes it when `next` is
+ * null. Updates the viewer's RSVPs and the cached event and lists
+ * optimistically, and writes the result through without refetching: the
+ * index hasn't seen the write yet and would undo the counts.
+ */
+export function useEventRsvpMutation() {
+  const pdsClient = usePdsClient()
+  const queryClient = useQueryClient()
+  const {currentAccount} = useSession()
+  const {t: l} = useLingui()
+  const did = currentAccount?.did
+  const viewerKey = createViewerEventRsvpsQueryKey({did})
+
+  const setViewerRsvp = (eventUri: string, rsvp: ViewerRsvp | null) => {
+    queryClient.setQueryData<ViewerRsvps>(viewerKey, old => {
+      const {[eventUri]: _, ...rest} = old ?? {}
+      return rsvp ? {...rest, [eventUri]: rsvp} : rest
+    })
+  }
+
+  const updateCounts = (
+    eventUri: string,
+    prev: RsvpStatus | null,
+    next: RsvpStatus | null,
+  ) => {
+    queryClient.setQueryData<EventData>(
+      createEventQueryKey({uri: eventUri}),
+      data => data && applyRsvpChange(data, prev, next),
+    )
+    queryClient.setQueriesData<DiscoverData>(
+      {queryKey: [eventsDiscoverQueryKeyRoot]},
+      data =>
+        data && {
+          ...data,
+          pages: data.pages.map(page => ({
+            ...page,
+            records: page.records.map(record =>
+              record.uri === eventUri
+                ? applyRsvpChange(record, prev, next)
+                : record,
+            ),
+          })),
+        },
+    )
+  }
+
+  return useMutation({
+    mutationFn: async ({
+      event,
+      prev,
+      next,
+    }: {
+      event: Pick<EventRecord, 'uri' | 'cid'>
+      prev?: ViewerRsvp
+      next: RsvpStatus | null
+    }): Promise<ViewerRsvp | null> => {
+      if (!did) throw new Error('Not signed in')
+      const repo = did as AtIdentifierString
+      const plan = planRsvpWrite(prev, next)
+      const record = next && {
+        $type: RSVP_NSID,
+        status: next,
+        subject: {uri: event.uri, cid: event.cid},
+        createdAt: new Date().toISOString(),
+      }
+
+      let rkey = plan.put
+      if (record && plan.put) {
+        await pdsClient.call(com.atproto.repo.putRecord, {
+          repo,
+          collection: RSVP_NSID,
+          rkey: plan.put,
+          record,
+        })
+      } else if (record && plan.create) {
+        const res = await pdsClient.call(com.atproto.repo.createRecord, {
+          repo,
+          collection: RSVP_NSID,
+          record,
+        })
+        rkey = new AtUri(res.uri).rkey
+      }
+      await Promise.all(
+        plan.delete.map(key =>
+          pdsClient.call(com.atproto.repo.deleteRecord, {
+            repo,
+            collection: RSVP_NSID,
+            rkey: key,
+          }),
+        ),
+      )
+      return next && rkey ? {status: next, rkeys: [rkey]} : null
+    },
+    onMutate: async ({event, prev, next}) => {
+      const eventKey = createEventQueryKey({uri: event.uri})
+      await Promise.all([
+        queryClient.cancelQueries({queryKey: viewerKey}),
+        queryClient.cancelQueries({queryKey: eventKey}),
+      ])
+      const snapshot = {
+        viewer: queryClient.getQueryData<ViewerRsvps>(viewerKey),
+        event: queryClient.getQueryData<EventData>(eventKey),
+        discover: queryClient.getQueriesData<DiscoverData>({
+          queryKey: [eventsDiscoverQueryKeyRoot],
+        }),
+      }
+      setViewerRsvp(
+        event.uri,
+        next ? {status: next, rkeys: prev?.rkeys ?? []} : null,
+      )
+      updateCounts(event.uri, prev?.status ?? null, next)
+      return {snapshot, eventKey}
+    },
+    onSuccess: (result, {event}) => {
+      setViewerRsvp(event.uri, result)
+      // The lists of who's going are refetched the next time they're opened.
+      void queryClient.invalidateQueries({
+        queryKey: [eventRsvpsQueryKeyRoot],
+        refetchType: 'none',
+      })
+    },
+    onError: (error, _vars, context) => {
+      if (context) {
+        queryClient.setQueryData(viewerKey, context.snapshot.viewer)
+        queryClient.setQueryData(context.eventKey, context.snapshot.event)
+        for (const [key, data] of context.snapshot.discover) {
+          queryClient.setQueryData(key, data)
+        }
+      }
+      if (!isNetworkError(error)) {
+        logger.error('Failed to update event RSVP', {safeMessage: error})
+      }
+      Toast.show(l`Couldn’t update your RSVP`, {type: 'error'})
+    },
+  })
+}
+
+type ProfileView = app.bsky.actor.defs.ProfileViewDetailed
+
+/**
+ * AppView profiles for `dids`, in the same order, so they carry the viewer's
+ * follow, mute and block state. Accounts getProfiles can't find are left out.
+ */
+async function getProfilesInOrder(
+  client: Client,
+  dids: string[],
+  signal?: AbortSignal,
+): Promise<ProfileView[]> {
+  const chunks: string[][] = []
+  for (let i = 0; i < dids.length; i += 25) chunks.push(dids.slice(i, i + 25))
+  const results = await Promise.all(
+    chunks.map(actors =>
+      client.call(
+        app.bsky.actor.getProfiles,
+        {actors: actors as AtIdentifierString[]},
+        {signal},
+      ),
+    ),
+  )
+  const byDid = new Map<string, ProfileView>(
+    results.flatMap(res => res.profiles).map(p => [p.did, p]),
+  )
+  return dids.flatMap(did => byDid.get(did) ?? [])
+}
+
+/**
+ * Everyone who RSVP'd `status` to an event, page by page, as AppView
+ * profiles. A person with several records can show up on more than one page,
+ * so dedupe on `did` when flattening.
+ */
+export function useEventRsvpsQuery({
+  uri,
+  status,
+  enabled = true,
+}: {
+  uri: string
+  status: typeof RSVP_GOING | typeof RSVP_INTERESTED
+  enabled?: boolean
+}) {
+  const client = useAppviewClient()
+
+  return useInfiniteQuery({
+    queryKey: createEventRsvpsQueryKey({uri, status}),
+    enabled,
+    queryFn: async ({pageParam, signal}) => {
+      const page = await listRsvps(
+        {
+          subjectUri: uri,
+          status,
+          limit: EVENT_RSVPS_PAGE_SIZE,
+          cursor: pageParam,
+        },
+        signal,
+      )
+      const dids = [...new Set(page.records.map(record => record.did))]
+      return {
+        profiles: await getProfilesInOrder(client, dids, signal),
+        cursor: page.cursor,
+      }
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: page => page.cursor,
+    staleTime: STALE.MINUTES.FIVE,
+  })
+}
+
+/**
+ * Every cached copy of `did`'s profile in the RSVP lists, so profile shadows
+ * (e.g. following someone from the list) apply to them.
+ */
+export function* findAllProfilesInQueryData(
+  queryClient: QueryClient,
+  did: string,
+): Generator<ProfileView, void> {
+  for (const [_key, data] of queryClient.getQueriesData<
+    InfiniteData<{profiles: ProfileView[]}>
+  >({queryKey: [eventRsvpsQueryKeyRoot]})) {
+    for (const page of data?.pages ?? []) {
+      for (const profile of page.profiles) {
+        if (profile.did === did) yield profile
+      }
+    }
+  }
+}
+
+const DISCOVER_SORT_PARAMS = {
+  soonest: {sort: 'startsAt', order: 'asc'},
+  popular: {sort: 'rsvpsGoingCount', order: 'desc'},
+} as const
+
+/**
+ * Upcoming events from the events index, for the discover page, with their
+ * hosts' AppView profiles so the list can be moderated. Never runs while the
+ * discover flag is off.
+ */
+export function useEventsDiscoverQuery({
+  sort,
+  search,
+}: {
+  sort: EventsDiscoverSort
+  search: string
+}) {
+  /*
+   * Day granularity keeps the query key stable across renders. The index
+   * compares startsAt as a string, so a bare date includes all of today.
+   */
+  const startsAtMin = new Date().toISOString().slice(0, 10)
+  const term = search.trim()
+  const client = useAppviewClient()
+
+  return useInfiniteQuery({
+    queryKey: createEventsDiscoverQueryKey({sort, search: term, startsAtMin}),
+    enabled: isEventsDiscoverEnabled(),
+    queryFn: async ({pageParam, signal}): Promise<EventsDiscoverPage> => {
+      const page = await listEvents(
+        {
+          ...DISCOVER_SORT_PARAMS[sort],
+          startsAtMin,
+          search: term || undefined,
+          rsvpsCountMin: term ? undefined : EVENTS_DISCOVER_MIN_RSVPS,
+          limit: EVENTS_PAGE_SIZE,
+          cursor: pageParam,
+        },
+        signal,
+      )
+      const dids = [...new Set(page.records.map(record => record.did))]
+      return {...page, hosts: await getProfilesInOrder(client, dids, signal)}
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: page => page.cursor,
+    staleTime: STALE.MINUTES.FIVE,
+  })
+}
