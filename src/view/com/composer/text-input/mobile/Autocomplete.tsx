@@ -21,6 +21,13 @@ export type ActiveAutocomplete = {
   query: string
 }
 
+const VISIBLE_ITEMS = 5
+/*
+ * Profiles hidden by moderation are filtered out after the request, so ask
+ * for a few more than are shown to keep the list full.
+ */
+const PROFILE_REQUEST_LIMIT = 8
+
 export function Autocomplete({
   active,
   onSelect,
@@ -32,7 +39,7 @@ export function Autocomplete({
   const {items, isFetching} = useAutocomplete({
     type: active?.type ?? 'profile',
     query: active?.query ?? '',
-    limit: 5,
+    limit: active?.type === 'emoji' ? VISIBLE_ITEMS : PROFILE_REQUEST_LIMIT,
     enabled: !!active?.query,
   })
 
@@ -53,7 +60,7 @@ export function Autocomplete({
         {marginLeft: -62},
       ]}>
       {suggestions.length ? (
-        suggestions.slice(0, 5).map((item, index, arr) => {
+        suggestions.slice(0, VISIBLE_ITEMS).map((item, index, arr) => {
           if (item.type === 'profile') {
             return (
               <AutocompleteProfileCard
