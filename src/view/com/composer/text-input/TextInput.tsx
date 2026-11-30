@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -18,7 +19,11 @@ import {useLingui} from '@lingui/react/macro'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
 import {downloadAndResize} from '#/lib/media/manip'
 import {isUriImage} from '#/lib/media/util'
-import {getEmojiAt, insertEmojiAt} from '#/lib/strings/emoji-manip'
+import {
+  getClosedEmojiShortcode,
+  getEmojiAt,
+  insertEmojiAt,
+} from '#/lib/strings/emoji-manip'
 import {getMentionAt, insertMentionAt} from '#/lib/strings/mention-manip'
 import {useTheme} from '#/lib/ThemeContext'
 import {
@@ -31,6 +36,7 @@ import {
   type AutocompleteEmoji,
   type AutocompleteProfile,
 } from '#/components/Autocomplete'
+import {useEmojiSearch} from '#/components/Autocomplete/useAutocomplete/useEmojiSearch'
 import {IS_ANDROID} from '#/env'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -61,6 +67,13 @@ export function TextInput({
   const [activeAutocomplete, setActiveAutocomplete] =
     useState<ActiveAutocomplete | null>(null)
   const prevLength = useRef(richtext.length)
+  const emojiSearch = useEmojiSearch()
+  /** The text as of the latest change, to tell what an edit added. */
+  const latestText = useRef(richtext.text)
+  useEffect(() => {
+    // Also follows text set from outside, such as a restored draft.
+    latestText.current = richtext.text
+  }, [richtext.text])
 
   useImperativeHandle(ref, () => ({
     focus: () => textInput.current?.focus(),
@@ -76,6 +89,8 @@ export function TextInput({
   const onChangeText = useCallback(
     async (newText: string) => {
       const mayBePaste = newText.length > prevLength.current + 1
+      const closedEmoji = getClosedEmojiShortcode(latestText.current, newText)
+      latestText.current = newText
 
       const newRt = new RichText({text: newText})
       newRt.detectFacetsWithoutResolution()
@@ -94,6 +109,19 @@ export function TextInput({
         setActiveAutocomplete({type: 'emoji', query: emoji.value})
       } else if (activeAutocomplete) {
         setActiveAutocomplete(null)
+      }
+
+      // Typing the closing colon of an exact shortcode converts it, as on web.
+      if (closedEmoji) {
+        void emojiSearch(closedEmoji.value, 1, true).then(([exactItem]) => {
+          // Skip if more was typed while the emoji was looked up.
+          if (!exactItem || latestText.current !== newText) return
+          void onChangeTextRef.current(
+            newText.slice(0, closedEmoji.index) +
+              exactItem.value +
+              newText.slice(closedEmoji.end),
+          )
+        })
       }
 
       const nextDetectedUris = new Map<string, LinkFacetMatch>()
@@ -133,8 +161,12 @@ export function TextInput({
       }
       prevLength.current = newText.length
     },
-    [setRichText, activeAutocomplete, onPhotoPasted, onNewLink],
+    [setRichText, activeAutocomplete, onPhotoPasted, onNewLink, emojiSearch],
   )
+  const onChangeTextRef = useRef(onChangeText)
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText
+  }, [onChangeText])
 
   const onPaste = useCallback(
     (payload: PasteEventPayload) => {

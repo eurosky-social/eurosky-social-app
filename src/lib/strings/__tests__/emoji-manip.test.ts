@@ -1,6 +1,11 @@
 import {describe, expect, it} from '@jest/globals'
 
-import {getEmojiAt, insertEmojiAt, isEmojiShortcodeQuery} from '../emoji-manip'
+import {
+  getClosedEmojiShortcode,
+  getEmojiAt,
+  insertEmojiAt,
+  isEmojiShortcodeQuery,
+} from '../emoji-manip'
 
 describe('getEmojiAt', () => {
   it('finds a shortcode query at the beginning of the text', () => {
@@ -97,5 +102,60 @@ describe('isEmojiShortcodeQuery', () => {
     "'(",
   ])('rejects "%s"', query => {
     expect(isEmojiShortcodeQuery(query)).toBe(false)
+  })
+})
+
+describe('getClosedEmojiShortcode', () => {
+  it('finds a shortcode closed at the end of the text', () => {
+    expect(getClosedEmojiShortcode('hi :smile', 'hi :smile:')).toEqual({
+      value: 'smile',
+      index: 3,
+      end: 10,
+    })
+  })
+
+  it('finds a shortcode closed in the middle of the text', () => {
+    expect(getClosedEmojiShortcode('a :fire b', 'a :fire: b')).toEqual({
+      value: 'fire',
+      index: 2,
+      end: 8,
+    })
+  })
+
+  it('finds a shortcode after emoji and a newline', () => {
+    const prev = '👋🏽 x\n:+1'
+
+    expect(getClosedEmojiShortcode(prev, `${prev}:`)).toEqual({
+      value: '+1',
+      index: prev.length - 3,
+      end: prev.length + 1,
+    })
+  })
+
+  it('ignores a completed shortcode that was already there', () => {
+    expect(getClosedEmojiShortcode(':smile:', ':smile: ')).toBeUndefined()
+    expect(getClosedEmojiShortcode(':smile:', ':smile:')).toBeUndefined()
+    expect(getClosedEmojiShortcode(':smile: a', ':smile: ab')).toBeUndefined()
+  })
+
+  it('ignores a shortcode that arrives whole', () => {
+    expect(getClosedEmojiShortcode('', ':smile:')).toBeUndefined()
+    expect(getClosedEmojiShortcode('hi ', 'hi :smile:')).toBeUndefined()
+  })
+
+  it('ignores deletions', () => {
+    expect(getClosedEmojiShortcode(':smile:x', ':smile:')).toBeUndefined()
+  })
+
+  it.each([
+    ['at 10', 'at 10:'],
+    ['hi :D', 'hi :D:'],
+    ['note', 'note:'],
+    ['https://example.com', 'https://example.com:'],
+    ['a :', 'a ::'],
+    [':smile:', '::smile:'],
+    ['hi :smile', 'hi ::smile'],
+  ])('ignores a colon that closes nothing: "%s" to "%s"', (prev, text) => {
+    expect(getClosedEmojiShortcode(prev, text)).toBeUndefined()
   })
 })

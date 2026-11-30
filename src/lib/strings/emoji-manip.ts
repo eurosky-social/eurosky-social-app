@@ -67,3 +67,43 @@ export function insertEmojiAt(
 
   return `${text.slice(0, target.index)}${emoji}${trailingSpace}${suffix}`
 }
+
+type ClosedEmojiShortcode = {
+  /** The shortcode without its colons. */
+  value: string
+  /** Where the opening colon is. */
+  index: number
+  /** Just past the closing colon. */
+  end: number
+}
+
+/**
+ * Finds a shortcode that the latest edit completed: the only change from
+ * prevText to text is one typed colon, and it closes a shortcode query.
+ * Completed shortcodes that were already in the text, or that arrive whole
+ * in a paste, are not reported.
+ */
+export function getClosedEmojiShortcode(
+  prevText: string,
+  text: string,
+): ClosedEmojiShortcode | undefined {
+  if (text.length !== prevText.length + 1) return undefined
+
+  let colonPos = 0
+  while (colonPos < prevText.length && prevText[colonPos] === text[colonPos]) {
+    colonPos++
+  }
+  if (text[colonPos] !== ':') return undefined
+  if (text.slice(colonPos + 1) !== prevText.slice(colonPos)) return undefined
+  // Typing a colon in front of an existing one, as in "::".
+  if (text[colonPos + 1] === ':') return undefined
+
+  const match = /(?:^|\s):([a-z0-9_+-]+)$/i.exec(text.slice(0, colonPos))
+  if (!match || !isEmojiShortcodeQuery(match[1])) return undefined
+
+  return {
+    value: match[1],
+    index: colonPos - match[1].length - 1,
+    end: colonPos + 1,
+  }
+}
