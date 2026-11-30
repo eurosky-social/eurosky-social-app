@@ -162,13 +162,15 @@ describe('createSafeFetch', () => {
 
 describe('createSafeFetch on React Native', () => {
   // React Native's Response, which reads a byte body as Latin-1.
-  const {Response: NativeResponse} =
-    require('whatwg-fetch') as typeof import('whatwg-fetch')
+  // whatwg-fetch ships no types.
+  const {Response: NativeResponse} = require('whatwg-fetch') as {
+    Response: typeof Response
+  }
   const BrowserResponse = globalThis.Response
   const text = 'Café ☕ 東京 🎉'
 
   beforeAll(() => {
-    globalThis.Response = NativeResponse as typeof Response
+    globalThis.Response = NativeResponse
   })
   afterAll(() => {
     globalThis.Response = BrowserResponse
