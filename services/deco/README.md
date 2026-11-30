@@ -55,16 +55,20 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    mandate is still pending, the paid period is granted anyway and the daily
    sweep creates the subscription once the mandate is valid; it drops the plan
    if the mandate turns invalid, the period ends first, or the supporter
-   cancels. If a cancel lands while the sweep is creating it, the sweep cancels
-   the subscription it just created. The subscription carries the first
-   payment's ID in its metadata, and a retried webhook reuses it: Mollie keeps
-   idempotency keys for one hour but retries webhooks for 26. Once the payment
-   is stored, every other renewing `deco` subscription of the customer is
-   canceled (for example after a failed renewal, or when two first payments were
-   applied at once), so paying again never adds a second charge. A subscription
-   whose own first payment is not applied yet is left to that payment's webhook
-   for two days; whichever first payment is stored last wins. A renewal from a
-   subscription other than the stored one triggers the same cleanup.
+   cancels. The subscription keeps the amount of the first payment, even if the
+   price changed meanwhile. If a cancel or a reversal lands while the sweep is
+   creating it, the sweep cancels the subscription it just created. One the
+   sweep created but failed to store is found by its first payment and stored
+   next time, and `cancel` stops it in any case. The subscription carries the
+   first payment's ID in its metadata, and a retried webhook reuses it: Mollie
+   keeps idempotency keys for one hour but retries webhooks for 26. Once the
+   payment is stored, every other renewing `deco` subscription of the customer
+   is canceled (for example after a failed renewal, or when two first payments
+   were applied at once), so paying again never adds a second charge. A
+   subscription whose own first payment is not applied yet is left to that
+   payment's webhook for two days; whichever first payment is stored last wins.
+   A renewal from a subscription other than the stored one triggers the same
+   cleanup.
 3. A successful first or recurring payment advances `paidUntil` and writes an
    `app.bsky.graph.listitem` into the configured subscriber list.
 4. `cancel` deletes the Mollie subscription immediately, preventing another
@@ -72,9 +76,10 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    stored subscription still renews (`renewing` in `getStatus`), also after a
    failed renewal when the paid period has already ended. It cancels every
    renewing `deco` subscription of the customer in Mollie, including one a
-   webhook or sweep created but has not stored yet; one already canceled
-   elsewhere is only recorded. Cancellation is kept apart from lapse: the sweep
-   ends a membership but never clears a cancellation.
+   webhook or sweep created but has not stored yet, and checks again before
+   answering, so it never reports success while one still renews; one already
+   canceled elsewhere is only recorded. Cancellation is kept apart from lapse:
+   the sweep ends a membership but never clears a cancellation.
 5. Once the paid period has ended while the subscription renews, `getStatus`
    reports whether the renewal is still `pending` (Mollie has not created it
    yet, or a SEPA direct debit is still settling, which takes about five
