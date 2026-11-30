@@ -135,6 +135,18 @@ export function TilePlayer({
          * app-bound domains; the host's domain is listed in app.config.js.
          */
         limitsNavigationsToAppBoundDomains
+        /*
+         * A jar of cookies of its own, gone with the WebView. The host page
+         * is the top page here, so the tiles' cookies are first-party: a
+         * tile could leave a jar large enough that Bunny refuses every later
+         * request to the tiles' hosts, the host page's own included, and the
+         * default store would keep it across launches. On iOS each tile's
+         * WebView gets a store of its own that is never written to disk; on
+         * Android, where the jar is the app's, its cookies are removed each
+         * time a tile's WebView starts (those of the other WebViews too:
+         * embedded players, the sign-up captcha).
+         */
+        incognito
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction={false}
         allowsFullscreenVideo

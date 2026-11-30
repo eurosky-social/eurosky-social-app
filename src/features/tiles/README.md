@@ -275,12 +275,24 @@ Two things the native builds need:
 - **WebRTC on iOS.** The loader spends Chromium's peer-connection budget before
   a tile loads, which covers Android's WebView. WebKit has no such cap, so on
   iOS, as in Safari, WebRTC egress from a tile stays open.
+- **Cookies: the player is `incognito`.** The host page is the top page in
+  the WebView, so cookies a tile sets on the tiles' site are first-party
+  there, and the default store keeps them across launches. A tile could set
+  a jar large enough that Bunny refuses every later request to the tiles'
+  hosts (it answers a bare 400 from about 4 kB of cookies, before the script
+  runs), the host page's own included: every tile in the app would then fail
+  until the app's data is cleared. With `incognito`, iOS gives each tile's
+  WebView a store of its own that is never written to disk, and Android
+  removes the app's WebView cookies each time a tile's WebView starts (the
+  other WebViews' too: embedded players, the sign-up captcha).
 
 Neither native app could be built here (no Xcode, no Android SDK), so the native
 path is typechecked and its pure parts tested, and the host page itself is
 tested end to end in Chromium in its own package; it has not been run on a
-device yet. The one assumption to confirm on a device is that service workers
-work in the WebView for subdomains of an app-bound domain.
+device yet. Two assumptions to confirm on a device: that service workers work
+in the WebView for subdomains of an app-bound domain, and that they still do
+in the store of its own `incognito` gives the WebView on iOS (a tile that
+never starts would say they do not).
 
 ## Limits
 
