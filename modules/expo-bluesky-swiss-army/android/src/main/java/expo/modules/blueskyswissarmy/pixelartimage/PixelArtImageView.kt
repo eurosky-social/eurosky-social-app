@@ -43,7 +43,10 @@ class PixelArtImageView(
     if (uri == source) return
     source = uri
     val id = ++loadId
-    bitmap?.recycle()
+    /*
+     * Bitmaps are dropped, never recycled: the ones from the image loader
+     * belong to Glide, and pixel memory is reclaimed with the object anyway.
+     */
     bitmap = null
     invalidate()
     if (uri.isNullOrEmpty()) return
@@ -56,8 +59,6 @@ class PixelArtImageView(
       if (id == loadId) {
         bitmap = decoded
         invalidate()
-      } else {
-        decoded?.recycle()
       }
     } else {
       // Dev-server/file/data URIs go through expo's shared image loader. The
@@ -67,11 +68,8 @@ class PixelArtImageView(
         object : ImageLoaderInterface.ResultListener {
           override fun onSuccess(loaded: Bitmap) {
             if (id == loadId) {
-              bitmap?.recycle()
               bitmap = loaded
               invalidate()
-            } else {
-              loaded.recycle()
             }
           }
 
@@ -113,11 +111,5 @@ class PixelArtImageView(
     // Stretch to the view bounds (contentFit "fill").
     dstRect.set(0f, 0f, width.toFloat(), height.toFloat())
     canvas.drawBitmap(bmp, null, dstRect, paint)
-  }
-
-  override fun onDetachedFromWindow() {
-    bitmap?.recycle()
-    bitmap = null
-    super.onDetachedFromWindow()
   }
 }
