@@ -13,6 +13,7 @@ const mockSetDrawerOpen = jest.fn()
 const mockMetric = jest.fn()
 let mockHasSession = true
 let mockAtmosphereEnabled = true
+let mockEventsDiscoverEnabled = false
 let mockNavigationState: State
 
 jest.mock('@react-navigation/native', () => ({
@@ -50,9 +51,11 @@ jest.mock('#/analytics', () => ({
     metric: mockMetric,
     features: {
       enabled: (feature: string) =>
-        feature === 'AtmosphereScreenEnable' && mockAtmosphereEnabled,
+        (feature === 'AtmosphereScreenEnable' && mockAtmosphereEnabled) ||
+        (feature === 'EventsDiscoverEnable' && mockEventsDiscoverEnabled),
       ModerationInboxEnable: 'ModerationInboxEnable',
       AtmosphereScreenEnable: 'AtmosphereScreenEnable',
+      EventsDiscoverEnable: 'EventsDiscoverEnable',
     },
   }),
 }))
@@ -136,6 +139,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockHasSession = true
   mockAtmosphereEnabled = true
+  mockEventsDiscoverEnabled = false
   mockNavigationState = buildStateObject('SearchTab', 'Search', {})
 })
 
@@ -190,5 +194,40 @@ describe('Atmosphere drawer navigation', () => {
     const screen = renderDrawer()
 
     expect(screen.queryByRole('tab', {name: 'Atmosphere'})).toBeNull()
+  })
+})
+
+describe('Events drawer navigation', () => {
+  it('has no entry while the discover flag is off', () => {
+    const screen = renderDrawer()
+
+    expect(screen.queryByRole('tab', {name: 'Events'})).toBeNull()
+    expect(screen.queryByText('Events')).toBeNull()
+  })
+
+  it('opens the events page and closes the drawer when the flag is on', () => {
+    mockEventsDiscoverEnabled = true
+    const screen = renderDrawer()
+
+    fireEvent.press(screen.getByRole('tab', {name: 'Events'}))
+
+    // Opens on top of the current tab, like any other common screen.
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'NAVIGATE',
+      payload: {name: 'SearchTab', params: {screen: 'Events'}},
+    })
+    expect(mockSetDrawerOpen).toHaveBeenCalledWith(false)
+    expect(mockMetric).toHaveBeenCalledWith('nav:click', {
+      item: 'events',
+      surface: 'drawer',
+    })
+  })
+
+  it('has no entry when signed out', () => {
+    mockEventsDiscoverEnabled = true
+    mockHasSession = false
+    const screen = renderDrawer()
+
+    expect(screen.queryByRole('tab', {name: 'Events'})).toBeNull()
   })
 })

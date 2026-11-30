@@ -40,6 +40,7 @@ export const router = new Router<AllNavigatableRoutes>({
     ? ['/frontpage/:name', '/newsroom/:name']
     : ['/frontpage/:name', '/frontpage', '/newsroom/:name', '/newsroom'],
   // events; the same paths as Oso, so links work across both brands
+  Events: '/events',
   Event: '/events/:name/:rkey',
   EventRsvps: '/events/:name/:rkey/rsvps',
   // moderation

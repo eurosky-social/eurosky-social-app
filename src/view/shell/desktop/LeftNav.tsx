@@ -67,6 +67,7 @@ import {
   BulletList_Filled_Corner0_Rounded as ListFilledIcon,
   BulletList_Stroke2_Corner0_Rounded as ListIcon,
 } from '#/components/icons/BulletList'
+import {CalendarDays_Stroke2_Corner0_Rounded as CalendarIcon} from '#/components/icons/Calendar'
 import {type Props as SVGIconProps} from '#/components/icons/common'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
 import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Earth'
@@ -718,6 +719,9 @@ export function DesktopLeftNav({
   const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
   )
+  const isEventsDiscoverEnabled = ax.features.enabled(
+    ax.features.EventsDiscoverEnable,
+  )
   const insets = useSafeAreaInsets()
 
   const leftNavMinimal = isMessagesRelatedScreen || leftNavMinimalBreakpoint
@@ -760,6 +764,16 @@ export function DesktopLeftNav({
               active: NewspaperFilledIcon,
             }}
           />
+          {isEventsDiscoverEnabled && (
+            <NavItem
+              label={l`Events`}
+              href="/events"
+              navItem="events"
+              relatedRoutes={['Event', 'EventRsvps']}
+              minimal={leftNavMinimal}
+              icons={{inactive: CalendarIcon, active: CalendarIcon}}
+            />
+          )}
           <NavItem
             label={l`Explore`}
             href="/search"

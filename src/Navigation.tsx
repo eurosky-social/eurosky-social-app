@@ -174,6 +174,8 @@ import {
 } from '#/env'
 import {EventRsvpsScreen} from '#/features/events/EventRsvpsScreen'
 import {EventScreen} from '#/features/events/EventScreen'
+import {EventsScreen} from '#/features/events/EventsScreen'
+import {isEventsDiscoverEnabled} from '#/features/events/flag'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -191,6 +193,7 @@ import {router} from '#/routes'
 const MODERATION_INBOX_ENABLED = features.enabled(
   Features.ModerationInboxEnable,
 )
+const EVENTS_DISCOVER_ENABLED = isEventsDiscoverEnabled()
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
 
@@ -291,6 +294,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsArticleScreen : NotFoundScreen
         }
         options={{title: title(msg`Article`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Events"
+        getComponent={() =>
+          EVENTS_DISCOVER_ENABLED ? EventsScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Events`)}}
       />
       <Stack.Screen
         name="Event"
