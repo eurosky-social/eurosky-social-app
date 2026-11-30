@@ -57,6 +57,25 @@ describe('hasSupporterEntitlement', () => {
     expect(url.searchParams.getAll('did')).toEqual(['did:plc:issuer'])
   })
 
+  it('rejects a malformed item for a list that is not configured', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          items: [
+            {
+              linkRecord: {collection: 'app.bsky.graph.listitem'},
+              otherSubject: 'at://did:plc:other/app.bsky.graph.list/x',
+            },
+            {otherSubject: TEST_LIST},
+          ],
+        }),
+    } as Response)
+    await expect(hasSupporterEntitlement(SUBJECT, [TEST_LIST])).resolves.toBe(
+      false,
+    )
+  })
+
   it('rejects a record not owned by the matched list owner', async () => {
     respond([membership(PROD_LIST, 'did:plc:someone-else')])
     await expect(hasSupporterEntitlement(SUBJECT, [PROD_LIST])).resolves.toBe(

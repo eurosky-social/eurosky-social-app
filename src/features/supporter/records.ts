@@ -18,7 +18,8 @@ const MAX_PAGES = 5
 
 type GetManyToManyResponse = {
   items?: {
-    linkRecord: {did: string; collection: string; rkey: string}
+    /** Untrusted: checked field by field. */
+    linkRecord?: {did?: unknown; collection?: unknown; rkey?: unknown}
     otherSubject: string
   }[]
   cursor?: string | null
@@ -85,7 +86,8 @@ export async function hasSupporterEntitlement(
     const json = (await res.json()) as GetManyToManyResponse
     const found = json.items?.some(
       item =>
-        item.linkRecord.collection === SUBSCRIBER_LIST_ITEM_COLLECTION &&
+        item.linkRecord?.collection === SUBSCRIBER_LIST_ITEM_COLLECTION &&
+        typeof item.linkRecord.did === 'string' &&
         lists.get(item.otherSubject) === item.linkRecord.did,
     )
     if (found) return true
