@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 import {View} from 'react-native'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -23,6 +23,7 @@ import {EventGate} from './components/EventGate'
 import {useEventRsvpsQuery} from './queries'
 import {RSVP_GOING, RSVP_INTERESTED} from './rsvp'
 import {type EventData} from './types'
+import {useFillEmptyList} from './useFillEmptyList'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'EventRsvps'>
 
@@ -180,20 +181,25 @@ function EventRsvpsTab({
       )
     })
 
-  /*
-   * A page can come back with nobody left to show. The list can't reach its
-   * end then, so fetch the next page ourselves.
-   */
-  const isStuck =
-    profiles.length === 0 && !!hasNextPage && !isFetchingNextPage && !error
-  useEffect(() => {
-    if (isStuck) void fetchNextPage()
-  }, [isStuck, fetchNextPage])
+  // A page can come back with nobody left to show.
+  const isStuck = useFillEmptyList(
+    {
+      isEmpty: profiles.length === 0,
+      hasNextPage,
+      isFetching: isFetchingNextPage,
+      hasError: !!error,
+      pageParams: data?.pageParams ?? [],
+    },
+    fetchNextPage,
+  )
 
   const onRefresh = async () => {
     setIsPTRing(true)
-    await refetch()
-    setIsPTRing(false)
+    try {
+      await refetch()
+    } finally {
+      setIsPTRing(false)
+    }
   }
 
   const onEndReached = () => {

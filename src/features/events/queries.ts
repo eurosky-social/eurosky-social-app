@@ -55,6 +55,7 @@ import {
   type ViewerRsvp,
   type ViewerRsvps,
 } from './types'
+import {getNextPage} from './useFillEmptyList'
 
 const eventQueryKeyRoot = 'event'
 const eventHostPdsQueryKeyRoot = 'eventHostPds'
@@ -576,7 +577,7 @@ export function useEventRsvpsQuery({
       }
     },
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: page => page.cursor,
+    getNextPageParam: getNextPage,
     staleTime: STALE.MINUTES.FIVE,
   })
 }
@@ -629,7 +630,7 @@ export function useEventsDiscoverQuery({
       return {...page, hosts}
     },
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: page => page.cursor,
+    getNextPageParam: getNextPage,
     staleTime: STALE.MINUTES.FIVE,
   })
 }

@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useState} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {plural} from '@lingui/core/macro'
@@ -26,6 +26,7 @@ import {
   useEventsDiscoverQuery,
   usePrecacheEvent,
 } from './queries'
+import {useFillEmptyList} from './useFillEmptyList'
 
 /**
  * Discover: upcoming events from the events index, to search and to sort by
@@ -94,11 +95,11 @@ function EventsList({
   const t = useTheme()
   const moderationOpts = useModerationOpts()
   const applyProfileShadow = useApplyProfileShadow()
+  const [isPTRing, setIsPTRing] = useState(false)
   const {
     data,
     error,
     isLoading,
-    isRefetching,
     refetch,
     fetchNextPage,
     hasNextPage,
@@ -118,15 +119,26 @@ function EventsList({
         )
       : []
 
-  /*
-   * Moderation can leave a page with nothing to show. The list can't reach
-   * its end then, so fetch the next page ourselves.
-   */
-  const isStuck =
-    items.length === 0 && !!hasNextPage && !isFetchingNextPage && !error
-  useEffect(() => {
-    if (isStuck) void fetchNextPage()
-  }, [isStuck, fetchNextPage])
+  // Moderation and past events can leave pages with nothing to show.
+  const isStuck = useFillEmptyList(
+    {
+      isEmpty: items.length === 0,
+      hasNextPage,
+      isFetching: isFetchingNextPage,
+      hasError: !!error,
+      pageParams: data?.pageParams ?? [],
+    },
+    fetchNextPage,
+  )
+
+  const onRefresh = async () => {
+    setIsPTRing(true)
+    try {
+      await refetch()
+    } finally {
+      setIsPTRing(false)
+    }
+  }
 
   const onEndReached = () => {
     if (hasNextPage && !isFetchingNextPage && !error) void fetchNextPage()
@@ -139,8 +151,8 @@ function EventsList({
       renderItem={({item}: {item: EventsDiscoverItem}) => (
         <EventListItem item={item} />
       )}
-      refreshing={isRefetching}
-      onRefresh={() => void refetch()}
+      refreshing={isPTRing}
+      onRefresh={() => void onRefresh()}
       onEndReached={onEndReached}
       onEndReachedThreshold={2}
       ListEmptyComponent={
@@ -160,7 +172,8 @@ function EventsList({
         <ListFooter
           isFetchingNextPage={isLoading || isStuck || isFetchingNextPage}
           error={cleanError(error)}
-          onRetry={() => refetch()}
+          // A later page failing shouldn't reload the ones already shown.
+          onRetry={() => (data ? fetchNextPage() : refetch())}
         />
       }
       sideBorders={false}
