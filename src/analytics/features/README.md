@@ -9,12 +9,20 @@ Policy:
 
 - Group chats, contact discovery, Live Now and profile links remain available
   subject to their normal service, age and regional restrictions. Features
-  upstream has released to everyone without a flag (such as the moderation
-  inbox and the redesigned notifications) are available too.
+  upstream has released to everyone without a flag (such as the redesigned
+  notifications) are available too.
 - Experimental galleries, language detection, known-liker displays, follow
   sorting, Following v2, mandatory onboarding interests, Atmosphere Explore,
   share destinations, post view counts and web list virtualization stay off.
   Following v2's existing e2e override remains.
+- The moderation inbox stays off through the fork-only
+  `ModerationInboxEnable` flag. Upstream released it without a flag, but it
+  only reads `MOD_PROXY_SERVICE` (Bluesky's labeler by default), so Eurosky
+  reports and actions would not appear. With the flag off, the
+  `tools.ozone.inbox` queries in `#/state/queries/moderation-inbox` never run,
+  so no unread badge shows; the Moderation screen hides its inbox link; and the
+  `/moderation/inbox` routes render Not Found. The appeal dialogs outside the
+  inbox (takedown, chat, Live Now, age assurance, labels) are unaffected.
 - Starter packs allow 150 people. Trending feed insertion uses positions 5,
   15 and 30; trending topic lists show 10. These match the previous public
   general-user configuration, without experiments or privileged overrides.

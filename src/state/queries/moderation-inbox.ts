@@ -16,9 +16,15 @@ import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as Toast from '#/components/Toast'
+import {Features, features} from '#/analytics/features'
 import {tools} from '#/lexicons'
 
 const QUERY_KEY_ROOT = 'moderation-inbox'
+
+/** Eurosky: the inbox stays off, with no requests, unless the local flag is on. */
+function isEnabled() {
+  return features.enabled(Features.ModerationInboxEnable)
+}
 
 type ReportsFilter = NonNullable<
   tools.ozone.inbox.listReports.$Params['filter']
@@ -47,7 +53,7 @@ export function useModerationInboxReportsQuery(filter: ReportsFilter) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: isEnabled() && hasSession && !!did,
   })
 }
 
@@ -80,7 +86,12 @@ export function useModerationInboxReportQuery({
       )
     },
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did && !!moderationService && id !== undefined,
+    enabled:
+      isEnabled() &&
+      hasSession &&
+      !!did &&
+      !!moderationService &&
+      id !== undefined,
   })
 }
 
@@ -106,7 +117,7 @@ export function useModerationInboxActionedSubjectsQuery(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: isEnabled() && hasSession && !!did,
   })
 }
 
@@ -124,7 +135,7 @@ export function useModerationInboxAccountStatusQuery() {
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: isEnabled() && hasSession && !!did,
   })
 }
 
@@ -159,7 +170,8 @@ export function useModerationInboxSubjectQuery({
     initialPageParam: undefined as string | undefined,
     getNextPageParam: page => page.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did && !!moderationService && !!subject,
+    enabled:
+      isEnabled() && hasSession && !!did && !!moderationService && !!subject,
   })
 }
 
@@ -251,7 +263,7 @@ export function useModerationInboxUnreadCountQuery() {
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.SECONDS.THIRTY,
-    enabled: hasSession && !!did,
+    enabled: isEnabled() && hasSession && !!did,
   })
 }
 
@@ -272,7 +284,7 @@ export function useModerationInboxNotificationPreferencesQuery() {
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: isEnabled() && hasSession && !!did,
   })
 }
 
