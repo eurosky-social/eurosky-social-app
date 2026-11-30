@@ -18,6 +18,7 @@ import {MomentStrip} from '#/features/mediaTime/components/MomentStrip'
 import {VideoTitleBlock} from '#/features/mediaTime/components/VideoTitleBlock'
 import {isMoment} from '#/features/mediaTime/moments'
 import {openMoment} from '#/features/mediaTime/openMoment'
+import {panelMomentSeconds} from '#/features/mediaTime/panelAddress'
 import {
   getOwnVideoEmbed,
   parseMediaTimeParam,
@@ -42,7 +43,13 @@ export function PostVideoScreen(
   const wide = useWideVideoLayout()
   const {name, rkey, t} = props.route.params
   return wide ? (
-    <WideVideoMoments name={name} rkey={rkey} t={t} />
+    <WideVideoMoments
+      name={name}
+      rkey={rkey}
+      t={t}
+      openSeconds={panelMomentSeconds('PostVideo', props.route.params)}
+      onChangePanel={panel => props.navigation.setParams({panel})}
+    />
   ) : (
     <PostVideoPage {...props} />
   )

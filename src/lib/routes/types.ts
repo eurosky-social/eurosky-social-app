@@ -79,10 +79,16 @@ export type CommonNavigatorParams = {
     /** Eurosky: second to play the post's video from (`?t=` on the web). */
     t?: string
   }
-  /** Eurosky: full-screen player for a post's video, from second `t`. */
-  PostVideo: {name: string; rkey: string; t?: string}
-  /** Eurosky: one moment of a post's video and its comments, at second `t`. */
-  PostMoment: {name: string; rkey: string; t: string}
+  /**
+   * Eurosky: full-screen player for a post's video, from second `t`. `panel`:
+   * what the moments panel shows on a wide web window (`panelAddress.ts`).
+   */
+  PostVideo: {name: string; rkey: string; t?: string; panel?: string}
+  /**
+   * Eurosky: one moment of a post's video and its comments, at second `t`.
+   * `panel`: what the moments panel shows on a wide web window.
+   */
+  PostMoment: {name: string; rkey: string; t: string; panel?: string}
   /** Eurosky: a video's insights for its author. */
   PostInsights: {name: string; rkey: string}
   PostLikedBy: {name: string; rkey: string}

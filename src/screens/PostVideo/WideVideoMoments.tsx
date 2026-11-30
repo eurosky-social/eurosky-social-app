@@ -1,4 +1,3 @@
-import {useState} from 'react'
 import {
   ActivityIndicator,
   ScrollView,
@@ -37,6 +36,7 @@ import {MomentRoom} from '#/features/mediaTime/components/MomentRoom'
 import {MomentsTimeline} from '#/features/mediaTime/components/MomentsTimeline'
 import {MomentStrip} from '#/features/mediaTime/components/MomentStrip'
 import {isMoment, type Moment, momentAt} from '#/features/mediaTime/moments'
+import {PANEL_ALL} from '#/features/mediaTime/panelAddress'
 import {
   getOwnVideoEmbed,
   getVideoTitle,
@@ -80,19 +80,23 @@ export function useWideVideoLayout() {
  * the web"): the video, the strip of where people commented, its title and
  * author on the left; the moments in a panel on the right. Opening a moment
  * shows its comments in the panel, without leaving the page, and plays the
- * video from it. `openSeconds` opens the moment holding that second (the
- * moment's own address).
+ * video from it. `openSeconds` opens the moment holding that second, else
+ * the panel shows all moments. Switching calls `onChangePanel`, whose screen
+ * keeps it as its `panel` parameter, which gives the page the address of
+ * what the panel shows (`panelAddress.ts`).
  */
 export function WideVideoMoments({
   name,
   rkey,
   t: tParam,
   openSeconds,
+  onChangePanel,
 }: {
   name: string
   rkey: string
   t?: string
   openSeconds?: number
+  onChangePanel: (panel: string) => void
 }) {
   const t = useTheme()
   const isFocused = useIsFocused()
@@ -128,6 +132,7 @@ export function WideVideoMoments({
               video={video}
               startSeconds={parseMediaTimeParam(tParam) ?? openSeconds ?? 0}
               openSeconds={openSeconds}
+              onChangePanel={onChangePanel}
               threadItems={thread.data.items}
               threadgateRecord={thread.data.threadgate?.record}
             />
@@ -162,7 +167,8 @@ function Loaded({
   post,
   video,
   startSeconds,
-  openSeconds,
+  openSeconds: roomSeconds,
+  onChangePanel,
   threadItems,
   threadgateRecord,
 }: {
@@ -171,6 +177,7 @@ function Loaded({
   video: app.bsky.embed.video.View
   startSeconds: number
   openSeconds?: number
+  onChangePanel: (panel: string) => void
   threadItems: ThreadItem[]
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }) {
@@ -189,14 +196,13 @@ function Loaded({
   })
   // The open moment is kept by the second it was opened at: moments move a
   // little as comments come in.
-  const [roomSeconds, setRoomSeconds] = useState(openSeconds)
   const room =
     roomSeconds !== undefined ? momentAt(moments, roomSeconds) : undefined
   usePauseAtMomentEnd(post.uri, room)
   const now = playingMoment(moments, playing)
 
   const openRoom = (moment: Moment) => {
-    setRoomSeconds(moment.startSeconds)
+    onChangePanel(String(moment.startSeconds))
     jump(post.uri, moment.startSeconds)
   }
   const onPressSecond = (pressed: number) => {
@@ -282,7 +288,7 @@ function Loaded({
               moments={moments}
               seconds={roomSeconds}
               loading={loading}
-              onBack={() => setRoomSeconds(undefined)}
+              onBack={() => onChangePanel(PANEL_ALL)}
             />
           ) : (
             <>
