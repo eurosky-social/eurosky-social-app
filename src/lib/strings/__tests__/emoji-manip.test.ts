@@ -42,6 +42,35 @@ describe('getEmojiAt', () => {
     },
   )
 
+  it('counts positions in UTF-16 units when emoji come before the query', () => {
+    const text = '👋🏽 👨‍👩‍👧 é :fir'
+
+    expect(getEmojiAt(text, text.length)).toEqual({
+      value: 'fir',
+      index: text.length - 4,
+    })
+  })
+
+  it('finds a query at the start of a later line', () => {
+    expect(getEmojiAt('first\n:tad', 10)).toEqual({value: 'tad', index: 6})
+  })
+
+  it('finds the query at the cursor when there are several', () => {
+    expect(getEmojiAt('a :fire b :wave', 7)).toEqual({value: 'fire', index: 2})
+    expect(getEmojiAt('a :fire b :wave', 15)).toEqual({
+      value: 'wave',
+      index: 10,
+    })
+  })
+
+  it('skips a completed shortcode before the query', () => {
+    expect(getEmojiAt(':wave: :smi', 11)).toEqual({value: 'smi', index: 7})
+  })
+
+  it('finds nothing when the cursor is outside the query', () => {
+    expect(getEmojiAt(':wave later', 8)).toBeUndefined()
+  })
+
   it('finds the thumbs shortcodes', () => {
     expect(getEmojiAt('ok :+1', 6)).toEqual({value: '+1', index: 3})
     expect(getEmojiAt(':-1', 3)).toEqual({value: '-1', index: 0})
@@ -60,6 +89,24 @@ describe('insertEmojiAt', () => {
 
   it('does not duplicate existing whitespace', () => {
     expect(insertEmojiAt('hello :wav world', 10, '👋')).toBe('hello 👋 world')
+  })
+
+  it('replaces a query that follows other emoji', () => {
+    const text = '👋🏽 👨‍👩‍👧 :fir'
+
+    expect(insertEmojiAt(text, text.length, '🔥')).toBe('👋🏽 👨‍👩‍👧 🔥 ')
+  })
+
+  it('replaces a query before a line break without adding a space', () => {
+    expect(insertEmojiAt('a :tad\nnext', 6, '🎉')).toBe('a 🎉\nnext')
+  })
+
+  it('adds a space when text follows the query directly', () => {
+    expect(insertEmojiAt('a :fire) b', 7, '🔥')).toBe('a 🔥 ) b')
+  })
+
+  it('inserts a multi-codepoint emoji whole', () => {
+    expect(insertEmojiAt(':fam', 4, '👨‍👩‍👧')).toBe('👨‍👩‍👧 ')
   })
 
   it('leaves an emoticon alone', () => {
