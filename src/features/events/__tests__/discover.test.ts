@@ -133,6 +133,36 @@ describe('getEventsDiscoverItems', () => {
     ).toEqual([])
   })
 
+  it('drops events of a host with a warning label', () => {
+    const label = (val: string) =>
+      ({
+        src: 'did:plc:labeler',
+        uri: 'did:plc:alice',
+        val,
+        cts: '2026-01-01T00:00:00.000Z',
+      }) as NonNullable<Host['labels']>[number]
+    const withLabeler: ModerationOpts = {
+      ...opts,
+      prefs: {
+        ...opts.prefs,
+        labelers: [{did: 'did:plc:labeler', labels: {}}],
+      },
+    }
+    // `!warn` blurs in lists without filtering.
+    expect(
+      getEventsDiscoverItems(
+        [
+          page(
+            [event('alice', '1'), event('bob', '2')],
+            [host('alice', {labels: [label('!warn')]}), host('bob')],
+          ),
+        ],
+        withLabeler,
+        NOW,
+      ).map(item => item.parsed.name),
+    ).toEqual(['Event 2'])
+  })
+
   it('drops cancelled events and records it cannot read', () => {
     expect(
       names([

@@ -28,8 +28,8 @@ export type EventsDiscoverItem = {
 /**
  * The events to list from the pages fetched so far. The index lists every
  * event on the network, so this is where the viewer's moderation applies: an
- * event is dropped when its host is blocked, muted or hidden by a label for
- * this viewer, or isn't served by the AppView at all (deactivated or taken
+ * event is dropped when its host is blocked, muted, or hidden or warned
+ * about by a label for this viewer, or isn't served by the AppView at all (deactivated or taken
  * down). Events that are cancelled or already over, unreadable or malformed
  * records and repeats are dropped too.
  */
@@ -56,7 +56,9 @@ export function getEventsDiscoverItems(
     const phase = getEventPhase(parsed, now)
     if (phase === 'past') continue
     const moderation = moderateProfile(host, moderationOpts)
-    if (moderation.ui('contentList').filter) continue
+    // Nothing in the list sits behind a warning, so warned hosts go too.
+    const modui = moderation.ui('contentList')
+    if (modui.filter || modui.blur) continue
     items.push({event, parsed, host, moderation, phase})
   }
   return items

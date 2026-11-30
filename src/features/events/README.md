@@ -55,16 +55,19 @@ the response size. Only the host's PDS endpoint is resolved, not its handle.
 The index knows nothing about labels, blocks or mutes, so the app applies them
 from the host's AppView profile:
 
-- **Event screen and RSVP list** (`components/EventGate.tsx`): no event across
-  a block in either direction; a warning screen when the host's account is
-  labelled; "not found" when the AppView doesn't serve the account
+- **Event screen and RSVP list** (`components/EventGate.tsx`,
+  `moderation.ts`): no event across a block in either direction; a warning
+  screen when the host's account has a label that blurs or that the viewer
+  hides, and the label shown on the page when it only warns; "not found" when the AppView doesn't serve the account
   (deactivated or taken down). The event's image follows the moderation of the
   host's banner.
 - **Attendees**: accounts the viewer blocks, mutes or is blocked by are left
   out of the faces and the lists.
-- **Post embed**: falls back to the ordinary link card in the same cases.
-- **Discover** (`discover.ts`): events of blocked, muted, hidden or unserved
-  hosts are dropped.
+- **Post embed**: falls back to the ordinary link card in the same cases. No
+  image, not even the link card's, until the host's moderation is known or
+  when the host's media is blurred.
+- **Discover** (`discover.ts`): events of blocked, muted, hidden, warned
+  about or unserved hosts are dropped.
 
 Labels on the event record itself are not applied: the index doesn't carry
 them.

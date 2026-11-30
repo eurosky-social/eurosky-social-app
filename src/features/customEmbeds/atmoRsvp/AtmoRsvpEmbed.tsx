@@ -23,6 +23,7 @@ import {
   makeEventLink,
   parseEventUrl,
 } from '#/features/events/links'
+import {getEventEmbedThumb} from '#/features/events/moderation'
 import {useEventByRefQuery} from '#/features/events/queries'
 import {parseEvent} from '#/features/events/record'
 import {getEventPhase} from '#/features/events/time'
@@ -91,20 +92,16 @@ export function AtmoRsvpEmbed({
       (loaded.event.rsvpsInterestedCount ?? 0) >
       0
 
-  const image =
-    loaded && !loaded.moderation.ui('banner').blur
-      ? loaded.parsed.image
-      : undefined
-  const recordThumb =
-    loaded && image
-      ? getEventImageUrl(loaded.event.did, image.cid, 'feed_thumbnail')
-      : undefined
-  /*
-   * Other events apps unfurl to an image made for the event, so their links
-   * keep the link card's thumbnail. Our own pages don't, so take the image
-   * from the record instead.
-   */
-  const thumb = ref.isBrandLink ? recordThumb : (view.thumb ?? recordThumb)
+  const image = loaded?.parsed.image
+  const thumb = getEventEmbedThumb({
+    isBrandLink: ref.isBrandLink,
+    linkThumb: view.thumb,
+    recordThumb:
+      loaded && image
+        ? getEventImageUrl(loaded.event.did, image.cid, 'feed_thumbnail')
+        : undefined,
+    moderation: loaded?.moderation,
+  })
 
   return (
     <View

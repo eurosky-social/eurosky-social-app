@@ -10,10 +10,12 @@ import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import {Earth_Stroke2_Corner0_Rounded as GlobeIcon} from '#/components/icons/Earth'
 import {InlineLinkText} from '#/components/Link'
+import {PostAlerts} from '#/components/moderation/PostAlerts'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {getEventImageUrl} from '../links'
+import {getEventScreenModeration} from '../moderation'
 import {getEventPhase} from '../time'
 import {EventAttendees} from './EventAttendees'
 import {type LoadedEvent} from './EventGate'
@@ -46,6 +48,7 @@ export function EventDetails({
    */
   const canRsvp =
     !!event.cid && parsed.status !== 'cancelled' && phase !== 'past'
+  const {alerts} = getEventScreenModeration(moderation)
   // The event's image is the host's, so it follows their banner's moderation.
   const image = moderation.ui('banner').blur ? undefined : parsed.image
   const imageAspectRatio = image?.aspectRatio ?? (image?.isBanner ? 16 / 9 : 1)
@@ -74,6 +77,7 @@ export function EventDetails({
       )}
 
       <View style={[a.gap_xs]}>
+        <PostAlerts modui={alerts} view="expanded" style={[a.pb_xs]} />
         <EventMeta.Status event={parsed} phase={phase} />
         <Text
           emoji

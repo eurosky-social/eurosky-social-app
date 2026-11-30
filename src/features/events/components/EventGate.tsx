@@ -20,6 +20,7 @@ import {ListMaybePlaceholder} from '#/components/Lists'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {type app} from '#/lexicons'
 import {toEventRef} from '../links'
+import {getEventScreenModeration} from '../moderation'
 import {useEventByRefQuery} from '../queries'
 import {type ParsedEvent, parseEvent} from '../record'
 import {type EventData} from '../types'
@@ -168,7 +169,7 @@ function EventGateLoaded({
     )
   }
 
-  const modui = moderation.ui('contentView')
+  const {gate} = getEventScreenModeration(moderation)
   return (
     <ScreenHider
       style={[a.flex_1]}
@@ -177,7 +178,7 @@ function EventGateLoaded({
         comment:
           'Used in “This event has been flagged: …”, shown instead of an event whose host has a moderation label',
       })}
-      modui={modui}>
+      modui={gate}>
       {children({event, parsed, host, moderation, refetch})}
     </ScreenHider>
   )
