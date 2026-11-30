@@ -1,8 +1,8 @@
 {
   "name": "bsky.app",
-  "version": "1.138.0",
+  "version": "1.139.0",
   "private": true,
-  "packageManager": "pnpm@11.28.5",
+  "packageManager": "pnpm@12.16.1",
   "sideEffects": [
     "*.css",
     "./src/logger/sentry/setup/*",
@@ -17,7 +17,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "11.28.5",
+      "version": "12.16.1",
       "onFail": "warn"
     },
     "runtime": {
@@ -30,8 +30,7 @@
     "autolinking": {
       "android": {
         "buildFromSource": [
-          "expo-notifications",
-          "expo-media-library"
+          "expo-notifications"
         ]
       }
     },
@@ -145,10 +144,11 @@
     "@atproto/syntax": "0.7.5",
     "@bitdrift/react-native": "^0.6.8",
     "@braintree/sanitize-url": "^6.0.2",
-    "@bsky.app/alf": "^0.1.15",
+    "@bsky.app/alf": "^0.2.2",
     "@bsky.app/bottom-sheet": "link:./modules/bottom-sheet",
     "@bsky.app/expo-background-notification-handler": "link:./modules/expo-background-notification-handler",
     "@bsky.app/expo-bluesky-gif-view": "link:./modules/expo-bluesky-gif-view",
+    "@bsky.app/expo-bluesky-image-compressor": "link:./modules/expo-bluesky-image-compressor",
     "@bsky.app/expo-bluesky-swiss-army": "link:./modules/expo-bluesky-swiss-army",
     "@bsky.app/expo-dynamic-app-icon": "^1.8.5",
     "@bsky.app/expo-emoji-picker": "link:./modules/expo-emoji-picker",
@@ -158,12 +158,12 @@
     "@bsky.app/expo-translate-text": "^0.2.9",
     "@bsky.app/peek-menu": "^0.3.2",
     "@bsky.app/react-native-scroll-forwarder": "link:./modules/react-native-scroll-forwarder",
-    "@bsky.app/react-native-uitextview": "^2.7.2",
-    "@bsky.app/sift": "^0.3.9",
-    "@bsky.app/tapper": "^0.6.1",
+    "@bsky.app/react-native-uitextview": "^2.7.3",
+    "@bsky.app/sift": "^0.4.2",
+    "@bsky.app/tapper": "^0.8.0",
     "@bsky.app/video": "0.4.2",
-    "@bsky.app/video-compressor": "0.2.0",
-    "@bsky/sdk": "1.2.0",
+    "@bsky.app/video-compressor": "0.3.2",
+    "@bsky/sdk": "1.5.0",
     "@emoji-mart/data": "^1.2.1",
     "@emoji-mart/react": "^1.1.1",
     "@expo/metro-runtime": "~58.0.17",
@@ -340,6 +340,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/upng-js": "^2.1.5",
+    "@types/xcode": "^3.0.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "babel-jest": "^30.5.2",
     "babel-plugin-module-resolver": "^5.0.2",
@@ -363,7 +364,7 @@
     "prettier": "3.9.6",
     "react-test-renderer": "19.3.0",
     "sharp": "^0.35.4",
-    "svgo": "^4.0.2",
+    "svgo": "^4.1.0",
     "ts-plugin-sort-import-suggestions": "^1.0.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
@@ -404,6 +405,7 @@
       "__tests__/.*/__mocks__",
       "__e2e__/.*",
       "bskylink/.*",
+      "bskyogcard/.*",
       "<rootDir>/services/"
     ],
     "coveragePathIgnorePatterns": [

@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 
 import {WebAuxClickWrapper} from '#/view/com/util/WebAuxClickWrapper'
-import {atoms as a, type Theme, tokens, useTheme} from '#/alf'
+import {atoms as a, tokens, useTheme} from '#/alf'
 import {useLink} from '#/components/Link'
 import {SubtleHover} from '#/components/SubtleHover'
 import {SuppressHoverContext, useRowHover} from './hover'
@@ -48,17 +48,6 @@ export function useItemContext() {
 export function useRowBackgroundColor(isRead: boolean) {
   const t = useTheme()
   return isRead ? t.atoms.bg.backgroundColor : t.palette.primary_25
-}
-
-/**
- * The colour of a border on or beside a row. The dark theme's unread tint is
- * about as light as `border_contrast_low`, which vanishes against it, so
- * there a border that touches an unread row is a step stronger.
- */
-export function getRowBorderColor(t: Theme, touchesUnread: boolean) {
-  return touchesUnread && t.name === 'dark'
-    ? t.atoms.border_contrast_medium.borderColor
-    : t.atoms.border_contrast_low.borderColor
 }
 
 /**

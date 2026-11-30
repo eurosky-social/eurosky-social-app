@@ -1,4 +1,11 @@
-import {createContext, useContext, useMemo, useState} from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {type ModerationDecision} from '@bsky/sdk/moderation'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -13,9 +20,18 @@ import {
   RQKEY_LINK_ROOT,
 } from '#/state/queries/resolve-link'
 import * as Toast from '#/components/Toast'
+import {IS_NATIVE} from '#/env'
 import {resolveComposerMediaTime} from '#/features/mediaTime/composer'
 import {getCommentableMediaTime} from '#/features/mediaTime/playback'
 import {type app} from '#/lexicons'
+
+/** Native provides idle callbacks; use the next frame on web for browser support. */
+function schedulePurge(callback: () => void): number {
+  return IS_NATIVE
+    ? requestIdleCallback(callback)
+    : requestAnimationFrame(callback)
+}
+const cancelPurge = IS_NATIVE ? cancelIdleCallback : cancelAnimationFrame
 
 export interface ComposerOptsPostRef {
   uri: string
@@ -49,6 +65,12 @@ export interface ComposerOpts {
   onPost?: (postUri: string | undefined) => void
   onPostSuccess?: (data: OnPostSuccessData) => void
   quote?: app.bsky.feed.defs.PostView
+  /**
+   * A post to quote by at-uri, for callers that only have the URI. Unlike
+   * `quote`, the composer fetches and checks the post itself, and drops the
+   * quote if it can't be loaded or quoted.
+   */
+  quoteUri?: string
   mention?: string // handle of user to mention
   text?: string
   // Seed an external link-card embed without putting the URL in the text input,
@@ -88,6 +110,22 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   const {_} = useLingui()
   const [state, setState] = useState<StateContext>()
   const queryClient = useQueryClient()
+  const pendingPurgeRef = useRef<number | undefined>(undefined)
+
+  function cancelPendingPurge() {
+    if (pendingPurgeRef.current !== undefined) {
+      cancelPurge(pendingPurgeRef.current)
+      pendingPurgeRef.current = undefined
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (pendingPurgeRef.current !== undefined) {
+        cancelPurge(pendingPurgeRef.current)
+      }
+    }
+  }, [])
 
   const openComposer = useNonReactiveCallback((opts: ComposerOpts) => {
     if (opts.quote) {
@@ -122,6 +160,11 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         replyTo: opts.replyTo,
         getWatchedSeconds: getCommentableMediaTime,
       })
+      /*
+       * A purge scheduled by the previous composer must not delete files from
+       * a composer that is opened before the callback gets to run.
+       */
+      cancelPendingPurge()
       setState(prevOpts => {
         if (prevOpts) {
           // Never replace an already open composer.
@@ -137,13 +180,17 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     if (wasOpen) {
       state?.onClose?.()
       setState(undefined)
-      purgeTemporaryImageFiles()
-      // Purging deletes cached thumbnails on disk, so remove the query
-      // caches that may hold references to those now-deleted file paths.
-      // Without this, restoring a draft would serve stale ResolvedLink
-      // data pointing at missing files, causing "Failed to load blob".
-      queryClient.removeQueries({queryKey: [RQKEY_LINK_ROOT]})
-      queryClient.removeQueries({queryKey: [RQKEY_GIF_ROOT]})
+      cancelPendingPurge()
+      pendingPurgeRef.current = schedulePurge(() => {
+        pendingPurgeRef.current = undefined
+        purgeTemporaryImageFiles()
+        // Purging deletes cached thumbnails on disk, so remove the query
+        // caches that may hold references to those now-deleted file paths.
+        // Without this, restoring a draft would serve stale ResolvedLink
+        // data pointing at missing files, causing "Failed to load blob".
+        queryClient.removeQueries({queryKey: [RQKEY_LINK_ROOT]})
+        queryClient.removeQueries({queryKey: [RQKEY_GIF_ROOT]})
+      })
     }
 
     return wasOpen
