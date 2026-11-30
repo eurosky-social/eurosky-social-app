@@ -145,7 +145,7 @@ service refuses to start with it unless `MOLLIE_API_KEY` is a `test_` key.
 
 ## Develop and test
 
-Deno 2 is required:
+Deno 2.4 or later is required (`deno bundle` returned in 2.4):
 
 ```sh
 cd services/deco
@@ -163,9 +163,12 @@ DEV_TRUST_DID_HEADER=1 deno task dev
 
 The lifecycle tests use fake Mollie and list-membership clients against both
 in-memory storage and real in-memory SQLite (`node:sqlite` in current Deno 2).
-They cover checkout reuse, activation, recurring payments, cancellation,
-resubscription, webhook replay after expiry, abandoned-checkout sweeping, and
-retryable PDS failures without contacting Mollie or a PDS.
+They cover checkout reuse, activation, recurring payments, price changes,
+cancellation (also after a failed renewal), resubscription, chargebacks and
+refunds, pending mandates, webhook replay after expiry, abandoned-checkout
+sweeping, orphaned list items, retryable PDS and database failures, request
+timeouts, and the schema migration from an empty and from an older database,
+without contacting Mollie or a PDS.
 
 `./scripts/emit-test-records.mjs` remains available for testing client rendering
 without any payment flow.
@@ -176,14 +179,31 @@ without any payment flow.
 2. Create the subscriber list and an app password on the issuer account. The
    same account may own separate test and production lists; configure each
    deployment with its own exact list URI.
-3. Create a Bunny Edge Script from `src/index.ts` with this directory's
-   `deno.json` import map and local modules.
+3. Build the single file and paste it into a new Bunny Edge Script (see
+   below).
 4. Attach `deco.mu.social` (or the configured host) and verify
    `/.well-known/did.json` resolves to the exact `SERVICE_DID`.
 5. Add every setting from `env.example`; leave `DEV_TRUST_DID_HEADER` unset.
 6. Configure a daily external cron request to `/sweep` with the bearer secret.
 7. Test the entire lifecycle using Mollie test mode before installing a live API
    key.
+
+### Single-file paste-in deploy
+
+Bunny's script editor takes one file, so bundle the service with its
+dependencies:
+
+```sh
+cd services/deco
+deno task bundle
+```
+
+This writes `dist/deco.js` (ignored by git), with the local modules and the
+pinned `esm.sh` imports from `deno.json` inlined. In the Bunny dashboard, create
+a standalone Edge Script, replace its code with the contents of `dist/deco.js`,
+and publish. Repeat for every change: the bundle is the deployed artifact, so
+build it from the commit you mean to deploy. Settings and secrets stay in the
+script's environment, never in the bundle.
 
 Outgoing requests to Mollie and the PDS time out after 10 seconds, inside the
 15 seconds Mollie waits for a webhook answer; a failed webhook is retried by
