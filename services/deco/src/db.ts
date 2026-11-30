@@ -14,6 +14,7 @@ const SCHEMA = [
     mollie_subscription_id   TEXT,
     subscription_canceled_at TEXT,
     agreement_payment_id     TEXT,
+    pending_subscription_payment_id TEXT,
     checkout_nonce           TEXT,
     checkout_payment_id      TEXT,
     checkout_url             TEXT,
@@ -42,6 +43,7 @@ const SCHEMA = [
 const ADDED_COLUMNS: [name: string, type: string][] = [
   ['subscription_canceled_at', 'TEXT'],
   ['agreement_payment_id', 'TEXT'],
+  ['pending_subscription_payment_id', 'TEXT'],
 ]
 
 type Row = Record<string, unknown>
@@ -98,6 +100,7 @@ function fromRow(row: Row | undefined): Subscriber | null {
     subscriptionId: text(row.mollie_subscription_id),
     subscriptionCanceledAt: text(row.subscription_canceled_at),
     agreementPaymentId: text(row.agreement_payment_id),
+    pendingSubscriptionPaymentId: text(row.pending_subscription_payment_id),
     checkoutNonce: text(row.checkout_nonce),
     checkoutPaymentId: text(row.checkout_payment_id),
     checkoutUrl: text(row.checkout_url),
@@ -111,7 +114,8 @@ function fromRow(row: Row | undefined): Subscriber | null {
 }
 
 const SELECT = `SELECT did, mollie_customer_id, mollie_subscription_id,
-  subscription_canceled_at, agreement_payment_id, checkout_nonce,
+  subscription_canceled_at, agreement_payment_id,
+  pending_subscription_payment_id, checkout_nonce,
   checkout_payment_id, checkout_url,
   paid_until, grant_rkey, grant_uri, status, created_at, updated_at
   FROM deco_subscribers`
@@ -157,6 +161,9 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                     ELSE subscription_canceled_at END,
                   paid_until = CASE WHEN ? = 1 AND paid_until > ? THEN ?
                     ELSE paid_until END,
+                  pending_subscription_payment_id = CASE
+                    WHEN ? = 1 OR pending_subscription_payment_id = ? THEN NULL
+                    ELSE pending_subscription_payment_id END,
                   grant_rkey = CASE WHEN ? = 1 THEN NULL ELSE grant_rkey END,
                   grant_uri = CASE WHEN ? = 1 THEN NULL ELSE grant_uri END,
                   status = CASE WHEN ? = 1 THEN 'lapsed' ELSE status END,
@@ -168,6 +175,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             endMembership ? 1 : 0,
             now,
             now,
+            endMembership ? 1 : 0,
+            paymentId,
             endMembership ? 1 : 0,
             endMembership ? 1 : 0,
             endMembership ? 1 : 0,
@@ -237,6 +246,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                     ELSE subscription_canceled_at END,
                   agreement_payment_id = CASE WHEN ? = 1 THEN ?
                     ELSE agreement_payment_id END,
+                  pending_subscription_payment_id = CASE WHEN ? = 1 THEN ?
+                    ELSE pending_subscription_payment_id END,
                   paid_until = CASE
                     WHEN paid_until IS NULL OR paid_until < ? THEN ?
                     ELSE paid_until END,
@@ -256,6 +267,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             first,
             first,
             payment.paymentId,
+            first,
+            payment.pendingSubscriptionPaymentId ?? null,
             payment.paidUntil,
             payment.paidUntil,
             payment.grantRkey,
@@ -271,6 +284,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
       // Only the subscription that was canceled: a new one may have replaced it.
       await sql.execute(
         `UPDATE deco_subscribers SET subscription_canceled_at = ?,
+           pending_subscription_payment_id = NULL,
            status = CASE WHEN paid_until > ? THEN 'canceling' ELSE status END,
            updated_at = ?
          WHERE did = ? AND mollie_subscription_id IS ?
@@ -295,6 +309,31 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
         [cutoff, limit],
       )
       return rows.map((row) => fromRow(row)!)
+    },
+    async listPendingSubscriptions(limit) {
+      const { rows } = await sql.execute(
+        `${SELECT} WHERE pending_subscription_payment_id IS NOT NULL
+          ORDER BY updated_at ASC LIMIT ?`,
+        [limit],
+      )
+      return rows.map((row) => fromRow(row)!)
+    },
+    async setPendingSubscription({ did, paymentId, subscriptionId, now }) {
+      await sql.execute(
+        `UPDATE deco_subscribers SET mollie_subscription_id = ?,
+           subscription_canceled_at = NULL,
+           pending_subscription_payment_id = NULL, updated_at = ?
+         WHERE did = ? AND pending_subscription_payment_id = ?`,
+        [subscriptionId, now, did, paymentId],
+      )
+      return (await this.get(did))?.subscriptionId === subscriptionId
+    },
+    async clearPendingSubscription(did, paymentId) {
+      await sql.execute(
+        `UPDATE deco_subscribers SET pending_subscription_payment_id = NULL
+         WHERE did = ? AND pending_subscription_payment_id = ?`,
+        [did, paymentId],
+      )
     },
   }
 }
@@ -333,6 +372,10 @@ export function createMemoryDb(): DecoDb {
         subscriptionCanceledAt: cancelStored
           ? value.subscriptionCanceledAt ?? now
           : value.subscriptionCanceledAt,
+        pendingSubscriptionPaymentId:
+          endMembership || value.pendingSubscriptionPaymentId === paymentId
+            ? undefined
+            : value.pendingSubscriptionPaymentId,
         ...(endMembership
           ? {
             paidUntil: value.paidUntil && value.paidUntil > now
@@ -414,6 +457,9 @@ export function createMemoryDb(): DecoDb {
         agreementPaymentId: payment.isFirst
           ? payment.paymentId
           : value.agreementPaymentId,
+        pendingSubscriptionPaymentId: payment.isFirst
+          ? payment.pendingSubscriptionPaymentId
+          : value.pendingSubscriptionPaymentId,
         paidUntil: !value.paidUntil || value.paidUntil < payment.paidUntil
           ? payment.paidUntil
           : value.paidUntil,
@@ -439,6 +485,7 @@ export function createMemoryDb(): DecoDb {
       save({
         ...value,
         subscriptionCanceledAt: now,
+        pendingSubscriptionPaymentId: undefined,
         status: value.paidUntil && value.paidUntil > now
           ? 'canceling'
           : value.status,
@@ -467,6 +514,32 @@ export function createMemoryDb(): DecoDb {
         .sort((a, b) => a.paidUntil!.localeCompare(b.paidUntil!))
         .slice(0, limit)
         .map(clone)
+    },
+    async listPendingSubscriptions(limit) {
+      return [...subscribers.values()]
+        .filter((value) => !!value.pendingSubscriptionPaymentId)
+        .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+        .slice(0, limit)
+        .map(clone)
+    },
+    async setPendingSubscription({ did, paymentId, subscriptionId, now }) {
+      const value = subscribers.get(did)
+      if (!value || value.pendingSubscriptionPaymentId !== paymentId) {
+        return false
+      }
+      save({
+        ...value,
+        subscriptionId,
+        subscriptionCanceledAt: undefined,
+        pendingSubscriptionPaymentId: undefined,
+        updatedAt: now,
+      })
+      return true
+    },
+    async clearPendingSubscription(did, paymentId) {
+      const value = subscribers.get(did)
+      if (!value || value.pendingSubscriptionPaymentId !== paymentId) return
+      save({ ...value, pendingSubscriptionPaymentId: undefined })
     },
   }
 }

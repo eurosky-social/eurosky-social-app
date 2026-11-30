@@ -71,6 +71,8 @@ function fixture(db: DecoDb) {
   // Mollie only remembers an idempotency key for one hour.
   const idempotentSubscriptions = new Map<string, { id: string; at: number }>()
   const canceledSubscriptions: string[] = []
+  const mandates = new Map<string, 'valid' | 'pending' | 'invalid'>()
+  let onGetMandate: (() => Promise<void>) | undefined
   const memberships = new Set<string>()
   const grantsPut: string[] = []
   const grantsRemoved: string[] = []
@@ -103,8 +105,9 @@ function fixture(db: DecoDb) {
       if (!payment) throw new Error(`unknown payment ${id}`)
       return payment
     },
-    async getMandate() {
-      return { id: 'mdt_1', status: 'valid' }
+    async getMandate(_customerId, mandateId) {
+      await onGetMandate?.()
+      return { id: mandateId, status: mandates.get(mandateId) ?? 'valid' }
     },
     async listSubscriptions() {
       return [...subscriptions.values()].map((value) => ({ ...value }))
@@ -190,6 +193,10 @@ function fixture(db: DecoDb) {
     grantsPut,
     grantsRemoved,
     canceledSubscriptions,
+    mandates,
+    onGetMandate(hook: (() => Promise<void>) | undefined) {
+      onGetMandate = hook
+    },
     counts: () => ({ paymentCreates, subscriptionCreates, cancellationCalls }),
     setTime(value: string) {
       currentTime = new Date(value)
@@ -340,6 +347,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     f.setTime('2026-03-06T12:00:00.000Z')
     assertEquals(await (await f.sweep()).json(), {
       swept: 1,
+      subscriptionsCreated: 0,
       failed: 0,
       hasMore: false,
     })
@@ -644,6 +652,84 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(f.memberships.has(did), false)
     assertEquals(await f.db.hasProcessedPayment('tr_1'), false)
   })
+
+  test('a pending mandate grants now and subscribes once it is valid', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    assertEquals((await f.pay('tr_1')).status, 200)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals(f.counts().subscriptionCreates, 0)
+    assertEquals((await (await f.status()).json()).renewing, true)
+    assertEquals((await (await f.sweep()).json()).subscriptionsCreated, 0)
+    f.mandates.set('mdt_1', 'valid')
+    assertEquals((await (await f.sweep()).json()).subscriptionsCreated, 1)
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_1')
+    assertEquals((await f.db.get(did))?.pendingSubscriptionPaymentId, undefined)
+    // Later sweeps and webhook replays create nothing more.
+    assertEquals((await (await f.sweep()).json()).subscriptionsCreated, 0)
+    await f.webhook('tr_1')
+    assertEquals(f.counts().subscriptionCreates, 1)
+  })
+
+  test('an invalid mandate leaves one paid period without renewal', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'invalid')
+    await f.sweep()
+    assertEquals(f.counts().subscriptionCreates, 0)
+    const status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [true, false])
+  })
+
+  test('the pending subscription is dropped when the period ends first', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-03-01T12:00:00.000Z')
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.counts().subscriptionCreates, 0)
+    assertEquals((await (await f.status()).json()).renewing, false)
+  })
+
+  test('canceling while the mandate is pending stops the subscription', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals((await (await f.status()).json()).renewing, false)
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.counts().subscriptionCreates, 0)
+  })
+
+  test('a cancel during subscription creation cancels the new subscription', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'valid')
+    // The supporter cancels while the sweep is talking to Mollie.
+    f.onGetMandate(async () => {
+      f.onGetMandate(undefined)
+      await f.cancel()
+    })
+    assertEquals((await (await f.sweep()).json()).subscriptionsCreated, 0)
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    assertEquals((await f.db.get(did))?.subscriptionId, undefined)
+  })
+
+  test('a chargeback while the mandate is pending stops the subscription', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    await f.reverse('tr_1', 'chargeback')
+    assertEquals(f.memberships.has(did), false)
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.counts().subscriptionCreates, 0)
+  })
 }
 
 /** Runs `run` with the given environment, restoring the previous values. */
@@ -761,6 +847,10 @@ Deno.test('migrate carries a legacy cancellation over exactly once', async () =>
     )
     assertEquals(
       (await db.get('did:plc:renewing'))?.agreementPaymentId,
+      undefined,
+    )
+    assertEquals(
+      (await db.get('did:plc:renewing'))?.pendingSubscriptionPaymentId,
       undefined,
     )
     assertEquals(await db.hasReversal('tr_x'), false)

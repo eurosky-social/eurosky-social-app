@@ -29,7 +29,8 @@ Other routes:
 - `POST /mollie/webhook` - Mollie sends a payment ID as form data. The service
   re-fetches the payment with its Mollie API key before trusting anything.
 - `GET /sweep` - removes service-owned memberships whose
-  `paidUntil + GRACE_DAYS` has passed. `GRACE_DAYS` defaults to 10: SEPA
+  `paidUntil + GRACE_DAYS` has passed, and creates subscriptions whose
+  mandate was still pending at payment. `GRACE_DAYS` defaults to 10: SEPA
   direct-debit renewals can take about five business days to reach `paid`.
   Requires `Authorization: Bearer <SWEEP_SECRET>`.
 - `GET /.well-known/did.json` - did:web service identity.
@@ -43,7 +44,12 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    Checkout attempts and Mollie requests use idempotency keys, so retries reuse
    an existing hosted checkout instead of charging twice.
 2. Mollie calls the webhook. A paid first payment with a valid mandate creates
-   the recurring subscription beginning when the first paid period ends. The
+   the recurring subscription beginning when the first paid period ends. If
+   the mandate is still pending, the paid period is granted anyway and the
+   daily sweep creates the subscription once the mandate is valid; it drops
+   the plan if the mandate turns invalid, the period ends first, or the
+   supporter cancels. If a cancel lands while the sweep is creating it, the
+   sweep cancels the subscription it just created. The
    subscription carries the first payment's ID in its metadata, and a retried
    webhook reuses it: Mollie keeps idempotency keys for one hour but retries
    webhooks for 26. Any other subscription still running for the customer

@@ -8,6 +8,11 @@ export type Subscriber = {
   subscriptionCanceledAt?: string
   /** The first payment that started the current billing agreement. */
   agreementPaymentId?: string
+  /**
+   * A paid first payment whose mandate was still pending. The sweep creates
+   * its subscription once the mandate is valid.
+   */
+  pendingSubscriptionPaymentId?: string
   checkoutNonce?: string
   checkoutPaymentId?: string
   checkoutUrl?: string
@@ -26,6 +31,7 @@ export type PaidPayment = {
   did: string
   customerId: string
   subscriptionId?: string
+  pendingSubscriptionPaymentId?: string
   paidUntil: string
   grantRkey: string
   grantUri: string
@@ -71,6 +77,18 @@ export interface DecoDb {
   }): Promise<void>
   markLapsed(did: string, now: string): Promise<void>
   listExpired(cutoff: string, limit: number): Promise<Subscriber[]>
+  listPendingSubscriptions(limit: number): Promise<Subscriber[]>
+  /**
+   * Stores the subscription created for a pending first payment. Returns
+   * false, storing nothing, when that payment is no longer pending.
+   */
+  setPendingSubscription(args: {
+    did: string
+    paymentId: string
+    subscriptionId: string
+    now: string
+  }): Promise<boolean>
+  clearPendingSubscription(did: string, paymentId: string): Promise<void>
 }
 
 export type MollieLink = { href: string }

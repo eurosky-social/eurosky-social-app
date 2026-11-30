@@ -6,6 +6,7 @@ import {
   type GrantClient,
   type MollieClient,
   type MolliePayment,
+  type MollieSubscription,
   type Subscriber,
 } from './types.ts'
 
@@ -132,7 +133,48 @@ export function createDecoService(deps: ServiceDependencies) {
   }
 
   function isRenewing(subscriber: Subscriber | null): boolean {
-    return !!subscriber?.subscriptionId && !subscriber.subscriptionCanceledAt
+    if (!subscriber) return false
+    // A subscription waiting for its mandate will be created by the sweep.
+    if (subscriber.pendingSubscriptionPaymentId) return true
+    return !!subscriber.subscriptionId && !subscriber.subscriptionCanceledAt
+  }
+
+  /**
+   * The recurring subscription for a paid first payment. Mollie forgets
+   * idempotency keys after an hour, but webhook retries run for 26 hours and
+   * the sweep retries for longer, so reuse one already created for this
+   * payment (for example before a failed list write) instead of charging twice.
+   */
+  async function subscriptionForFirstPayment(args: {
+    did: string
+    customerId: string
+    paymentId: string
+    paidUntil: string
+    renewing: MollieSubscription[]
+  }): Promise<string> {
+    const existing = args.renewing.find(
+      (subscription) =>
+        (subscription.status === 'active' ||
+          subscription.status === 'pending') &&
+        metadataFirstPaymentId(subscription.metadata) === args.paymentId,
+    )
+    if (existing) return existing.id
+    const created = await deps.mollie.createSubscription({
+      did: args.did,
+      customerId: args.customerId,
+      firstPaymentId: args.paymentId,
+      startDate: args.paidUntil.slice(0, 10),
+      idempotencyKey: `subscription-${args.paymentId}`,
+    })
+    return created.id
+  }
+
+  async function renewingSubscriptions(
+    customerId: string,
+  ): Promise<MollieSubscription[]> {
+    return (await deps.mollie.listSubscriptions(customerId)).filter(
+      (subscription) => RENEWING_STATUSES.has(subscription.status),
+    )
   }
 
   function statusBody(subscriber: Subscriber | null) {
@@ -234,7 +276,9 @@ export function createDecoService(deps: ServiceDependencies) {
   async function cancel(request: Request): Promise<Response> {
     const did = await deps.verifier.verify(request, CANCEL)
     const subscriber = await deps.db.get(did)
-    if (!subscriber?.subscriptionId) {
+    if (
+      !subscriber?.subscriptionId && !subscriber?.pendingSubscriptionPaymentId
+    ) {
       throw new HttpError(
         409,
         'SubscriptionInactive',
@@ -248,19 +292,22 @@ export function createDecoService(deps: ServiceDependencies) {
      */
     if (isRenewing(subscriber)) {
       // It may already be canceled in Mollie (dashboard, failed mandate).
-      const current = await deps.mollie.getSubscription(
-        subscriber.customerId,
-        subscriber.subscriptionId,
-      )
-      if (current && RENEWING_STATUSES.has(current.status)) {
-        await deps.mollie.cancelSubscription(
+      const current = subscriber.subscriptionId
+        ? await deps.mollie.getSubscription(
           subscriber.customerId,
           subscriber.subscriptionId,
         )
+        : null
+      if (current && RENEWING_STATUSES.has(current.status)) {
+        await deps.mollie.cancelSubscription(
+          subscriber.customerId,
+          current.id,
+        )
       }
+      // Also drops a subscription still waiting for its mandate.
       await deps.db.markCanceled({
         did,
-        subscriptionId: subscriber.subscriptionId,
+        subscriptionId: subscriber.subscriptionId ?? null,
         now: now().toISOString(),
       })
     }
@@ -439,45 +486,36 @@ export function createDecoService(deps: ServiceDependencies) {
     if (!paidAt) throw new Error('Paid Mollie payment has no paidAt timestamp')
     const paidUntil = paidUntilFor(paidAt, deps.config.billingMonths)
 
-    if (isFirst && !subscriptionId) {
-      if (!payment.mandateId) {
-        throw new Error('First Mollie payment has no mandate')
-      }
-      const mandate = await deps.mollie.getMandate(
-        payment.customerId,
-        payment.mandateId,
-      )
-      if (mandate.status !== 'valid') {
-        throw new HttpError(
-          503,
-          'MandatePending',
-          'The payment mandate is not valid yet',
-        )
-      }
+    let pendingSubscriptionPaymentId: string | undefined
+    if (isFirst) {
+      const renewing = await renewingSubscriptions(payment.customerId)
+      const mandate = payment.mandateId
+        ? await deps.mollie.getMandate(payment.customerId, payment.mandateId)
+        : null
       /*
-       * Mollie forgets idempotency keys after an hour, but webhook retries run
-       * for 26 hours. Find a subscription already created for this payment
-       * (for example before a failed list write) instead of charging twice.
+       * The payment is paid, so the period is granted either way. The
+       * subscription needs a valid mandate; while it is pending, the sweep
+       * creates the subscription once it becomes valid.
        */
-      const renewing = (
-        await deps.mollie.listSubscriptions(payment.customerId)
-      ).filter(
-        (subscription) =>
-          subscription.status === 'active' || subscription.status === 'pending',
-      )
-      const existing = renewing.find(
+      const alreadyCreated = renewing.some(
         (subscription) =>
           metadataFirstPaymentId(subscription.metadata) === payment.id,
       )
-      const subscription = existing ??
-        (await deps.mollie.createSubscription({
+      if (mandate?.status === 'valid' || alreadyCreated) {
+        subscriptionId = await subscriptionForFirstPayment({
           did: subscriber.did,
           customerId: payment.customerId,
-          firstPaymentId: payment.id,
-          startDate: paidUntil.slice(0, 10),
-          idempotencyKey: `subscription-${payment.id}`,
-        }))
-      subscriptionId = subscription.id
+          paymentId: payment.id,
+          paidUntil,
+          renewing,
+        })
+      } else if (mandate?.status === 'pending') {
+        pendingSubscriptionPaymentId = payment.id
+      } else {
+        console.warn('[deco] first payment without a usable mandate', {
+          paymentId: payment.id,
+        })
+      }
       /*
        * After a failed renewal the old subscription is still active in Mollie.
        * Paying again must replace it, not add a second charge every period.
@@ -496,6 +534,7 @@ export function createDecoService(deps: ServiceDependencies) {
       did: subscriber.did,
       customerId: payment.customerId,
       subscriptionId,
+      pendingSubscriptionPaymentId,
       paidUntil,
       grantRkey: grant.rkey,
       grantUri: grant.uri,
@@ -531,11 +570,75 @@ export function createDecoService(deps: ServiceDependencies) {
         })
       }
     }
+
+    let subscriptionsCreated = 0
+    const pending = await deps.db.listPendingSubscriptions(SWEEP_LIMIT)
+    for (const subscriber of pending) {
+      try {
+        if (await createPendingSubscription(subscriber)) subscriptionsCreated++
+      } catch (error) {
+        failures.push(subscriber.did)
+        console.error('[deco] failed to create a pending subscription', {
+          did: subscriber.did,
+          error,
+        })
+      }
+    }
+
     return json({
       swept,
+      subscriptionsCreated,
       failed: failures.length,
-      hasMore: expired.length === SWEEP_LIMIT,
+      hasMore: expired.length === SWEEP_LIMIT ||
+        pending.length === SWEEP_LIMIT,
     })
+  }
+
+  /**
+   * Creates the subscription for a first payment whose mandate was still
+   * pending when it was paid. Returns whether one was created.
+   */
+  async function createPendingSubscription(
+    subscriber: Subscriber,
+  ): Promise<boolean> {
+    const paymentId = subscriber.pendingSubscriptionPaymentId!
+    const nowIso = now().toISOString()
+    // Too late to renew: the paid period ended without a usable mandate.
+    if (!subscriber.paidUntil || subscriber.paidUntil <= nowIso) {
+      await deps.db.clearPendingSubscription(subscriber.did, paymentId)
+      return false
+    }
+    const payment = await deps.mollie.getPayment(paymentId)
+    const mandate = payment.mandateId
+      ? await deps.mollie.getMandate(subscriber.customerId, payment.mandateId)
+      : null
+    if (mandate?.status === 'pending') return false
+    if (mandate?.status !== 'valid') {
+      await deps.db.clearPendingSubscription(subscriber.did, paymentId)
+      return false
+    }
+    const subscriptionId = await subscriptionForFirstPayment({
+      did: subscriber.did,
+      customerId: subscriber.customerId,
+      paymentId,
+      paidUntil: subscriber.paidUntil,
+      renewing: await renewingSubscriptions(subscriber.customerId),
+    })
+    const stored = await deps.db.setPendingSubscription({
+      did: subscriber.did,
+      paymentId,
+      subscriptionId,
+      now: nowIso,
+    })
+    // Canceled, reversed or replaced meanwhile: do not leave it charging.
+    if (!stored) {
+      await deps.mollie.cancelSubscription(
+        subscriber.customerId,
+        subscriptionId,
+      )
+      return false
+    }
+    return true
   }
 
   return async function fetch(request: Request): Promise<Response> {
