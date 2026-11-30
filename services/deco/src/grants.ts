@@ -116,7 +116,18 @@ export function createGrantClient(
     }))
   }
 
-  async function refresh(current: Session): Promise<Session> {
+  /**
+   * An expired or rejected access token. The reference PDS answers an expired
+   * access token with HTTP 400 `ExpiredToken`, not 401.
+   */
+  function isAuthFailure(error: unknown): boolean {
+    if (!(error instanceof PdsError)) return false
+    if (error.status === 401) return true
+    return error.status === 400 &&
+      (error.error === 'ExpiredToken' || error.error === 'InvalidToken')
+  }
+
+  async function renew(current: Session): Promise<Session> {
     try {
       const next = await request<Session>(
         'com.atproto.server.refreshSession',
@@ -132,14 +143,45 @@ export function createGrantClient(
     }
   }
 
+  let refreshing: { from: Session; promise: Promise<Session> } | undefined
+
+  /**
+   * One refresh for all requests that failed with the same session: a refresh
+   * token is single-use, so parallel refreshes would log each other out.
+   */
+  function refresh(current: Session): Promise<Session> {
+    // Another request already replaced this session.
+    if (session && session !== current) return Promise.resolve(session)
+    if (refreshing?.from !== current) {
+      const promise = renew(current).finally(() => {
+        if (refreshing?.promise === promise) refreshing = undefined
+      })
+      refreshing = { from: current, promise }
+    }
+    return refreshing.promise
+  }
+
   async function authed<T>(method: string, body: unknown): Promise<T> {
     let current = await getSession()
     try {
       return await request<T>(method, body, current.accessJwt)
     } catch (error) {
-      if (!(error instanceof PdsError) || error.status !== 401) throw error
-      current = await refresh(current)
-      return request<T>(method, body, current.accessJwt)
+      if (!isAuthFailure(error)) throw error
+      try {
+        current = await refresh(current)
+      } catch (refreshError) {
+        session = undefined
+        throw refreshError
+      }
+      try {
+        return await request<T>(method, body, current.accessJwt)
+      } catch (retryError) {
+        // Start from a fresh login next time rather than reuse a dead session.
+        if (isAuthFailure(retryError) && session === current) {
+          session = undefined
+        }
+        throw retryError
+      }
     }
   }
 

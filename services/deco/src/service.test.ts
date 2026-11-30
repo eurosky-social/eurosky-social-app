@@ -1062,3 +1062,129 @@ Deno.test('a malformed JSON webhook body is a 400, not a 500', async () => {
     assertEquals(response.status, 400)
   }
 })
+
+/**
+ * A fake issuer PDS. Access tokens it has expired are answered the way the
+ * reference PDS does: HTTP 400 `ExpiredToken`.
+ */
+function fakePds() {
+  const calls: string[] = []
+  const expired = new Set<string>()
+  let sessions = 0
+  let refreshes = 0
+  let refreshFails = false
+  let loginFails = false
+  const records = new Map<string, Record<string, unknown>>()
+  const used = new Set<string>()
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input))
+    const method = url.pathname.replace('/xrpc/', '')
+    calls.push(method)
+    const auth = new Headers(init?.headers).get('authorization')
+    const token = auth?.replace(/^Bearer /, '')
+    const reply = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      })
+    const issue = () => {
+      sessions++
+      return {
+        did: 'did:plc:issuer',
+        accessJwt: `access-${sessions}`,
+        refreshJwt: `refresh-${sessions}`,
+      }
+    }
+    if (method === 'com.atproto.server.createSession') {
+      if (loginFails) return reply({ error: 'AuthFactorTokenRequired' }, 401)
+      return reply(issue())
+    }
+    if (method === 'com.atproto.server.refreshSession') {
+      refreshes++
+      // Refresh tokens are single-use.
+      if (refreshFails || !token || used.has(token)) {
+        return reply({ error: 'ExpiredToken', message: 'Token expired' }, 400)
+      }
+      used.add(token)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return reply(issue())
+    }
+    if (method === 'com.atproto.repo.listRecords') {
+      return reply({ records: [] })
+    }
+    if (!token || expired.has(token)) {
+      return reply({ error: 'ExpiredToken', message: 'Token has expired' }, 400)
+    }
+    const body = JSON.parse(String(init?.body ?? '{}'))
+    if (method === 'com.atproto.repo.putRecord') {
+      records.set(body.rkey, body.record)
+      return reply({
+        uri: `at://did:plc:issuer/${body.collection}/${body.rkey}`,
+      })
+    }
+    if (method === 'com.atproto.repo.createRecord') {
+      const rkey = body.rkey ?? `auto${records.size}`
+      if (records.has(rkey)) {
+        return reply({ error: 'InvalidRequest', message: 'exists' }, 400)
+      }
+      records.set(rkey, body.record)
+      return reply({ uri: `at://did:plc:issuer/${body.collection}/${rkey}` })
+    }
+    if (method === 'com.atproto.repo.deleteRecord') {
+      records.delete(body.rkey)
+      return reply({})
+    }
+    return reply({ error: 'MethodNotImplemented' }, 501)
+  }
+  return {
+    fetch,
+    calls,
+    records,
+    expireAll() {
+      for (let index = 1; index <= sessions; index++) {
+        expired.add(`access-${index}`)
+      }
+    },
+    setRefreshFails(value: boolean) {
+      refreshFails = value
+    },
+    setLoginFails(value: boolean) {
+      loginFails = value
+    },
+    counts: () => ({ sessions, refreshes }),
+  }
+}
+
+Deno.test('an expired PDS access token (HTTP 400) is refreshed once for parallel writes', async () => {
+  const { createGrantClient } = await import('./grants.ts')
+  const pds = fakePds()
+  const grants = createGrantClient(baseConfig, { fetch: pds.fetch })
+  await grants.put('did:plc:a')
+  assertEquals(pds.counts(), { sessions: 1, refreshes: 0 })
+  // Two hours later the access token has expired.
+  pds.expireAll()
+  await Promise.all([grants.put('did:plc:b'), grants.remove('did:plc:a')])
+  assertEquals(pds.counts(), { sessions: 2, refreshes: 1 })
+  await grants.put('did:plc:c')
+  assertEquals(pds.counts(), { sessions: 2, refreshes: 1 })
+})
+
+Deno.test('a dead PDS session is dropped so the next write logs in again', async () => {
+  const { createGrantClient } = await import('./grants.ts')
+  const pds = fakePds()
+  const grants = createGrantClient(baseConfig, { fetch: pds.fetch })
+  await grants.put('did:plc:a')
+  pds.expireAll()
+  pds.setRefreshFails(true)
+  pds.setLoginFails(true)
+  let failed = false
+  try {
+    await grants.put('did:plc:b')
+  } catch {
+    failed = true
+  }
+  assert(failed)
+  pds.setLoginFails(false)
+  await grants.put('did:plc:b')
+  assertEquals(pds.counts().sessions, 2)
+})
