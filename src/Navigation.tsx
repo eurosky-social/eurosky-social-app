@@ -172,6 +172,8 @@ import {
   IS_NATIVE,
   IS_WEB,
 } from '#/env'
+import {EventRsvpsScreen} from '#/features/events/EventRsvpsScreen'
+import {EventScreen} from '#/features/events/EventScreen'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -289,6 +291,16 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsArticleScreen : NotFoundScreen
         }
         options={{title: title(msg`Article`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Event"
+        getComponent={() => EventScreen}
+        options={{title: title(msg`Event`)}}
+      />
+      <Stack.Screen
+        name="EventRsvps"
+        getComponent={() => EventRsvpsScreen}
+        options={{title: title(msg`RSVPs`)}}
       />
       <Stack.Screen
         name="Moderation"

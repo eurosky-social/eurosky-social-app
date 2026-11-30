@@ -1,0 +1,90 @@
+import {type GestureResponderEvent, View} from 'react-native'
+import {Trans, useLingui} from '@lingui/react/macro'
+
+import {useHaptics} from '#/lib/haptics'
+import {useRequireAuth} from '#/state/session'
+import {atoms as a} from '#/alf'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {CircleCheck_Stroke2_Corner0_Rounded as GoingIcon} from '#/components/icons/Circle'
+import {Star_Stroke2_Corner0_Rounded as InterestedIcon} from '#/components/icons/Star'
+import {useEventRsvpMutation, useViewerEventRsvp} from '../queries'
+import {getNextRsvpStatus, RSVP_GOING, RSVP_INTERESTED} from '../rsvp'
+import {type EventRecord, type RsvpStatus} from '../types'
+
+/**
+ * “Going” and “Interested” toggles showing the viewer's RSVP. Pressing the
+ * active one removes it. Signed-out viewers are asked to sign in.
+ */
+export function EventRsvpButtons({
+  event,
+  size = 'small',
+}: {
+  event: Pick<EventRecord, 'uri' | 'cid'>
+  size?: 'small' | 'large'
+}) {
+  const {t: l} = useLingui()
+  const haptics = useHaptics()
+  const requireAuth = useRequireAuth()
+  const {data: viewerRsvp, isLoading} = useViewerEventRsvp(event.uri)
+  const {mutate, isPending} = useEventRsvpMutation()
+  const status = viewerRsvp?.status
+  /*
+   * Not before the viewer's RSVPs have loaded: a press would add a second
+   * record beside the one they already have.
+   */
+  const disabled = isPending || isLoading
+
+  const onPress = (e: GestureResponderEvent, pressed: RsvpStatus) => {
+    // Don't let the press reach a surrounding link.
+    e.preventDefault()
+    e.stopPropagation()
+    requireAuth(() => {
+      haptics.tap()
+      mutate({
+        event,
+        prev: viewerRsvp,
+        next: getNextRsvpStatus(status, pressed),
+      })
+    })
+  }
+
+  const isGoing = status === RSVP_GOING
+  const isInterested = status === RSVP_INTERESTED
+
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+      <Button
+        label={isGoing ? l`Going. Press to remove your RSVP` : l`Going`}
+        size={size}
+        color={isGoing ? 'primary' : 'secondary'}
+        disabled={disabled}
+        onPress={e => onPress(e, RSVP_GOING)}
+        testID="eventGoingBtn">
+        <ButtonIcon icon={GoingIcon} />
+        <ButtonText>
+          <Trans comment="Button to RSVP that you are going to an event">
+            Going
+          </Trans>
+        </ButtonText>
+      </Button>
+      <Button
+        label={
+          isInterested
+            ? l`Interested. Press to remove your RSVP`
+            : l`Interested`
+        }
+        size={size}
+        color={isInterested ? 'primary' : 'secondary'}
+        disabled={disabled}
+        onPress={e => onPress(e, RSVP_INTERESTED)}
+        testID="eventInterestedBtn">
+        <ButtonIcon icon={InterestedIcon} />
+        <ButtonText>
+          <Trans comment="Button to RSVP that you are interested in an event">
+            Interested
+          </Trans>
+        </ButtonText>
+      </Button>
+    </View>
+  )
+}

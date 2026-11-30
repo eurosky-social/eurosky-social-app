@@ -35,6 +35,8 @@ export type CommonNavigatorParams = {
   AtmosphereActivityList: {uris: string}
   Lists: undefined
   NewsFeed: undefined
+  Event: {name: string; rkey: string}
+  EventRsvps: {name: string; rkey: string; tab?: string}
   NewsSettings: undefined
   Frontpage: {name?: string; view?: 'conversation'}
   NewsExplore: undefined
