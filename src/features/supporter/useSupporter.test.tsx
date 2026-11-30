@@ -1,5 +1,5 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
-import {renderHook, waitFor} from '@testing-library/react-native'
+import {act, renderHook, waitFor} from '@testing-library/react-native'
 
 import {BRAND} from '#/config/brand'
 import {router} from '#/routes'
@@ -42,6 +42,27 @@ it('shares a membership lookup for repeated appearances of a profile', async () 
   await waitFor(() => expect(result.current).toEqual([true, true]))
   expect(hasSupporterEntitlement).toHaveBeenCalledTimes(1)
   expect(hasSupporterEntitlement).toHaveBeenCalledWith(did, [list])
+})
+
+it('keeps a lookup for as long as it is fresh after the badge unmounts', async () => {
+  jest.useFakeTimers()
+  // The app's default garbage-collection time, not this file's Infinity.
+  const appClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
+  try {
+    jest.mocked(hasSupporterEntitlement).mockResolvedValue(true)
+    const {result, unmount} = renderHook(() => useIsSupporter(did), {
+      wrapper: ({children}: {children: React.ReactNode}) => (
+        <QueryClientProvider client={appClient}>{children}</QueryClientProvider>
+      ),
+    })
+    await waitFor(() => expect(result.current).toBe(true))
+    unmount()
+    act(() => jest.advanceTimersByTime(10 * 60 * 1000))
+    expect(appClient.getQueryData(createSupporterQueryKey(did))).toBe(true)
+  } finally {
+    appClient.clear()
+    jest.useRealTimers()
+  }
 })
 
 it('hides cached badges and makes no requests when disabled', () => {

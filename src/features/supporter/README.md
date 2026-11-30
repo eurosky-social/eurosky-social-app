@@ -29,7 +29,8 @@ apply its `otherSubject` and `did` filters, so the client checks each item
 itself and follows the cursor for up to five pages.
 
 One per-DID React Query lookup is shared across badge instances, with a 30-minute
-stale time. The key includes the trusted list URIs. Nothing is read from or
+stale time and the same garbage-collection time, so scrolling back to an author
+within half an hour does not ask Constellation again. The key includes the trusted list URIs. Nothing is read from or
 written to the member's own repo.
 
 ## Subscription page

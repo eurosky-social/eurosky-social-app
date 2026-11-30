@@ -21,6 +21,8 @@ export function useIsSupporter(did: string | undefined): boolean {
     queryKey: createSupporterQueryKey(did ?? ''),
     enabled,
     staleTime: STALE.MINUTES.THIRTY,
+    // Keep it after the badge scrolls away, or the stale time is pointless.
+    gcTime: STALE.MINUTES.THIRTY,
     queryFn: () => hasSupporterEntitlement(did!, listUris),
   })
   return enabled && data === true
