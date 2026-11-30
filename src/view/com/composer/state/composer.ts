@@ -229,6 +229,10 @@ export function composerReducer(
       }
     }
     case 'update_post': {
+      // An edit saves only the text, so there is nothing to attach.
+      if (state.editPost && action.postAction.type.startsWith('embed_')) {
+        return state
+      }
       let nextPosts = state.thread.posts
       let editPost = state.editPost
       const postIndex = state.thread.posts.findIndex(

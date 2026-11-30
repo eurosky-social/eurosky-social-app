@@ -1,6 +1,7 @@
 import {type UriString} from '@atproto/syntax'
 import {type Facet, RichText, UnicodeString} from '@bsky/sdk/richtext'
 
+import {type ComposerImage} from '#/state/gallery'
 import {type ComposerOptsEditPost} from '#/state/shell/composer'
 import {composerReducer, createComposerState} from './composer'
 
@@ -133,6 +134,34 @@ describe('composerReducer', () => {
 
     it('does not track links when creating a post', () => {
       expect(createState().editPost).toBeUndefined()
+    })
+
+    it('ignores embeds, which an edit does not save', () => {
+      let state = createState(initEditPost)
+      const postId = state.thread.posts[0].id
+      state = composerReducer(state, {
+        type: 'update_post',
+        postId,
+        postAction: {type: 'embed_add_uri', uri: FULL_URL},
+      })
+      state = composerReducer(state, {
+        type: 'update_post',
+        postId,
+        postAction: {
+          type: 'embed_add_uri',
+          uri: 'https://bsky.app/profile/bob.test/post/3abc',
+        },
+      })
+      state = composerReducer(state, {
+        type: 'update_post',
+        postId,
+        postAction: {type: 'embed_add_images', images: [{} as ComposerImage]},
+      })
+      expect(state.thread.posts[0].embed).toEqual({
+        quote: undefined,
+        media: undefined,
+        link: undefined,
+      })
     })
   })
 })
