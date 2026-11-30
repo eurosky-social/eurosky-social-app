@@ -22,7 +22,16 @@ export function shortenLinks(rt: RichText): RichText {
       // extract and shorten the URL
       const {byteStart, byteEnd} = facet.index
       const url = rt.unicodeText.slice(byteStart, byteEnd)
-      const shortened = new UnicodeString(toShortUrl(url))
+      const shortUrl = toShortUrl(url)
+      /*
+       * Leave text that doesn't shorten alone, such as a link with custom
+       * text kept through an edit. Replacing it anyway would move the facets
+       * after it by its UTF-16 length instead of its byte length.
+       */
+      if (shortUrl === url) {
+        continue
+      }
+      const shortened = new UnicodeString(shortUrl)
 
       // insert the shorten URL
       rt.insert(byteStart, shortened.utf16)
