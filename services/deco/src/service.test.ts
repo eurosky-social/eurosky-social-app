@@ -301,6 +301,30 @@ Deno.test('service list-item rkeys are isolated by list', async () => {
   assert(production !== test)
 })
 
+Deno.test('service list-item rkeys are deterministic, valid TIDs in the past', async () => {
+  const list = 'at://did:plc:issuer/app.bsky.graph.list/prod'
+  const seen = new Set<string>()
+  for (let index = 0; index < 200; index++) {
+    const rkey = await grantRkey(list, `did:plc:subject${index}`)
+    // The atproto TID syntax: 13 base32-sortable characters, top bit zero.
+    assert(
+      /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/.test(rkey),
+      rkey,
+    )
+    assertEquals(await grantRkey(list, `did:plc:subject${index}`), rkey)
+    let value = 0n
+    for (const char of rkey) {
+      value = value * 32n +
+        BigInt('234567abcdefghijklmnopqrstuvwxyz'.indexOf(char))
+    }
+    const micros = Number(value >> 10n)
+    assert(micros >= Date.UTC(2023, 0, 1) * 1000, rkey)
+    assert(micros < Date.UTC(2024, 2, 1) * 1000, rkey)
+    seen.add(rkey)
+  }
+  assertEquals(seen.size, 200)
+})
+
 Deno.test('paidUntilFor handles month ends', () => {
   assertEquals(
     paidUntilFor('2026-01-31T12:00:00.000Z', 1),

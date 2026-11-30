@@ -17,22 +17,51 @@ class PdsError extends Error {
   }
 }
 
-export async function stableRkey(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(value),
+async function sha256(value: string): Promise<Uint8Array> {
+  return new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)),
   )
-  const hex = [...new Uint8Array(digest)]
+}
+
+/**
+ * `sub-` plus the SHA-256 of a value, used for Mollie idempotency keys.
+ */
+export async function stableRkey(value: string): Promise<string> {
+  const hex = [...await sha256(value)]
     .map((value) => value.toString(16).padStart(2, '0'))
     .join('')
   return `sub-${hex}`
 }
 
-export function grantRkey(
+const TID_ALPHABET = '234567abcdefghijklmnopqrstuvwxyz'
+/** 2023-01-01T00:00:00Z in microseconds. */
+const TID_BASE_US = 1_672_531_200_000_000n
+/** About 407 days of microseconds, so every derived TID lies in the past. */
+const TID_SPAN_US = 1n << 45n
+
+/**
+ * The rkey of the service's list item for a subject in a list: a valid TID
+ * (the listitem lexicon requires `key: tid`), derived from a hash of the list
+ * URI and subject DID instead of the clock. Writes are idempotent, and the
+ * same account can own separate test and production lists. Its timestamp
+ * lies in 2023-2024, before the subscriber list existed, so it never
+ * collides with an item added by hand.
+ */
+export async function grantRkey(
   subscriberListUri: string,
   subjectDid: string,
 ): Promise<string> {
-  return stableRkey(`${subscriberListUri}\n${subjectDid}`)
+  const hash = await sha256(`${subscriberListUri}\n${subjectDid}`)
+  let bits = 0n
+  for (const byte of hash.slice(0, 8)) bits = (bits << 8n) | BigInt(byte)
+  const timestamp = TID_BASE_US + (bits >> 10n) % TID_SPAN_US
+  let value = (timestamp << 10n) | (bits & 1023n)
+  let tid = ''
+  for (let index = 0; index < 13; index++) {
+    tid = TID_ALPHABET[Number(value & 31n)] + tid
+    value >>= 5n
+  }
+  return tid
 }
 
 export function createGrantClient(
