@@ -38,6 +38,7 @@ import {
 } from '#/config/oauth'
 import {createIdentityResolver} from './identity-resolver'
 import {describeOAuthError} from './oauth-logging'
+import {currentOAuthReturnPath, encodeOAuthState} from './oauth-return'
 import {getOAuthUiLocales} from './oauth-ui-locales'
 import {
   createEuroskyOAuthRuntime,
@@ -52,6 +53,11 @@ import {createOAuthRemoteKey} from './oauthRemoteKey'
  */
 export interface WebOAuthClient {
   signIn(input: string, options?: AuthorizeOptions): Promise<void>
+  /**
+   * The address `signIn` would go to, for a caller that takes the visitor
+   * there itself (another tab). The flow finishes in whichever tab follows it.
+   */
+  authorize(input: string, options?: AuthorizeOptions): Promise<URL>
   init(): Promise<{session: OAuthSession; state?: string | null} | undefined>
   restore(sub: string, refresh?: boolean): Promise<OAuthSession>
   /**
@@ -139,6 +145,12 @@ function createLoopbackClient(): WebOAuthClient {
         ...options,
       })
     },
+    authorize: (input, options) =>
+      client.authorize(input, {
+        scope: OAUTH_SCOPE,
+        ...getOAuthUiLocales(),
+        ...options,
+      }),
     init: () => client.init(),
     restore: (sub, refresh) => client.restore(sub, refresh),
     revoke: sub => client.revoke(sub),
@@ -218,20 +230,24 @@ function createConfidentialClient(): WebOAuthClient {
     logger.warn('oauth: session deleted', describeOAuthError(cause))
   })
 
+  // REQUEST only OAUTH_SCOPE even though the metadata DECLARES the broader
+  // OAUTH_DECLARED_SCOPE. Caller-supplied options may override (e.g. a
+  // future handle-scope step-up).
+  const authorize = (input: string, options?: AuthorizeOptions) =>
+    client.authorize(input, {
+      scope: OAUTH_SCOPE,
+      ...getOAuthUiLocales(),
+      ...options,
+    })
+
   return {
     async signIn(input, options) {
-      // REQUEST only OAUTH_SCOPE even though the metadata DECLARES the broader
-      // OAUTH_DECLARED_SCOPE. Caller-supplied options may override (e.g. a
-      // future handle-scope step-up).
-      const url = await client.authorize(input, {
-        scope: OAUTH_SCOPE,
-        ...getOAuthUiLocales(),
-        ...options,
-      })
+      const url = await authorize(input, options)
       window.location.assign(url.href)
       // Navigation is underway; never resolve so callers don't act further.
       await new Promise<never>(() => {})
     },
+    authorize,
     async init() {
       const params = readCallbackParams()
       if (!params) return undefined
@@ -279,7 +295,9 @@ export function getWebOAuthClient(): WebOAuthClient {
  * App.web.tsx finishes login.
  */
 export async function oauthSignIn(handle: string): Promise<void> {
-  await getWebOAuthClient().signIn(handle.trim())
+  // A page that asked to be returned to (oauth-return.ts) rides in the state.
+  const state = encodeOAuthState(undefined, currentOAuthReturnPath())
+  await getWebOAuthClient().signIn(handle.trim(), state ? {state} : undefined)
 }
 
 /**
@@ -311,10 +329,59 @@ export const OAUTH_SIGNUP_STATE = 'signup'
  * prompt=create. Same callback path as sign-in.
  */
 export async function oauthCreateAccount(): Promise<void> {
-  await getWebOAuthClient().signIn(OAUTH_SIGNUP_PDS_HOST, {
+  await getWebOAuthClient().signIn(
+    OAUTH_SIGNUP_PDS_HOST,
+    createAccountOptions(),
+  )
+}
+
+function createAccountOptions(): AuthorizeOptions {
+  return {
     prompt: 'create',
-    state: OAUTH_SIGNUP_STATE,
-  })
+    // A page that asked to be returned to (oauth-return.ts) rides in the state.
+    state: encodeOAuthState(OAUTH_SIGNUP_STATE, currentOAuthReturnPath()),
+  }
+}
+
+/**
+ * "Create account" in a new tab, for a page the visitor should not lose (a
+ * tile they are playing): the signup PDS opens beside it and this tab stays
+ * as it is. The new tab finishes the flow and signs in; this one learns of
+ * the session the way any second tab does (the persisted session is synced
+ * across tabs).
+ *
+ * The tab has to be opened inside the click, before anything is awaited, or
+ * the browser refuses it as a pop-up; its address is only known once the
+ * request has been pushed to the PDS, so it opens empty, says where it is
+ * going, and is sent on. Where no tab can be opened (an in-app browser), this
+ * is the ordinary same-tab flow.
+ *
+ * Rejects if the flow could not start; the tab is closed again first.
+ */
+export async function oauthCreateAccountInNewTab(
+  waitingMessage: string,
+): Promise<void> {
+  const tab = window.open('', '_blank')
+  if (!tab) return oauthCreateAccount()
+  try {
+    // The signup page has no business reaching back into this tab.
+    tab.opener = null
+    tab.document.title = waitingMessage
+    tab.document.body.style.cssText =
+      'margin:0;min-height:100vh;display:grid;place-items:center;' +
+      'font:16px system-ui,sans-serif;color:#666;background:#fafafa'
+    tab.document.body.textContent = waitingMessage
+  } catch {}
+  try {
+    const url = await getWebOAuthClient().authorize(
+      OAUTH_SIGNUP_PDS_HOST,
+      createAccountOptions(),
+    )
+    tab.location.replace(url.href)
+  } catch (e) {
+    tab.close()
+    throw e
+  }
 }
 
 /**

@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {View} from 'react-native'
+import {AtUri} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
@@ -22,6 +23,7 @@ import {Text} from '#/components/Typography'
 import {usePostTile, useTileInstallToggle} from '../actions'
 import {fetchIsTrustedTile, useTileAuthor} from '../author'
 import {TileAuthorRow} from '../components/TileAuthor'
+import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
 import {useTileRecordQuery} from '../installs'
 import {tileUriFromAppRoute} from '../links'
@@ -194,6 +196,12 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
           <ButtonIcon icon={installed ? UninstallIcon : InstallIcon} />
         </Button>
       </View>
+
+      {/* Someone who is not signed in is invited in, and asked nothing else. */}
+      <TileInvite
+        returnTo={`/app/${new AtUri(uri).rkey}`}
+        style={[a.mx_lg, a.mb_lg]}
+      />
     </View>
   )
 }

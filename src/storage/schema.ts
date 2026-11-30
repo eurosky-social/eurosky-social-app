@@ -65,6 +65,11 @@ export type Device = {
   threadgateNudged?: boolean
   inviteFriendsFollowersPromoDismissed?: boolean
   /**
+   * EUROSKY: the visitor closed the invitation shown beside a tile to someone
+   * who is signed out - see `#/features/tiles/components/TileInvite`.
+   */
+  tileInviteDismissed?: boolean
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.

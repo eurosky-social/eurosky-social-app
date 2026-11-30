@@ -7,6 +7,7 @@
  * app startup here.
  */
 import {type SessionApiContext} from '#/state/session/types'
+import {parseOAuthState} from './oauth-return'
 import {
   getWebOAuthClient,
   OAUTH_HANDLE_STEPUP_STATE,
@@ -51,6 +52,8 @@ export async function tryFinishWebOAuthSignIn(
   const client = getWebOAuthClient()
   const result = await client.init()
   if (result?.session) {
+    // What the flow was, and the page that asked to be returned to, if any.
+    const {kind, returnTo} = parseOAuthState(result.state)
     // A fresh signup (prompt=create) is created on the external PDS page, which
     // never runs our in-app signup wizard - so start onboarding here, the same
     // way that wizard does. Plain sign-ins carry no state and are untouched.
@@ -68,7 +71,7 @@ export async function tryFinishWebOAuthSignIn(
     // never echoes back to the sender). A bare write would leave the onboarding
     // context stale and the wizard would not appear until a manual reload. The
     // reducer's 'start' action persists the step itself.
-    if (result.state === OAUTH_SIGNUP_STATE) {
+    if (kind === OAUTH_SIGNUP_STATE) {
       startOnboarding()
     }
     // For a handle step-up the DID is unchanged, so login() replaces the
@@ -82,14 +85,21 @@ export async function tryFinishWebOAuthSignIn(
       },
       'LoginForm',
     )
-    if (result.state === OAUTH_HANDLE_STEPUP_STATE) {
+    if (kind === OAUTH_HANDLE_STEPUP_STATE) {
       // The redirect lands at the site root; rewrite the path before the
       // navigator reads it so web linking resolves to account settings, where
       // the reopen flag reopens the change-handle dialog.
       window.history.replaceState(null, '', '/settings/account')
     } else {
-      // Drop the callback params from the URL.
-      window.history.replaceState(null, '', window.location.pathname)
+      // Drop the callback params from the URL. The redirect lands at the site
+      // root; a page that asked to be returned to (a tile post a visitor
+      // signed in or up from) takes its place before the navigator reads the
+      // path, so that page is what opens, after onboarding for a new account.
+      window.history.replaceState(
+        null,
+        '',
+        returnTo ?? window.location.pathname,
+      )
     }
     return true
   }

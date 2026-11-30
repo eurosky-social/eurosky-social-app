@@ -155,6 +155,36 @@ that. The Apps icon is Phosphor's `squares-four`, kept under
 sources to `assets/icons/ui/` and regenerate before a native release
 (`scripts/icons/README.md`).
 
+## Signed out
+
+Someone who is not signed in and lands on a tile post, or on a tile's own
+page, is not asked to sign in: no dialog opens and nothing covers the page.
+The tile plays. Under it sits `components/TileInvite.tsx`, an invitation with
+the companion in it, a few of mu's features, and two buttons. A post that its
+author keeps from signed-out visitors is still not shown to them, as for any
+post. The card can be closed, which this device then remembers
+(`tileInviteDismissed` in device storage). The buttons a post has anyway
+(like, reply, install) still open the sign-in dialog when pressed.
+
+Both buttons bring the visitor back to the page, where a web sign-in
+otherwise ends on the home page (OAuth returns to the site root):
+
+- "Log in" opens the app's sign-in view in the same tab. The page asked to be
+  returned to (`setOAuthReturnPage`, `state/session/oauth-return.ts`), so its
+  path rides through the flow in the OAuth `state`, which stays in the
+  browser, and `oauth-web-callback.ts` puts it back before the navigator
+  reads the address. That holds for a sign-in started from any button on the
+  page, not only the card's.
+- "Get a Eurosky account" opens Eurosky's sign-up in a new tab
+  (`oauthCreateAccountInNewTab`), so the tile is still there, still running,
+  for someone who gives up halfway. The new tab ends on the same page, after
+  onboarding, and the first tab learns of the session the way any second tab
+  does. Where no tab can be opened, it is the same-tab flow, which returns
+  too.
+
+On native a signed-out visitor never gets this far: the apps show their
+sign-in screens for every page.
+
 ## Pausing every tile
 
 `social.mu.tiles.policy` (`lexicons/social/mu/tiles/policy.json`) is a
