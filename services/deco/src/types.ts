@@ -162,6 +162,8 @@ export interface MollieClient {
   createSubscription(args: {
     did: string
     customerId: string
+    /** What the supporter agreed to: the amount of their first payment. */
+    amount: { currency: string; value: string }
     firstPaymentId: string
     startDate: string
     idempotencyKey: string

@@ -136,12 +136,8 @@ function fixture(db: DecoDb) {
       const subscription = subscriptions.get(subscriptionId)
       return subscription ? { ...subscription } : null
     },
-    async createSubscription({ idempotencyKey, firstPaymentId }) {
+    async createSubscription({ idempotencyKey, firstPaymentId, amount }) {
       await enter('mollie.createSubscription')
-      const amount = {
-        currency: config.mollieCurrency,
-        value: config.mollieAmount,
-      }
       const cached = idempotentSubscriptions.get(idempotencyKey)
       if (cached && currentTime.valueOf() - cached.at < 60 * 60 * 1000) {
         return { id: cached.id }
@@ -672,9 +668,69 @@ for (const [name, createStore] of Object.entries(stores)) {
 
   test('a first payment must be at the current price', async (f) => {
     await f.checkout()
-    f.config.mollieAmount = '4.00'
-    assertEquals((await f.pay('tr_1')).status, 400)
+    // Not the checkout the service opened for this supporter.
+    f.payments.set('tr_stray', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_stray',
+      amount: { currency: 'EUR', value: '0.50' },
+    })
+    assertEquals((await f.pay('tr_stray')).status, 400)
     assertEquals(f.memberships.has(did), false)
+  })
+
+  test('the open checkout paid after a price change keeps its price', async (f) => {
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    assertEquals((await f.pay('tr_1')).status, 200)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals(f.subscriptions.get('sub_1')?.amount.value, '3.00')
+  })
+
+  test('a checkout refunded after a price change does not lock checkout', async (f) => {
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    // Paid at the old price, then refunded before the webhook succeeded.
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    await f.reverse('tr_1', 'refund')
+    assertEquals((await (await f.status()).json()).checkout, undefined)
+    assertEquals(await (await f.checkout()).json(), {
+      checkoutUrl: 'https://checkout.mollie.test/tr_2',
+    })
+  })
+
+  test('a checkout charged back before it was applied does not lock checkout', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    // Mollie still reports a reversed payment as paid.
+    f.payments.get('tr_1')!.amountChargedBack = {
+      currency: 'EUR',
+      value: '3.00',
+    }
+    assertEquals((await f.checkout()).status, 200)
+    assertEquals(f.counts().paymentCreates, 2)
+  })
+
+  test('a paid checkout whose webhook gave up is applied on the next checkout', async (f) => {
+    await f.checkout()
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_1')).status, 500)
+    // Mollie stopped retrying; the supporter tries again.
+    const response = await f.checkout()
+    assertEquals(response.status, 409)
+    assertEquals(f.counts().paymentCreates, 1)
+    assertEquals(f.memberships.has(did), true)
+    assertEquals((await (await f.status()).json()).active, true)
+  })
+
+  test('an authorized checkout is in flight, not replaced', async (f) => {
+    await f.checkout()
+    f.payments.get('tr_1')!.status = 'authorized'
+    assertEquals((await f.checkout()).status, 409)
+    f.payments.get('tr_1')!.status = 'pending'
+    assertEquals((await f.checkout()).status, 409)
+    assertEquals(f.counts().paymentCreates, 1)
   })
 
   test('a checkout opened before a price change is not offered again', async (f) => {

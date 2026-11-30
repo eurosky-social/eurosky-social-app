@@ -105,8 +105,9 @@ function isReversed(payment: MolliePayment): boolean {
   return chargedBack > 0 || refunded >= Number(payment.amount.value)
 }
 
-function isCheckoutPending(payment: MolliePayment): boolean {
-  return payment.status === 'open' || payment.status === 'pending'
+/** Started at Mollie but not settled: neither reusable nor replaceable. */
+function isCheckoutInFlight(payment: MolliePayment): boolean {
+  return payment.status === 'pending' || payment.status === 'authorized'
 }
 
 function safeEqual(left: string, right: string): boolean {
@@ -167,6 +168,7 @@ export function createDecoService(deps: ServiceDependencies) {
     did: string
     customerId: string
     paymentId: string
+    amount: { currency: string; value: string }
     paidUntil: string
     renewing: MollieSubscription[]
   }): Promise<string> {
@@ -180,6 +182,7 @@ export function createDecoService(deps: ServiceDependencies) {
     const created = await deps.mollie.createSubscription({
       did: args.did,
       customerId: args.customerId,
+      amount: args.amount,
       firstPaymentId: args.paymentId,
       startDate: args.paidUntil.slice(0, 10),
       idempotencyKey: `subscription-${args.paymentId}`,
@@ -224,6 +227,8 @@ export function createDecoService(deps: ServiceDependencies) {
     if (!subscriber?.checkoutPaymentId) return undefined
     try {
       const payment = await deps.mollie.getPayment(subscriber.checkoutPaymentId)
+      // A refunded or charged-back checkout is over; it is not "paid".
+      if (isReversed(payment)) return undefined
       return CHECKOUT_STATUSES.has(payment.status)
         ? { status: payment.status }
         : undefined
@@ -260,17 +265,31 @@ export function createDecoService(deps: ServiceDependencies) {
       )
       // A checkout opened before a price change is not offered again.
       if (
-        isCheckoutPending(payment) && sameAmount(payment.amount, currentPrice())
+        payment.status === 'open' &&
+        sameAmount(payment.amount, currentPrice())
       ) {
         const checkoutUrl = payment._links?.checkout?.href ||
           subscriber.checkoutUrl
         if (checkoutUrl) return json({ checkoutUrl })
       }
-      if (payment.status === 'paid') {
+      if (payment.status === 'paid' && !isReversed(payment)) {
+        /*
+         * Paid but not applied, for example because its webhook kept failing
+         * until Mollie gave up. Apply it now rather than wait for a webhook
+         * that may never come.
+         */
+        await processPayment(payment)
         throw new HttpError(
           409,
           'PaymentProcessing',
           'The payment is being activated',
+        )
+      }
+      if (isCheckoutInFlight(payment) && !isReversed(payment)) {
+        throw new HttpError(
+          409,
+          'PaymentProcessing',
+          'The payment is being processed',
         )
       }
       await deps.db.clearCheckout(did, now().toISOString())
@@ -471,7 +490,12 @@ export function createDecoService(deps: ServiceDependencies) {
 
     // Mollie webhooks carry only an object id. Re-fetching it with our API key
     // is the authenticity check; no caller-supplied payment details are trusted.
-    const payment = await deps.mollie.getPayment(paymentId)
+    await processPayment(await deps.mollie.getPayment(paymentId))
+    return json({ received: true })
+  }
+
+  /** Applies a payment as Mollie reports it now. Safe to repeat. */
+  async function processPayment(payment: MolliePayment): Promise<void> {
     /*
      * Reversals first: a chargeback usually arrives for a payment that was
      * already processed. Mollie's current state is always re-fetched, so a
@@ -479,18 +503,16 @@ export function createDecoService(deps: ServiceDependencies) {
      */
     if (isReversed(payment)) {
       await reversePayment(payment)
-      return json({ received: true })
+      return
     }
     /*
      * Check before any subscription or PDS side effects. A replay after expiry
      * must not restore list membership or overwrite a newer subscription.
      */
-    if (await deps.db.hasProcessedPayment(payment.id)) {
-      return json({ received: true })
-    }
+    if (await deps.db.hasProcessedPayment(payment.id)) return
     if (payment.status !== 'paid') {
       // Failed, expired and canceled payments never extend entitlement.
-      return json({ received: true })
+      return
     }
 
     const subscriber = await findSubscriber(payment)
@@ -505,12 +527,17 @@ export function createDecoService(deps: ServiceDependencies) {
     const isFirst = payment.sequenceType === 'first' ||
       payment.id === subscriber.checkoutPaymentId
     /*
-     * A first payment must be at the current price. A renewal is checked
-     * against its own subscription, so a price change does not cut off
-     * subscribers who signed up at the old price.
+     * A first payment must be at the current price, or be the checkout this
+     * supporter opened before a price change: they agreed to that amount, and
+     * their subscription keeps it. A renewal is checked against its own
+     * subscription, so a price change does not cut off subscribers who
+     * signed up at the old price.
      */
     if (isFirst) {
-      if (!sameAmount(payment.amount, currentPrice())) {
+      if (
+        !sameAmount(payment.amount, currentPrice()) &&
+        payment.id !== subscriber.checkoutPaymentId
+      ) {
         throw new HttpError(
           400,
           'UnexpectedPayment',
@@ -565,6 +592,7 @@ export function createDecoService(deps: ServiceDependencies) {
           did: subscriber.did,
           customerId: payment.customerId,
           paymentId: payment.id,
+          amount: payment.amount,
           paidUntil,
           renewing,
         })
@@ -600,7 +628,6 @@ export function createDecoService(deps: ServiceDependencies) {
       paidAt,
     })
     if (!applied) await undoReversedPayment(subscriber.did, subscriptionId)
-    return json({ received: true })
   }
 
   /**
@@ -822,6 +849,7 @@ export function createDecoService(deps: ServiceDependencies) {
       did: subscriber.did,
       customerId: subscriber.customerId,
       paymentId,
+      amount: currentPrice(),
       paidUntil: subscriber.paidUntil,
       renewing: await renewingSubscriptions(subscriber.customerId),
     })

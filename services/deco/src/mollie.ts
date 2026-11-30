@@ -125,6 +125,7 @@ export function createMollieClient(
     createSubscription({
       did,
       customerId,
+      amount: subscriptionAmount,
       firstPaymentId,
       startDate,
       idempotencyKey,
@@ -134,7 +135,7 @@ export function createMollieClient(
         {
           method: 'POST',
           body: JSON.stringify({
-            amount,
+            amount: subscriptionAmount,
             interval,
             startDate,
             description: config.mollieDescription,

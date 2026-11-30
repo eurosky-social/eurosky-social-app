@@ -42,7 +42,11 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
 
 1. `createCheckout` creates or reuses a Mollie customer and first payment.
    Checkout attempts and Mollie requests use idempotency keys, so retries reuse
-   an existing hosted checkout instead of charging twice.
+   an existing hosted checkout instead of charging twice. A checkout that is
+   `pending` or `authorized` at Mollie blocks a new one (`PaymentProcessing`).
+   One that is paid but was never applied, for example because its webhook
+   failed until Mollie gave up, is applied then. A refunded or charged-back
+   checkout no longer blocks anything.
 2. Mollie calls the webhook. A paid first payment with a valid mandate creates
    the recurring subscription beginning when the first paid period ends. If
    the mandate is still pending, the paid period is granted anyway and the
@@ -149,9 +153,10 @@ override that array without allowing the test list in production.
 `BILLING_MONTHS` supports 1 through 12. `MOLLIE_AMOUNT` must use two decimal
 places. Changing it affects new supporters only: a first payment must match the
 current price, a renewal must match the amount of its own Mollie subscription,
-and a pending checkout at the old price is not offered again. A checkout page
-that was already open at the old price and is paid after the change is
-rejected by the webhook; refund it in Mollie. Start in Mollie test mode with a `test_...` API key.
+and an open checkout at the old price is not offered again. A checkout page that
+was already open at the old price and is paid after the change is honoured at
+that price, and so is its subscription. Start in Mollie test mode with a
+`test_...` API key.
 
 `DEV_TRUST_DID_HEADER=1` allows local requests to identify a caller using
 `x-did`. It bypasses service-auth and must never be enabled in production; the

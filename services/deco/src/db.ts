@@ -188,6 +188,12 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                   grant_rkey = CASE WHEN ? = 1 THEN NULL ELSE grant_rkey END,
                   grant_uri = CASE WHEN ? = 1 THEN NULL ELSE grant_uri END,
                   status = CASE WHEN ? = 1 THEN 'lapsed' ELSE status END,
+                  checkout_nonce = CASE WHEN checkout_payment_id = ? THEN NULL
+                    ELSE checkout_nonce END,
+                  checkout_url = CASE WHEN checkout_payment_id = ? THEN NULL
+                    ELSE checkout_url END,
+                  checkout_payment_id = CASE WHEN checkout_payment_id = ?
+                    THEN NULL ELSE checkout_payment_id END,
                   updated_at = ?
                 WHERE did = ?`,
           args: [
@@ -201,6 +207,9 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             endMembership ? 1 : 0,
             endMembership ? 1 : 0,
             endMembership ? 1 : 0,
+            paymentId,
+            paymentId,
+            paymentId,
             now,
             did,
           ],
@@ -431,6 +440,13 @@ export function createMemoryDb(): DecoDb {
             grantRkey: undefined,
             grantUri: undefined,
             status: 'lapsed' as const,
+          }
+          : {}),
+        ...(value.checkoutPaymentId === paymentId
+          ? {
+            checkoutNonce: undefined,
+            checkoutPaymentId: undefined,
+            checkoutUrl: undefined,
           }
           : {}),
         updatedAt: now,
