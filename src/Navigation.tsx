@@ -300,7 +300,9 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() =>
           EVENTS_DISCOVER_ENABLED ? EventsScreen : NotFoundScreen
         }
-        options={{title: title(msg`Events`)}}
+        options={{
+          title: title(EVENTS_DISCOVER_ENABLED ? msg`Events` : msg`Not Found`),
+        }}
       />
       <Stack.Screen
         name="Event"

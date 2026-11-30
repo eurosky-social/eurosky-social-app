@@ -70,7 +70,11 @@ export function EventAttendees({
   return (
     <Link
       to={`${makeEventLink(event, hostHandle)}/rsvps`}
-      label={l`See who’s going`}
+      label={l({
+        message: `${summary}. See who’s going`,
+        comment:
+          'Screen reader label for the RSVP counts of an event, e.g. “3 going · 2 interested. See who’s going”',
+      })}
       style={[a.self_start, a.flex_row, a.align_center, a.gap_sm]}>
       {profiles.length > 0 && <AvatarStack profiles={profiles} size={size} />}
       <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>{summary}</Text>

@@ -60,6 +60,7 @@ export function EventRsvpButtons({
         size={size}
         color={isGoing ? 'primary' : 'secondary'}
         disabled={disabled}
+        aria-selected={isGoing}
         onPress={e => onPress(e, RSVP_GOING)}
         testID="eventGoingBtn">
         <ButtonIcon icon={GoingIcon} />
@@ -78,6 +79,7 @@ export function EventRsvpButtons({
         size={size}
         color={isInterested ? 'primary' : 'secondary'}
         disabled={disabled}
+        aria-selected={isInterested}
         onPress={e => onPress(e, RSVP_INTERESTED)}
         testID="eventInterestedBtn">
         <ButtonIcon icon={InterestedIcon} />

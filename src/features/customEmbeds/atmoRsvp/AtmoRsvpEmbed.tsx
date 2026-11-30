@@ -128,6 +128,7 @@ export function AtmoRsvpEmbed({
             <Image
               style={[a.aspect_card]}
               source={{uri: thumb}}
+              alt={image?.alt ?? ''}
               accessibilityIgnoresInvertColors
               loading="lazy"
             />

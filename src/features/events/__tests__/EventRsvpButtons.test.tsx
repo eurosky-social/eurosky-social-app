@@ -65,6 +65,16 @@ describe('EventRsvpButtons', () => {
     expect(isDisabled('eventGoingBtn', screen)).toBe(false)
   })
 
+  it('tells screen readers which RSVP is selected', () => {
+    mockViewerRsvps = {
+      isSuccess: true,
+      data: {status: 'community.lexicon.calendar.rsvp#going', rkeys: ['a']},
+    }
+    const screen = renderButtons()
+    expect(screen.getByTestId('eventGoingBtn')).toBeSelected()
+    expect(screen.getByTestId('eventInterestedBtn')).not.toBeSelected()
+  })
+
   it('is enabled signed out, to ask the viewer to sign in', () => {
     mockHasSession = false
     mockViewerRsvps = {isSuccess: false}
