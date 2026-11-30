@@ -70,6 +70,7 @@ function fixture(db: DecoDb) {
   const subscriptions = new Map<string, MollieSubscription>()
   // Mollie only remembers an idempotency key for one hour.
   const idempotentSubscriptions = new Map<string, { id: string; at: number }>()
+  const idempotentPayments = new Map<string, string>()
   const canceledSubscriptions: string[] = []
   const mandates = new Map<string, 'valid' | 'pending' | 'invalid'>()
   let onGetMandate: (() => Promise<void>) | undefined
@@ -95,8 +96,10 @@ function fixture(db: DecoDb) {
       await enter('mollie.createCustomer')
       return { id: 'cst_1' }
     },
-    async createFirstPayment({ did: paymentDid, customerId }) {
+    async createFirstPayment({ did: paymentDid, customerId, idempotencyKey }) {
       await enter('mollie.createFirstPayment')
+      const cached = idempotentPayments.get(idempotencyKey)
+      if (cached) return payments.get(cached)!
       const amount = {
         currency: config.mollieCurrency,
         value: config.mollieAmount,
@@ -113,6 +116,7 @@ function fixture(db: DecoDb) {
         _links: { checkout: { href: `https://checkout.mollie.test/${id}` } },
       }
       payments.set(id, payment)
+      idempotentPayments.set(idempotencyKey, id)
       return payment
     },
     async getPayment(id) {
@@ -931,6 +935,98 @@ for (const [name, createStore] of Object.entries(stores)) {
     f.setTime('2026-02-03T12:00:00.000Z')
     assertEquals((await (await f.sweep()).json()).orphansRemoved, 1)
     assertEquals(f.memberships.has(did), false)
+  })
+
+  test('concurrent checkouts collapse to one payment', async (f) => {
+    // A double click: both requests read the row before either stores a nonce.
+    let second: Promise<Response> | undefined
+    f.on('db.beginCheckout', async () => {
+      second = f.checkout()
+      await second
+    })
+    const first = await (await f.checkout()).json()
+    assertEquals(await second!.then((response) => response.json()), first)
+    assertEquals(f.counts().paymentCreates, 1)
+    assertEquals((await f.db.get(did))?.checkoutPaymentId, 'tr_1')
+  })
+
+  test('two first payments applied at once leave one subscription', async (f) => {
+    // Two checkouts opened before and after a price change, both paid.
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    await f.checkout()
+    f.config.mollieAmount = '3.00'
+    for (const id of ['tr_1', 'tr_2']) {
+      Object.assign(f.payments.get(id)!, {
+        status: 'paid',
+        paidAt: '2026-01-31T12:00:00.000Z',
+        mandateId: 'mdt_1',
+      })
+    }
+    // Both webhooks have created their subscriptions before either stores it.
+    let other: Promise<Response> | undefined
+    f.on('grants.put', async () => {
+      other = f.webhook('tr_2')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await f.webhook('tr_1')
+    await other
+    const renewing = [...f.subscriptions.values()].filter((subscription) =>
+      subscription.status === 'active'
+    )
+    assertEquals(renewing.map((subscription) => subscription.id), [
+      (await f.db.get(did))?.subscriptionId,
+    ])
+    // Canceling stops the one that is left.
+    await f.cancel()
+    assertEquals(
+      [...f.subscriptions.values()].filter((subscription) =>
+        subscription.status === 'active'
+      ).length,
+      0,
+    )
+  })
+
+  test('cancel stops a subscription that was created but never stored', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // Created by a webhook or sweep that died before storing it.
+    f.subscriptions.set('sub_lost', {
+      id: 'sub_lost',
+      status: 'active',
+      amount: { currency: 'EUR', value: '3.00' },
+      metadata: { did, product: 'deco', firstPaymentId: 'tr_1' },
+    })
+    await f.cancel()
+    assertEquals(f.subscriptions.get('sub_lost')?.status, 'canceled')
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+  })
+
+  test('a renewal from a forgotten subscription stops it', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // A first payment whose webhook never succeeded left sub_lost charging.
+    f.payments.set('tr_lost', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_lost',
+      status: 'paid',
+    })
+    f.subscriptions.set('sub_lost', {
+      id: 'sub_lost',
+      status: 'active',
+      amount: { currency: 'EUR', value: '3.00' },
+      metadata: { did, product: 'deco', firstPaymentId: 'tr_lost' },
+    })
+    f.setTime('2026-02-28T12:00:00.000Z')
+    f.payments.set('tr_extra', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_extra',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_lost',
+    })
+    await f.pay('tr_extra')
+    assertEquals(f.subscriptions.get('sub_lost')?.status, 'canceled')
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'active')
   })
 
   test('the sweep never touches manual items, other lists or paid members', async (f) => {

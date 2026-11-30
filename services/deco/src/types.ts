@@ -67,19 +67,27 @@ export interface DecoDb {
     cancelStored: boolean
   }): Promise<void>
   putCustomer(did: string, customerId: string, now: string): Promise<Subscriber>
+  /**
+   * Starts a checkout attempt with `nonce` unless one is already started or
+   * the paid period runs past `now`. Concurrent calls collapse onto the
+   * nonce stored first; read it back with `get`.
+   */
   beginCheckout(args: {
     did: string
     customerId: string
     nonce: string
     now: string
   }): Promise<void>
+  /** Stores the payment of the checkout attempt `nonce`, if still current. */
   setPendingCheckout(args: {
     did: string
+    nonce: string
     paymentId: string
     checkoutUrl: string
     now: string
   }): Promise<void>
-  clearCheckout(did: string, now: string): Promise<void>
+  /** Drops the checkout of `paymentId`, if it is still the stored one. */
+  clearCheckout(did: string, paymentId: string, now: string): Promise<void>
   /**
    * Applies a paid payment. Returns false, changing nothing, when the payment
    * has a recorded reversal.

@@ -5,10 +5,10 @@ Mollie subscription backend for the mu supporter mark in
 state in Bunny Database/libSQL, and manages membership in an exact Bluesky
 subscriber list owned by the supporter issuer account.
 
-Membership alone grants the mark. There are no cosmetic choices or user
-settings records. Paid entitlement is a standard `app.bsky.graph.listitem`
-pointing to the exact `DECO_SUBSCRIBER_LIST_URI`. Memberships added manually
-through an ordinary Bluesky client are valid too. Membership is public.
+Membership alone grants the mark. There are no cosmetic choices or user settings
+records. Paid entitlement is a standard `app.bsky.graph.listitem` pointing to
+the exact `DECO_SUBSCRIBER_LIST_URI`. Memberships added manually through an
+ordinary Bluesky client are valid too. Membership is public.
 
 The `deco` directory, existing NSIDs, environment variables, database tables,
 and service identities remain unchanged for deployment compatibility.
@@ -18,21 +18,22 @@ and service identities remain unchanged for deployment compatibility.
 The three XRPC methods require an atproto service-auth JWT with this service's
 DID as `aud` and the method NSID as `lxm`:
 
-| Method | Endpoint | Result |
-| --- | --- | --- |
-| GET | `/xrpc/social.mu.deco.getStatus` | `active`, `paidUntil`, `renewing`, the current plan price, and `checkout.status` of a checkout not applied yet (read from Mollie, left out if Mollie fails) |
-| POST | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout |
-| POST | `/xrpc/social.mu.deco.cancel` | Stops renewal, keeping the paid period; allowed whenever the subscription still renews |
+| Method | Endpoint                              | Result                                                                                                                                                      |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/xrpc/social.mu.deco.getStatus`      | `active`, `paidUntil`, `renewing`, the current plan price, and `checkout.status` of a checkout not applied yet (read from Mollie, left out if Mollie fails) |
+| POST   | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout                                                                                                                |
+| POST   | `/xrpc/social.mu.deco.cancel`         | Stops renewal, keeping the paid period; allowed whenever the subscription still renews                                                                      |
 
 Other routes:
 
 - `POST /mollie/webhook` - Mollie sends a payment ID as form data. The service
   re-fetches the payment with its Mollie API key before trusting anything.
 - `GET /sweep` - removes service-owned memberships whose
-  `paidUntil + GRACE_DAYS` has passed, creates subscriptions whose mandate
-  was still pending at payment, and removes orphaned list items (see below). `GRACE_DAYS` defaults to 10: SEPA
-  direct-debit renewals can take about five business days to reach `paid`.
-  Requires `Authorization: Bearer <SWEEP_SECRET>`.
+  `paidUntil + GRACE_DAYS` has passed, creates subscriptions whose mandate was
+  still pending at payment, and removes orphaned list items (see below).
+  `GRACE_DAYS` defaults to 10: SEPA direct-debit renewals can take about five
+  business days to reach `paid`. Requires
+  `Authorization: Bearer <SWEEP_SECRET>`.
 - `GET /.well-known/did.json` - did:web service identity.
 - `GET /xrpc/_health` - uptime check.
 
@@ -44,52 +45,58 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    Checkout attempts and Mollie requests use idempotency keys, so retries reuse
    an existing hosted checkout instead of charging twice. A checkout that is
    `pending` or `authorized` at Mollie blocks a new one (`PaymentProcessing`).
-   One that is paid but was never applied, for example because its webhook
-   failed until Mollie gave up, is applied then. A refunded or charged-back
-   checkout no longer blocks anything.
+   Concurrent requests store one checkout nonce between them, which is also
+   Mollie's idempotency key, so they get one payment. One that is paid but was
+   never applied, for example because its webhook failed until Mollie gave up,
+   is applied then. A refunded or charged-back checkout no longer blocks
+   anything.
 2. Mollie calls the webhook. A paid first payment with a valid mandate creates
-   the recurring subscription beginning when the first paid period ends. If
-   the mandate is still pending, the paid period is granted anyway and the
-   daily sweep creates the subscription once the mandate is valid; it drops
-   the plan if the mandate turns invalid, the period ends first, or the
-   supporter cancels. If a cancel lands while the sweep is creating it, the
-   sweep cancels the subscription it just created. The
-   subscription carries the first payment's ID in its metadata, and a retried
-   webhook reuses it: Mollie keeps idempotency keys for one hour but retries
-   webhooks for 26. Any other subscription still running for the customer
-   (for example after a failed renewal) is canceled, so paying again never
-   adds a second charge.
+   the recurring subscription beginning when the first paid period ends. If the
+   mandate is still pending, the paid period is granted anyway and the daily
+   sweep creates the subscription once the mandate is valid; it drops the plan
+   if the mandate turns invalid, the period ends first, or the supporter
+   cancels. If a cancel lands while the sweep is creating it, the sweep cancels
+   the subscription it just created. The subscription carries the first
+   payment's ID in its metadata, and a retried webhook reuses it: Mollie keeps
+   idempotency keys for one hour but retries webhooks for 26. Once the payment
+   is stored, every other renewing `deco` subscription of the customer is
+   canceled (for example after a failed renewal, or when two first payments were
+   applied at once), so paying again never adds a second charge. A subscription
+   whose own first payment is not applied yet is left to that payment's webhook
+   for two days; whichever first payment is stored last wins. A renewal from a
+   subscription other than the stored one triggers the same cleanup.
 3. A successful first or recurring payment advances `paidUntil` and writes an
    `app.bsky.graph.listitem` into the configured subscriber list.
 4. `cancel` deletes the Mollie subscription immediately, preventing another
    charge, but keeps membership through `paidUntil`. It works whenever the
    stored subscription still renews (`renewing` in `getStatus`), also after a
-   failed renewal when the paid period has already ended. It looks the
-   subscription up in Mollie first, so one canceled elsewhere is only recorded.
-   Cancellation is kept apart from lapse: the sweep ends a membership but never
-   clears a cancellation.
+   failed renewal when the paid period has already ended. It cancels every
+   renewing `deco` subscription of the customer in Mollie, including one a
+   webhook or sweep created but has not stored yet; one already canceled
+   elsewhere is only recorded. Cancellation is kept apart from lapse: the sweep
+   ends a membership but never clears a cancellation.
 5. Failed, expired and canceled payments never extend entitlement. The daily
-   sweep removes the service-owned membership after the grace period,
-   including when a new checkout is pending or abandoned.
+   sweep removes the service-owned membership after the grace period, including
+   when a new checkout is pending or abandoned.
 6. A chargeback, or a refund of the whole amount, stops the billing agreement
    the payment belongs to: its subscription is canceled and, when it is the
-   current agreement, the paid period ends at once and the list item is
-   removed without a grace period. A reversal of a payment from an older,
-   replaced agreement leaves the current one alone. A partial refund changes
-   nothing. Each reversal is recorded before anything else is done, and from
-   then on the payment can no longer be applied: a "paid" webhook racing the
-   reversal grants nothing and undoes its own subscription and list item.
-   Once handled, replays and retries do nothing more. SEPA direct-debit returns (for
-   example for insufficient funds) arrive as chargebacks, so they end the
-   subscription too; the supporter can subscribe again. A chargeback that is
-   later reversed in our favour does not restore the subscription.
-7. Successfully applied payment IDs are checked before any subscription/PDS
-   side effects. Replaying an old webhook cannot restore swept membership or
+   current agreement, the paid period ends at once and the list item is removed
+   without a grace period. A reversal of a payment from an older, replaced
+   agreement leaves the current one alone. A partial refund changes nothing.
+   Each reversal is recorded before anything else is done, and from then on the
+   payment can no longer be applied: a "paid" webhook racing the reversal grants
+   nothing and undoes its own subscription and list item. Once handled, replays
+   and retries do nothing more. SEPA direct-debit returns (for example for
+   insufficient funds) arrive as chargebacks, so they end the subscription too;
+   the supporter can subscribe again. A chargeback that is later reversed in our
+   favour does not restore the subscription.
+7. Successfully applied payment IDs are checked before any subscription/PDS side
+   effects. Replaying an old webhook cannot restore swept membership or
    overwrite a newer subscription. Failed membership writes remain retryable.
-8. A new first payment creates a new recurring subscription, rather than
-   reusing a canceled subscription ID retained in the subscriber row. Only a
-   first payment changes the stored subscription ID, so a late payment from a
-   canceled subscription cannot hide the current one from `cancel`.
+8. A new first payment creates a new recurring subscription, rather than reusing
+   a canceled subscription ID retained in the subscriber row. Only a first
+   payment changes the stored subscription ID, so a late payment from a canceled
+   subscription cannot hide the current one from `cancel`.
 
 Service-created list items use `putRecord` with a deterministic rkey: a valid
 TID (the listitem lexicon requires `key: tid`) whose bits come from SHA-256 of
@@ -117,9 +124,9 @@ put back at once or by the next sweep.
 
 ## Storage
 
-The service creates and migrates these tables on start. The migration is safe
-on an empty database and on one from an earlier release: it adds new columns
-and carries the old `cancel_at_period_end` flag over once.
+The service creates and migrates these tables on start. The migration is safe on
+an empty database and on one from an earlier release: it adds new columns and
+carries the old `cancel_at_period_end` flag over once.
 
 - `deco_subscribers` - one row per DID with Mollie IDs, checkout state,
   `paidUntil`, service-owned list-item identity, and cancellation state.
@@ -136,8 +143,7 @@ without `DB_URL` unless `MOLLIE_API_KEY` is a `test_` key.
 
 Copy `env.example` for production or `env.test.example` for the isolated
 `test.deco.mu.social` Mollie test deployment, then set the values as Bunny
-environment variables/secrets.
-Required production secrets are:
+environment variables/secrets. Required production secrets are:
 
 - `MOLLIE_API_KEY`
 - `DECO_ISSUER_APP_PASSWORD`
@@ -173,8 +179,8 @@ deno lint src
 deno task test
 ```
 
-To run locally, load `env.example` values, use a Mollie test key, leave
-`DB_URL` unset if ephemeral storage is acceptable, and then:
+To run locally, load `env.example` values, use a Mollie test key, leave `DB_URL`
+unset if ephemeral storage is acceptable, and then:
 
 ```sh
 DEV_TRUST_DID_HEADER=1 deno task dev
@@ -198,8 +204,7 @@ without any payment flow.
 2. Create the subscriber list and an app password on the issuer account. The
    same account may own separate test and production lists; configure each
    deployment with its own exact list URI.
-3. Build the single file and paste it into a new Bunny Edge Script (see
-   below).
+3. Build the single file and paste it into a new Bunny Edge Script (see below).
 4. Attach `deco.mu.social` (or the configured host) and verify
    `/.well-known/did.json` resolves to the exact `SERVICE_DID`.
 5. Add every setting from `env.example`; leave `DEV_TRUST_DID_HEADER` unset.
@@ -224,10 +229,10 @@ and publish. Repeat for every change: the bundle is the deployed artifact, so
 build it from the commit you mean to deploy. Settings and secrets stay in the
 script's environment, never in the bundle.
 
-Outgoing requests to Mollie and the PDS time out after 10 seconds, inside the
-15 seconds Mollie waits for a webhook answer; a failed webhook is retried by
-Mollie and every step is safe to repeat. A malformed webhook body gets 400.
+Outgoing requests to Mollie and the PDS time out after 10 seconds, inside the 15
+seconds Mollie waits for a webhook answer; a failed webhook is retried by Mollie
+and every step is safe to repeat. A malformed webhook body gets 400.
 
-Operational checks should monitor `/xrpc/_health`, failed webhook responses,
-and sweep failures. Payment and subscription records contain account DIDs, so
-the privacy policy and retention policy must cover this processing.
+Operational checks should monitor `/xrpc/_health`, failed webhook responses, and
+sweep failures. Payment and subscription records contain account DIDs, so the
+privacy policy and retention policy must cover this processing.

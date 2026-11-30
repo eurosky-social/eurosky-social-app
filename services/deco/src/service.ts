@@ -82,6 +82,12 @@ function metadataDid(metadata: unknown): string | undefined {
   return typeof did === 'string' && did.startsWith('did:') ? did : undefined
 }
 
+function metadataProduct(metadata: unknown): string | undefined {
+  if (!metadata || typeof metadata !== 'object') return undefined
+  const product = (metadata as Record<string, unknown>).product
+  return typeof product === 'string' ? product : undefined
+}
+
 function metadataFirstPaymentId(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object') return undefined
   const id = (metadata as Record<string, unknown>).firstPaymentId
@@ -198,6 +204,59 @@ export function createDecoService(deps: ServiceDependencies) {
     )
   }
 
+  /** Renewing subscriptions this service created for a customer. */
+  async function ourRenewingSubscriptions(
+    customerId: string,
+  ): Promise<MollieSubscription[]> {
+    return (await renewingSubscriptions(customerId)).filter(
+      (subscription) => metadataProduct(subscription.metadata) === 'deco',
+    )
+  }
+
+  /** Whether Mollie may still be retrying the webhook of a payment. */
+  async function webhookMayStillCome(paymentId: string): Promise<boolean> {
+    const payment = await deps.mollie.getPayment(paymentId)
+    const at = Date.parse(payment.paidAt ?? payment.createdAt)
+    return !Number.isFinite(at) || now().valueOf() - at < ORPHAN_MIN_AGE_MS
+  }
+
+  /**
+   * Cancels every renewing subscription of the supporter except the stored
+   * one, so a customer is never charged twice per period: after a failed
+   * renewal the old subscription is still active, and two first payments
+   * applied at once each create one. A subscription whose first payment is
+   * not applied yet is left to that payment's webhook, which stores it and
+   * then cancels this one, until Mollie has stopped retrying it; so is one the
+   * sweep is creating for a pending mandate. Whichever first payment is
+   * applied last wins.
+   */
+  async function cancelOtherSubscriptions(did: string): Promise<void> {
+    const subscriber = await deps.db.get(did)
+    if (!subscriber) return
+    for (
+      const subscription of await ourRenewingSubscriptions(
+        subscriber.customerId,
+      )
+    ) {
+      if (subscription.id === subscriber.subscriptionId) continue
+      const firstPaymentId = metadataFirstPaymentId(subscription.metadata)
+      if (firstPaymentId) {
+        if (firstPaymentId === subscriber.pendingSubscriptionPaymentId) continue
+        if (
+          !(await deps.db.hasProcessedPayment(firstPaymentId)) &&
+          !(await deps.db.hasReversal(firstPaymentId)) &&
+          await webhookMayStillCome(firstPaymentId)
+        ) {
+          continue
+        }
+      }
+      await deps.mollie.cancelSubscription(
+        subscriber.customerId,
+        subscription.id,
+      )
+    }
+  }
+
   function statusBody(subscriber: Subscriber | null) {
     const paidUntil = subscriber?.paidUntil
     return {
@@ -292,8 +351,27 @@ export function createDecoService(deps: ServiceDependencies) {
           'The payment is being processed',
         )
       }
-      await deps.db.clearCheckout(did, now().toISOString())
+      await deps.db.clearCheckout(did, payment.id, now().toISOString())
       subscriber = await deps.db.get(did)
+      // Another request replaced it meanwhile: offer that one.
+      if (subscriber?.checkoutPaymentId || subscriber?.checkoutNonce) {
+        return createCheckoutFor(did, subscriber)
+      }
+    }
+    return createCheckoutFor(did, subscriber)
+  }
+
+  /**
+   * Starts, or joins, the checkout attempt of the stored nonce. Concurrent
+   * requests store one nonce between them, and the nonce is Mollie's
+   * idempotency key, so they all get the same payment.
+   */
+  async function createCheckoutFor(
+    did: string,
+    subscriber: Subscriber | null,
+  ): Promise<Response> {
+    if (subscriber?.checkoutPaymentId && subscriber.checkoutUrl) {
+      return json({ checkoutUrl: subscriber.checkoutUrl })
     }
 
     let customerId = subscriber?.customerId
@@ -310,13 +388,25 @@ export function createDecoService(deps: ServiceDependencies) {
       )
     }
 
-    const nonce = subscriber?.checkoutNonce || randomId()
     await deps.db.beginCheckout({
       did,
       customerId,
-      nonce,
+      nonce: randomId(),
       now: now().toISOString(),
     })
+    subscriber = await deps.db.get(did)
+    if (statusBody(subscriber).active) {
+      throw new HttpError(
+        409,
+        'SubscriptionActive',
+        'The subscription is already active',
+      )
+    }
+    if (subscriber?.checkoutPaymentId && subscriber.checkoutUrl) {
+      return json({ checkoutUrl: subscriber.checkoutUrl })
+    }
+    const nonce = subscriber?.checkoutNonce
+    if (!nonce) throw new Error('Checkout attempt was not stored')
     const payment = await deps.mollie.createFirstPayment({
       did,
       customerId,
@@ -328,6 +418,7 @@ export function createDecoService(deps: ServiceDependencies) {
     }
     await deps.db.setPendingCheckout({
       did,
+      nonce,
       paymentId: payment.id,
       checkoutUrl,
       now: now().toISOString(),
@@ -353,17 +444,20 @@ export function createDecoService(deps: ServiceDependencies) {
      * changes nothing.
      */
     if (isRenewing(subscriber)) {
-      // It may already be canceled in Mollie (dashboard, failed mandate).
-      const current = subscriber.subscriptionId
-        ? await deps.mollie.getSubscription(
+      /*
+       * Every renewing subscription of this customer, not only the stored
+       * one: one created by a sweep or webhook that has not stored it yet, or
+       * left over from a race, would otherwise keep charging. One already
+       * canceled in Mollie (dashboard, failed mandate) is only recorded.
+       */
+      for (
+        const subscription of await ourRenewingSubscriptions(
           subscriber.customerId,
-          subscriber.subscriptionId,
         )
-        : null
-      if (current && RENEWING_STATUSES.has(current.status)) {
+      ) {
         await deps.mollie.cancelSubscription(
           subscriber.customerId,
-          current.id,
+          subscription.id,
         )
       }
       // Also drops a subscription still waiting for its mandate.
@@ -509,7 +603,14 @@ export function createDecoService(deps: ServiceDependencies) {
      * Check before any subscription or PDS side effects. A replay after expiry
      * must not restore list membership or overwrite a newer subscription.
      */
-    if (await deps.db.hasProcessedPayment(payment.id)) return
+    if (await deps.db.hasProcessedPayment(payment.id)) {
+      // A retry after a failure past the database write finishes the job.
+      if (payment.sequenceType === 'first') {
+        const subscriber = await findSubscriber(payment)
+        if (subscriber) await cancelOtherSubscriptions(subscriber.did)
+      }
+      return
+    }
     if (payment.status !== 'paid') {
       // Failed, expired and canceled payments never extend entitlement.
       return
@@ -603,15 +704,6 @@ export function createDecoService(deps: ServiceDependencies) {
           paymentId: payment.id,
         })
       }
-      /*
-       * After a failed renewal the old subscription is still active in Mollie.
-       * Paying again must replace it, not add a second charge every period.
-       */
-      for (const old of renewing) {
-        if (old.id !== subscriptionId) {
-          await deps.mollie.cancelSubscription(payment.customerId, old.id)
-        }
-      }
     }
 
     const grant = await deps.grants.put(subscriber.did)
@@ -627,7 +719,21 @@ export function createDecoService(deps: ServiceDependencies) {
       grantUri: grant.uri,
       paidAt,
     })
-    if (!applied) await undoReversedPayment(subscriber.did, subscriptionId)
+    if (!applied) {
+      await undoReversedPayment(subscriber.did, subscriptionId)
+      return
+    }
+    /*
+     * After the database write, so that a concurrent first payment sees this
+     * one as applied, and this subscription as the stored one.
+     */
+    /*
+     * A renewal from a subscription other than the stored one means two are
+     * charging; stop the extra one.
+     */
+    if (isFirst || payment.subscriptionId !== subscriber.subscriptionId) {
+      await cancelOtherSubscriptions(subscriber.did)
+    }
   }
 
   /**

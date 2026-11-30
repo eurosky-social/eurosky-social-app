@@ -234,24 +234,27 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
            mollie_customer_id = ?, checkout_nonce = ?,
            checkout_payment_id = NULL, checkout_url = NULL,
            status = 'pending', updated_at = ?
-         WHERE did = ?`,
-        [customerId, nonce, now, did],
+         WHERE did = ? AND checkout_nonce IS NULL
+           AND (paid_until IS NULL OR paid_until <= ?)`,
+        [customerId, nonce, now, did, now],
       )
     },
-    async setPendingCheckout({ did, paymentId, checkoutUrl, now }) {
+    async setPendingCheckout({ did, nonce, paymentId, checkoutUrl, now }) {
       await sql.execute(
         `UPDATE deco_subscribers SET checkout_payment_id = ?, checkout_url = ?,
-           status = 'pending', updated_at = ? WHERE did = ?`,
-        [paymentId, checkoutUrl, now, did],
+           status = CASE WHEN paid_until > ? THEN status ELSE 'pending' END,
+           updated_at = ?
+         WHERE did = ? AND checkout_nonce = ?`,
+        [paymentId, checkoutUrl, now, now, did, nonce],
       )
     },
-    async clearCheckout(did, now) {
+    async clearCheckout(did, paymentId, now) {
       await sql.execute(
         `UPDATE deco_subscribers SET checkout_nonce = NULL,
            checkout_payment_id = NULL, checkout_url = NULL,
            status = CASE WHEN paid_until > ? THEN status ELSE 'lapsed' END,
-           updated_at = ? WHERE did = ?`,
-        [now, now, did],
+           updated_at = ? WHERE did = ? AND checkout_payment_id = ?`,
+        [now, now, did, paymentId],
       )
     },
     async applyPaidPayment(payment) {
@@ -469,6 +472,9 @@ export function createMemoryDb(): DecoDb {
     async beginCheckout({ did, customerId, nonce, now }) {
       const value = subscribers.get(did)
       if (!value) throw new Error(`Subscriber ${did} does not exist`)
+      if (value.checkoutNonce || (value.paidUntil && value.paidUntil > now)) {
+        return
+      }
       save({
         ...value,
         customerId,
@@ -479,20 +485,22 @@ export function createMemoryDb(): DecoDb {
         updatedAt: now,
       })
     },
-    async setPendingCheckout({ did, paymentId, checkoutUrl, now }) {
+    async setPendingCheckout({ did, nonce, paymentId, checkoutUrl, now }) {
       const value = subscribers.get(did)
-      if (!value) throw new Error(`Subscriber ${did} does not exist`)
+      if (!value || value.checkoutNonce !== nonce) return
       save({
         ...value,
         checkoutPaymentId: paymentId,
         checkoutUrl,
-        status: 'pending',
+        status: value.paidUntil && value.paidUntil > now
+          ? value.status
+          : 'pending',
         updatedAt: now,
       })
     },
-    async clearCheckout(did, now) {
+    async clearCheckout(did, paymentId, now) {
       const value = subscribers.get(did)
-      if (!value) return
+      if (!value || value.checkoutPaymentId !== paymentId) return
       save({
         ...value,
         checkoutNonce: undefined,
