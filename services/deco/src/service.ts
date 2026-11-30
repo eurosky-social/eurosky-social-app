@@ -71,6 +71,24 @@ function addBillingMonths(value: Date, months: number): Date {
   return next
 }
 
+/**
+ * Mollie's subscription start date: the calendar day in Mollie's time zone
+ * (Europe/Amsterdam) on which the paid period ends, and never before today
+ * there, which Mollie rejects.
+ */
+export function mollieStartDate(paidUntil: string, now: Date): string {
+  const day = (value: Date) =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Amsterdam',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(value)
+  const start = day(new Date(paidUntil))
+  const today = day(now)
+  return start < today ? today : start
+}
+
 export function paidUntilFor(paidAt: string, billingMonths: number): string {
   const date = new Date(paidAt)
   if (Number.isNaN(date.valueOf())) throw new Error('Invalid Mollie paidAt')
@@ -200,7 +218,7 @@ export function createDecoService(deps: ServiceDependencies) {
       customerId: args.customerId,
       amount: args.amount,
       firstPaymentId: args.paymentId,
-      startDate: args.paidUntil.slice(0, 10),
+      startDate: mollieStartDate(args.paidUntil, now()),
       idempotencyKey: `subscription-${args.paymentId}`,
     })
     return { id: created.id, canceled: false }

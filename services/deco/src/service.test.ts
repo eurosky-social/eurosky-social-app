@@ -13,6 +13,7 @@ import {
   CREATE_CHECKOUT,
   createDecoService,
   GET_STATUS,
+  mollieStartDate,
   paidUntilFor,
 } from './service.ts'
 import {
@@ -71,6 +72,7 @@ function fixture(db: DecoDb) {
   // Mollie only remembers an idempotency key for one hour.
   const idempotentSubscriptions = new Map<string, { id: string; at: number }>()
   const idempotentPayments = new Map<string, string>()
+  const startDates: string[] = []
   const canceledSubscriptions: string[] = []
   const mandates = new Map<string, 'valid' | 'pending' | 'invalid'>()
   let onGetMandate: (() => Promise<void>) | undefined
@@ -142,8 +144,14 @@ function fixture(db: DecoDb) {
       const subscription = subscriptions.get(subscriptionId)
       return subscription ? { ...subscription } : null
     },
-    async createSubscription({ idempotencyKey, firstPaymentId, amount }) {
+    async createSubscription({
+      idempotencyKey,
+      firstPaymentId,
+      amount,
+      startDate,
+    }) {
       await enter('mollie.createSubscription')
+      startDates.push(startDate)
       const cached = idempotentSubscriptions.get(idempotencyKey)
       if (cached && currentTime.valueOf() - cached.at < 60 * 60 * 1000) {
         return { id: cached.id }
@@ -264,6 +272,7 @@ function fixture(db: DecoDb) {
     grantsRemoved,
     listRecords,
     dbCalls,
+    startDates,
     setListIncomplete() {
       listIncomplete = true
     },
@@ -366,6 +375,32 @@ Deno.test('service list-item rkeys are deterministic, valid TIDs in the past', a
     seen.add(rkey)
   }
   assertEquals(seen.size, 200)
+})
+
+Deno.test('subscriptions start on the Amsterdam date, never in its past', () => {
+  // 00:30 on July 1 in Amsterdam, still June 30 in UTC.
+  assertEquals(
+    mollieStartDate(
+      '2026-06-30T23:30:00.000Z',
+      new Date('2026-06-30T22:30:00.000Z'),
+    ),
+    '2026-07-01',
+  )
+  assertEquals(
+    mollieStartDate(
+      '2026-02-28T12:00:00.000Z',
+      new Date('2026-01-31T12:00:00.000Z'),
+    ),
+    '2026-02-28',
+  )
+  // Winter: 23:30 UTC is already the next day in Amsterdam.
+  assertEquals(
+    mollieStartDate(
+      '2026-01-31T23:30:00.000Z',
+      new Date('2026-01-01T12:00:00.000Z'),
+    ),
+    '2026-02-01',
+  )
 })
 
 Deno.test('paidUntilFor handles month ends', () => {
@@ -1047,6 +1082,18 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(response.status, 200)
     assertEquals((await response.json()).renewing, false)
     assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+  })
+
+  test('a late mandate near midnight starts the subscription on a valid day', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    f.setTime('2026-05-31T23:30:00.000Z')
+    await f.checkout()
+    await f.pay('tr_1')
+    // 00:30 on July 1 in Amsterdam, before the period ends at 01:30 there.
+    f.setTime('2026-06-30T22:30:00.000Z')
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.startDates, ['2026-07-01'])
   })
 
   test('a chargeback while the mandate is pending stops the subscription', async (f) => {
