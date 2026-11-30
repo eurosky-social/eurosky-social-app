@@ -1293,6 +1293,30 @@ for (const [name, createStore] of Object.entries(stores)) {
     )
   })
 
+  test('two interleaved cleanups never cancel the subscription now stored', async (f) => {
+    // Two checkouts are open; tr_2 is the stored one.
+    await f.checkout()
+    f.config.mollieAmount = '4.00'
+    await f.checkout()
+    f.config.mollieAmount = '3.00'
+    f.payments.get('tr_2')!.amount = { currency: 'EUR', value: '3.00' }
+    await f.pay('tr_1')
+    // tr_2 creates sub_2, then its list write fails; Mollie will retry.
+    f.failNextGrant()
+    assertEquals((await f.pay('tr_2')).status, 500)
+    /*
+     * A retry of tr_1 cleans up; while it checks tr_2, the tr_2 retry is
+     * applied in full (another instance) and stores sub_2.
+     */
+    f.on('db.hasProcessedPayment', async () => {})
+    f.on('db.hasProcessedPayment', () => f.webhook('tr_2'))
+    await f.webhook('tr_1')
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_2')
+    assertEquals(f.subscriptions.get('sub_2')?.status, 'active')
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+    assertEquals((await (await f.status()).json()).renewing, true)
+  })
+
   test('cancel stops a subscription that was created but never stored', async (f) => {
     await f.checkout()
     await f.pay('tr_1')

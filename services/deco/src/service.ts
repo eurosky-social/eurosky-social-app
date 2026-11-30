@@ -285,17 +285,29 @@ export function createDecoService(deps: ServiceDependencies) {
         subscriber.customerId,
       )
     ) {
-      if (subscription.id === subscriber.subscriptionId) continue
       const firstPaymentId = metadataFirstPaymentId(subscription.metadata)
-      if (firstPaymentId) {
-        if (firstPaymentId === subscriber.pendingSubscriptionPaymentId) continue
-        if (
-          !(await deps.db.hasProcessedPayment(firstPaymentId)) &&
-          !(await deps.db.hasReversal(firstPaymentId)) &&
-          await webhookMayStillCome(firstPaymentId)
-        ) {
-          continue
-        }
+      if (
+        firstPaymentId &&
+        !(await deps.db.hasProcessedPayment(firstPaymentId)) &&
+        !(await deps.db.hasReversal(firstPaymentId)) &&
+        await webhookMayStillCome(firstPaymentId)
+      ) {
+        continue
+      }
+      /*
+       * Decide against the row as it is now, after the checks above: another
+       * first payment may have been applied meanwhile and stored this very
+       * subscription. A payment counts as processed only together with its
+       * subscription ID, so this read shows it, or a later one, as stored.
+       */
+      const current = await deps.db.get(did)
+      if (!current) return
+      if (subscription.id === current.subscriptionId) continue
+      if (
+        firstPaymentId &&
+        firstPaymentId === current.pendingSubscriptionPaymentId
+      ) {
+        continue
       }
       await deps.mollie.cancelSubscription(
         subscriber.customerId,
