@@ -125,9 +125,15 @@ function sameAmount(
  * deliberate gesture from us and leaves the membership alone.
  */
 function isReversed(payment: MolliePayment): boolean {
-  const chargedBack = Number(payment.amountChargedBack?.value || 0)
-  const refunded = Number(payment.amountRefunded?.value || 0)
-  return chargedBack > 0 || refunded >= Number(payment.amount.value)
+  const chargedBack = cents(payment.amountChargedBack?.value)
+  const refunded = cents(payment.amountRefunded?.value)
+  return chargedBack > 0 ||
+    (refunded > 0 && refunded >= cents(payment.amount.value))
+}
+
+/** A Mollie amount string in whole cents, avoiding float comparisons. */
+function cents(value: string | undefined): number {
+  return Math.round(Number(value || 0) * 100)
 }
 
 /** Started at Mollie but not settled: neither reusable nor replaceable. */
@@ -624,15 +630,25 @@ export function createDecoService(deps: ServiceDependencies) {
       now: now().toISOString(),
     })
     const subscriber = (await deps.db.get(found.did)) ?? found
+    const ofPayment = await subscriptionsOfPayment(
+      payment,
+      subscriber.customerId,
+    )
+    /*
+     * Whether the payment belongs to the current agreement. A row from before
+     * agreements were tracked has no agreement payment: then only a payment
+     * that started the stored subscription, or any first payment when there
+     * is no subscription at all, counts.
+     */
     const current = payment.sequenceType === 'recurring'
       ? !!payment.subscriptionId &&
         payment.subscriptionId === subscriber.subscriptionId
-      : !subscriber.agreementPaymentId ||
-        subscriber.agreementPaymentId === payment.id
+      : subscriber.agreementPaymentId
+      ? subscriber.agreementPaymentId === payment.id
+      : !subscriber.subscriptionId ||
+        ofPayment.includes(subscriber.subscriptionId)
 
-    const toCancel = new Set(
-      await subscriptionsOfPayment(payment, subscriber.customerId),
-    )
+    const toCancel = new Set(ofPayment)
     if (current && subscriber.subscriptionId) {
       toCancel.add(subscriber.subscriptionId)
     }
@@ -690,6 +706,14 @@ export function createDecoService(deps: ServiceDependencies) {
 
   /** Applies a payment as Mollie reports it now. Safe to repeat. */
   async function processPayment(payment: MolliePayment): Promise<void> {
+    // The Mollie account may take payments for other products too.
+    const product = metadataProduct(payment.metadata)
+    if (product !== undefined && product !== 'deco') {
+      console.warn('[deco] ignoring a payment for another product', {
+        paymentId: payment.id,
+      })
+      return
+    }
     /*
      * Reversals first: a chargeback usually arrives for a payment that was
      * already processed. Mollie's current state is always re-fetched, so a

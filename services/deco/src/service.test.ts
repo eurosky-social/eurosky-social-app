@@ -924,6 +924,64 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await (await f.status()).json()).active, false)
   })
 
+  test('a zero-amount payment is not a reversal', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.payments.set('tr_zero', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_zero',
+      amount: { currency: 'EUR', value: '0.00' },
+    })
+    await f.webhook('tr_zero')
+    assertEquals(f.memberships.has(did), true)
+    assertEquals(await f.db.hasReversal('tr_zero'), false)
+  })
+
+  test('without a recorded agreement, an unrelated old payment ends nothing', async (f) => {
+    // A row from before agreements were tracked: sub_1 but no agreement.
+    await f.db.putCustomer(did, 'cst_1', '2026-01-01T00:00:00.000Z')
+    await f.db.applyPaidPayment({
+      paymentId: 'tr_legacy',
+      isFirst: false,
+      did,
+      customerId: 'cst_1',
+      subscriptionId: 'sub_1',
+      paidUntil: '2026-02-28T12:00:00.000Z',
+      grantRkey: 'rkey',
+      grantUri: 'at://did:plc:issuer/app.bsky.graph.listitem/rkey',
+      paidAt: '2026-01-28T12:00:00.000Z',
+    })
+    f.memberships.add(did)
+    f.subscriptions.set('sub_1', {
+      id: 'sub_1',
+      status: 'active',
+      amount: { currency: 'EUR', value: '3.00' },
+      metadata: { did, product: 'deco', firstPaymentId: 'tr_first' },
+    })
+    // An old one-off payment of the same customer is charged back.
+    f.payments.set('tr_old', {
+      id: 'tr_old',
+      status: 'paid',
+      sequenceType: 'oneoff',
+      customerId: 'cst_1',
+      createdAt: '2025-06-01T00:00:00.000Z',
+      paidAt: '2025-06-01T00:00:00.000Z',
+      amount: { currency: 'EUR', value: '3.00' },
+      metadata: { did },
+    })
+    await f.reverse('tr_old', 'chargeback')
+    assertEquals(f.memberships.has(did), true)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'active')
+    assertEquals((await (await f.status()).json()).active, true)
+  })
+
+  test('a payment for another product is ignored', async (f) => {
+    await f.checkout()
+    f.payments.get('tr_1')!.metadata = { did, product: 'other' }
+    assertEquals((await f.pay('tr_1')).status, 200)
+    assertEquals(f.memberships.has(did), false)
+  })
+
   test('a pending mandate grants now and subscribes once it is valid', async (f) => {
     f.mandates.set('mdt_1', 'pending')
     await f.checkout()
