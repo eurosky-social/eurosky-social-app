@@ -84,24 +84,6 @@ beforeEach(() => {
 })
 
 describe('emoji autocomplete keyboard handling', () => {
-  it.each(['Enter', 'Tab'])('does not consume %s with no results', key => {
-    const {autocompleteRef, lifecycle} = setup()
-    const props = createProps(')')
-    lifecycle.onStart!(props)
-
-    const Component = jest.mocked(ReactRenderer).mock.calls[0][0]
-    const ref = createRef<{
-      onKeyDown: (props: SuggestionKeyDownProps) => boolean
-    }>()
-    const listProps = {...props, autocompleteRef, hide: jest.fn(), ref}
-    render(createElement(Component, listProps))
-
-    expect(
-      ref.current?.onKeyDown({event: {key}} as SuggestionKeyDownProps),
-    ).toBe(false)
-    expect(props.command).not.toHaveBeenCalled()
-  })
-
   it.each(['Enter', 'Tab'])('selects an available emoji with %s', key => {
     const {autocompleteRef, lifecycle} = setup()
     const props = createProps('smil', [item])
@@ -136,6 +118,23 @@ describe('emoji autocomplete popup lifecycle', () => {
     expect(tippy).toHaveBeenCalledTimes(2)
     expect(component.updateProps).not.toHaveBeenCalled()
     expect(popup.setProps).not.toHaveBeenCalled()
+  })
+
+  it('shows no popup while there are no results', () => {
+    const {lifecycle} = setup()
+    lifecycle.onStart!(createProps('zzqq'))
+
+    expect(ReactRenderer).not.toHaveBeenCalled()
+    expect(tippy).not.toHaveBeenCalled()
+  })
+
+  it('closes the popup when the results run out', () => {
+    const {component, popup, lifecycle} = setup()
+    lifecycle.onStart!(createProps('smil', [item]))
+    lifecycle.onUpdate!(createProps('smilzz'))
+
+    expect(component.destroy).toHaveBeenCalledTimes(1)
+    expect(popup.destroy).toHaveBeenCalledTimes(1)
   })
 
   it('opens suggestions when editing a shortcode that started completed', () => {

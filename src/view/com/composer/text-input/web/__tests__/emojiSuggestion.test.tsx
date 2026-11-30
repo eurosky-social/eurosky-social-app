@@ -138,11 +138,17 @@ async function type(editor: Editor, text: string) {
   }
 }
 
-/** Sends a key through the editor's key handlers, including TipTap's own. */
+/**
+ * Sends a key through the editor's key handlers, including TipTap's own.
+ * Returns whether one of them took the key.
+ */
 async function press(editor: Editor, key: string) {
   const event = new KeyboardEvent('keydown', {key})
-  editor.view.someProp('handleKeyDown', handler => handler(editor.view, event))
+  const handled = !!editor.view.someProp('handleKeyDown', handler =>
+    handler(editor.view, event),
+  )
   await settle()
+  return handled
 }
 
 function isListOpen() {
@@ -260,6 +266,31 @@ describe('emoji suggestion in a real editor', () => {
 
     expect(getText(editor)).toBe('hi 😄')
     expect(isListOpen()).toBe(false)
+  })
+
+  it('shows no list and keeps the keys for a shortcode with no match', async () => {
+    const editor = createEditor()
+    await type(editor, 'hi :zzqqzz')
+
+    expect(isListOpen()).toBe(false)
+    expect(await press(editor, 'ArrowUp')).toBe(false)
+    expect(await press(editor, 'ArrowDown')).toBe(false)
+
+    await press(editor, 'Enter')
+
+    expect(getText(editor)).toBe('hi :zzqqzz\n')
+  })
+
+  it('takes the arrow keys while the list is open', async () => {
+    const editor = createEditor()
+    await type(editor, ':smile')
+
+    expect(await press(editor, 'ArrowDown')).toBe(true)
+
+    await press(editor, 'Enter')
+
+    expect(getText(editor)).not.toBe(':smile\n')
+    expect(getText(editor)).not.toBe('😄 ')
   })
 
   it('converts an alias when the closing colon is typed', async () => {

@@ -201,6 +201,15 @@ export function createEmojiSuggestion({
           return
         }
 
+        /*
+         * Nothing to pick from: show no list, so the arrow keys, Enter and
+         * Tab stay with the editor.
+         */
+        if (!props.items.length) {
+          hide()
+          return
+        }
+
         if (component) {
           component.updateProps(props)
         } else {
@@ -387,17 +396,15 @@ const EmojiList = forwardRef<
 
   useImperativeHandle(ref, () => ({
     onKeyDown: ({event}) => {
+      if (!items.length) return false
+
       if (event.key === 'ArrowUp') {
-        if (items.length) {
-          setSelectedIndex((selectedIndex + items.length - 1) % items.length)
-        }
+        setSelectedIndex((selectedIndex + items.length - 1) % items.length)
         return true
       }
 
       if (event.key === 'ArrowDown') {
-        if (items.length) {
-          setSelectedIndex((selectedIndex + 1) % items.length)
-        }
+        setSelectedIndex((selectedIndex + 1) % items.length)
         return true
       }
 
@@ -420,49 +427,43 @@ const EmojiList = forwardRef<
           a.p_xs,
           {width: 300},
         ]}>
-        {items.length > 0 ? (
-          items.map((item, index) => (
-            <Pressable
-              key={item.key}
-              style={[
-                selectedIndex === index && t.atoms.bg_contrast_25,
-                a.flex_row,
-                a.align_center,
-                a.gap_sm,
-                a.px_md,
-                a.py_sm,
-                a.rounded_xs,
-                a.transition_color,
-              ]}
-              onPress={() => selectItem(index)}
-              onPointerEnter={() => setSelectedIndex(index)}
-              accessibilityRole="button"
-              accessibilityLabel={l`Insert ${item.emoji.name} emoji`}
-              accessibilityHint="">
-              <Text emoji style={[a.text_xl, a.leading_tight]}>
-                {item.value}
+        {items.map((item, index) => (
+          <Pressable
+            key={item.key}
+            style={[
+              selectedIndex === index && t.atoms.bg_contrast_25,
+              a.flex_row,
+              a.align_center,
+              a.gap_sm,
+              a.px_md,
+              a.py_sm,
+              a.rounded_xs,
+              a.transition_color,
+            ]}
+            onPress={() => selectItem(index)}
+            onPointerEnter={() => setSelectedIndex(index)}
+            accessibilityRole="button"
+            accessibilityLabel={l`Insert ${item.emoji.name} emoji`}
+            accessibilityHint="">
+            <Text emoji style={[a.text_xl, a.leading_tight]}>
+              {item.value}
+            </Text>
+            <View style={[a.flex_1]}>
+              <Text style={[a.text_md, a.font_semi_bold, a.leading_snug]}>
+                :{item.emoji.id}:
               </Text>
-              <View style={[a.flex_1]}>
-                <Text style={[a.text_md, a.font_semi_bold, a.leading_snug]}>
-                  :{item.emoji.id}:
-                </Text>
-                <Text
-                  style={[
-                    t.atoms.text_contrast_medium,
-                    a.text_sm,
-                    a.leading_snug,
-                  ]}
-                  numberOfLines={1}>
-                  {item.emoji.name}
-                </Text>
-              </View>
-            </Pressable>
-          ))
-        ) : (
-          <Text style={[a.text_sm, a.px_md, a.py_md]}>
-            <Trans>No result</Trans>
-          </Text>
-        )}
+              <Text
+                style={[
+                  t.atoms.text_contrast_medium,
+                  a.text_sm,
+                  a.leading_snug,
+                ]}
+                numberOfLines={1}>
+                {item.emoji.name}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
       </View>
     </div>
   )
