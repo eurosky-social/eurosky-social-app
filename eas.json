@@ -62,6 +62,7 @@
         "buildArtifactPaths": ["ios/build/*"]
       },
       "android": {
+        "resourceClass": "large",
         "autoIncrement": true
       },
       "channel": "production",
@@ -91,6 +92,7 @@
         "buildArtifactPaths": ["ios/build/*"]
       },
       "android": {
+        "resourceClass": "large",
         "autoIncrement": true,
         "buildType": "app-bundle",
         "gradleCommand": ":app:bundleRelease :app:assembleRelease",
