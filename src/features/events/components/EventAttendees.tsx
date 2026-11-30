@@ -11,6 +11,7 @@ import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {EVENT_ATTENDEES_SHOWN} from '../config'
 import {makeEventLink} from '../links'
+import {GET_PROFILES_MAX, toProfileDids} from '../queries'
 import {getHydratedAttendees} from '../rsvp'
 import {type EventRecord} from '../types'
 
@@ -32,7 +33,11 @@ export function EventAttendees({
   const {t: l} = useLingui()
   const moderationOpts = useModerationOpts()
   const applyProfileShadow = useApplyProfileShadow()
-  const dids = getHydratedAttendees(event)
+  // One getProfiles call, which fails outright on an invalid DID.
+  const dids = toProfileDids(getHydratedAttendees(event)).slice(
+    0,
+    GET_PROFILES_MAX,
+  )
   const {data} = useProfilesQuery({handles: dids})
 
   const goingCount = event.rsvpsGoingCount ?? 0

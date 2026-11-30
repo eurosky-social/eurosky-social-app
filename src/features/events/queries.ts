@@ -1,5 +1,5 @@
 import {type Client, lexToJson} from '@atproto/lex'
-import {type AtIdentifierString} from '@atproto/syntax'
+import {type AtIdentifierString, isValidDid} from '@atproto/syntax'
 import {useLingui} from '@lingui/react/macro'
 import {
   type InfiniteData,
@@ -496,17 +496,32 @@ export function useEventRsvpMutation(eventUri: string) {
 
 type ProfileView = app.bsky.actor.defs.ProfileViewDetailed
 
+/** Most actors `app.bsky.actor.getProfiles` takes in one call. */
+export const GET_PROFILES_MAX = 25
+
+/**
+ * The distinct valid DIDs in `dids`, in order. One malformed DID from the
+ * index fails a whole getProfiles call.
+ */
+export function toProfileDids(dids: unknown[]): string[] {
+  return [...new Set(dids.filter(did => isValidDid(did)))]
+}
+
 /**
  * AppView profiles for `dids`, in the same order, so they carry the viewer's
- * follow, mute and block state. Accounts getProfiles can't find are left out.
+ * follow, mute and block state. Accounts getProfiles can't find, and invalid
+ * DIDs, are left out.
  */
 async function getProfilesInOrder(
   client: Client,
-  dids: string[],
+  rawDids: unknown[],
   signal?: AbortSignal,
 ): Promise<ProfileView[]> {
+  const dids = toProfileDids(rawDids)
   const chunks: string[][] = []
-  for (let i = 0; i < dids.length; i += 25) chunks.push(dids.slice(i, i + 25))
+  for (let i = 0; i < dids.length; i += GET_PROFILES_MAX) {
+    chunks.push(dids.slice(i, i + GET_PROFILES_MAX))
+  }
   const results = await Promise.all(
     chunks.map(actors =>
       client.call(
@@ -551,9 +566,12 @@ export function useEventRsvpsQuery({
         },
         signal,
       )
-      const dids = [...new Set(page.records.map(record => record.did))]
       return {
-        profiles: await getProfilesInOrder(client, dids, signal),
+        profiles: await getProfilesInOrder(
+          client,
+          page.records.map(record => record?.did),
+          signal,
+        ),
         cursor: page.cursor,
       }
     },
@@ -603,8 +621,12 @@ export function useEventsDiscoverQuery({
         },
         signal,
       )
-      const dids = [...new Set(page.records.map(record => record.did))]
-      return {...page, hosts: await getProfilesInOrder(client, dids, signal)}
+      const hosts = await getProfilesInOrder(
+        client,
+        page.records.map(record => record?.did),
+        signal,
+      )
+      return {...page, hosts}
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: page => page.cursor,

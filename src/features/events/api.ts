@@ -81,7 +81,16 @@ export async function listEvents(
     params,
     signal,
   )
-  return {...res, records: res.records.map(normalizeEvent)}
+  const records: unknown[] = Array.isArray(res.records) ? res.records : []
+  return {
+    ...res,
+    records: records
+      .filter(
+        (record): record is EventRecord =>
+          !!record && typeof record === 'object',
+      )
+      .map(normalizeEvent),
+  }
 }
 
 export async function getEvent(

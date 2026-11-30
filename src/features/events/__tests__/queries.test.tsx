@@ -16,6 +16,7 @@ import {
   createEventQueryKey,
   createViewerEventRsvpsQueryKey,
   EVENT_SOURCE_GRACE_MS,
+  toProfileDids,
   useEventByRefQuery,
   useEventQuery,
   useEventRsvpMutation,
@@ -209,6 +210,46 @@ describe('useEventsDiscoverQuery', () => {
       {did: HOST, handle: 'host.test'},
     ])
     expect(result.current.hasNextPage).toBe(true)
+  })
+})
+
+describe('getProfiles requests', () => {
+  it('ask only for valid DIDs, at most 25 at a time', async () => {
+    mockDiscoverFlag = true
+    const valid = Array.from({length: 30}, (_, i) => `did:plc:host${i}`)
+    respondFromIndex({
+      records: [
+        ...valid.map((did, i) => ({
+          uri: `at://${did}/community.lexicon.calendar.event/${i}`,
+          cid: 'cid',
+          did,
+          rkey: String(i),
+          value: {},
+        })),
+        {uri: 'x', cid: 'cid', did: 'not a did', rkey: '1', value: {}},
+        {uri: 'y', cid: 'cid', did: valid[0], rkey: '2', value: {}},
+        null,
+      ],
+    })
+    mockAppviewCall.mockResolvedValue({profiles: []})
+    const {wrapper} = setup()
+    const {result} = renderHook(
+      () => useEventsDiscoverQuery({sort: 'soonest', search: ''}),
+      {wrapper},
+    )
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const asked = (
+      mockAppviewCall.mock.calls as [unknown, {actors: string[]}][]
+    ).map(call => call[1].actors)
+    expect(asked.map(actors => actors.length)).toEqual([25, 5])
+    expect(asked.flat()).toEqual(valid)
+  })
+
+  it('toProfileDids keeps valid DIDs once, in order', () => {
+    expect(
+      toProfileDids(['did:plc:b', 'nope', null, 'did:plc:a', 'did:plc:b', 3]),
+    ).toEqual(['did:plc:b', 'did:plc:a'])
   })
 })
 
