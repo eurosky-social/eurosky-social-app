@@ -174,7 +174,9 @@ had **zero** stored Google service-account keys. Nothing was uploaded to Play.
 Provision the key above, then rerun this command. Public/open testing remains a
 separate Play Console rollout after its store and policy requirements are met.
 
-## 4. Firebase (Android push / FCM) (DONE)
+## 4. Firebase (Android push / FCM)
+
+Configured; not yet confirmed by a push arriving on a device.
 
 Firebase project `mu-social-c7914` has an Android app `social.mu.app`. Its
 `google-services.json` is stored in EAS as the sensitive file variable
@@ -190,7 +192,7 @@ variables), not the repo.
 
 Upload the FCM/APNs keys to your push backend as needed (the app sends
 `appId: 'social.mu.app'` to the notification service —
-`src/lib/notifications/notifications.ts`; the backend must accept that topic).
+`src/lib/notifications/pushAppView.ts`; the backend must accept that topic).
 
 ## 5. CI (GitHub Actions)
 
@@ -205,17 +207,19 @@ Upload the FCM/APNs keys to your push backend as needed (the app sends
 - Android: Actions → **"Mu – Build and Submit Android"**
   (`mu-build-submit-android.yml`, `workflow_dispatch`). It builds on EAS with
   the chosen profile (`production` or `testflight-android`) on a `large`
-  builder; a build takes up to about 100 minutes and the job allows 240. With
-  **submit** on (off by default), it uploads the AAB with the
-  `testflight-android` submit profile: Play's **internal** track, using the
-  service-account key stored in EAS (§3). It never submits to the production
-  track; promote releases in Play Console. Run it with submit off until the
-  key is in EAS.
+  builder. Builds took about 100 minutes on the default builder; `large` has
+  not been timed yet. The job allows 240 minutes. With **submit** on (off by
+  default), it uploads the AAB with the `testflight-android` submit profile:
+  Play's **internal** track, using the service-account key stored in EAS (§3).
+  Before building, it checks that `eas.json` at the built ref still sets that
+  profile to `internal`. It never submits to the production track; promote
+  releases in Play Console. Run it with submit off until the key is in EAS.
 - The upstream `build-submit-android.yml` is gated to
   `bluesky-social/social-app` like the iOS one. It needs a Bluesky-only
   runner and secrets; do not un-gate it.
 - Repo secrets: **`EXPO_TOKEN`** (Expo → access tokens, scoped to the org;
-  the only secret the Android workflow needs), and for the iOS upload `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (the
+  the only secret the Android workflow needs), and for the iOS upload
+  `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (the
   `.p8` file, base64-encoded) of an App Manager team key.
 - Still gated to upstream (intentionally left off): the `bskyweb`/`embedr`/
   `ogcard`/`link` AWS/GHCR docker pushes, `sync-internal`, and the OTA
