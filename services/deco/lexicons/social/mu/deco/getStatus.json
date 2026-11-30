@@ -17,19 +17,8 @@
               "type": "boolean",
               "description": "Mollie will charge again. Can be true after the paid period has ended, when a renewal failed."
             },
-            "checkout": {
-      "type": "object",
-      "description": "The checkout payment not applied yet, read from Mollie. Absent when there is none or Mollie cannot be reached.",
-      "required": ["status"],
-      "properties": {
-        "status": {
-          "type": "string",
-          "knownValues": ["open", "pending", "authorized", "paid", "canceled", "expired", "failed"]
-        }
-      }
-    },
-    "plan": { "ref": "#plan" },
-            "checkout": { "ref": "#checkout" }
+            "plan": { "type": "ref", "ref": "#plan" },
+            "checkout": { "type": "ref", "ref": "#checkout" }
           }
         }
       }
@@ -41,6 +30,25 @@
         "amount": { "type": "string" },
         "currency": { "type": "string" },
         "billingMonths": { "type": "integer", "minimum": 1, "maximum": 12 }
+      }
+    },
+    "checkout": {
+      "type": "object",
+      "description": "The checkout payment not applied yet, read from Mollie. Absent when there is none or Mollie cannot be reached.",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "knownValues": [
+            "open",
+            "pending",
+            "authorized",
+            "paid",
+            "canceled",
+            "expired",
+            "failed"
+          ]
+        }
       }
     }
   }

@@ -17,7 +17,7 @@
               "type": "boolean",
               "description": "Mollie will charge again. Can be true after the paid period has ended, when a renewal failed."
             },
-            "plan": { "ref": "#plan" }
+            "plan": { "type": "ref", "ref": "#plan" }
           }
         }
       },
