@@ -962,11 +962,15 @@ for (const host of [origin, ...(takesCids ? [cidHost] : [])]) {
       },
     })
     const miss = hasAll(res.headers, deadHeaders)
+    // The script says no-store. Deployed, Bunny turns that into no-cache on a
+    // path with no extension (/, the wipe), which keeps the refusal from being
+    // used again unasked all the same: it has nothing to revalidate against.
+    const kept = res.headers['cache-control']
     check(
       `${path} on ${where}, asked for as a shared worker, is a dead end`,
       res.status === 403 &&
         miss.length === 0 &&
-        res.headers['cache-control'] === 'no-store' &&
+        (kept === 'no-store' || (!onThisMachine && kept === 'no-cache')) &&
         !res.headers['clear-site-data'],
       `${res.status} ${res.headers['cache-control']} ${miss.join(', ')}`,
     )
