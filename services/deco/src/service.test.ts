@@ -948,6 +948,99 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await f.db.get(did))?.subscriptionId, undefined)
   })
 
+  test('a pending-mandate subscription keeps the price that was paid', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.config.mollieAmount = '5.00'
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.subscriptions.get('sub_1')?.amount.value, '3.00')
+  })
+
+  test('a chargeback racing the pending-mandate sweep leaves nothing charging', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'valid')
+    /*
+     * The reversal finds no subscription for the payment yet; the sweep then
+     * creates and stores one before the reversal is written.
+     */
+    f.on('mollie.listSubscriptions', async () => {
+      // The sweep read the payment before the chargeback.
+      const payment = f.payments.get('tr_1')!
+      const chargedBack = payment.amountChargedBack
+      payment.amountChargedBack = undefined
+      await f.sweep()
+      payment.amountChargedBack = chargedBack
+    })
+    await f.reverse('tr_1', 'chargeback')
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+    assertEquals(f.memberships.has(did), false)
+    assertEquals((await (await f.status()).json()).renewing, false)
+  })
+
+  test('the sweep skips a reversed payment whose webhook was missed', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.payments.get('tr_1')!.amountChargedBack = {
+      currency: 'EUR',
+      value: '3.00',
+    }
+    f.mandates.set('mdt_1', 'valid')
+    await f.sweep()
+    assertEquals(f.counts().subscriptionCreates, 0)
+    assertEquals(f.memberships.has(did), false)
+  })
+
+  test('a subscription created by a sweep that died before storing it', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'valid')
+    f.on('db.setPendingSubscription', () => {
+      throw new Error('Sweep timed out')
+    })
+    await f.sweep()
+    assertEquals((await f.db.get(did))?.subscriptionId, undefined)
+    // The next sweep stores it, even after the period ended.
+    f.setTime('2026-03-01T12:00:00.000Z')
+    assertEquals((await (await f.sweep()).json()).subscriptionsCreated, 1)
+    assertEquals(f.counts().subscriptionCreates, 1)
+    assertEquals((await f.db.get(did))?.subscriptionId, 'sub_1')
+  })
+
+  test('cancel stops a subscription a crashed sweep never stored', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'valid')
+    f.on('db.setPendingSubscription', () => {
+      throw new Error('Sweep timed out')
+    })
+    await f.sweep()
+    const response = await f.cancel()
+    assertEquals(response.status, 200)
+    assertEquals((await response.json()).renewing, false)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+  })
+
+  test('cancel racing the sweep storing a subscription stops it', async (f) => {
+    f.mandates.set('mdt_1', 'pending')
+    await f.checkout()
+    await f.pay('tr_1')
+    f.mandates.set('mdt_1', 'valid')
+    // The sweep creates and stores sub_1 just after cancel read the row.
+    f.on('mollie.listSubscriptions', () => f.sweep())
+    const response = await f.cancel()
+    assertEquals(response.status, 200)
+    assertEquals((await response.json()).renewing, false)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+  })
+
   test('a chargeback while the mandate is pending stops the subscription', async (f) => {
     f.mandates.set('mdt_1', 'pending')
     await f.checkout()

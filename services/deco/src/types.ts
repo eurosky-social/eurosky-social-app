@@ -111,7 +111,8 @@ export interface DecoDb {
   listPendingSubscriptions(limit: number): Promise<Subscriber[]>
   /**
    * Stores the subscription created for a pending first payment. Returns
-   * false, storing nothing, when that payment is no longer pending.
+   * false, storing nothing, when that payment is no longer pending or has a
+   * recorded reversal; true when this subscription is already stored.
    */
   setPendingSubscription(args: {
     did: string

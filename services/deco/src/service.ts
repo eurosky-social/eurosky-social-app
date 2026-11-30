@@ -492,10 +492,8 @@ export function createDecoService(deps: ServiceDependencies) {
 
   async function cancel(request: Request): Promise<Response> {
     const did = await deps.verifier.verify(request, CANCEL)
-    const subscriber = await deps.db.get(did)
-    if (
-      !subscriber?.subscriptionId && !subscriber?.pendingSubscriptionPaymentId
-    ) {
+    let subscriber = await deps.db.get(did)
+    if (!subscriber) {
       throw new HttpError(
         409,
         'SubscriptionInactive',
@@ -503,35 +501,45 @@ export function createDecoService(deps: ServiceDependencies) {
       )
     }
     /*
-     * Allowed whenever the subscription still renews, also after the paid
-     * period: a failed renewal leaves it active in Mollie. Repeating a cancel
-     * changes nothing.
+     * Allowed whenever a subscription still renews, also after the paid
+     * period: a failed renewal leaves it active in Mollie. Every renewing
+     * subscription of the customer is canceled, not only the stored one:
+     * one created by a sweep or webhook that has not stored it yet, or left
+     * over from a race, would otherwise keep charging. One already canceled
+     * in Mollie (dashboard, failed mandate) is only recorded. A sweep may
+     * store a new subscription meanwhile, so check again before answering.
+     * Repeating a cancel changes nothing.
      */
-    if (isRenewing(subscriber)) {
-      /*
-       * Every renewing subscription of this customer, not only the stored
-       * one: one created by a sweep or webhook that has not stored it yet, or
-       * left over from a race, would otherwise keep charging. One already
-       * canceled in Mollie (dashboard, failed mandate) is only recorded.
-       */
-      for (
-        const subscription of await ourRenewingSubscriptions(
-          subscriber.customerId,
-        )
-      ) {
+    let canceledAny = false
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const renewing = await ourRenewingSubscriptions(subscriber.customerId)
+      if (!isRenewing(subscriber) && renewing.length === 0) break
+      for (const subscription of renewing) {
         await deps.mollie.cancelSubscription(
           subscriber.customerId,
           subscription.id,
         )
       }
+      canceledAny = true
       // Also drops a subscription still waiting for its mandate.
       await deps.db.markCanceled({
         did,
         subscriptionId: subscriber.subscriptionId ?? null,
         now: now().toISOString(),
       })
+      subscriber = (await deps.db.get(did))!
     }
-    return json(statusBody(await deps.db.get(did)))
+    if (isRenewing(subscriber)) {
+      throw new Error('The subscription kept renewing after canceling')
+    }
+    if (!canceledAny && !subscriber.subscriptionId) {
+      throw new HttpError(
+        409,
+        'SubscriptionInactive',
+        'There is no subscription to cancel',
+      )
+    }
+    return json(statusBody(subscriber))
   }
 
   /** The supporter a Mollie payment belongs to, or null if it is not ours. */
@@ -1001,28 +1009,46 @@ export function createDecoService(deps: ServiceDependencies) {
   ): Promise<boolean> {
     const paymentId = subscriber.pendingSubscriptionPaymentId!
     const nowIso = now().toISOString()
-    // Too late to renew: the paid period ended without a usable mandate.
-    if (!subscriber.paidUntil || subscriber.paidUntil <= nowIso) {
-      await deps.db.clearPendingSubscription(subscriber.did, paymentId)
-      return false
-    }
     const payment = await deps.mollie.getPayment(paymentId)
-    const mandate = payment.mandateId
-      ? await deps.mollie.getMandate(subscriber.customerId, payment.mandateId)
-      : null
-    if (mandate?.status === 'pending') return false
-    if (mandate?.status !== 'valid') {
+    // Its reversal webhook may not have been handled yet; do it here.
+    if (isReversed(payment)) {
+      await reversePayment(payment)
       await deps.db.clearPendingSubscription(subscriber.did, paymentId)
       return false
     }
-    const subscriptionId = await subscriptionForFirstPayment({
-      did: subscriber.did,
-      customerId: subscriber.customerId,
-      paymentId,
-      amount: currentPrice(),
-      paidUntil: subscriber.paidUntil,
-      renewing: await renewingSubscriptions(subscriber.customerId),
-    })
+    const renewing = await renewingSubscriptions(subscriber.customerId)
+    /*
+     * A sweep that created the subscription and then failed before storing
+     * it: store that one, whatever the mandate or the date say now.
+     */
+    const created = renewing.find((subscription) =>
+      metadataFirstPaymentId(subscription.metadata) === paymentId
+    )
+    let subscriptionId = created?.id
+    if (!subscriptionId) {
+      // Too late to renew: the paid period ended without a usable mandate.
+      if (!subscriber.paidUntil || subscriber.paidUntil <= nowIso) {
+        await deps.db.clearPendingSubscription(subscriber.did, paymentId)
+        return false
+      }
+      const mandate = payment.mandateId
+        ? await deps.mollie.getMandate(subscriber.customerId, payment.mandateId)
+        : null
+      if (mandate?.status === 'pending') return false
+      if (mandate?.status !== 'valid') {
+        await deps.db.clearPendingSubscription(subscriber.did, paymentId)
+        return false
+      }
+      subscriptionId = await subscriptionForFirstPayment({
+        did: subscriber.did,
+        customerId: subscriber.customerId,
+        paymentId,
+        // What the supporter agreed to, even if the price changed since.
+        amount: payment.amount,
+        paidUntil: subscriber.paidUntil,
+        renewing,
+      })
+    }
     const stored = await deps.db.setPendingSubscription({
       did: subscriber.did,
       paymentId,

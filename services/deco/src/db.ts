@@ -374,14 +374,22 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
       return rows.map((row) => fromRow(row)!)
     },
     async setPendingSubscription({ did, paymentId, subscriptionId, now }) {
-      await sql.execute(
+      // Not for a payment whose reversal has been recorded.
+      const { rows } = await sql.execute(
         `UPDATE deco_subscribers SET mollie_subscription_id = ?,
            subscription_canceled_at = NULL,
            pending_subscription_payment_id = NULL, updated_at = ?
-         WHERE did = ? AND pending_subscription_payment_id = ?`,
-        [subscriptionId, now, did, paymentId],
+         WHERE did = ? AND pending_subscription_payment_id = ?
+           AND NOT EXISTS (SELECT 1 FROM deco_payment_reversals
+             WHERE payment_id = ?)
+         RETURNING did`,
+        [subscriptionId, now, did, paymentId, paymentId],
       )
-      return (await this.get(did))?.subscriptionId === subscriptionId
+      if (rows.length > 0) return true
+      // Stored by a concurrent sweep.
+      const value = await this.get(did)
+      return value?.subscriptionId === subscriptionId &&
+        !value.subscriptionCanceledAt
     },
     async clearPendingSubscription(did, paymentId) {
       await sql.execute(
@@ -609,8 +617,11 @@ export function createMemoryDb(): DecoDb {
     },
     async setPendingSubscription({ did, paymentId, subscriptionId, now }) {
       const value = subscribers.get(did)
-      if (!value || value.pendingSubscriptionPaymentId !== paymentId) {
-        return false
+      if (!value || reversals.has(paymentId)) return false
+      if (value.pendingSubscriptionPaymentId !== paymentId) {
+        // Stored by a concurrent sweep.
+        return value.subscriptionId === subscriptionId &&
+          !value.subscriptionCanceledAt
       }
       save({
         ...value,

@@ -85,7 +85,12 @@ function SubscriptionSection() {
 
   function onCancel() {
     cancelSubscription.mutate(undefined, {
-      onSuccess: () => Toast.show(l`Your subscription will not renew`),
+      onSuccess: result =>
+        Toast.show(
+          result.renewing
+            ? l`Could not cancel. Try again.`
+            : l`Your subscription will not renew`,
+        ),
       onError: () => Toast.show(l`Could not cancel. Try again.`),
     })
   }
