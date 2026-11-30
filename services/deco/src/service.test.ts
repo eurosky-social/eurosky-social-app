@@ -219,6 +219,7 @@ function fixture(db: DecoDb) {
     )
 
   return {
+    app,
     db,
     config,
     payments,
@@ -1004,5 +1005,60 @@ Deno.test('listItems reads every page of the issuer repo', async () => {
     ])
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+/** A `fetch` that never answers, only failing when its request is aborted. */
+const hangingFetch: typeof fetch = (_input, init) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+  })
+
+/** Whether a request settles within half a second. */
+async function settles(request: Promise<unknown>): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const hung = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve('hung'), 500)
+  })
+  try {
+    return await Promise.race([
+      request.then(() => 'resolved', () => 'rejected'),
+      hung,
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+Deno.test('Mollie requests time out instead of hanging', async () => {
+  const { createMollieClient } = await import('./mollie.ts')
+  const mollie = createMollieClient(baseConfig, {
+    fetch: hangingFetch,
+    timeoutMs: 20,
+  })
+  assertEquals(await settles(mollie.getPayment('tr_1')), 'rejected')
+})
+
+Deno.test('PDS requests time out instead of hanging', async () => {
+  const { createGrantClient } = await import('./grants.ts')
+  const grants = createGrantClient(baseConfig, {
+    fetch: hangingFetch,
+    timeoutMs: 20,
+  })
+  assertEquals(await settles(grants.put(did)), 'rejected')
+  assertEquals(await settles(grants.listItems()), 'rejected')
+})
+
+Deno.test('a malformed JSON webhook body is a 400, not a 500', async () => {
+  const f = fixture(createMemoryDb())
+  for (const body of ['{', 'null']) {
+    const response = await f.app(
+      new Request('https://deco.example.com/mollie/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      }),
+    )
+    assertEquals(response.status, 400)
   }
 })

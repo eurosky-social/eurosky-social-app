@@ -444,8 +444,13 @@ export function createDecoService(deps: ServiceDependencies) {
 
     let paymentId: string | undefined
     if (request.headers.get('content-type')?.includes('application/json')) {
-      const body = JSON.parse(raw) as { id?: unknown }
-      if (typeof body.id === 'string') paymentId = body.id
+      let body: { id?: unknown } | null
+      try {
+        body = JSON.parse(raw) as { id?: unknown } | null
+      } catch {
+        throw new HttpError(400, 'InvalidRequest', 'Malformed webhook body')
+      }
+      if (typeof body?.id === 'string') paymentId = body.id
     } else {
       paymentId = new URLSearchParams(raw).get('id') || undefined
     }

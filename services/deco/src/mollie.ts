@@ -1,4 +1,4 @@
-import { type DecoConfig } from './config.ts'
+import { type DecoConfig, type HttpOptions, timedFetch } from './config.ts'
 import {
   type MollieClient,
   type MollieMandate,
@@ -17,7 +17,12 @@ export class MollieApiError extends Error {
   }
 }
 
-export function createMollieClient(config: DecoConfig): MollieClient {
+export function createMollieClient(
+  config: DecoConfig,
+  http: HttpOptions = {},
+): MollieClient {
+  const fetch = timedFetch(http)
+
   async function request<T>(
     path: string,
     init: RequestInit = {},

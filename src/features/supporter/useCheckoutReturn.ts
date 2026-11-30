@@ -25,6 +25,8 @@ export function useCheckoutReturn() {
   const {currentAccount} = useSession()
   const did = currentAccount?.did
   const [awaitingActivation, setAwaitingActivation] = useState(isCheckoutReturn)
+  /** Set once a payment this page waited for has been applied. */
+  const [activated, setActivated] = useState(false)
   const subscription = useSupporterSubscriptionQuery({
     pollUntilActive: awaitingActivation,
   })
@@ -40,6 +42,7 @@ export function useCheckoutReturn() {
       Toast.show(message)
     }
     if (status?.active) {
+      setActivated(true)
       stop(l`Thank you for supporting ${appName}!`)
       return
     }
@@ -63,8 +66,12 @@ export function useCheckoutReturn() {
     return () => clearTimeout(timeout)
   }, [awaitingActivation, checkoutStatus, failed, l, status?.active])
 
+  /*
+   * Refresh the viewer's own mark once, when a payment this page waited for
+   * is applied - not on every visit while the subscription is active.
+   */
   useEffect(() => {
-    if (!status?.active || !did) return
+    if (!activated || !did) return
     const queryKey = createSupporterQueryKey(did)
     void queryClient.invalidateQueries({queryKey})
     // Constellation needs a moment to index the new list item.
@@ -72,7 +79,7 @@ export function useCheckoutReturn() {
       setTimeout(() => void queryClient.invalidateQueries({queryKey}), delay),
     )
     return () => timers.forEach(clearTimeout)
-  }, [did, queryClient, status?.active])
+  }, [activated, did, queryClient])
 
   return {
     subscription,

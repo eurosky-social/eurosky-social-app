@@ -1,3 +1,26 @@
+/**
+ * Outgoing requests to Mollie and the PDS give up after this. Mollie waits 15
+ * seconds for a webhook answer and retries after a failure, so a hung request
+ * must fail rather than hold the handler.
+ */
+export const REQUEST_TIMEOUT_MS = 10_000
+
+/** For tests: a stand-in `fetch` and a shorter timeout. */
+export type HttpOptions = {
+  fetch?: typeof fetch
+  timeoutMs?: number
+}
+
+/** `fetch` with a timeout on every request. */
+export function timedFetch(options: HttpOptions = {}): typeof fetch {
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS
+  return (input, init) =>
+    (options.fetch ?? fetch)(input, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+}
+
 export type DecoConfig = {
   serviceDid: string
   publicUrl: string

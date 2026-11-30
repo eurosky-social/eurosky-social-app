@@ -46,8 +46,9 @@ before they pay. The page and its settings row exist on web only: the app stores
 do not allow selling digital goods outside their own billing, so native builds
 show the mark but never the offer, the price, or a link to buy.
 
-After activation, badge queries are invalidated immediately and after indexing
-delays. These timers are cleaned up on unmount/account change.
+Once a payment the page waited for is applied, the viewer's own badge lookup is
+refreshed at once and after indexing delays (8 and 30 seconds), not on every
+visit. The timers are cleaned up on unmount and account change.
 
 ## Configuration compatibility
 

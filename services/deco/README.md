@@ -185,6 +185,10 @@ without any payment flow.
 7. Test the entire lifecycle using Mollie test mode before installing a live API
    key.
 
+Outgoing requests to Mollie and the PDS time out after 10 seconds, inside the
+15 seconds Mollie waits for a webhook answer; a failed webhook is retried by
+Mollie and every step is safe to repeat. A malformed webhook body gets 400.
+
 Operational checks should monitor `/xrpc/_health`, failed webhook responses,
 and sweep failures. Payment and subscription records contain account DIDs, so
 the privacy policy and retention policy must cover this processing.

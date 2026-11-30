@@ -104,3 +104,44 @@ it('says an unfinished checkout was not completed after a minute', () => {
     jest.useRealTimers()
   }
 })
+
+it('does not refresh the badge lookup on a visit with an active subscription', () => {
+  jest.useFakeTimers()
+  try {
+    jest.mocked(isCheckoutReturn).mockReturnValue(false)
+    respond({active: true, renewing: true, plan})
+    const invalidate = jest.spyOn(client, 'invalidateQueries')
+    renderHook(() => useCheckoutReturn(), {wrapper})
+    act(() => jest.advanceTimersByTime(30_000))
+    expect(invalidate).not.toHaveBeenCalled()
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('refreshes the badge lookup now and after indexing delays once activated', () => {
+  jest.useFakeTimers()
+  try {
+    respond({active: false, renewing: false, plan, checkout: {status: 'paid'}})
+    const invalidate = jest.spyOn(client, 'invalidateQueries')
+    const {rerender} = renderHook(() => useCheckoutReturn(), {wrapper})
+    expect(invalidate).not.toHaveBeenCalled()
+    respond({active: true, renewing: true, plan})
+    rerender({})
+    expect(Toast.show).toHaveBeenCalledWith('Thank you for supporting Mu!')
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenLastCalledWith({
+      queryKey: ['supporter', 'did:plc:supporter'],
+    })
+    act(() => jest.advanceTimersByTime(8_000))
+    expect(invalidate).toHaveBeenCalledTimes(2)
+    act(() => jest.advanceTimersByTime(22_000))
+    expect(invalidate).toHaveBeenCalledTimes(3)
+    // Polling the active status again changes nothing.
+    rerender({})
+    act(() => jest.advanceTimersByTime(60_000))
+    expect(invalidate).toHaveBeenCalledTimes(3)
+  } finally {
+    jest.useRealTimers()
+  }
+})

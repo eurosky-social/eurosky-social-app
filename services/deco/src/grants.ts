@@ -1,4 +1,4 @@
-import { type DecoConfig } from './config.ts'
+import { type DecoConfig, type HttpOptions, timedFetch } from './config.ts'
 import { type GrantClient, type ListItem } from './types.ts'
 
 const SUBSCRIBER_LIST_ITEM_COLLECTION = 'app.bsky.graph.listitem'
@@ -35,7 +35,11 @@ export function grantRkey(
   return stableRkey(`${subscriberListUri}\n${subjectDid}`)
 }
 
-export function createGrantClient(config: DecoConfig): GrantClient {
+export function createGrantClient(
+  config: DecoConfig,
+  http: HttpOptions = {},
+): GrantClient {
+  const fetch = timedFetch(http)
   let session: Session | undefined
   let sessionPromise: Promise<Session> | undefined
 
