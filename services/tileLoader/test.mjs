@@ -32,7 +32,9 @@ const {
   deadHeaders,
   dockCSP,
   dockPath,
-  wipeHeaders,
+  // The wipe that clears the site's cookies too, which is the one the
+  // script serves (build.mjs).
+  wipeWithCookiesHeaders: wipeHeaders,
   wipePath,
   cidLabelDigest,
 } = await import(join(modules, 'tile-lexicon', 'dist', 'index.js'))

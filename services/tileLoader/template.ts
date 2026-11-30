@@ -70,7 +70,11 @@ const RUNTIME_PATH = '/.well-known/web-tiles/'
 
 // Where the runtime goes, on a tile origin, to have that origin wiped when
 // its tile is closed: the answer's Clear-Site-Data has the browser forget the
-// worker registered there and whatever the tile stored.
+// worker registered there and whatever the tile stored, and the cookies of
+// the whole site (webtil.es, where no host keeps any: @dasl/tile-lexicon's
+// wipeWithCookiesHeaders). Bunny hands this script no request cookies (the
+// pull zone strips them, see the README), so it cannot expire them by name:
+// the wipe is what takes away what a tile left for the tiles after it.
 const WIPE_PATH = '__WIPE_PATH__'
 
 const WIPE_HEADERS: Record<string, string> = __WIPE_HEADERS__

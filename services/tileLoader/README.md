@@ -114,7 +114,11 @@ wildcard certificate.
    pasted, deployed. Leave "Run script before cache" off. No env is needed. On
    the script's pull zone, under Caching, **Strip Response Cookies** is off:
    Bunny has it on by default, and it removes the expiries the script sends
-   (see "Cookies"). `test.mjs` says so when it is on.
+   (see "Cookies"). `test.mjs` says so when it is on. And one Edge Rule on
+   the pull zone: **Strip Cookies to Origin**, for Request URL `*/*`. Bunny
+   then hands the script no request cookie, and no longer refuses a request
+   for the cookies it carries (see "Large cookie jars" under "Things to
+   know"); `test.mjs` then notes that the CDN hands the script no cookies.
 2. On the script's pull zone, three hostnames, with SSL on each:
    `mu.webtil.es` itself (the native host page), `load.mu.webtil.es` and the
    wildcard `*.mu.webtil.es` (its certificate is issued through Bunny DNS).
@@ -133,9 +137,9 @@ node services/tileLoader/test.mjs https://mu.webtil.es mu.webtil.es
 ```
 
    It says `tiles' CIDs are tile origins under mu.webtil.es`, and ends with
-   `all good`. Until Bunny raises its request header limit (see "Things to
-   know"), the three checks that send a 12 kB Cookie header fail with
-   `400, Bunny's own, before the script`. `EXPO_PUBLIC_TILES_LOAD_DOMAIN` and
+   `all good`. Without the Edge Rule of step 1, the three checks that send a
+   12 kB Cookie header fail with `400, Bunny's own, before the script`.
+   `EXPO_PUBLIC_TILES_LOAD_DOMAIN` and
    `EXPO_PUBLIC_TILES_HOST_URL` in `.github/environments/common.env` point
    every web build at it (the demo build takes `TILES_LOAD_DOMAIN`), and the
    same two are the app's built-in defaults (`src/features/tiles/constants.ts`
@@ -178,7 +182,16 @@ can set a cookie for all of webtil.es. What keeps tiles apart:
   and storage of its own that starts empty and is discarded with the page: a
   tile sees no cookie from outside and none it sets, for any domain, gets
   out. Firefox and Safari ignore the attribute.
-- **This server expires what reaches it.** It never sets a cookie, and any
+- **The wipe clears the site's cookies.** When a tile is closed, and on a
+  tile's CID's origin before each run, the runtime loads the wipe, which
+  answers `Clear-Site-Data: "storage", "cookies"` (`wipeWithCookiesHeaders`
+  in `@dasl/tile-lexicon`): the browser drops every cookie of webtil.es, for
+  any host and at any path, whoever set it. Only because nothing on
+  webtil.es keeps a cookie.
+- **This server expires what reaches it**, where anything does. Deployed
+  behind the Edge Rule of Deploy step 1 nothing does: Bunny hands the script
+  no request cookie, and the wipe is what clears them. Without that rule: it
+  never sets a cookie, and any
   cookie arriving on a request is expired in the answer, for every domain from
   the base host up to its site (`mu.webtil.es`, then `webtil.es`) and
   host-only, as many as fit in 16 kB of `Set-Cookie`. What does not fit is
@@ -190,16 +203,15 @@ can set a cookie for all of webtil.es. What keeps tiles apart:
   on, Bunny removes every expiry. Tile origins are fresh per load, and a
   tile's CID's origin is wiped before and after each run, so their own
   storage never outlives a run anyway.
-- **Native** runs tiles in a WebView whose cookie store is the app's alone;
-  the app sets none.
+- **Native** runs each tile in an `incognito` WebView (`TilePlayer.tsx`): a
+  cookie store of its own on iOS, never written to disk; on Android the
+  app's WebView cookies are removed whenever a tile's WebView starts. The
+  app sets none.
 
-What this cannot do: in Chrome, in a plain frame (the host page frames a tile
-on its CID's origin so when a host asks for it), a cookie a tile sets as
-`Partitioned` stays: expiring it would take a second expiry for each, one that
-says `Partitioned`. And this server expires cookies on `Path=/` only: one a
-tile sets for another path stays. On a path this server is asked for
-(`/.well-known/web-tiles/`), it rides those requests; on one it never is (one
-the tile's worker answers), the next tile that looks there finds it.
+What this cannot do: a cookie a tile sets stays until the wipe, and the
+tiles loaded beside it, or after it before it is closed, see it on the
+paths it names. A tile whose frame is taken away without `Tile.close()` is
+not wiped: what it left waits for the next tile's wipe.
 
 ## Things to know
 
@@ -255,9 +267,10 @@ the tile's worker answers), the next tile that looks there finds it.
   own, which comes to about 19 kB of headers. Where frames are not
   credentialless (Firefox, Safari, the native WebView) a tile can fill the
   jar the browser keeps for the tiles' site: some 740 kB in Firefox. Bunny
-  refuses a request past its own limit before the script runs, and that
-  limit is not documented: where it is lower than what a jar comes to, the
-  next tiles on the page fail to load until the page is reloaded, and
-  outside a credentialless frame until those cookies are cleared. If it is
-  below about 19 kB, ask Bunny to raise it for the pull zone. `test.mjs`
-  sends a 12 kB jar.
+  refuses a request past its own limit before the script runs, a bare 400
+  from about 4 kB of cookies, and the limit is not documented: the next
+  tiles would fail to load until the page is reloaded, and outside a
+  credentialless frame until those cookies are cleared. The Edge Rule of
+  Deploy step 1 (Strip Cookies to Origin, `*/*`) ends that: with it Bunny
+  takes a 12 kB jar (`test.mjs`), drops it, and hands the request on. If
+  the rule is ever taken away, the lock-out comes back.

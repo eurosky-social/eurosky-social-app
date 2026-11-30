@@ -30,7 +30,9 @@ const {
   deadHeaders,
   dockHeaders,
   dockPath,
-  wipeHeaders,
+  // The wipe that clears the site's cookies too: no host of webtil.es keeps
+  // any, and Bunny hands the script none to expire by name (see template.ts).
+  wipeWithCookiesHeaders: wipeHeaders,
   wipePath,
 } = await import('@dasl/tile-lexicon')
 const {tileHostHeaders} = await import('@dasl/tile-host')
@@ -108,7 +110,10 @@ const out = template
   .replace('__WIPE_HEADERS__', JSON.stringify(wipeHeaders, null, 2))
   .replace('__DOCK_PATH__', dockPath)
   .replace('__DOCK_ORIGIN__', DOCK_ORIGIN)
-  .replace('__DOCK_HEADERS__', JSON.stringify(dockHeaders(DOCK_ORIGIN), null, 2))
+  .replace(
+    '__DOCK_HEADERS__',
+    JSON.stringify(dockHeaders(DOCK_ORIGIN), null, 2),
+  )
   .replace('__DOCK_FILES__', () => JSON.stringify(dockFiles, null, 2))
   .replace('__HOST_HEADERS__', JSON.stringify(hostHeaders, null, 2))
   .replace('__HOST_FILES__', () => JSON.stringify(hostFiles, null, 2))
