@@ -1,6 +1,7 @@
 import { type DecoConfig } from './config.ts'
 import { grantRkey, stableRkey } from './grants.ts'
 import {
+  CallerAuthError,
   type CallerVerifier,
   type DecoDb,
   type GrantClient,
@@ -1222,18 +1223,21 @@ export function createDecoService(deps: ServiceDependencies) {
           error.status,
         )
       }
-      const status = typeof (error as { status?: unknown })?.status === 'number'
-        ? (error as { status: number }).status
-        : 500
-      if (status >= 500) console.error('[deco] handler error', error)
+      // Only the caller's own credentials are the caller's problem.
+      if (error instanceof CallerAuthError) {
+        return json(
+          { error: 'AuthRequired', message: 'Authentication failed' },
+          error.status,
+        )
+      }
+      /*
+       * Anything else is ours, including a 401 or 403 from Mollie or the PDS
+       * (a revoked API key or app password), which must show up in the logs.
+       */
+      console.error('[deco] handler error', error)
       return json(
-        {
-          error: status === 401 ? 'AuthRequired' : 'InternalServerError',
-          message: status === 401
-            ? 'Authentication failed'
-            : 'The service failed',
-        },
-        status === 401 || status === 403 ? status : 500,
+        { error: 'InternalServerError', message: 'The service failed' },
+        500,
       )
     }
   }

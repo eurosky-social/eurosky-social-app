@@ -1729,6 +1729,46 @@ Deno.test('PDS requests time out instead of hanging', async () => {
   assertEquals(await settles(grants.listItems()), 'rejected')
 })
 
+Deno.test('a revoked upstream key is a logged 500, a bad caller token a 401', async () => {
+  const { MollieApiError } = await import('./mollie.ts')
+  const { CallerAuthError } = await import('./types.ts')
+  const f = fixture(createMemoryDb())
+  f.payments.set('tr_x', {
+    id: 'tr_x',
+    status: 'paid',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    amount: { currency: 'EUR', value: '3.00' },
+  })
+  f.on('mollie.getPayment', () => {
+    throw new MollieApiError('Mollie GET failed (401)', 401)
+  })
+  const logged: unknown[] = []
+  const original = console.error
+  console.error = (...args: unknown[]) => logged.push(args)
+  try {
+    assertEquals((await f.webhook('tr_x')).status, 500)
+    assertEquals(logged.length, 1)
+  } finally {
+    console.error = original
+  }
+  const app = createDecoService({
+    config: baseConfig,
+    db: createMemoryDb(),
+    mollie: {} as MollieClient,
+    grants: {} as GrantClient,
+    verifier: {
+      async verify() {
+        throw new CallerAuthError('jwt is expired')
+      },
+    },
+  })
+  const response = await app(
+    new Request(`https://deco.example.com/xrpc/${GET_STATUS}`),
+  )
+  assertEquals(response.status, 401)
+  assertEquals((await response.json()).error, 'AuthRequired')
+})
+
 Deno.test('a malformed JSON webhook body is a 400, not a 500', async () => {
   const f = fixture(createMemoryDb())
   for (const body of ['{', 'null']) {

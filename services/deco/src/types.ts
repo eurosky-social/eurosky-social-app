@@ -210,6 +210,14 @@ export interface GrantClient {
   listItems(): Promise<{ items: ListItem[]; complete: boolean }>
 }
 
+/** The caller's service-auth token was missing or invalid. */
+export class CallerAuthError extends Error {
+  constructor(message: string, public status: 401 | 403 = 401) {
+    super(message)
+  }
+}
+
 export interface CallerVerifier {
+  /** The caller's DID. Throws `CallerAuthError` for a bad token. */
   verify(request: Request, lxm: string): Promise<string>
 }
