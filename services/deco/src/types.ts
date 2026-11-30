@@ -42,10 +42,21 @@ export interface DecoDb {
   get(did: string): Promise<Subscriber | null>
   getByCustomerId(customerId: string): Promise<Subscriber | null>
   hasProcessedPayment(paymentId: string): Promise<boolean>
+  /** Whether a chargeback or full refund of the payment was fully handled. */
   hasReversal(paymentId: string): Promise<boolean>
   /**
-   * Records a chargeback or full refund once. `endMembership` ends the paid
-   * period now and clears the list item; `cancelStored` marks the stored
+   * Records a chargeback or full refund before acting on it. From then on
+   * `applyPaidPayment` refuses the payment, so a racing "paid" webhook cannot
+   * grant it. The reversal stays unhandled until `applyReversal`.
+   */
+  recordReversal(args: {
+    paymentId: string
+    did: string
+    now: string
+  }): Promise<void>
+  /**
+   * Marks a recorded reversal handled. `endMembership` ends the paid period
+   * now and clears the list item; `cancelStored` marks the stored
    * subscription canceled.
    */
   applyReversal(args: {
@@ -69,7 +80,11 @@ export interface DecoDb {
     now: string
   }): Promise<void>
   clearCheckout(did: string, now: string): Promise<void>
-  applyPaidPayment(payment: PaidPayment): Promise<void>
+  /**
+   * Applies a paid payment. Returns false, changing nothing, when the payment
+   * has a recorded reversal.
+   */
+  applyPaidPayment(payment: PaidPayment): Promise<boolean>
   markCanceled(args: {
     did: string
     subscriptionId: string | null

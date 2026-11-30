@@ -72,8 +72,10 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
    current agreement, the paid period ends at once and the list item is
    removed without a grace period. A reversal of a payment from an older,
    replaced agreement leaves the current one alone. A partial refund changes
-   nothing. Each reversal is recorded once, before the processed-payment check,
-   so replays and retries do nothing more. SEPA direct-debit returns (for
+   nothing. Each reversal is recorded before anything else is done, and from
+   then on the payment can no longer be applied: a "paid" webhook racing the
+   reversal grants nothing and undoes its own subscription and list item.
+   Once handled, replays and retries do nothing more. SEPA direct-debit returns (for
    example for insufficient funds) arrive as chargebacks, so they end the
    subscription too; the supporter can subscribe again. A chargeback that is
    later reversed in our favour does not restore the subscription.
@@ -119,7 +121,8 @@ and carries the old `cancel_at_period_end` flag over once.
   `paidUntil`, service-owned list-item identity, and cancellation state.
 - `deco_processed_payments` - payment IDs observed by the service for auditing
   and idempotency.
-- `deco_payment_reversals` - chargebacks and full refunds already handled.
+- `deco_payment_reversals` - chargebacks and full refunds, recorded before they
+  are acted on and marked `handled` afterwards.
 
 `DB_URL` and `DB_TOKEN` point to Bunny Database/libSQL. With no `DB_URL`, local
 dev uses an ephemeral in-memory implementation. The service refuses to start

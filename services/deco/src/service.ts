@@ -393,13 +393,24 @@ export function createDecoService(deps: ServiceDependencies) {
    */
   async function reversePayment(payment: MolliePayment): Promise<void> {
     if (await deps.db.hasReversal(payment.id)) return
-    const subscriber = await findSubscriber(payment)
-    if (!subscriber) {
+    const found = await findSubscriber(payment)
+    if (!found) {
       console.warn('[deco] ignoring reversal of an unknown payment', {
         paymentId: payment.id,
       })
       return
     }
+    /*
+     * Record first, so a "paid" webhook for this payment still in flight can
+     * no longer apply it, then decide on the row as it is now: a payment
+     * applied before the record is reflected in it.
+     */
+    await deps.db.recordReversal({
+      paymentId: payment.id,
+      did: found.did,
+      now: now().toISOString(),
+    })
+    const subscriber = (await deps.db.get(found.did)) ?? found
     const current = payment.sequenceType === 'recurring'
       ? !!payment.subscriptionId &&
         payment.subscriptionId === subscriber.subscriptionId
@@ -576,7 +587,7 @@ export function createDecoService(deps: ServiceDependencies) {
     }
 
     const grant = await deps.grants.put(subscriber.did)
-    await deps.db.applyPaidPayment({
+    const applied = await deps.db.applyPaidPayment({
       paymentId: payment.id,
       isFirst,
       did: subscriber.did,
@@ -588,7 +599,38 @@ export function createDecoService(deps: ServiceDependencies) {
       grantUri: grant.uri,
       paidAt,
     })
+    if (!applied) await undoReversedPayment(subscriber.did, subscriptionId)
     return json({ received: true })
+  }
+
+  /**
+   * A reversal of this payment was recorded while it was being applied. Undo
+   * what this webhook did before the reversal could see it: the subscription
+   * it created and the list item it wrote, unless another payment holds the
+   * membership now.
+   */
+  async function undoReversedPayment(
+    did: string,
+    createdSubscriptionId: string | undefined,
+  ): Promise<void> {
+    const subscriber = await deps.db.get(did)
+    if (!subscriber) return
+    if (
+      createdSubscriptionId &&
+      createdSubscriptionId !== subscriber.subscriptionId
+    ) {
+      await deps.mollie.cancelSubscription(
+        subscriber.customerId,
+        createdSubscriptionId,
+      )
+    }
+    const nowIso = now().toISOString()
+    if (
+      !subscriber.grantUri || !subscriber.paidUntil ||
+      subscriber.paidUntil <= nowIso
+    ) {
+      await deps.grants.remove(did)
+    }
   }
 
   async function sweep(request: Request): Promise<Response> {

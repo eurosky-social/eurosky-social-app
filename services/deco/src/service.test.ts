@@ -751,6 +751,38 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(await f.db.hasProcessedPayment('tr_1'), false)
   })
 
+  test('a paid webhook racing a chargeback grants nothing', async (f) => {
+    await f.checkout()
+    // The chargeback webhook runs while the paid one is writing the list item.
+    f.on('grants.put', () => f.reverse('tr_1', 'chargeback'))
+    assertEquals((await f.pay('tr_1')).status, 200)
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+    const status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [false, false])
+    assertEquals(await f.db.hasProcessedPayment('tr_1'), false)
+    // Replays change nothing.
+    await f.webhook('tr_1')
+    assertEquals(f.memberships.has(did), false)
+  })
+
+  test('a chargeback racing a renewal of an active member', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.setTime('2026-02-28T12:00:00.000Z')
+    f.payments.set('tr_renewal', {
+      ...f.payments.get('tr_1')!,
+      id: 'tr_renewal',
+      sequenceType: 'recurring',
+      subscriptionId: 'sub_1',
+    })
+    f.on('grants.put', () => f.reverse('tr_renewal', 'chargeback'))
+    await f.pay('tr_renewal')
+    assertEquals(f.memberships.has(did), false)
+    assertEquals(f.subscriptions.get('sub_1')?.status, 'canceled')
+    assertEquals((await (await f.status()).json()).active, false)
+  })
+
   test('a pending mandate grants now and subscribes once it is valid', async (f) => {
     f.mandates.set('mdt_1', 'pending')
     await f.checkout()
@@ -1037,6 +1069,26 @@ CREATE TABLE deco_processed_payments (
   paid_at    TEXT NOT NULL
 );`
 
+Deno.test('migrate keeps reversals recorded before they had a handled flag', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  try {
+    sqlite.exec(LEGACY_SCHEMA)
+    sqlite.exec(`CREATE TABLE deco_payment_reversals (
+      payment_id  TEXT PRIMARY KEY,
+      did         TEXT NOT NULL,
+      reversed_at TEXT NOT NULL
+    );
+    INSERT INTO deco_payment_reversals VALUES ('tr_old', 'did:plc:a', 'x');`)
+    const sql = sqliteClient(sqlite)
+    await migrate(sql)
+    await migrate(sql)
+    const db = createSqliteDb(sql)
+    assertEquals(await db.hasReversal('tr_old'), true)
+  } finally {
+    sqlite.close()
+  }
+})
+
 Deno.test('migrate brings an empty database to the current schema', async () => {
   const sqlite = new DatabaseSync(':memory:')
   try {
@@ -1081,6 +1133,8 @@ Deno.test('migrate carries a legacy cancellation over exactly once', async () =>
       (await db.get('did:plc:renewing'))?.pendingSubscriptionPaymentId,
       undefined,
     )
+    assertEquals(await db.hasReversal('tr_x'), false)
+    await db.recordReversal({ paymentId: 'tr_x', did, now: '2026-01-06' })
     assertEquals(await db.hasReversal('tr_x'), false)
     // A later resubscription clears it; starting again must not restore it.
     sqlite.exec(`UPDATE deco_subscribers SET subscription_canceled_at = NULL

@@ -35,15 +35,20 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS deco_payment_reversals (
     payment_id  TEXT PRIMARY KEY,
     did         TEXT NOT NULL,
-    reversed_at TEXT NOT NULL
+    reversed_at TEXT NOT NULL,
+    handled     INTEGER NOT NULL DEFAULT 1
   )`,
 ]
 
-/** Columns added to `deco_subscribers` after the first release. */
-const ADDED_COLUMNS: [name: string, type: string][] = [
-  ['subscription_canceled_at', 'TEXT'],
-  ['agreement_payment_id', 'TEXT'],
-  ['pending_subscription_payment_id', 'TEXT'],
+/**
+ * Columns added after the first release. A reversal row from before
+ * `handled` existed was written once fully handled, so it defaults to 1.
+ */
+const ADDED_COLUMNS: [table: string, name: string, type: string][] = [
+  ['deco_subscribers', 'subscription_canceled_at', 'TEXT'],
+  ['deco_subscribers', 'agreement_payment_id', 'TEXT'],
+  ['deco_subscribers', 'pending_subscription_payment_id', 'TEXT'],
+  ['deco_payment_reversals', 'handled', 'INTEGER NOT NULL DEFAULT 1'],
 ]
 
 type Row = Record<string, unknown>
@@ -62,14 +67,21 @@ export type SqlClient = {
 export async function migrate(sql: SqlClient): Promise<void> {
   for (const statement of SCHEMA) await sql.execute(statement)
 
-  const { rows } = await sql.execute('PRAGMA table_info(deco_subscribers)')
-  const columns = new Set(rows.map((row) => String(row.name)))
-  for (const [name, type] of ADDED_COLUMNS) {
-    if (columns.has(name)) continue
+  const columnsOf = async (table: string) =>
+    new Set(
+      (await sql.execute(`PRAGMA table_info(${table})`)).rows.map((row) =>
+        String(row.name)
+      ),
+    )
+  const columns = await columnsOf('deco_subscribers')
+  const existing = new Map([
+    ['deco_subscribers', columns],
+    ['deco_payment_reversals', await columnsOf('deco_payment_reversals')],
+  ])
+  for (const [table, name, type] of ADDED_COLUMNS) {
+    if (existing.get(table)!.has(name)) continue
     try {
-      await sql.execute(
-        `ALTER TABLE deco_subscribers ADD COLUMN ${name} ${type}`,
-      )
+      await sql.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
     } catch (error) {
       // Another instance added it first.
       if (!String(error).includes('duplicate column')) throw error
@@ -142,16 +154,25 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
     },
     async hasReversal(paymentId) {
       const { rows } = await sql.execute(
-        'SELECT payment_id FROM deco_payment_reversals WHERE payment_id = ?',
+        `SELECT payment_id FROM deco_payment_reversals
+         WHERE payment_id = ? AND handled = 1`,
         [paymentId],
       )
       return rows.length > 0
     },
+    async recordReversal({ paymentId, did, now }) {
+      await sql.execute(
+        `INSERT OR IGNORE INTO deco_payment_reversals
+           (payment_id, did, reversed_at, handled) VALUES (?, ?, ?, 0)`,
+        [paymentId, did, now],
+      )
+    },
     async applyReversal({ paymentId, did, now, endMembership, cancelStored }) {
       await sql.batch([
         {
-          sql: `INSERT OR IGNORE INTO deco_payment_reversals
-                  (payment_id, did, reversed_at) VALUES (?, ?, ?)`,
+          sql: `INSERT INTO deco_payment_reversals
+                  (payment_id, did, reversed_at, handled) VALUES (?, ?, ?, 1)
+                ON CONFLICT(payment_id) DO UPDATE SET handled = 1`,
           args: [paymentId, did, now],
         },
         {
@@ -226,11 +247,19 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
     },
     async applyPaidPayment(payment) {
       const first = payment.isFirst ? 1 : 0
-      await sql.batch([
+      const notReversed = `NOT EXISTS (SELECT 1 FROM deco_payment_reversals
+        WHERE payment_id = ?)`
+      const results = await sql.batch([
         {
           sql: `INSERT OR IGNORE INTO deco_processed_payments
-                  (payment_id, did, paid_at) VALUES (?, ?, ?)`,
-          args: [payment.paymentId, payment.did, payment.paidAt],
+                  (payment_id, did, paid_at)
+                SELECT ?, ?, ? WHERE ${notReversed}`,
+          args: [
+            payment.paymentId,
+            payment.did,
+            payment.paidAt,
+            payment.paymentId,
+          ],
         },
         {
           /*
@@ -258,7 +287,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
                   checkout_nonce = NULL,
                   checkout_payment_id = NULL, checkout_url = NULL,
                   updated_at = ?
-                WHERE did = ?`,
+                WHERE did = ? AND ${notReversed}
+                RETURNING did`,
           args: [
             payment.customerId,
             first,
@@ -276,9 +306,11 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
             first,
             payment.paidAt,
             payment.did,
+            payment.paymentId,
           ],
         },
       ])
+      return results[1].rows.length > 0
     },
     async markCanceled({ did, subscriptionId, now }) {
       // Only the subscription that was canceled: a new one may have replaced it.
@@ -352,7 +384,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
 export function createMemoryDb(): DecoDb {
   const subscribers = new Map<string, Subscriber>()
   const processedPayments = new Set<string>()
-  const reversals = new Set<string>()
+  /** Reversals by payment ID, true once handled. */
+  const reversals = new Map<string, boolean>()
 
   const clone = (value: Subscriber): Subscriber => ({ ...value })
   const save = (value: Subscriber) => subscribers.set(value.did, clone(value))
@@ -372,10 +405,13 @@ export function createMemoryDb(): DecoDb {
       return processedPayments.has(paymentId)
     },
     async hasReversal(paymentId) {
-      return reversals.has(paymentId)
+      return reversals.get(paymentId) === true
+    },
+    async recordReversal({ paymentId }) {
+      if (!reversals.has(paymentId)) reversals.set(paymentId, false)
     },
     async applyReversal({ paymentId, did, now, endMembership, cancelStored }) {
-      reversals.add(paymentId)
+      reversals.set(paymentId, true)
       const value = subscribers.get(did)
       if (!value) return
       save({
@@ -453,6 +489,7 @@ export function createMemoryDb(): DecoDb {
       })
     },
     async applyPaidPayment(payment) {
+      if (reversals.has(payment.paymentId)) return false
       const value = subscribers.get(payment.did)
       if (!value) throw new Error(`Subscriber ${payment.did} does not exist`)
       const subscriptionCanceledAt = payment.isFirst
@@ -483,6 +520,7 @@ export function createMemoryDb(): DecoDb {
         updatedAt: payment.paidAt,
       })
       processedPayments.add(payment.paymentId)
+      return true
     },
     async markCanceled({ did, subscriptionId, now }) {
       const value = subscribers.get(did)
