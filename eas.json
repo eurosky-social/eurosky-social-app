@@ -85,7 +85,7 @@
     },
     "testflight-android": {
       "extends": "base",
-      "pnpm": "11.23.0",
+      "pnpm": "12.16.1",
       "ios": {
         "autoIncrement": true,
         "buildArtifactPaths": ["ios/build/*"]

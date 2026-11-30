@@ -838,8 +838,6 @@ function CommentRow({
           <PostMenuButton
             testID="momentCommentMenu"
             post={post}
-            postFeedContext={undefined}
-            postReqId={undefined}
             record={record}
             richText={fullText}
             timestamp={post.indexedAt}

@@ -202,9 +202,7 @@ export function ModerationScreenInner({
   const isModerationInboxEnabled = ax.features.enabled(
     ax.features.ModerationInboxEnable,
   )
-  const unreadCountQuery = useModerationInboxUnreadCountQuery(
-    isModerationInboxEnabled,
-  )
+  const unreadCountQuery = useModerationInboxUnreadCountQuery()
   const {
     isLoading: isLabelersLoading,
     data: labelers,

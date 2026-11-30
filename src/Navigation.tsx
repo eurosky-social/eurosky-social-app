@@ -86,6 +86,7 @@ import {createNativeStackNavigatorWithAuth} from '#/view/shell/createNativeStack
 import {DesktopLeftNav} from '#/view/shell/desktop/LeftNav'
 import {getNativeTabBarVisibility} from '#/view/shell/nativeTabBarVisibility'
 import {AtmosphereScreen} from '#/screens/Atmosphere'
+import {AtmosphereActivityListScreen} from '#/screens/Atmosphere/ActivityList'
 import {BookmarksScreen} from '#/screens/Bookmarks'
 import {CustomFeedScreen} from '#/screens/CustomFeed'
 import {CustomFeedLikedByScreen} from '#/screens/CustomFeed/CustomFeedLikedBy'
@@ -162,6 +163,7 @@ import {
   useEmailDialogControl,
 } from '#/components/dialogs/EmailDialog'
 import {useAnalytics} from '#/analytics'
+import {Features, features} from '#/analytics/features'
 import {setNavigationMetadata} from '#/analytics/metadata'
 import {BRAND} from '#/config/brand'
 import {
@@ -183,6 +185,10 @@ import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
 import {router} from '#/routes'
+
+const MODERATION_INBOX_ENABLED = features.enabled(
+  Features.ModerationInboxEnable,
+)
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
 
@@ -215,7 +221,12 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="Atmosphere"
         getComponent={() => AtmosphereScreen}
-        options={{title: title(msg`Atmosphere`)}}
+        options={{title: title(msg`Atmosphere`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="AtmosphereActivityList"
+        getComponent={() => AtmosphereActivityListScreen}
+        options={{title: title(msg`Activity`), requireAuth: true}}
       />
       <Stack.Screen
         name="Lists"
@@ -286,22 +297,36 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="ModerationInbox"
-        getComponent={() => ModerationInboxScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED ? ModerationInboxScreen : NotFoundScreen
+        }
         options={{title: title(msg`Moderation inbox`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxSettings"
-        getComponent={() => ModerationInboxSettingsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxSettingsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Mod inbox settings`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxReportDetails"
-        getComponent={() => ModerationInboxReportDetailsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxReportDetailsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Your report`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxNoticeDetails"
-        getComponent={() => ModerationInboxNoticeDetailsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxNoticeDetailsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Notice`), requireAuth: true}}
       />
       <Stack.Screen
