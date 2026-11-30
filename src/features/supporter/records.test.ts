@@ -86,6 +86,40 @@ describe('hasSupporterEntitlement', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('follows the cursor when the match is on a later page', async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            items: [membership('at://did:plc:other/app.bsky.graph.list/x')],
+            cursor: 'page-2',
+          }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({items: [membership(PROD_LIST)]}),
+      } as Response)
+    await expect(hasSupporterEntitlement(SUBJECT, [PROD_LIST])).resolves.toBe(
+      true,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const second = new URL(fetchMock.mock.calls[1][0] as string)
+    expect(second.searchParams.get('cursor')).toBe('page-2')
+  })
+
+  it('stops after five pages', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({items: [membership(TEST_LIST)], cursor: 'more'}),
+    } as Response)
+    await expect(hasSupporterEntitlement(SUBJECT, [PROD_LIST])).resolves.toBe(
+      false,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+  })
+
   it('propagates indexer failures so a cached badge is not overwritten with false', async () => {
     fetchMock.mockResolvedValue({ok: false, status: 503} as Response)
     await expect(hasSupporterEntitlement(SUBJECT, [PROD_LIST])).rejects.toThrow(

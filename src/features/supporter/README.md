@@ -24,7 +24,9 @@ the person supports mu and that it is not identity verification.
 Entitlement is membership in an exact `app.bsky.graph.list` URI configured in
 `BRAND.decorations.subscriberListUris`. Constellation's `getManyToMany` checks
 both list-item links and verifies that the linking record belongs to the list
-owner. Manually added list memberships work too.
+owner. Manually added list memberships work too. Constellation does not always
+apply its `otherSubject` and `did` filters, so the client checks each item
+itself and follows the cursor for up to five pages.
 
 One per-DID React Query lookup is shared across badge instances, with a 30-minute
 stale time. The key includes the trusted list URIs. Nothing is read from or

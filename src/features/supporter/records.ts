@@ -13,6 +13,8 @@ export const SUBSCRIBER_LIST_COLLECTION = 'app.bsky.graph.list'
 export const SUBSCRIBER_LIST_ITEM_COLLECTION = 'app.bsky.graph.listitem'
 const LIST_ITEM_SUBJECT_SOURCE = `${SUBSCRIBER_LIST_ITEM_COLLECTION}:subject`
 const LIST_ITEM_LIST_PATH = 'list'
+/** Like the verification lookup, stop after a few pages. */
+const MAX_PAGES = 5
 
 type GetManyToManyResponse = {
   items?: {
@@ -51,31 +53,44 @@ export async function hasSupporterEntitlement(
   }
   if (lists.size === 0) return false
 
-  const url = new URL(
-    `/xrpc/blue.microcosm.links.getManyToMany`,
-    CONSTELLATION_SERVICE,
-  )
-  url.searchParams.set('subject', subjectDid)
-  url.searchParams.set('source', LIST_ITEM_SUBJECT_SOURCE)
-  url.searchParams.set('pathToOther', LIST_ITEM_LIST_PATH)
-  url.searchParams.set('limit', '100')
-  for (const listUri of lists.keys()) {
-    url.searchParams.append('otherSubject', listUri)
-  }
-  for (const ownerDid of new Set(lists.values())) {
-    url.searchParams.append('did', ownerDid)
-  }
+  /*
+   * Constellation does not always apply the `otherSubject` and `did`
+   * filters (it ignores them for lists it has no links to), so the exact
+   * check below decides, and a match may be on a later page.
+   */
+  let cursor: string | undefined
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = new URL(
+      `/xrpc/blue.microcosm.links.getManyToMany`,
+      CONSTELLATION_SERVICE,
+    )
+    url.searchParams.set('subject', subjectDid)
+    url.searchParams.set('source', LIST_ITEM_SUBJECT_SOURCE)
+    url.searchParams.set('pathToOther', LIST_ITEM_LIST_PATH)
+    url.searchParams.set('limit', '100')
+    for (const listUri of lists.keys()) {
+      url.searchParams.append('otherSubject', listUri)
+    }
+    for (const ownerDid of new Set(lists.values())) {
+      url.searchParams.append('did', ownerDid)
+    }
+    if (cursor) url.searchParams.set('cursor', cursor)
 
-  const res = await fetch(url.toString(), {
-    headers: {accept: 'application/json'},
-  })
-  if (!res.ok) {
-    throw new Error(`Constellation getManyToMany failed: ${res.status}`)
+    const res = await fetch(url.toString(), {
+      headers: {accept: 'application/json'},
+    })
+    if (!res.ok) {
+      throw new Error(`Constellation getManyToMany failed: ${res.status}`)
+    }
+    const json = (await res.json()) as GetManyToManyResponse
+    const found = json.items?.some(
+      item =>
+        item.linkRecord.collection === SUBSCRIBER_LIST_ITEM_COLLECTION &&
+        lists.get(item.otherSubject) === item.linkRecord.did,
+    )
+    if (found) return true
+    if (!json.cursor || !json.items?.length) return false
+    cursor = json.cursor
   }
-  const json = (await res.json()) as GetManyToManyResponse
-  return !!json.items?.some(
-    item =>
-      item.linkRecord.collection === SUBSCRIBER_LIST_ITEM_COLLECTION &&
-      lists.get(item.otherSubject) === item.linkRecord.did,
-  )
+  return false
 }
