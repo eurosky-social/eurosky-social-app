@@ -19,6 +19,7 @@ import {BRAND} from '#/config/brand'
 import {IS_WEB} from '#/env'
 import {
   createSupporterQueryKey,
+  getSubscriptionActions,
   SupporterSubscriptionError,
   useCancelSupporterSubscriptionMutation,
   useCreateSupporterCheckoutMutation,
@@ -75,6 +76,7 @@ function SubscriptionSection() {
   const createCheckout = useCreateSupporterCheckoutMutation()
   const cancelSubscription = useCancelSupporterSubscriptionMutation()
   const status = subscription.data
+  const actions = getSubscriptionActions(status)
 
   useEffect(() => {
     if (!awaitingActivation) return
@@ -189,13 +191,15 @@ function SubscriptionSection() {
             </View>
           ) : status?.active ? (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-              {status.cancelAtPeriodEnd && paidUntil ? (
-                <Trans>Your subscription ends on {paidUntil}.</Trans>
-              ) : paidUntil ? (
+              {status.renewing ? (
                 <Trans>Your next billing date is {paidUntil}.</Trans>
               ) : (
-                <Trans>Your supporter subscription is active.</Trans>
+                <Trans>Your subscription ends on {paidUntil}.</Trans>
               )}
+            </Text>
+          ) : status?.renewing ? (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              <Trans>Your last renewal payment didn’t go through.</Trans>
             </Text>
           ) : (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
@@ -212,24 +216,7 @@ function SubscriptionSection() {
             </Text>
           )}
 
-          {status?.active ? (
-            !status.cancelAtPeriodEnd && (
-              <Button
-                label={l`Cancel subscription`}
-                color="secondary"
-                size="small"
-                disabled={cancelSubscription.isPending}
-                onPress={() => cancelPrompt.open()}>
-                <ButtonText>
-                  {cancelSubscription.isPending ? (
-                    <Trans>Canceling…</Trans>
-                  ) : (
-                    <Trans>Cancel subscription</Trans>
-                  )}
-                </ButtonText>
-              </Button>
-            )
-          ) : (
+          {actions.canSubscribe && (
             <Button
               testID="supporterSubscribeButton"
               label={l`Support ${appName}`}
@@ -246,13 +233,29 @@ function SubscriptionSection() {
               </ButtonText>
             </Button>
           )}
+          {actions.canCancel && (
+            <Button
+              label={l`Cancel subscription`}
+              color="secondary"
+              size="small"
+              disabled={cancelSubscription.isPending}
+              onPress={() => cancelPrompt.open()}>
+              <ButtonText>
+                {cancelSubscription.isPending ? (
+                  <Trans>Canceling…</Trans>
+                ) : (
+                  <Trans>Cancel subscription</Trans>
+                )}
+              </ButtonText>
+            </Button>
+          )}
         </View>
       )}
 
       <Prompt.Basic
         control={cancelPrompt}
         title={l`Cancel subscription?`}
-        description={l`Your supporter mark stays until the end of the period you paid for.`}
+        description={l`No more payments will be taken. Your supporter mark stays until the end of the period you paid for.`}
         onConfirm={onCancel}
         confirmButtonCta={l`Cancel subscription`}
         confirmButtonColor="negative"

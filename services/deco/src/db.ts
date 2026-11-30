@@ -3,65 +3,108 @@ import { createClient } from '@libsql/client/web'
 import { env } from './config.ts'
 import { type DecoDb, type Subscriber } from './types.ts'
 
-export const SCHEMA = `
-CREATE TABLE IF NOT EXISTS deco_subscribers (
-  did                    TEXT PRIMARY KEY,
-  mollie_customer_id     TEXT NOT NULL UNIQUE,
-  mollie_subscription_id TEXT,
-  checkout_nonce         TEXT,
-  checkout_payment_id    TEXT,
-  checkout_url           TEXT,
-  paid_until             TEXT,
-  grant_rkey             TEXT,
-  grant_uri              TEXT,
-  status                 TEXT NOT NULL,
-  cancel_at_period_end   INTEGER NOT NULL DEFAULT 0,
-  created_at             TEXT NOT NULL,
-  updated_at             TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS deco_subscribers_membership_expiry
-  ON deco_subscribers(paid_until) WHERE grant_uri IS NOT NULL;
-CREATE TABLE IF NOT EXISTS deco_processed_payments (
-  payment_id TEXT PRIMARY KEY,
-  did        TEXT NOT NULL,
-  paid_at    TEXT NOT NULL
-);`
+/**
+ * Current schema. Every statement is idempotent, so `migrate` can run it on an
+ * empty database and on one created by an earlier release.
+ */
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS deco_subscribers (
+    did                      TEXT PRIMARY KEY,
+    mollie_customer_id       TEXT NOT NULL UNIQUE,
+    mollie_subscription_id   TEXT,
+    subscription_canceled_at TEXT,
+    checkout_nonce           TEXT,
+    checkout_payment_id      TEXT,
+    checkout_url             TEXT,
+    paid_until               TEXT,
+    grant_rkey               TEXT,
+    grant_uri                TEXT,
+    status                   TEXT NOT NULL,
+    created_at               TEXT NOT NULL,
+    updated_at               TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS deco_subscribers_membership_expiry
+    ON deco_subscribers(paid_until) WHERE grant_uri IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS deco_processed_payments (
+    payment_id TEXT PRIMARY KEY,
+    did        TEXT NOT NULL,
+    paid_at    TEXT NOT NULL
+  )`,
+]
+
+/** Columns added to `deco_subscribers` after the first release. */
+const ADDED_COLUMNS: [name: string, type: string][] = [
+  ['subscription_canceled_at', 'TEXT'],
+]
 
 type Row = Record<string, unknown>
 
-type SqlClient = {
+export type SqlClient = {
   execute(sql: string, args?: unknown[]): Promise<{ rows: Row[] }>
   batch(
     statements: { sql: string; args: unknown[] }[],
   ): Promise<{ rows: Row[] }[]>
 }
 
+/**
+ * Brings an empty or older database to the current schema. Safe to run on
+ * every start, including from several instances at once.
+ */
+export async function migrate(sql: SqlClient): Promise<void> {
+  for (const statement of SCHEMA) await sql.execute(statement)
+
+  const { rows } = await sql.execute('PRAGMA table_info(deco_subscribers)')
+  const columns = new Set(rows.map((row) => String(row.name)))
+  for (const [name, type] of ADDED_COLUMNS) {
+    if (columns.has(name)) continue
+    try {
+      await sql.execute(
+        `ALTER TABLE deco_subscribers ADD COLUMN ${name} ${type}`,
+      )
+    } catch (error) {
+      // Another instance added it first.
+      if (!String(error).includes('duplicate column')) throw error
+    }
+  }
+
+  /*
+   * The first release kept a `cancel_at_period_end` flag that the sweep reset
+   * on lapse. Carry a set flag over once, then clear it so this never runs for
+   * the row again. New databases do not have the column.
+   */
+  if (columns.has('cancel_at_period_end')) {
+    await sql.execute(
+      `UPDATE deco_subscribers SET
+         subscription_canceled_at = COALESCE(subscription_canceled_at, updated_at),
+         cancel_at_period_end = 0
+       WHERE cancel_at_period_end = 1`,
+    )
+  }
+}
+
 function fromRow(row: Row | undefined): Subscriber | null {
   if (!row) return null
+  const text = (value: unknown) => (value ? String(value) : undefined)
   return {
     did: String(row.did),
     customerId: String(row.mollie_customer_id),
-    subscriptionId: row.mollie_subscription_id
-      ? String(row.mollie_subscription_id)
-      : undefined,
-    checkoutNonce: row.checkout_nonce ? String(row.checkout_nonce) : undefined,
-    checkoutPaymentId: row.checkout_payment_id
-      ? String(row.checkout_payment_id)
-      : undefined,
-    checkoutUrl: row.checkout_url ? String(row.checkout_url) : undefined,
-    paidUntil: row.paid_until ? String(row.paid_until) : undefined,
-    grantRkey: row.grant_rkey ? String(row.grant_rkey) : undefined,
-    grantUri: row.grant_uri ? String(row.grant_uri) : undefined,
+    subscriptionId: text(row.mollie_subscription_id),
+    subscriptionCanceledAt: text(row.subscription_canceled_at),
+    checkoutNonce: text(row.checkout_nonce),
+    checkoutPaymentId: text(row.checkout_payment_id),
+    checkoutUrl: text(row.checkout_url),
+    paidUntil: text(row.paid_until),
+    grantRkey: text(row.grant_rkey),
+    grantUri: text(row.grant_uri),
     status: String(row.status) as Subscriber['status'],
-    cancelAtPeriodEnd: !!row.cancel_at_period_end,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   }
 }
 
 const SELECT = `SELECT did, mollie_customer_id, mollie_subscription_id,
-  checkout_nonce, checkout_payment_id, checkout_url, paid_until, grant_rkey,
-  grant_uri, status, cancel_at_period_end, created_at, updated_at
+  subscription_canceled_at, checkout_nonce, checkout_payment_id, checkout_url,
+  paid_until, grant_rkey, grant_uri, status, created_at, updated_at
   FROM deco_subscribers`
 
 export function createSqliteDb(sql: SqlClient): DecoDb {
@@ -87,8 +130,8 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
     async putCustomer(did, customerId, now) {
       await sql.execute(
         `INSERT INTO deco_subscribers
-           (did, mollie_customer_id, status, cancel_at_period_end, created_at, updated_at)
-         VALUES (?, ?, 'lapsed', 0, ?, ?)
+           (did, mollie_customer_id, status, created_at, updated_at)
+         VALUES (?, ?, 'lapsed', ?, ?)
          ON CONFLICT(did) DO UPDATE SET
            mollie_customer_id = excluded.mollie_customer_id,
            updated_at = excluded.updated_at`,
@@ -101,7 +144,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
         `UPDATE deco_subscribers SET
            mollie_customer_id = ?, checkout_nonce = ?,
            checkout_payment_id = NULL, checkout_url = NULL,
-           status = 'pending', cancel_at_period_end = 0, updated_at = ?
+           status = 'pending', updated_at = ?
          WHERE did = ?`,
         [customerId, nonce, now, did],
       )
@@ -123,6 +166,7 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
       )
     },
     async applyPaidPayment(payment) {
+      const first = payment.isFirst ? 1 : 0
       await sql.batch([
         {
           sql: `INSERT OR IGNORE INTO deco_processed_payments
@@ -130,43 +174,61 @@ export function createSqliteDb(sql: SqlClient): DecoDb {
           args: [payment.paymentId, payment.did, payment.paidAt],
         },
         {
+          /*
+           * A first payment starts a new agreement: its subscription replaces
+           * the stored one and is not canceled. A recurring payment keeps the
+           * stored subscription and its cancellation.
+           */
           sql: `UPDATE deco_subscribers SET
                   mollie_customer_id = ?,
-                  mollie_subscription_id = COALESCE(?, mollie_subscription_id),
+                  mollie_subscription_id = CASE WHEN ? = 1 THEN ?
+                    ELSE COALESCE(mollie_subscription_id, ?) END,
+                  subscription_canceled_at = CASE WHEN ? = 1 THEN NULL
+                    ELSE subscription_canceled_at END,
                   paid_until = CASE
                     WHEN paid_until IS NULL OR paid_until < ? THEN ?
                     ELSE paid_until END,
                   grant_rkey = ?, grant_uri = ?,
-                  status = CASE WHEN cancel_at_period_end = 1
-                    THEN 'canceling' ELSE 'active' END,
+                  status = CASE
+                    WHEN ? = 1 OR subscription_canceled_at IS NULL THEN 'active'
+                    ELSE 'canceling' END,
                   checkout_nonce = NULL,
                   checkout_payment_id = NULL, checkout_url = NULL,
                   updated_at = ?
                 WHERE did = ?`,
           args: [
             payment.customerId,
+            first,
             payment.subscriptionId ?? null,
+            payment.subscriptionId ?? null,
+            first,
             payment.paidUntil,
             payment.paidUntil,
             payment.grantRkey,
             payment.grantUri,
+            first,
             payment.paidAt,
             payment.did,
           ],
         },
       ])
     },
-    async markCanceling(did, now) {
+    async markCanceled({ did, subscriptionId, now }) {
+      // Only the subscription that was canceled: a new one may have replaced it.
       await sql.execute(
-        `UPDATE deco_subscribers SET status = 'canceling',
-           cancel_at_period_end = 1, updated_at = ? WHERE did = ?`,
-        [now, did],
+        `UPDATE deco_subscribers SET subscription_canceled_at = ?,
+           status = CASE WHEN paid_until > ? THEN 'canceling' ELSE status END,
+           updated_at = ?
+         WHERE did = ? AND mollie_subscription_id IS ?
+           AND subscription_canceled_at IS NULL`,
+        [now, now, now, did, subscriptionId],
       )
     },
     async markLapsed(did, now) {
+      // Lapse ends the membership only; cancellation is tracked separately.
       await sql.execute(
         `UPDATE deco_subscribers SET status = 'lapsed',
-           cancel_at_period_end = 0, grant_rkey = NULL, grant_uri = NULL,
+           grant_rkey = NULL, grant_uri = NULL,
            updated_at = ? WHERE did = ?`,
         [now, did],
       )
@@ -212,7 +274,6 @@ export function createMemoryDb(): DecoDb {
           did,
           customerId,
           status: 'lapsed',
-          cancelAtPeriodEnd: false,
           createdAt: now,
           updatedAt: now,
         }
@@ -229,7 +290,6 @@ export function createMemoryDb(): DecoDb {
         checkoutPaymentId: undefined,
         checkoutUrl: undefined,
         status: 'pending',
-        cancelAtPeriodEnd: false,
         updatedAt: now,
       })
     },
@@ -261,16 +321,22 @@ export function createMemoryDb(): DecoDb {
     async applyPaidPayment(payment) {
       const value = subscribers.get(payment.did)
       if (!value) throw new Error(`Subscriber ${payment.did} does not exist`)
+      const subscriptionCanceledAt = payment.isFirst
+        ? undefined
+        : value.subscriptionCanceledAt
       save({
         ...value,
         customerId: payment.customerId,
-        subscriptionId: payment.subscriptionId ?? value.subscriptionId,
+        subscriptionId: payment.isFirst
+          ? payment.subscriptionId
+          : value.subscriptionId ?? payment.subscriptionId,
+        subscriptionCanceledAt,
         paidUntil: !value.paidUntil || value.paidUntil < payment.paidUntil
           ? payment.paidUntil
           : value.paidUntil,
         grantRkey: payment.grantRkey,
         grantUri: payment.grantUri,
-        status: value.cancelAtPeriodEnd ? 'canceling' : 'active',
+        status: subscriptionCanceledAt ? 'canceling' : 'active',
         checkoutNonce: undefined,
         checkoutPaymentId: undefined,
         checkoutUrl: undefined,
@@ -278,13 +344,21 @@ export function createMemoryDb(): DecoDb {
       })
       processedPayments.add(payment.paymentId)
     },
-    async markCanceling(did, now) {
+    async markCanceled({ did, subscriptionId, now }) {
       const value = subscribers.get(did)
-      if (!value) return
+      if (
+        !value ||
+        (value.subscriptionId ?? null) !== subscriptionId ||
+        value.subscriptionCanceledAt
+      ) {
+        return
+      }
       save({
         ...value,
-        status: 'canceling',
-        cancelAtPeriodEnd: true,
+        subscriptionCanceledAt: now,
+        status: value.paidUntil && value.paidUntil > now
+          ? 'canceling'
+          : value.status,
         updatedAt: now,
       })
     },
@@ -294,7 +368,6 @@ export function createMemoryDb(): DecoDb {
       save({
         ...value,
         status: 'lapsed',
-        cancelAtPeriodEnd: false,
         grantRkey: undefined,
         grantUri: undefined,
         updatedAt: now,
@@ -330,13 +403,6 @@ async function createConfiguredDb(): Promise<DecoDb> {
   }
 
   const client = createClient({ url, authToken })
-  for (
-    const statement of SCHEMA.split(';').map((sql) => sql.trim()).filter(
-      Boolean,
-    )
-  ) {
-    await client.execute(statement)
-  }
   const sql: SqlClient = {
     async execute(statement, args = []) {
       const result = await client.execute({
@@ -358,5 +424,6 @@ async function createConfiguredDb(): Promise<DecoDb> {
       }))
     },
   }
+  await migrate(sql)
   return createSqliteDb(sql)
 }

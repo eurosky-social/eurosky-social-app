@@ -16,11 +16,27 @@ const REQUEST_TIMEOUT = 10_000
 export type SupporterSubscriptionStatus = {
   active: boolean
   paidUntil?: string
-  cancelAtPeriodEnd: boolean
+  /**
+   * Mollie will charge again. Can be true after the paid period has ended,
+   * when a renewal failed.
+   */
+  renewing: boolean
   plan: {
     amount: string
     currency: string
     billingMonths: number
+  }
+}
+
+/** What the subscription page offers for a status. */
+export function getSubscriptionActions(
+  status: SupporterSubscriptionStatus | undefined,
+) {
+  return {
+    /** Whenever Mollie would charge again, also after a failed renewal. */
+    canCancel: !!status?.renewing,
+    /** Paying again after a failed renewal replaces the old subscription. */
+    canSubscribe: !status?.active,
   }
 }
 

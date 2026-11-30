@@ -9,11 +9,14 @@
         "encoding": "application/json",
         "schema": {
           "type": "object",
-          "required": ["active", "cancelAtPeriodEnd", "plan"],
+          "required": ["active", "renewing", "plan"],
           "properties": {
             "active": { "type": "boolean" },
             "paidUntil": { "type": "string", "format": "datetime" },
-            "cancelAtPeriodEnd": { "type": "boolean" },
+            "renewing": {
+              "type": "boolean",
+              "description": "Mollie will charge again. Can be true after the paid period has ended, when a renewal failed."
+            },
             "plan": { "ref": "#plan" }
           }
         }

@@ -4,6 +4,8 @@ export type Subscriber = {
   did: string
   customerId: string
   subscriptionId?: string
+  /** When the stored subscription was canceled. Lapse does not change it. */
+  subscriptionCanceledAt?: string
   checkoutNonce?: string
   checkoutPaymentId?: string
   checkoutUrl?: string
@@ -11,13 +13,14 @@ export type Subscriber = {
   grantRkey?: string
   grantUri?: string
   status: SubscriberStatus
-  cancelAtPeriodEnd: boolean
   createdAt: string
   updatedAt: string
 }
 
 export type PaidPayment = {
   paymentId: string
+  /** A first payment replaces the stored subscription; a recurring one keeps it. */
+  isFirst: boolean
   did: string
   customerId: string
   subscriptionId?: string
@@ -46,7 +49,11 @@ export interface DecoDb {
   }): Promise<void>
   clearCheckout(did: string, now: string): Promise<void>
   applyPaidPayment(payment: PaidPayment): Promise<void>
-  markCanceling(did: string, now: string): Promise<void>
+  markCanceled(args: {
+    did: string
+    subscriptionId: string | null
+    now: string
+  }): Promise<void>
   markLapsed(did: string, now: string): Promise<void>
   listExpired(cutoff: string, limit: number): Promise<Subscriber[]>
 }
@@ -72,6 +79,7 @@ export type MolliePayment = {
 export type MollieSubscription = {
   id: string
   status: 'pending' | 'active' | 'canceled' | 'suspended' | 'completed'
+  amount: { currency: string; value: string }
   metadata?: unknown
 }
 
@@ -90,6 +98,11 @@ export interface MollieClient {
   getPayment(id: string): Promise<MolliePayment>
   getMandate(customerId: string, mandateId: string): Promise<MollieMandate>
   listSubscriptions(customerId: string): Promise<MollieSubscription[]>
+  /** Null when Mollie no longer has it. */
+  getSubscription(
+    customerId: string,
+    subscriptionId: string,
+  ): Promise<MollieSubscription | null>
   createSubscription(args: {
     did: string
     customerId: string

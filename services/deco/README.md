@@ -20,9 +20,9 @@ DID as `aud` and the method NSID as `lxm`:
 
 | Method | Endpoint | Result |
 | --- | --- | --- |
-| GET | `/xrpc/social.mu.deco.getStatus` | Status plus the current plan price |
+| GET | `/xrpc/social.mu.deco.getStatus` | `active`, `paidUntil`, `renewing` and the current plan price |
 | POST | `/xrpc/social.mu.deco.createCheckout` | `{checkoutUrl}` for Mollie's hosted checkout |
-| POST | `/xrpc/social.mu.deco.cancel` | Cancels renewal while preserving the paid period |
+| POST | `/xrpc/social.mu.deco.cancel` | Stops renewal, keeping the paid period; allowed whenever the subscription still renews |
 
 Other routes:
 
@@ -52,7 +52,12 @@ Lexicon definitions are under `lexicons/social/mu/deco/`.
 3. A successful first or recurring payment advances `paidUntil` and writes an
    `app.bsky.graph.listitem` into the configured subscriber list.
 4. `cancel` deletes the Mollie subscription immediately, preventing another
-   charge, but keeps membership through `paidUntil`.
+   charge, but keeps membership through `paidUntil`. It works whenever the
+   stored subscription still renews (`renewing` in `getStatus`), also after a
+   failed renewal when the paid period has already ended. It looks the
+   subscription up in Mollie first, so one canceled elsewhere is only recorded.
+   Cancellation is kept apart from lapse: the sweep ends a membership but never
+   clears a cancellation.
 5. Failed, expired, canceled, or charged-back payment notifications do not
    extend entitlement. The daily sweep removes the service-owned membership
    after the grace period, including when a new checkout is pending/abandoned.
@@ -71,7 +76,9 @@ on that rkey: manually created list items use normal TIDs and count equally.
 
 ## Storage
 
-The service creates these tables automatically:
+The service creates and migrates these tables on start. The migration is safe
+on an empty database and on one from an earlier release: it adds new columns
+and carries the old `cancel_at_period_end` flag over once.
 
 - `deco_subscribers` - one row per DID with Mollie IDs, checkout state,
   `paidUntil`, service-owned list-item identity, and cancellation state.

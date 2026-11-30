@@ -1,7 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 
 import { type DecoConfig } from './config.ts'
-import { createMemoryDb, createSqliteDb, SCHEMA } from './db.ts'
+import {
+  createMemoryDb,
+  createSqliteDb,
+  migrate,
+  type SqlClient,
+} from './db.ts'
 import { grantRkey } from './grants.ts'
 import {
   CANCEL,
@@ -97,7 +102,11 @@ function fixture(db: DecoDb) {
       return { id: 'mdt_1', status: 'valid' }
     },
     async listSubscriptions() {
-      return [...subscriptions.values()]
+      return [...subscriptions.values()].map((value) => ({ ...value }))
+    },
+    async getSubscription(_customerId, subscriptionId) {
+      const subscription = subscriptions.get(subscriptionId)
+      return subscription ? { ...subscription } : null
     },
     async createSubscription({ idempotencyKey, firstPaymentId }) {
       const cached = idempotentSubscriptions.get(idempotencyKey)
@@ -107,6 +116,7 @@ function fixture(db: DecoDb) {
       const subscription: MollieSubscription = {
         id: `sub_${++subscriptionCreates}`,
         status: 'active',
+        amount: { currency: 'EUR', value: '3.00' },
         metadata: { did, product: 'deco', firstPaymentId },
       }
       subscriptions.set(subscription.id, subscription)
@@ -165,6 +175,7 @@ function fixture(db: DecoDb) {
   return {
     db,
     payments,
+    subscriptions,
     memberships,
     grantsPut,
     grantsRemoved,
@@ -233,35 +244,40 @@ Deno.test('paidUntilFor handles month ends', () => {
   )
 })
 
+/** A node:sqlite database behind the libSQL-shaped client the service uses. */
+function sqliteClient(sqlite: DatabaseSync): SqlClient {
+  const execute = async (sql: string, args: unknown[] = []) => ({
+    rows: sqlite.prepare(sql).all(
+      ...args as (string | number | null)[],
+    ) as Record<string, unknown>[],
+  })
+  return {
+    execute,
+    async batch(statements) {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        const results = []
+        for (const statement of statements) {
+          results.push(await execute(statement.sql, statement.args))
+        }
+        sqlite.exec('COMMIT')
+        return results
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+}
+
 /** Run regressions against both implementations, including real SQLite SQL. */
 const stores = {
-  memory: () => ({ db: createMemoryDb(), close() {} }),
-  sqlite: () => {
+  memory: async () => ({ db: createMemoryDb(), close() {} }),
+  sqlite: async () => {
     const sqlite = new DatabaseSync(':memory:')
-    sqlite.exec(SCHEMA)
-    const execute = async (sql: string, args: unknown[] = []) => ({
-      rows: sqlite.prepare(sql).all(
-        ...args as (string | number | null)[],
-      ) as Record<string, unknown>[],
-    })
-    const db = createSqliteDb({
-      execute,
-      async batch(statements) {
-        sqlite.exec('BEGIN IMMEDIATE')
-        try {
-          const results = []
-          for (const statement of statements) {
-            results.push(await execute(statement.sql, statement.args))
-          }
-          sqlite.exec('COMMIT')
-          return results
-        } catch (error) {
-          sqlite.exec('ROLLBACK')
-          throw error
-        }
-      },
-    })
-    return { db, close: () => sqlite.close() }
+    const sql = sqliteClient(sqlite)
+    await migrate(sql)
+    return { db: createSqliteDb(sql), close: () => sqlite.close() }
   },
 }
 
@@ -271,7 +287,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     run: (f: ReturnType<typeof fixture>) => Promise<void>,
   ) => {
     Deno.test(`${name}: ${label}`, async () => {
-      const store = createStore()
+      const store = await createStore()
       try {
         await run(fixture(store.db))
       } finally {
@@ -293,7 +309,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(await (await f.status()).json(), {
       active: true,
       paidUntil: '2026-02-28T12:00:00.000Z',
-      cancelAtPeriodEnd: false,
+      renewing: true,
       plan: { amount: '3.00', currency: 'EUR', billingMonths: 1 },
     })
     assertEquals((await f.cancel()).status, 200)
@@ -301,7 +317,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals(f.counts().cancellationCalls, 1)
     await f.webhook('tr_1')
     assertEquals((await f.db.get(did))?.status, 'canceling')
-    assertEquals((await f.db.get(did))?.cancelAtPeriodEnd, true)
+    assertEquals((await (await f.status()).json()).renewing, false)
     f.setTime('2026-03-06T12:00:00.000Z')
     assertEquals(await (await f.sweep()).json(), {
       swept: 1,
@@ -322,7 +338,7 @@ for (const [name, createStore] of Object.entries(stores)) {
     assertEquals((await f.pay('tr_2')).status, 200)
     assertEquals(f.counts().subscriptionCreates, 2)
     assertEquals((await f.db.get(did))?.subscriptionId, 'sub_2')
-    assertEquals((await f.db.get(did))?.cancelAtPeriodEnd, false)
+    assertEquals((await f.db.get(did))?.subscriptionCanceledAt, undefined)
     const before = await f.db.get(did)
     await f.webhook('tr_1')
     assertEquals(await f.db.get(did), before)
@@ -455,6 +471,43 @@ for (const [name, createStore] of Object.entries(stores)) {
     await f.webhook('tr_2')
     assertEquals(f.canceledSubscriptions, ['sub_1'])
   })
+
+  test('a failed renewal can still be canceled after the paid period', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    // The Feb 28 renewal fails; the sweep lapses the membership.
+    f.setTime('2026-03-10T12:00:00.000Z')
+    await f.sweep()
+    let status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [false, true])
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals(f.canceledSubscriptions, ['sub_1'])
+    status = await (await f.status()).json()
+    assertEquals([status.active, status.renewing], [false, false])
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals(f.counts().cancellationCalls, 1)
+  })
+
+  test('lapse does not undo a cancellation', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    await f.cancel()
+    f.setTime('2026-03-10T12:00:00.000Z')
+    await f.sweep()
+    assertEquals((await f.db.get(did))?.status, 'lapsed')
+    assertEquals((await (await f.status()).json()).renewing, false)
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals(f.counts().cancellationCalls, 1)
+  })
+
+  test('cancel skips Mollie when the subscription is already gone there', async (f) => {
+    await f.checkout()
+    await f.pay('tr_1')
+    f.subscriptions.get('sub_1')!.status = 'canceled'
+    assertEquals((await f.cancel()).status, 200)
+    assertEquals(f.counts().cancellationCalls, 0)
+    assertEquals((await (await f.status()).json()).renewing, false)
+  })
 }
 
 /** Runs `run` with the given environment, restoring the previous values. */
@@ -510,4 +563,75 @@ Deno.test('the x-did bypass cannot run with a live Mollie key', async () => {
   withEnv({ ...requiredEnv, DEV_TRUST_DID_HEADER: '1' }, () => {
     assert(loadConfig().devTrustDidHeader)
   })
+})
+
+const LEGACY_SCHEMA = `
+CREATE TABLE deco_subscribers (
+  did                    TEXT PRIMARY KEY,
+  mollie_customer_id     TEXT NOT NULL UNIQUE,
+  mollie_subscription_id TEXT,
+  checkout_nonce         TEXT,
+  checkout_payment_id    TEXT,
+  checkout_url           TEXT,
+  paid_until             TEXT,
+  grant_rkey             TEXT,
+  grant_uri              TEXT,
+  status                 TEXT NOT NULL,
+  cancel_at_period_end   INTEGER NOT NULL DEFAULT 0,
+  created_at             TEXT NOT NULL,
+  updated_at             TEXT NOT NULL
+);
+CREATE TABLE deco_processed_payments (
+  payment_id TEXT PRIMARY KEY,
+  did        TEXT NOT NULL,
+  paid_at    TEXT NOT NULL
+);`
+
+Deno.test('migrate brings an empty database to the current schema', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  try {
+    const sql = sqliteClient(sqlite)
+    await migrate(sql)
+    await migrate(sql)
+    const db = createSqliteDb(sql)
+    await db.putCustomer(did, 'cst_1', '2026-01-01T00:00:00.000Z')
+    assertEquals((await db.get(did))?.subscriptionCanceledAt, undefined)
+  } finally {
+    sqlite.close()
+  }
+})
+
+Deno.test('migrate carries a legacy cancellation over exactly once', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  try {
+    sqlite.exec(LEGACY_SCHEMA)
+    sqlite.exec(`INSERT INTO deco_subscribers
+      (did, mollie_customer_id, mollie_subscription_id, status,
+       cancel_at_period_end, created_at, updated_at)
+      VALUES ('did:plc:canceled', 'cst_a', 'sub_a', 'canceling', 1,
+              '2026-01-01T00:00:00.000Z', '2026-01-05T00:00:00.000Z'),
+             ('did:plc:renewing', 'cst_b', 'sub_b', 'active', 0,
+              '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')`)
+    const sql = sqliteClient(sqlite)
+    await migrate(sql)
+    const db = createSqliteDb(sql)
+    assertEquals(
+      (await db.get('did:plc:canceled'))?.subscriptionCanceledAt,
+      '2026-01-05T00:00:00.000Z',
+    )
+    assertEquals(
+      (await db.get('did:plc:renewing'))?.subscriptionCanceledAt,
+      undefined,
+    )
+    // A later resubscription clears it; starting again must not restore it.
+    sqlite.exec(`UPDATE deco_subscribers SET subscription_canceled_at = NULL
+      WHERE did = 'did:plc:canceled'`)
+    await migrate(sql)
+    assertEquals(
+      (await db.get('did:plc:canceled'))?.subscriptionCanceledAt,
+      undefined,
+    )
+  } finally {
+    sqlite.close()
+  }
 })

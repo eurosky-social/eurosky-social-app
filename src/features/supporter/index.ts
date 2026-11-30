@@ -1,6 +1,7 @@
 export {hasSupporterEntitlement} from './records'
 export {
   createSupporterSubscriptionQueryKey,
+  getSubscriptionActions,
   SupporterSubscriptionError,
   type SupporterSubscriptionStatus,
   useCancelSupporterSubscriptionMutation,

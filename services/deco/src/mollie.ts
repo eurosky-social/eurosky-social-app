@@ -105,6 +105,18 @@ export function createMollieClient(config: DecoConfig): MollieClient {
       )
       return result._embedded?.subscriptions ?? []
     },
+    async getSubscription(customerId, subscriptionId) {
+      try {
+        return await request<MollieSubscription>(
+          `/customers/${encodeURIComponent(customerId)}/subscriptions/${
+            encodeURIComponent(subscriptionId)
+          }`,
+        )
+      } catch (error) {
+        if (error instanceof MollieApiError && error.status === 404) return null
+        throw error
+      }
+    },
     createSubscription({
       did,
       customerId,

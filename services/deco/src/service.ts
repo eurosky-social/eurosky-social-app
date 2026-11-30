@@ -16,6 +16,9 @@ export const CANCEL = 'social.mu.deco.cancel'
 const MAX_WEBHOOK_BODY = 8 * 1024
 const SWEEP_LIMIT = 100
 
+/** Subscription states in which Mollie can still take a payment. */
+const RENEWING_STATUSES = new Set(['pending', 'active', 'suspended'])
+
 export type ServiceDependencies = {
   config: DecoConfig
   db: DecoDb
@@ -104,12 +107,20 @@ export function createDecoService(deps: ServiceDependencies) {
     })
   }
 
+  function isRenewing(subscriber: Subscriber | null): boolean {
+    return !!subscriber?.subscriptionId && !subscriber.subscriptionCanceledAt
+  }
+
   function statusBody(subscriber: Subscriber | null) {
     const paidUntil = subscriber?.paidUntil
     return {
       active: !!paidUntil && paidUntil > now().toISOString(),
       ...(paidUntil ? { paidUntil } : {}),
-      cancelAtPeriodEnd: !!subscriber?.cancelAtPeriodEnd,
+      /*
+       * Mollie will charge again. Independent of `active`: after a failed
+       * renewal the period has ended but the subscription still renews.
+       */
+      renewing: isRenewing(subscriber),
       plan: {
         amount: deps.config.mollieAmount,
         currency: deps.config.mollieCurrency,
@@ -196,19 +207,35 @@ export function createDecoService(deps: ServiceDependencies) {
   async function cancel(request: Request): Promise<Response> {
     const did = await deps.verifier.verify(request, CANCEL)
     const subscriber = await deps.db.get(did)
-    if (!subscriber?.subscriptionId || !statusBody(subscriber).active) {
+    if (!subscriber?.subscriptionId) {
       throw new HttpError(
         409,
         'SubscriptionInactive',
-        'There is no active subscription to cancel',
+        'There is no subscription to cancel',
       )
     }
-    if (!subscriber.cancelAtPeriodEnd) {
-      await deps.mollie.cancelSubscription(
+    /*
+     * Allowed whenever the subscription still renews, also after the paid
+     * period: a failed renewal leaves it active in Mollie. Repeating a cancel
+     * changes nothing.
+     */
+    if (isRenewing(subscriber)) {
+      // It may already be canceled in Mollie (dashboard, failed mandate).
+      const current = await deps.mollie.getSubscription(
         subscriber.customerId,
         subscriber.subscriptionId,
       )
-      await deps.db.markCanceling(did, now().toISOString())
+      if (current && RENEWING_STATUSES.has(current.status)) {
+        await deps.mollie.cancelSubscription(
+          subscriber.customerId,
+          subscriber.subscriptionId,
+        )
+      }
+      await deps.db.markCanceled({
+        did,
+        subscriptionId: subscriber.subscriptionId,
+        now: now().toISOString(),
+      })
     }
     return json(statusBody(await deps.db.get(did)))
   }
@@ -349,6 +376,7 @@ export function createDecoService(deps: ServiceDependencies) {
     const grant = await deps.grants.put(subscriber.did)
     await deps.db.applyPaidPayment({
       paymentId: payment.id,
+      isFirst,
       did: subscriber.did,
       customerId: payment.customerId,
       subscriptionId,
