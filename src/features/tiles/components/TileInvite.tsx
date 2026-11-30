@@ -14,9 +14,9 @@ import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
 import {type Props as IconProps} from '#/components/icons/common'
-import {FilterTimeline_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/FilterTimeline'
 import {Heart2_Stroke2_Corner0_Rounded as CompanionIcon} from '#/components/icons/Heart2'
 import {Newspaper_Stroke2_Corner2_Rounded as NewsIcon} from '#/components/icons/Newspaper'
+import {Pencil_Stroke2_Corner0_Rounded as EditIcon} from '#/components/icons/Pencil'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as NewTabIcon} from '#/components/icons/SquareArrowTopRight'
 import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/TimesLarge'
 import {Text} from '#/components/Typography'
@@ -142,16 +142,16 @@ function Invite({
 
       <View style={[a.gap_xs]}>
         <Feature
-          icon={AppsIcon}
-          label={l`Mini-apps to install and keep at hand`}
-        />
-        <Feature
           icon={NewsIcon}
           label={l`The news, and the conversation around it`}
         />
         <Feature
-          icon={FeedsIcon}
-          label={l`Your feeds, your follows, your rules`}
+          icon={EditIcon}
+          label={l`Posts you can edit after you post them`}
+        />
+        <Feature
+          icon={AppsIcon}
+          label={l`Mini-apps to install and keep at hand`}
         />
         <Feature
           icon={CompanionIcon}
