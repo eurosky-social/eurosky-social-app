@@ -6,11 +6,11 @@ import {useSession} from '#/state/session'
 import * as Toast from '#/components/Toast'
 import {BRAND} from '#/config/brand'
 import {clearCheckoutReturn, isCheckoutReturn} from './checkoutReturn'
+import {refreshSupporterAfterCheckout} from './refreshAfterCheckout'
 import {
   failedCheckoutStatus,
   useSupporterSubscriptionQuery,
 } from './subscription'
-import {createSupporterQueryKey} from './useSupporter'
 
 const appName = BRAND.name
 const WAIT_LIMIT = 60_000
@@ -71,14 +71,7 @@ export function useCheckoutReturn() {
    * is applied - not on every visit while the subscription is active.
    */
   useEffect(() => {
-    if (!activated || !did) return
-    const queryKey = createSupporterQueryKey(did)
-    void queryClient.invalidateQueries({queryKey})
-    // Constellation needs a moment to index the new list item.
-    const timers = [8_000, 30_000].map(delay =>
-      setTimeout(() => void queryClient.invalidateQueries({queryKey}), delay),
-    )
-    return () => timers.forEach(clearTimeout)
+    if (activated && did) refreshSupporterAfterCheckout(queryClient, did)
   }, [activated, did, queryClient])
 
   return {

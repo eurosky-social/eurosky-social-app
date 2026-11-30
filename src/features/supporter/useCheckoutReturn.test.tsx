@@ -145,3 +145,23 @@ it('refreshes the badge lookup now and after indexing delays once activated', ()
     jest.useRealTimers()
   }
 })
+
+it('keeps refreshing the badge lookup after leaving the page', () => {
+  jest.useFakeTimers()
+  try {
+    respond({active: false, renewing: false, plan, checkout: {status: 'paid'}})
+    const invalidate = jest.spyOn(client, 'invalidateQueries')
+    const {rerender, unmount} = renderHook(() => useCheckoutReturn(), {
+      wrapper,
+    })
+    respond({active: true, renewing: true, plan})
+    rerender({})
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    // The supporter opens their profile to see the mark.
+    unmount()
+    act(() => jest.advanceTimersByTime(30_000))
+    expect(invalidate).toHaveBeenCalledTimes(3)
+  } finally {
+    jest.useRealTimers()
+  }
+})
