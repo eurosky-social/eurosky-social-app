@@ -38,14 +38,14 @@ jest.mock('./resolve', () => ({
   fetchTileRecord: (uri: string) => mockFetchTileRecord(uri),
 }))
 
-const INSTALL = 'at://did:plc:me/social.mu.tiles.install/3lf2k7abcde2a'
+const INSTALL = 'at://did:plc:me/ing.dasl.install/3lf2k7abcde2a'
 const TILE = 'at://did:plc:author/ing.dasl.masl/minesweeper'
 
 describe('parseTileInstall', () => {
   it('reads the tile, the CID it had, and the install record key', () => {
     expect(
       parseTileInstall(INSTALL, {
-        $type: 'social.mu.tiles.install',
+        $type: 'ing.dasl.install',
         subject: {uri: TILE, cid: 'bafyrecord'},
         createdAt: '2026-11-27T10:00:00.000Z',
       }),

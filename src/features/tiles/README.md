@@ -109,9 +109,13 @@ now.
 
 A tile can be installed, which keeps it at hand outside the post it came in.
 It is the tile that is installed, not the post: an install is a
-`social.mu.tiles.install` record (`lexicons/social/mu/tiles/install.json`) in
+`ing.dasl.install` record (`lexicons/ing/dasl/install.json`) in
 the account's own repo, whose `subject` is the strongRef of the tile's
-`ing.dasl.masl` record, repo by DID. Uninstalling deletes it. `installs.ts`
+`ing.dasl.masl` record, repo by DID. Uninstalling deletes it. The record is
+under `ing.dasl`, beside the tile's own, and not under mu's names, because it
+is meant to be shared: any client that installs tiles can read and write the
+same list. The schema is only in this repository for now; it is not yet
+published at dasl.ing. `installs.ts`
 lists the account's records once for the whole app and edits that list in
 place, so every button agrees. A tile whose author is not verified is not
 installed, since it would never run.

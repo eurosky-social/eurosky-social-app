@@ -1,10 +1,10 @@
 {
   "lexicon": 1,
-  "id": "social.mu.tiles.install",
+  "id": "ing.dasl.install",
   "defs": {
     "main": {
       "type": "record",
-      "description": "A tile the account has installed in mu, so that it shows among its apps and runs on a page of its own. It is the tile that is installed, not a post that carries it. Deleting the record uninstalls the tile.",
+      "description": "A tile the account has installed: one it keeps at hand, to list among its apps and to run outside the post or page it was found in. It is the tile that is installed, not whatever carried it. Any client may read and write these records. Deleting the record uninstalls the tile.",
       "key": "tid",
       "record": {
         "type": "object",

@@ -20,12 +20,12 @@ import {fetchTileRecord, type TileRecord} from './resolve'
 
 /**
  * The record that says an account has installed a tile
- * (lexicons/social/mu/tiles/install.json): one per tile, in the account's own
+ * (lexicons/ing/dasl/install.json): one per tile, in the account's own
  * repo, pointing at the tile's `ing.dasl.masl` record. It is the tile that is
  * installed, not a post that carries it, so the same tile is installed
  * whichever post it was installed from. Deleting the record uninstalls it.
  */
-export const TILE_INSTALL_COLLECTION = 'social.mu.tiles.install'
+export const TILE_INSTALL_COLLECTION = 'ing.dasl.install'
 
 /** As many installs as are read: more than anyone's list of apps should hold. */
 const MAX_INSTALLS = 500
