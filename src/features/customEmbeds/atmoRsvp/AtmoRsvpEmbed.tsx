@@ -1,6 +1,5 @@
 import {View} from 'react-native'
 import {Image} from 'expo-image'
-import {AtUri} from '@atproto/syntax'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
 
@@ -47,11 +46,9 @@ export function AtmoRsvpEmbed({
     data: event,
     error: eventError,
     resolveError,
-    uri,
+    did,
   } = useEventByRefQuery(ref)
-  const {data: host, error: hostError} = useProfileQuery({
-    did: uri ? new AtUri(uri).host : undefined,
-  })
+  const {data: host, error: hostError} = useProfileQuery({did})
   const parsed = event ? parseEvent(event.value) : undefined
   const moderation =
     host && moderationOpts ? moderateProfile(host, moderationOpts) : undefined

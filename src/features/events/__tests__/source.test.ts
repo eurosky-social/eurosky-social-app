@@ -89,6 +89,15 @@ describe('combineEventSources', () => {
     })
   })
 
+  it('keeps the record’s own address when only the index answered', () => {
+    const event = combineEventSources(
+      ref,
+      ok({...indexed, did: 'did:foo', rkey: '..'}),
+      failed(offline),
+    )
+    expect(event).toMatchObject(ref)
+  })
+
   it('is not found when the index has nothing and the host does not resolve', () => {
     expect(() =>
       combineEventSources(

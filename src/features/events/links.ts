@@ -1,3 +1,10 @@
+import {
+  AtUri,
+  isValidDid,
+  isValidHandle,
+  isValidRecordKey,
+} from '@atproto/syntax'
+
 import {isInvalidHandle} from '#/lib/strings/handles'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {BRAND} from '#/config/brand'
@@ -11,8 +18,6 @@ export type EventRef = {
   /** Whether the link is to our own site rather than another events app. */
   isBrandLink?: boolean
 }
-
-const RKEY_RE = /^[a-zA-Z0-9._:~-]{1,512}$/
 
 /** Hosts that show an event at `/p/<actor>/e/<rkey>`. */
 const ATMO_HOSTS = ['atmo.rsvp', 'events.atmosphere.tickets']
@@ -54,10 +59,61 @@ export function parseEventUrl(url: string): EventRef | undefined {
     if (parts.length === 2) ref = {actor: parts[0], rkey: parts[1]}
   }
 
-  if (!ref || !RKEY_RE.test(ref.rkey)) return undefined
-  // A DID or something shaped like a handle; rules out paths like /p/about.
-  if (!ref.actor.startsWith('did:') && !ref.actor.includes('.')) return
-  return ref
+  if (!ref) return undefined
+  const valid = toEventRef(ref.actor, ref.rkey)
+  return valid && {...valid, ...(ref.isBrandLink && {isBrandLink: true})}
+}
+
+/** DID methods whose documents the app can resolve. */
+const DID_METHODS = ['did:plc:', 'did:web:']
+
+/**
+ * Whether `actor` can name an event's host: a handle, or a did:plc or did:web
+ * DID that also forms a valid AT-URI. Some DIDs pass `isValidDid` but not the
+ * AT-URI parser, e.g. `did:web:1.2.3.4%3A80`.
+ */
+export function isValidEventActor(actor: string): boolean {
+  if (isValidHandle(actor)) return true
+  return (
+    isValidDid(actor) &&
+    DID_METHODS.some(method => actor.startsWith(method)) &&
+    parseEventUri(makeEventUri(actor, 'self'))?.did === actor
+  )
+}
+
+/**
+ * An event reference from an untrusted actor and record key, e.g. from a link
+ * or a route, or undefined when either can't be part of an AT-URI. `.` and
+ * `..` are not record keys, and would change the path they're put in.
+ */
+export function toEventRef(actor: string, rkey: string): EventRef | undefined {
+  if (!isValidRecordKey(rkey) || !isValidEventActor(actor)) return undefined
+  return {actor, rkey}
+}
+
+/**
+ * The host DID and record key of an event's AT-URI, or undefined when it
+ * isn't one. Never throws, so it is safe to call while rendering.
+ */
+export function parseEventUri(
+  uri: string,
+): {did: string; rkey: string} | undefined {
+  try {
+    const parsed = new AtUri(uri)
+    const did = parsed.host
+    const rkey = parsed.rkey
+    if (
+      !did.startsWith('did:') ||
+      parsed.collection !== EVENT_NSID ||
+      !isValidRecordKey(rkey) ||
+      parsed.toString() !== `at://${did}/${EVENT_NSID}/${rkey}`
+    ) {
+      return undefined
+    }
+    return {did, rkey}
+  } catch {
+    return undefined
+  }
 }
 
 /** AT-URI of the event with this host DID and record key. */

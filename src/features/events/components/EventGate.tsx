@@ -1,4 +1,3 @@
-import {AtUri} from '@atproto/syntax'
 import {
   moderateProfile,
   type ModerationDecision,
@@ -20,6 +19,7 @@ import {Error} from '#/components/Error'
 import {ListMaybePlaceholder} from '#/components/Lists'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {type app} from '#/lexicons'
+import {toEventRef} from '../links'
 import {useEventByRefQuery} from '../queries'
 import {type ParsedEvent, parseEvent} from '../record'
 import {type EventData} from '../types'
@@ -57,21 +57,24 @@ export function EventGate({
 }) {
   const {t: l} = useLingui()
   const moderationOpts = useModerationOpts()
+  // Route params are untrusted: they end up in an AT-URI.
+  const ref = toEventRef(actor, rkey)
   const {
     data: event,
     error: eventError,
     resolveError,
-    uri,
+    did,
     refetch: refetchEvent,
-  } = useEventByRefQuery({actor, rkey})
+  } = useEventByRefQuery(ref)
   const {
     data: host,
     error: hostError,
     refetch: refetchHost,
-  } = useProfileQuery({did: uri ? new AtUri(uri).host : undefined})
+  } = useProfileQuery({did})
   const parsed = event ? parseEvent(event.value) : undefined
 
   const isNotFound =
+    !ref ||
     eventError?.name === 'EventNotFoundError' ||
     (!!resolveError && !isNetworkError(resolveError)) ||
     (!!event && !parsed)

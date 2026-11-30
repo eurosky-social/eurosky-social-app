@@ -15,6 +15,7 @@ import {EVENTS_INDEX_NAMESPACE} from '../config'
 import {
   createEventQueryKey,
   createViewerEventRsvpsQueryKey,
+  useEventByRefQuery,
   useEventQuery,
   useEventRsvpMutation,
   useEventsDiscoverQuery,
@@ -75,8 +76,12 @@ jest.mock('#/state/session', () => ({
     currentAccount: {did: 'did:plc:viewer'},
   }),
 }))
+const mockResolvedDids: Record<string, string> = {}
 jest.mock('#/state/queries/resolve-uri', () => ({
-  useResolveDidQuery: (actor?: string) => ({data: actor, error: null}),
+  useResolveDidQuery: (actor?: string) => ({
+    data: actor && (mockResolvedDids[actor] ?? actor),
+    error: null,
+  }),
 }))
 jest.mock('#/state/session/resolve-pds', () => ({
   ResolvePdsError: class ResolvePdsError extends Error {},
@@ -323,6 +328,50 @@ describe('useEventQuery', () => {
     })
     expect(result.current.fetchStatus).toBe('idle')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useEventByRefQuery', () => {
+  it('returns the host’s DID beside the URI', async () => {
+    respondFromIndex({uri: EVENT, cid: 'cid', did: HOST, rkey: '1', value: {}})
+    mockHostPdsCall.mockResolvedValue({uri: EVENT, cid: 'c', value: {}})
+    const {wrapper} = setup()
+    const {result} = renderHook(
+      () => useEventByRefQuery({actor: HOST, rkey: '1'}),
+      {wrapper},
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(result.current.did).toBe(HOST)
+    expect(result.current.uri).toBe(EVENT)
+  })
+
+  it('does not trust a malformed DID from handle resolution', () => {
+    mockResolvedDids['alice.test'] = 'did:web:127.0.0.1%3A8080'
+    const {wrapper} = setup()
+    const {result} = renderHook(
+      () => useEventByRefQuery({actor: 'alice.test', rkey: '1'}),
+      {wrapper},
+    )
+    expect(result.current.uri).toBeUndefined()
+    expect(result.current.did).toBeUndefined()
+    expect(result.current.resolveError?.name).toBe('EventNotFoundError')
+    expect(fetchMock).not.toHaveBeenCalled()
+    delete mockResolvedDids['alice.test']
+  })
+})
+
+describe('useEventQuery with a malformed URI', () => {
+  it('is not found without making a request', async () => {
+    const {wrapper} = setup()
+    const {result} = renderHook(
+      () =>
+        useEventQuery({uri: 'at://did:foo/community.lexicon.calendar.event/1'}),
+      {wrapper},
+    )
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.error?.name).toBe('EventNotFoundError')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(mockHostPdsCall).not.toHaveBeenCalled()
   })
 })
 

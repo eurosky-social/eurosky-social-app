@@ -2,9 +2,12 @@ import {BRAND} from '#/config/brand'
 import {router} from '#/routes'
 import {
   getEventShareUrl,
+  isValidEventActor,
   makeEventLink,
   makeEventUri,
+  parseEventUri,
   parseEventUrl,
+  toEventRef,
 } from '../links'
 
 const host = `https://${BRAND.web.hosts[0]}`
@@ -54,6 +57,18 @@ describe('parseEventUrl', () => {
     'https://atmo.rsvp/p/alice.test/e/bad%20rkey',
     'https://atmo.rsvp/p/alice.test/e/%E0%A4%A',
     'ftp://atmo.rsvp/p/alice.test/e/3kxyz',
+    // Actors and record keys that can't go into an AT-URI.
+    'https://atmo.rsvp/p/did:foo/e/1',
+    'https://smokesignal.events/did:foo/1',
+    `${host}/events/did:foo/1`,
+    'https://atmo.rsvp/p/did:web:127.0.0.1%253A8080/e/1',
+    'https://atmo.rsvp/p/did:web:evil.com%2F..%2Ffoo/e/1',
+    'https://atmo.rsvp/p/did:key:z6Mk/e/1',
+    'https://atmo.rsvp/p/alice.test/e/..',
+    'https://atmo.rsvp/p/alice.test/e/.',
+    'https://atmo.rsvp/p/alice.test/e/%2E%2E',
+    'https://atmo.rsvp/p/alice.test/e/a%2Fb',
+    'https://atmo.rsvp/p/not_a_handle.test/e/1',
     'not a url',
     '',
   ])('ignores %p', url => {
@@ -107,5 +122,59 @@ describe('makeEventUri', () => {
     expect(makeEventUri('did:plc:abc', '3kxyz')).toBe(
       'at://did:plc:abc/community.lexicon.calendar.event/3kxyz',
     )
+  })
+})
+
+describe('toEventRef', () => {
+  it('accepts handles and did:plc and did:web DIDs', () => {
+    expect(toEventRef('alice.test', '3kxyz')).toEqual({
+      actor: 'alice.test',
+      rkey: '3kxyz',
+    })
+    expect(toEventRef('did:plc:abc', 'self')).toBeDefined()
+    expect(toEventRef('did:web:example.com', 'a.b:c~d')).toBeDefined()
+  })
+
+  it.each([
+    ['did:foo', '1'],
+    ['did:web:127.0.0.1%3A8080', '1'],
+    ['did:web:evil.com/../foo', '1'],
+    ['did:key:z6Mk', '1'],
+    ['about', '1'],
+    ['alice.test', '.'],
+    ['alice.test', '..'],
+    ['alice.test', 'a/b'],
+    ['alice.test', ''],
+    ['alice.test', 'x'.repeat(513)],
+  ])('rejects %p / %p', (actor, rkey) => {
+    expect(toEventRef(actor, rkey)).toBeUndefined()
+  })
+
+  it('only takes actors that make a valid AT-URI', () => {
+    expect(isValidEventActor('did:web:127.0.0.1%3A8080')).toBe(false)
+    expect(isValidEventActor('did:plc:abc')).toBe(true)
+  })
+})
+
+describe('parseEventUri', () => {
+  it('reads the host and record key', () => {
+    expect(parseEventUri(makeEventUri('did:plc:abc', '3kxyz'))).toEqual({
+      did: 'did:plc:abc',
+      rkey: '3kxyz',
+    })
+  })
+
+  it.each([
+    makeEventUri('did:foo', '1'),
+    makeEventUri('did:web:127.0.0.1%3A8080', '1'),
+    makeEventUri('did:web:evil.com/../foo', '1'),
+    makeEventUri('alice.test', '1'),
+    makeEventUri('did:plc:abc', '..'),
+    'at://did:plc:abc/app.bsky.feed.post/1',
+    'at://did:plc:abc/community.lexicon.calendar.event/1/2',
+    'not a uri',
+    '',
+  ])('returns undefined, without throwing, for %p', uri => {
+    expect(parseEventUri(uri)).toBeUndefined()
   })
 })

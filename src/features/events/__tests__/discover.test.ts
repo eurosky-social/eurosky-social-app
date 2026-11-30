@@ -189,6 +189,14 @@ describe('getEventsDiscoverItems', () => {
     ])
   })
 
+  it('drops records whose URI is not an event’s AT-URI', () => {
+    const bad = {...event('alice', '1'), uri: 'at://did:foo/x/1'}
+    const mismatched = {...event('alice', '2'), rkey: '..'}
+    expect(
+      names([page([bad, mismatched, event('alice', '3')], [host('alice')])]),
+    ).toEqual(['Event 3'])
+  })
+
   it('lists an event once when pages overlap', () => {
     expect(
       names([

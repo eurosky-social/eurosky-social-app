@@ -31,7 +31,7 @@ import {
 } from './config'
 import {type EventsDiscoverPage} from './discover'
 import {isEventsDiscoverEnabled} from './flag'
-import {type EventRef, makeEventUri} from './links'
+import {type EventRef, makeEventUri, parseEventUri} from './links'
 import {
   applyRsvpChange,
   collectViewerRsvps,
@@ -39,7 +39,11 @@ import {
   type RSVP_GOING,
   type RSVP_INTERESTED,
 } from './rsvp'
-import {combineEventSources, type StoredEvent} from './source'
+import {
+  combineEventSources,
+  EventNotFoundError,
+  type StoredEvent,
+} from './source'
 import {
   type EventData,
   type EventRecord,
@@ -111,7 +115,9 @@ export function useEventQuery({uri}: {uri?: string}) {
     queryKey: createEventQueryKey({uri: uri ?? ''}),
     enabled: !!uri,
     queryFn: async ({signal}) => {
-      const {host: did, rkey} = new AtUri(uri!)
+      const ref = parseEventUri(uri!)
+      if (!ref) throw new EventNotFoundError()
+      const {did, rkey} = ref
       const [indexed, stored] = await Promise.allSettled([
         getEvent({uri: uri!, hydrateRsvps: EVENT_ATTENDEES_SHOWN}, signal),
         getStoredEvent(queryClient, did, rkey, signal),
@@ -123,19 +129,27 @@ export function useEventQuery({uri}: {uri?: string}) {
   })
 }
 
-/** The event a link or route points to, resolving a handle first. */
+/**
+ * The event a link or route points to, resolving a handle first. `ref` must
+ * come from `parseEventUrl` or `toEventRef`. Returns the host's `did` with the
+ * URI, so callers never need to parse the URI back.
+ */
 export function useEventByRefQuery(ref: EventRef | undefined) {
   const {
-    data: did,
+    data: resolvedDid,
     error: resolveError,
     refetch: refetchDid,
   } = useResolveDidQuery(ref?.actor)
-  const uri = did && ref ? makeEventUri(did, ref.rkey) : undefined
-  const query = useEventQuery({uri})
+  // The AppView's answer is checked too: it ends up in an AT-URI.
+  const uri =
+    resolvedDid && ref ? makeEventUri(resolvedDid, ref.rkey) : undefined
+  const isValid = !uri || !!parseEventUri(uri)
+  const query = useEventQuery({uri: isValid ? uri : undefined})
   return {
     ...query,
-    uri,
-    resolveError,
+    uri: isValid ? uri : undefined,
+    did: isValid ? resolvedDid || undefined : undefined,
+    resolveError: resolveError ?? (isValid ? null : new EventNotFoundError()),
     // Until the handle resolves there is no event to refetch.
     refetch: (): Promise<unknown> => (uri ? query.refetch() : refetchDid()),
   }

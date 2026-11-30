@@ -5,6 +5,7 @@ import {
 } from '@bsky/sdk/moderation'
 
 import {type app} from '#/lexicons'
+import {parseEventUri} from './links'
 import {type ParsedEvent, parseEvent} from './record'
 import {type EventPhase, getEventPhase} from './time'
 import {type EventRecord, type ListResponse} from './types'
@@ -29,8 +30,8 @@ export type EventsDiscoverItem = {
  * event on the network, so this is where the viewer's moderation applies: an
  * event is dropped when its host is blocked, muted or hidden by a label for
  * this viewer, or isn't served by the AppView at all (deactivated or taken
- * down). Events that are cancelled or already over, unreadable records and
- * repeats are dropped too.
+ * down). Events that are cancelled or already over, unreadable or malformed
+ * records and repeats are dropped too.
  */
 export function getEventsDiscoverItems(
   pages: EventsDiscoverPage[],
@@ -45,6 +46,9 @@ export function getEventsDiscoverItems(
   for (const event of pages.flatMap(page => page.records)) {
     if (seen.has(event.uri)) continue
     seen.add(event.uri)
+    // The index's records end up in links and AT-URIs; skip malformed ones.
+    const ref = parseEventUri(event.uri)
+    if (!ref || ref.did !== event.did || ref.rkey !== event.rkey) continue
     const host = hosts.get(event.did)
     const parsed = parseEvent(event.value)
     if (!host || !parsed || parsed.status === 'cancelled') continue

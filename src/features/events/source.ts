@@ -46,7 +46,10 @@ export function combineEventSources(
   }
 
   if (isRecordNotFoundError(stored.reason)) throw new EventNotFoundError()
-  if (indexed.status === 'fulfilled') return {...indexed.value, counted: true}
+  if (indexed.status === 'fulfilled') {
+    // The index's own idea of where the record lives isn't trusted.
+    return {...indexed.value, ...ref, counted: true}
+  }
   if (
     isEventsNotFoundError(indexed.reason) &&
     stored.reason instanceof ResolvePdsError &&
