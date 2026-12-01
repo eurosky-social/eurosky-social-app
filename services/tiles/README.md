@@ -23,17 +23,78 @@ this does the same for the tile itself.
 3. passes `getBlob` through, following redirects hop by hop (the bsky.social
    entryway answers with one to the account's host), https on public names
    only, since the host comes from a document anyone can write;
-4. streams the body back under `*` CORS and the inert headers the reference
-   PDS itself sends (`Content-Disposition: attachment`, a sandboxed CSP,
-   `nosniff`, `X-Frame-Options: DENY`), with
-   `Cache-Control: public, max-age=31536000, immutable` and the CID as `ETag`.
+4. checks the bytes against the CID (a SHA-256, as every blob of a repo
+   has; any other CID is a 400) for every blob it reads whole, up to 8 MiB: a
+   PDS that answers a CID with other bytes gets a 502, and nothing that is
+   not what its key names is ever cached or answered. Larger blobs are
+   streamed, and cannot be checked that way;
+5. answers under `*` CORS and the inert headers the reference PDS itself
+   sends (`Content-Disposition: attachment`, a sandboxed CSP, `nosniff`,
+   `X-Frame-Options: DENY`), with `Cache-Control: public, max-age=3600`
+   (`REVALIDATE_SECONDS`) and the CID as `ETag`; a viewer that already holds
+   the blob (`If-None-Match`) is answered 304.
 
 A CID names its bytes for good, so the script stores each blob in the edge
-cache (the Cache API) as it streams it, and answers from there afterwards. A missing blob is a 404 cached
-for `ERROR_SECONDS`; a PDS error is a 502, a rate limit a 503, neither cached.
-Bodies above `MAX_BLOB_BYTES` are refused (413 when the PDS states the length,
-a failed stream otherwise). A blob missing on a PDS remembered for over a
-minute makes the script resolve the DID afresh, in case the account moved.
+cache (the Cache API) and answers from there afterwards. A missing blob is a
+404 cached for `ERROR_SECONDS`; a PDS error is a 502, a rate limit a 503,
+neither cached. Bodies above `MAX_BLOB_BYTES` are refused (413 when the PDS
+states the length, a failed stream otherwise). A blob missing on a PDS
+remembered for over a minute makes the script resolve the DID afresh, in case
+the account moved.
+
+## What stops being served, and when
+
+A CID says what a blob is, not whether it should still be served, so the
+cache does not keep its own counsel for long.
+
+- **Deleted at its source.** A cached blob is answered on the edge's own
+  word for `REVALIDATE_SECONDS` (an hour). After that the next request makes
+  the script ask the blob's PDS whether it still has it (a `getBlob` whose
+  body is dropped; `X-Tile-Cache: REVALIDATED`). A blob the PDS no longer
+  has is removed from the cache and answered 404, and so is every blob of an
+  account that is deleted, deactivated or taken down there, or whose DID is
+  tombstoned. So what is removed at its source is gone from this host within
+  the hour, in every region, with nobody doing anything here. Browsers are
+  told the same lifetime, and on Bunny they keep nothing at all (see
+  "Verify").
+- **A PDS that cannot be asked** (down, rate limiting) leaves the cached copy
+  standing (`X-Tile-Cache: STALE`), which is half the point of the cache, but
+  only for `STALE_SECONDS` (a day) since it last vouched for the blob. After
+  that the blob is a 502 until the PDS answers again.
+- **Nobody asks for it.** An entry is dropped `CACHE_SECONDS` (30 days) after
+  it was stored.
+- **Denied.** See "Takedown".
+
+When a blob's PDS last vouched for it is kept in memory and in a small cache
+entry beside the blob's own, per region, so a new isolate does not begin by
+asking for everything again. Bumping `CACHE_NAME` in the script still drops
+everything at once.
+
+## Takedown
+
+For what must stop being served now, or must stop although its PDS still has
+it (illegal content, a legal notice, a DSA order, an erasure request the PDS
+has not acted on):
+
+1. In the Bunny dashboard, open the script's Env Configuration and add to
+   `DENY` what is to go, separated by commas or spaces:
+   - a DID (`did:plc:…`), for every blob of that account;
+   - a CID (`bafkrei…`), for that blob in whichever account it is asked for;
+   - `<did>/<cid>`, for one blob of one account.
+2. Save, and publish the script so that the setting takes effect.
+3. Check: `curl -sI https://tiles.<your-domain>/blob/<did>/<cid>` answers
+   `451`. A denied blob is never answered, cached or not, and a request for
+   one also removes it from that region's cache.
+4. Note who asked, when, and what was added, wherever such requests are kept.
+
+Removing an entry from `DENY` serves the blob again, from its PDS if it is
+still there. The list lives in one environment setting, which suits a few
+dozen entries; a longer list would want a record or a store of its own, which
+is not built.
+
+The tile itself is a separate matter: to stop a tile from playing in the app,
+its author's verification is what gates it (see the tiles README), and the
+switch below stops all of them.
 
 The app points `EXPO_PUBLIC_TILES_BLOB_URL` at this host, and
 `tileBlobUrl` (`src/features/tiles/manifest.ts`) builds the `/blob/` URLs;
@@ -92,6 +153,15 @@ the CID and the headers, walks the error cases, and follows post links (set
 `APP_URL` for the test too where the script has another). Point it at a
 deployment to check that too.
 
+```bash
+node services/tiles/local.test.mjs
+```
+
+`local.test.mjs` starts the script itself (port 8080 must be free) against a
+stand-in PLC directory and PDS of its own, and walks what a real PDS will not
+do on request: answer a CID with other bytes, lose a blob, lose an account,
+go down and come back, and the deny list. It needs `deno` and nothing else.
+
 ## Deploy
 
 1. Create a standalone Edge Script in the Bunny dashboard and paste
@@ -113,8 +183,18 @@ deployment to check that too.
    - `PLC_URL`: the PLC directory (default `https://plc.directory`).
    - `MAX_BLOB_BYTES`: largest blob served (default 52428800, 50 MiB).
    - `DID_TTL`: seconds to remember a DID's PDS (default 3600).
-   - `CACHE_SECONDS`: a blob's cache TTL (default 31536000).
+   - `CACHE_SECONDS`: how long a blob nobody asks for stays cached (default
+     2592000, 30 days).
+   - `REVALIDATE_SECONDS`: how long a cached blob is served before its PDS is
+     asked again whether it still has it (default 3600).
+   - `STALE_SECONDS`: how long a cached blob outlives the last time its PDS
+     vouched for it, while that PDS cannot be asked (default 86400).
+   - `DENY`: DIDs and CIDs never served (see "Takedown").
    - `ERROR_SECONDS`: a missing blob's cache TTL (default 60).
+
+   `TEST_ORIGINS` is for the local test alone and must never be set on a
+   deployment: it lets the script fetch from the origins it lists although
+   they are not public https names.
 4. Set `EXPO_PUBLIC_TILES_BLOB_URL=https://tiles.<your-domain>` in the web
    build (the demo build script takes `TILES_BLOB_URL`).
 
@@ -125,7 +205,8 @@ node services/tiles/test.mjs https://tiles.<your-domain>
 curl -sI https://tiles.<your-domain>/blob/did:plc:izttpdp3l6vss5crelt5kcux/bafkreihdadacrx6zowligm4yqvvdnili6oiyvjbmhtiqj6bb5ug54t3dcy
 ```
 
-Run the `curl` twice: the second answer should say `X-Tile-Cache: HIT` (the
+Run the `curl` twice: the second answer should say `X-Tile-Cache: HIT` (or
+`REVALIDATED`, when the PDS has just been asked again; the
 zone's own `CDN-Cache` stays `MISS`, and `Cache-Control` reads `no-cache`,
 both Bunny's doing). The test checks the same thing. Because of that
 rewritten header browsers do not keep blobs themselves; each play asks the

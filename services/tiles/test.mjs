@@ -98,8 +98,8 @@ async function main() {
   // Bunny rewrites a standalone script's Cache-Control to no-cache, so on a
   // deployment this is a note: the edge cache is checked by X-Tile-Cache below.
   note(
-    'immutable Cache-Control reaches the client',
-    /public, max-age=\d+, immutable/.test(h.get('cache-control') ?? ''),
+    'a bounded Cache-Control reaches the client',
+    /^public, max-age=\d+$/.test(h.get('cache-control') ?? ''),
     h.get('cache-control') ?? '',
   )
   check('nosniff', h.get('x-content-type-options') === 'nosniff')
@@ -120,10 +120,12 @@ async function main() {
 
   // The script stores the blob in the edge cache as it streams it; the write
   // finishes a moment after the response, so give it a few tries.
+  // HIT, or REVALIDATED when the PDS was just asked whether it still has it.
+  const fromCache = s => s === 'HIT' || s === 'REVALIDATED'
   let state = h.get('x-tile-cache')
   let cachedHeaders = h
   let cachedBody = body
-  for (let i = 0; i < 6 && state !== 'HIT'; i++) {
+  for (let i = 0; i < 6 && !fromCache(state); i++) {
     await new Promise(r => setTimeout(r, 500))
     const again = await fetch(url)
     state = again.headers.get('x-tile-cache')
@@ -138,7 +140,7 @@ async function main() {
   }
   check(
     'a repeat GET is served from the edge cache',
-    state === 'HIT',
+    fromCache(state),
     `X-Tile-Cache: ${state}`,
   )
   check(
@@ -160,6 +162,15 @@ async function main() {
     cachedHead.headers.get('x-tile-cache') ?? '',
   )
 
+  // On a deployment Bunny may answer this itself, or pass the full body on.
+  const held = await fetch(url, {headers: {'If-None-Match': `"${CID}"`}})
+  await held.arrayBuffer()
+  note(
+    'a viewer that holds the blob is answered 304',
+    held.status === 304,
+    String(held.status),
+  )
+
   const badDid = await fetch(`${base}/blob/did:plc:nope/${CID}`)
   check('bad DID is 400', badDid.status === 400, String(badDid.status))
   const badCid = await fetch(`${base}/blob/${DID}/QmNotBase32`)
@@ -175,10 +186,11 @@ async function main() {
   const post = await fetch(url, {method: 'POST'})
   check('POST is 405', post.status === 405, String(post.status))
 
-  // A did:web account: a bad CID still resolves the DID first, so an unknown
-  // did:web host answers 404 (no PDS) rather than 400.
+  // A did:web account whose host cannot be reached: nobody could be asked
+  // for its document, which is a 502 and says nothing about the DID. (A host
+  // that answers that it has no such document is a 404.)
   const web = await fetch(`${base}/blob/did:web:no-such-host.invalid/${CID}`)
-  check('unresolvable did:web is 404', web.status === 404, String(web.status))
+  check('unreachable did:web is 502', web.status === 502, String(web.status))
 
   // A post's link on this host leads to the same path on the app.
   const app = (process.env.APP_URL || 'https://mu.social').replace(/\/$/, '')
