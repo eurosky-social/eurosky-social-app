@@ -50,13 +50,20 @@ apps notice within a minute, with no release.
 
 ```bash
 node services/tiles/policy.mjs status
-HANDLE=eurosky.social APP_PASSWORD=xxxx-xxxx-xxxx-xxxx node services/tiles/policy.mjs pause "Tiles are paused while we look into a problem."
-HANDLE=eurosky.social APP_PASSWORD=xxxx-xxxx-xxxx-xxxx node services/tiles/policy.mjs resume
+node services/tiles/policy.mjs on
+node services/tiles/policy.mjs off "Tiles are paused while we look into a problem."
 ```
 
-`HANDLE` defaults to the creator of the trusted-verifier list in
-`src/config/brand.json`; an app password of that account is enough. The
-message is shown on every tile card while paused.
+`on` writes a record that says tiles play and nothing else (`enabled: true`
+and the time); `off` pauses them, and its message, if any, is shown on every
+tile card meanwhile. With no record at all, tiles play.
+
+The account is the creator of the trusted-verifier list in
+`src/config/brand.json` (`eurosky.social` for mu; `HANDLE` in the environment
+names another). `on` and `off` say which account that is and what the policy
+is now, then ask for an app password of that account in the terminal, without
+showing it. Nothing keeps the password. Where there is no terminal to ask in,
+it is read from `APP_PASSWORD`.
 
 ## Local run
 

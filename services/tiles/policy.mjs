@@ -5,13 +5,19 @@
  * policy.json is the shape). Open apps notice within a minute. No deploy.
  *
  *   node services/tiles/policy.mjs status
- *   HANDLE=eurosky.social APP_PASSWORD=xxxx-xxxx-xxxx-xxxx \
- *     node services/tiles/policy.mjs pause "Tiles are paused while we look into a problem."
- *   HANDLE=eurosky.social APP_PASSWORD=... node services/tiles/policy.mjs resume
+ *   node services/tiles/policy.mjs on
+ *   node services/tiles/policy.mjs off "Tiles are paused while we look into a problem."
  *
- * HANDLE is the admin account, the creator of the trusted-verifier list in
- * src/config/brand.json (eurosky.social for mu); an app password will do.
- * `status` needs neither. Zero dependencies.
+ * `on` writes a record that says tiles play, and nothing else; `off` pauses
+ * them, with the message, if there is one, shown on every tile card
+ * meanwhile. `resume` and `pause` are the same two under their older names.
+ *
+ * The record is the admin account's: the creator of the trusted-verifier
+ * list in src/config/brand.json (eurosky.social for mu), or HANDLE when the
+ * environment sets one. `on` and `off` ask for an app password of that
+ * account in the terminal, without showing it; nothing keeps it. A run with
+ * no terminal to ask in (a script) takes it from APP_PASSWORD. `status`
+ * needs neither. Zero dependencies.
  */
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -20,13 +26,50 @@ const COLLECTION = 'social.mu.tiles.policy'
 const RKEY = 'self'
 const PUBLIC_API = 'https://public.api.bsky.app'
 
-const [command, ...rest] = process.argv.slice(2)
+const [asked, ...rest] = process.argv.slice(2)
 const message = rest.join(' ').trim()
+const command = {on: 'resume', off: 'pause'}[asked] ?? asked
 if (!['status', 'pause', 'resume'].includes(command)) {
   console.error(
-    'usage: node services/tiles/policy.mjs status | pause [message] | resume',
+    'usage: node services/tiles/policy.mjs status | on | off [message]',
   )
   process.exit(2)
+}
+
+/**
+ * Asks for a line in the terminal without showing what is typed or pasted.
+ * Undefined when there is no terminal to ask in.
+ */
+function askHidden(question) {
+  const {stdin, stderr} = process
+  if (!stdin.isTTY || !stderr.isTTY) return Promise.resolve(undefined)
+  return new Promise((resolve, reject) => {
+    let typed = ''
+    const done = () => {
+      stdin.setRawMode(false)
+      stdin.pause()
+      stdin.off('data', onData)
+      stderr.write('\n')
+    }
+    const onData = chunk => {
+      for (const ch of chunk.toString('utf8')) {
+        if (ch === '\r' || ch === '\n') {
+          done()
+          return resolve(typed)
+        }
+        if (ch === '\u0003' || ch === '\u0004') {
+          done()
+          return reject(new Error('cancelled'))
+        }
+        if (ch === '\u007f' || ch === '\b') typed = typed.slice(0, -1)
+        else if (ch >= ' ') typed += ch
+      }
+    }
+    stderr.write(question)
+    stdin.setRawMode(true)
+    stdin.resume()
+    stdin.on('data', onData)
+  })
 }
 
 /** The admin handle: the env, else the brand's verifier-list creator. */
@@ -64,19 +107,25 @@ async function resolveDid(actor) {
   return r.did
 }
 
-async function resolvePds(did) {
+/** The account's PDS, and the handle its DID document gives it, if any. */
+async function resolveAccount(did) {
   const url = did.startsWith('did:web:')
     ? `https://${did.slice('did:web:'.length)}/.well-known/did.json`
     : `https://plc.directory/${did}`
   const doc = await json(url)
   const pds = doc.service?.find(s => s.id === '#atproto_pds')?.serviceEndpoint
   if (!pds) throw new Error(`no PDS in the DID document of ${did}`)
-  return pds
+  const handle = doc.alsoKnownAs
+    ?.find(aka => typeof aka === 'string' && aka.startsWith('at://'))
+    ?.slice('at://'.length)
+  return {pds, handle}
 }
 
 const actor = adminActor()
 const did = await resolveDid(actor)
-const pds = await resolvePds(did)
+const {pds, handle} = await resolveAccount(did)
+// What the account is called when it is named to whoever runs this.
+const name = actor.startsWith('did:') ? (handle ?? actor) : actor
 
 async function current() {
   try {
@@ -97,15 +146,25 @@ function describe(value) {
 }
 
 if (command === 'status') {
-  console.log(`${did} on ${pds}`)
+  console.log(`${name} (${did}) on ${pds}`)
   console.log(describe(await current()))
   process.exit(0)
 }
 
-const password = process.env.APP_PASSWORD
+console.log(`${name} (${did}) on ${pds}`)
+console.log(`now: ${describe(await current())}`)
+let password = process.env.APP_PASSWORD
+if (!password) {
+  try {
+    password = (await askHidden(`App password for ${name}: `))?.trim()
+  } catch {
+    console.error('Cancelled: nothing was written.')
+    process.exit(130)
+  }
+}
 if (!password) {
   console.error(
-    'APP_PASSWORD (an app password of the admin account) is required',
+    `An app password of ${name} is required: run this in a terminal, which asks for it, or set APP_PASSWORD.`,
   )
   process.exit(2)
 }
@@ -133,4 +192,4 @@ const put = await json(`${pds}/xrpc/com.atproto.repo.putRecord`, {
   body: JSON.stringify({repo: did, collection: COLLECTION, rkey: RKEY, record}),
 })
 console.log(`${put.uri}`)
-console.log(describe(record))
+console.log(`now: ${describe(record)}`)
