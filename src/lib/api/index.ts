@@ -6,14 +6,18 @@ import {
   toDatetimeString,
   type UriString,
 } from '@atproto/syntax'
-import {RichText} from '@bsky/sdk/richtext'
+import {type Facet, RichText} from '@bsky/sdk/richtext'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {type LinkResolvers} from '#/lib/api/resolve'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
-import {type EditedPostRecord} from '#/lib/edit-post'
+import {
+  type EditedPostRecord,
+  followTextChange,
+  mergeKeptFacets,
+} from '#/lib/edit-post'
 import {makeProfileLink} from '#/lib/routes/links'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
@@ -33,6 +37,14 @@ import {
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {rememberPostedComment} from '#/features/mediaTime/postedComments'
+import {
+  appendMediaTimeLink,
+  createMediaTimeValue,
+  isValidMediaTimeSeconds,
+  MEDIA_TIME_FIELD,
+  type PostRecordWithMediaTime,
+} from '#/features/mediaTime/record'
 import {fetchIsTrustedTile} from '#/features/tiles/author'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
 import {fetchTilesPaused, TilesPausedError} from '#/features/tiles/policy'
@@ -72,6 +84,12 @@ interface PostOpts {
    * to the post itself. Falls back to the DID.
    */
   handle?: string
+  /**
+   * Eurosky: links the first post (a reply to a video post) to a second of
+   * that video. Adds the `network.eurosky.mediaTime` field and a short time
+   * link at the end of the text, so other apps show the moment too.
+   */
+  mediaTime?: {videoPostUri: string; seconds: number}
 }
 
 /**
@@ -151,17 +169,29 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
     const rt = await rtPromise
     const embed = await embedPromise
     const reply = await replyPromise
-    const record: app.bsky.feed.post.Main = {
+    const mediaTime =
+      i === 0 &&
+      opts.mediaTime &&
+      isValidMediaTimeSeconds(opts.mediaTime.seconds)
+        ? opts.mediaTime
+        : undefined
+    const {text, facets} = mediaTime
+      ? appendMediaTimeLink(rt, mediaTime)
+      : {text: rt.text, facets: rt.facets}
+    const record: PostRecordWithMediaTime = {
       // IMPORTANT: $type has to exist, CID is calculated with the `$type` field
       // present and will produce the wrong CID if you omit it.
       $type: 'app.bsky.feed.post',
       createdAt: toDatetimeString(now),
-      text: rt.text,
-      facets: rt.facets,
+      text,
+      facets,
       reply,
       embed,
       langs,
       labels,
+      ...(mediaTime
+        ? {[MEDIA_TIME_FIELD]: createMediaTimeValue(mediaTime.seconds)}
+        : {}),
     }
     writes.push({
       $type: 'com.atproto.repo.applyWrites#create',
@@ -231,6 +261,20 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
     }
   }
 
+  // Eurosky: show the new comment in its video's moments straight away; the
+  // moments service can take up to a minute to count it.
+  if (
+    opts.mediaTime &&
+    isValidMediaTimeSeconds(opts.mediaTime.seconds) &&
+    uris[0]
+  ) {
+    rememberPostedComment(queryClient, {
+      uri: uris[0],
+      videoPostUri: opts.mediaTime.videoPostUri,
+      seconds: opts.mediaTime.seconds,
+    })
+  }
+
   return {uris}
 }
 
@@ -253,7 +297,19 @@ export class AlreadyEditedError extends Error {
 export async function editPost(
   appviewClient: Client,
   pdsClient: Client,
-  {uri, richtext}: {uri: string; richtext: RichText},
+  {
+    uri,
+    richtext,
+    keptFacets,
+  }: {
+    uri: string
+    richtext: RichText
+    /**
+     * Links from the post the user left alone and whose text can't give back
+     * their address, on `richtext`'s text (see `getEditableText`).
+     */
+    keptFacets?: Facet[]
+  },
 ) {
   const urip = new AtUri(uri)
   const did = pdsClient.assertDid
@@ -270,7 +326,7 @@ export async function editPost(
     throw new AlreadyEditedError()
   }
 
-  const rt = await resolveRT(appviewClient, richtext)
+  const rt = await resolveRT(appviewClient, richtext, keptFacets)
   const updated: EditedPostRecord = {
     ...record,
     text: rt.text,
@@ -302,16 +358,43 @@ export async function editPost(
   return {uri}
 }
 
-async function resolveRT(appviewClient: Client, richtext: RichText) {
-  const trimmedText = richtext.text
+async function resolveRT(
+  appviewClient: Client,
+  richtext: RichText,
+  /** Facets to save over the detected ones, on `richtext`'s text. */
+  keptFacets?: Facet[],
+) {
+  const withoutLeadingLines = richtext.text
     // Trim leading whitespace-only lines (but don't break ASCII art).
     .replace(/^(\s*\n)+/, '')
-    // Trim any trailing whitespace.
-    .trimEnd()
-  let rt = new RichText({text: trimmedText}, {cleanNewlines: true})
+  // Trim any trailing whitespace.
+  const trimmedText = withoutLeadingLines.trimEnd()
+  let rt = new RichText(
+    {
+      text: trimmedText,
+      /*
+       * Kept facets move with the trimming (each step only removes text from
+       * one end, which followTextChange follows exactly) and with the newline
+       * cleanup.
+       */
+      facets:
+        keptFacets &&
+        followTextChange(
+          followTextChange(keptFacets, richtext.text, withoutLeadingLines),
+          withoutLeadingLines,
+          trimmedText,
+        ),
+    },
+    {cleanNewlines: true},
+  )
+  const kept = rt.facets
   await rt.detectFacets(appviewClient)
+  if (kept?.length) {
+    rt.facets = mergeKeptFacets(kept, rt.facets)
+  }
 
-  rt = shortenLinks(rt)
+  // Links the edit left alone keep the text the post shows.
+  rt = shortenLinks(rt, kept)
   rt = stripInvalidMentions(rt)
   return rt
 }

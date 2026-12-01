@@ -102,7 +102,7 @@ export function TextInput({
   }, [onPressPublish, isActive])
 
   useEffect(() => {
-    if (!isActive) {
+    if (!isActive || !onPhotoPasted) {
       return
     }
     textInputWebEmitter.addListener('media-pasted', onPhotoPasted)
@@ -133,7 +133,7 @@ export function TextInput({
       const transfer = event.dataTransfer
 
       event.preventDefault()
-      if (transfer && transfer.types.includes('Files')) {
+      if (onPhotoPasted && transfer && transfer.types.includes('Files')) {
         setIsDropping(true)
       }
     }
@@ -153,7 +153,7 @@ export function TextInput({
       document.body.removeEventListener('dragover', handleDragEnter)
       document.body.removeEventListener('dragleave', handleDragLeave)
     }
-  }, [setIsDropping, isActive])
+  }, [setIsDropping, isActive, onPhotoPasted])
 
   const pastSuggestedUris = useRef(new Set<string>())
   const prevDetectedUris = useRef(new Map<string, LinkFacetMatch>())
@@ -198,7 +198,7 @@ export function TextInput({
              */
             const tileUris = findTileUris(clipboardData.getData('text/plain'))
             if (tileUris.length > 0) {
-              onNewLink(tileUris[0])
+              onNewLink?.(tileUris[0])
               if (clipboardData.getData('text/plain').trim() === tileUris[0]) {
                 return true
               }
@@ -305,7 +305,7 @@ export function TextInput({
         )
         prevDetectedUris.current = nextDetectedUris
         if (suggestedUri) {
-          onNewLink(suggestedUri)
+          onNewLink?.(suggestedUri)
         }
       },
     },

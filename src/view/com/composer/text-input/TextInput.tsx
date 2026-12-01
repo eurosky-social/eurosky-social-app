@@ -89,7 +89,7 @@ export function TextInput({
       for (const tileUri of findTileUris(newText)) {
         if (seenTileUris.current.has(tileUri)) continue
         seenTileUris.current.add(tileUri)
-        onNewLink(tileUri)
+        onNewLink?.(tileUri)
         if (newText.trim() === tileUri) {
           setRichText(new RichText({text: ''}))
           prevLength.current = 0
@@ -114,6 +114,9 @@ export function TextInput({
           for (const feature of facet.features) {
             if (bsky.isType(app.bsky.richtext.facet.link, feature)) {
               if (isUriImage(feature.uri)) {
+                if (!onPhotoPasted) {
+                  continue
+                }
                 const res = await downloadAndResize({
                   uri: feature.uri,
                   ...IMAGE_SIZE_CONFIG_POSTS,
@@ -138,7 +141,7 @@ export function TextInput({
       )
       prevDetectedUris.current = nextDetectedUris
       if (suggestedUri) {
-        onNewLink(suggestedUri)
+        onNewLink?.(suggestedUri)
       }
       prevLength.current = newText.length
     },
@@ -152,7 +155,7 @@ export function TextInput({
         return
       }
 
-      if (payload.type === 'images') {
+      if (payload.type === 'images' && onPhotoPasted) {
         for (const uri of payload.uris) {
           if (isUriImage(uri)) {
             onPhotoPasted(uri)

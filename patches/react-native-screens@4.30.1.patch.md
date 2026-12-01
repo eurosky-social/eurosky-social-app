@@ -57,54 +57,31 @@ frames are in the screen view's coordinates, which match the snapshot's. They
 are now also released when the view has already left the window and no
 snapshot is taken. The 4.30.0 port hasn't been re-run against the repro.
 
-## iOS + Android: do not dirty shadow nodes' Yoga nodes on every clone
+## iOS: screens without status bar props defer to the JS status bar
 
-Several component descriptors call `YogaLayoutableShadowNode::setSize()` from
-`adopt()` with a size taken from native state. `adopt()` runs on every clone,
-and unlike `setPadding()`, `setSize()` marks the Yoga node dirty even when the
-size is unchanged.
+Port of upstream PR
+https://github.com/software-mansion/react-native-screens/pull/5135 (open, not
+in a release as of 4.30.1).
 
-Every commit clones the path from the changed node up to the root, and all
-our content sits under `Screen`s (tab + stack). When a parent is cloned with
-new children, React Native also re-clones children it no longer owns, such as
-the stack's header config next to the screen content. So every commit dirtied
-the root, and `RootShadowNode::layoutIfNeeded` ran `layoutTree` plus Yoga's
-`roundLayoutResultsToPixelGrid`, which walks the whole tree. That includes
-commits that change nothing layout-related: Reanimated's per-frame commits
-(the profile header's transforms while scrolling) and ScrollView
-`contentOffset` state updates on the JS thread while scrolling any feed.
+With `UIViewControllerBasedStatusBarAppearance = YES`, React Native 0.88.1
+stores `<StatusBar>` / `StatusBar.pushStackEntry` values in
+`RCTStatusBarAppearance` and expects the root view controller to return them
+(`ExpoRootViewController` does). But `UIViewController+RNScreens.mm` swizzles
+`childViewControllerForStatusBarStyle/Hidden` on every view controller: when
+the root's last child is an RNS controller, UIKit asks the top `RNSScreen`
+instead, which returned hard-coded defaults (`Auto` style following the system
+appearance, not hidden, `Fade`). So every JS status bar change was ignored on
+iOS, e.g. the light status bar over profile banners, and the app theme when it
+differs from the system appearance.
 
-The patch adds `rnscreens::yogaStyleHasSize()` in `utils/YogaSizeUtil.h`, and
-a `setSizeIfChanged()` on each affected shadow node, which only calls
-`setSize` when the size differs from the one already in the node's Yoga style.
-A clone with new props still resets the style from props, so the size is
-re-applied and the node dirtied as before. The descriptors that use it, on
-both platforms:
+It only showed from a cold start. Opening the lightbox leaked pager-view's
+hosting controller onto the root view controller, so the root's last child was
+no longer an RNS controller and the swizzle fell through. See the pager-view
+patch. Debug dev-client builds also hide it, because the dev launcher puts a
+non-RNS view controller in the chain, so verify in a Release build.
 
-- v4: `Screen`, `ModalScreen`, `ScreenStackHeaderConfig`
-- v5 (unused by us, kept so this matches the upstream PR): `StackScreen`
-  (Android only), `SplitScreen`, `FormSheetHost`, `TabsBottomAccessory`,
-  `StackHeaderConfig`
-
-On Android, `Screen`'s `adopt()` also has a branch that resets the size to
-undefined while native hasn't reported a frame. Android only reports a frame
-for screens in a native stack (`Screen.onLayout` checks
-`container is ScreenStack`), so screens in a `ScreenContainer`, like our bottom
-tabs, stay in that branch forever and were dirtied on every clone too. That
-reset now goes through `setSizeIfChanged()` as well. `StyleSizeLength::points()`
-maps NaN to undefined and undefined values compare equal, so once the size is
-unset, later clones leave the node clean. `RNSScreenShadowNodeCommitHook`'s own
-orientation-change reset calls `setSize` directly and still dirties as before.
-
-Measured on an iOS simulator (Debug dev client, 15s scroll of a profile's
-Media tab) before the patch: 2.06s of 5.8s main-thread time was
-`layoutIfNeeded` under Reanimated commits (1.73s of it rounding, 0.21s of
-actual layout), plus 0.88s on the JS thread under state updates.
-
-Upstream: https://github.com/software-mansion/react-native-screens/issues/4777
-(reported for Android only; repro at
-https://github.com/TantiE100/rns-setsize-layout-repro). Fix PR:
-https://github.com/software-mansion/react-native-screens/pull/4922 (not merged
-as of 4.30.1). The C++ changes here match the PR exactly; on `main` the v4
-files live under `legacy/`, but 4.30.1 still has the flat layout. Linear:
-APP-3435.
+The patch makes `RNSScreen` fall back to `RCTStatusBarAppearance` for each
+trait the screen doesn't set. A screen that sets `statusBarStyle` /
+`statusBarHidden` / `statusBarAnimation` still wins. We set none of them, so
+for us the JS status bar always applies. Verified in a Release build on an
+iOS 27.2 simulator (Xcode 27.2): broken before, fixed after.

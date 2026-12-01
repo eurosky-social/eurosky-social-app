@@ -1,15 +1,23 @@
 // @ts-check
 const pkg = require('./package.json')
+const {getNativeQueries} = require('./src/components/ShareDialog/catalog.ts')
 
 /**
- * FCM config for Android push. Gitignored (see .gitignore) and provisioned
- * out-of-band - present for credentialed local/EAS builds, absent otherwise.
- * When absent we omit the key entirely so prebuild doesn't fail trying to copy
- * a missing file; Android remote push just isn't configured on that build. We
- * probe with `require.resolve` (module-relative, like the requires above) to
- * avoid importing the `fs`/`path` builtins, which the lint config forbids here.
+ * FCM config for Android push (Firebase project mu-social-c7914, app
+ * social.mu.app; Courier sends with the same project's key). Gitignored (see
+ * .gitignore), so EAS never uploads a local copy: EAS builds get it from the
+ * GOOGLE_SERVICES_JSON file variable of their EAS environment, which holds the
+ * path of the file on the builder. Local builds can still use
+ * ./google-services.json. When neither exists we omit the key entirely so
+ * prebuild doesn't fail trying to copy a missing file; Android remote push
+ * just isn't configured on that build. We probe with `require.resolve`
+ * (module-relative, like the requires above) to avoid importing the
+ * `fs`/`path` builtins, which the lint config forbids here.
  */
 const GOOGLE_SERVICES_FILE = (() => {
+  if (process.env.GOOGLE_SERVICES_JSON) {
+    return process.env.GOOGLE_SERVICES_JSON
+  }
   try {
     require.resolve('./google-services.json')
     return './google-services.json'
@@ -78,6 +86,12 @@ module.exports = function (_config) {
 
   const USE_SENTRY = Boolean(process.env.SENTRY_AUTH_TOKEN)
 
+  /**
+   * Apps the share sheet can detect, generated from the share platform
+   * catalog. Changing these needs a native build.
+   */
+  const SHARE_PLATFORM_QUERIES = getNativeQueries()
+
   const IOS_ICON_FILE =
     PLATFORM === 'web' // web build doesn't like .icon files
       ? './assets/app-icons/ios_icon_default_next.png'
@@ -120,6 +134,7 @@ module.exports = function (_config) {
           CADisableMinimumFrameDurationOnPhone: true,
           UIBackgroundModes: ['remote-notification'],
           NSUserActivityTypes: ['INSendMessageIntent'],
+          LSApplicationQueriesSchemes: SHARE_PLATFORM_QUERIES.iosSchemes,
           NSCameraUsageDescription:
             'Used for profile pictures, posts, and other kinds of content.',
           NSPhotoLibraryAddUsageDescription:
@@ -311,6 +326,12 @@ module.exports = function (_config) {
           },
         ],
         [
+          'expo-media-library',
+          {
+            preventAutomaticLimitedAccessAlert: true,
+          },
+        ],
+        [
           'expo-localization',
           {
             /*
@@ -408,6 +429,13 @@ module.exports = function (_config) {
         './plugins/withAndroidManifestLargeHeapPlugin.js',
         './plugins/withAndroidManifestFCMIconPlugin.js',
         './plugins/withAndroidManifestIntentQueriesPlugin.js',
+        [
+          './plugins/withAndroidManifestSharePlatformQueriesPlugin.js',
+          {
+            packages: SHARE_PLATFORM_QUERIES.androidPackages,
+            schemes: SHARE_PLATFORM_QUERIES.androidSchemes,
+          },
+        ],
         './plugins/withAndroidManifestOptionalCameraPlugin.js',
         './plugins/withAndroidStylesAccentColorPlugin.js',
         './plugins/withAndroidNoJitpackPlugin.js',

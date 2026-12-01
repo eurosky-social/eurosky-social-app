@@ -12,7 +12,7 @@
  * `keyset: undefined` in its `super()` call), so prod assembles the base
  * `OAuthClient` with our keyset + a fork-owned runtime + IndexedDB stores.
  *
- * Both paths are exposed through one small interface (`signIn`/`init`/
+ * Both paths are exposed through one small interface (`signIn`/`callback`/
  * `restore`) so oauth-web-callback.ts and oauth-agent.ts stay untouched.
  */
 import {
@@ -58,7 +58,14 @@ export interface WebOAuthClient {
    * there itself (another tab). The flow finishes in whichever tab follows it.
    */
   authorize(input: string, options?: AuthorizeOptions): Promise<URL>
-  init(): Promise<{session: OAuthSession; state?: string | null} | undefined>
+  /**
+   * Finish an authorization from callback params the caller has already taken
+   * off the URL (see oauth-web-callback.ts), so a parallel startup run can
+   * never read and replay the same one-time code.
+   */
+  callback(
+    params: URLSearchParams,
+  ): Promise<{session: OAuthSession; state?: string | null}>
   restore(sub: string, refresh?: boolean): Promise<OAuthSession>
   /**
    * Revoke the session's tokens at the authorization server and delete the
@@ -88,18 +95,6 @@ const sessionHooks = {
     logger.warn('oauth: session deleted', describeOAuthError(cause))
   },
   onUpdate(_sub: string) {},
-}
-
-/** Callback params arrive in the hash fragment (response_mode=fragment) or query. */
-function readCallbackParams(): URLSearchParams | null {
-  if (typeof window === 'undefined') return null
-  const hash = new URLSearchParams(window.location.hash.slice(1))
-  const query = new URLSearchParams(window.location.search)
-  const params = hash.has('state') ? hash : query
-  if (params.has('state') && (params.has('code') || params.has('error'))) {
-    return params
-  }
-  return null
 }
 
 // -- Dev / loopback: public BrowserOAuthClient -------------------------------
@@ -151,7 +146,7 @@ function createLoopbackClient(): WebOAuthClient {
         ...getOAuthUiLocales(),
         ...options,
       }),
-    init: () => client.init(),
+    callback: params => client.callback(params),
     restore: (sub, refresh) => client.restore(sub, refresh),
     revoke: sub => client.revoke(sub),
   }
@@ -248,9 +243,7 @@ function createConfidentialClient(): WebOAuthClient {
       await new Promise<never>(() => {})
     },
     authorize,
-    async init() {
-      const params = readCallbackParams()
-      if (!params) return undefined
+    async callback(params) {
       const {session, state} = await client.callback(params)
       return {session, state}
     },
