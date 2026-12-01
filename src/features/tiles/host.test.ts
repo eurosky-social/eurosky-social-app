@@ -98,6 +98,32 @@ describe('isOnTileHostOrigin', () => {
     expect(isOnTileHostOrigin('', origin)).toBe(false)
   })
 
+  /*
+   * What the player goes by to tell the host page's messages from those a
+   * frame under it posts on the same bridge (`TilePlayer`): the sender is
+   * given as a URL on iOS and as an origin on Android.
+   */
+  it('tells the host page from the frames it holds', () => {
+    const host = tileHostOrigin(
+      'https://mu.webtil.es/.well-known/web-tiles/host/',
+    )
+    // The host page, as iOS and as Android name it.
+    expect(
+      isOnTileHostOrigin(
+        'https://mu.webtil.es/.well-known/web-tiles/host/?tile=at%3A%2F%2Fx',
+        host,
+      ),
+    ).toBe(true)
+    expect(isOnTileHostOrigin('https://mu.webtil.es', host)).toBe(true)
+    // The dock, a tile's own origin, and a frame with no origin at all.
+    expect(isOnTileHostOrigin('https://load.mu.webtil.es', host)).toBe(false)
+    expect(
+      isOnTileHostOrigin('https://abcdefghijklmnopqrst.mu.webtil.es/', host),
+    ).toBe(false)
+    expect(isOnTileHostOrigin('null', host)).toBe(false)
+    expect(isOnTileHostOrigin('about:srcdoc', host)).toBe(false)
+  })
+
   it('takes nothing for a page that has no origin to be on', () => {
     const none = tileHostOrigin('about:blank')
     expect(none).toBe('null')

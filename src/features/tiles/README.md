@@ -359,7 +359,13 @@ equivalent of, so iOS and Android run the tile in a WebView on a hosted page:
 `services/tileLoader`). The page runs the same hardened loader against the
 same loading server; `TilePlayer` only talks to it over the WebView message
 bridge (manifest size, readiness, errors) and keeps anything but the page out
-of the top frame, sending links a tile opens through `useOpenLink`.
+of the top frame, sending links a tile opens through `useOpenLink`. The
+bridge can be reached from every frame in the WebView, a tile's own included,
+so the player only takes messages sent from the host page's origin (each one
+comes with its sender: the frame's URL on iOS, its origin on Android), and a
+tile cannot pass for the page. If the page has not said the tile loaded
+within 45 seconds, the player gives up and says the tile could not be
+loaded.
 
 Two things the native builds need:
 
