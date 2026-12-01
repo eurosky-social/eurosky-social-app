@@ -1,7 +1,7 @@
 import {buildFeedFetchUrl} from '../config'
 import {coverUrl} from '../cover'
 import {parsePodcastFeed} from '../parse'
-import {parseEpisodeUrl} from './episodeLink'
+import {isEpisode, parseEpisodeUrl} from './episodeLink'
 
 /**
  * What a post's link card says about an episode: its title, its show, and
@@ -22,7 +22,7 @@ export async function describeEpisodeLink(
       })
       if (res.ok) {
         const feed = parsePodcastFeed(await res.text(), link.feedUrl)
-        const episode = feed.episodes.find(e => e.id === link.episodeId)
+        const episode = feed.episodes.find(e => isEpisode(e.id, link.episodeId))
         if (episode) {
           return {
             title: episode.title,

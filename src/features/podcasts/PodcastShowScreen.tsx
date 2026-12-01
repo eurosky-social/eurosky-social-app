@@ -26,6 +26,9 @@ import {type PodcastFeed} from './types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'PodcastShow'>
 
+/** Rows from the top that look up their number of comments. */
+const COUNTED_ROWS = 10
+
 /** Episodes drawn at first, and added by each press of "Show more". */
 const PAGE = 30
 
@@ -109,8 +112,12 @@ function PodcastShow({feedUrl}: {feedUrl: string}) {
               </MessageText>
             ) : (
               <View style={[a.border_t, t.atoms.border_contrast_low]}>
-                {data.episodes.slice(0, shown).map(episode => (
-                  <EpisodeRow key={episode.id} track={toTrack(episode, data)} />
+                {data.episodes.slice(0, shown).map((episode, i) => (
+                  <EpisodeRow
+                    key={episode.id}
+                    track={toTrack(episode, data)}
+                    countComments={i < COUNTED_ROWS}
+                  />
                 ))}
               </View>
             )}

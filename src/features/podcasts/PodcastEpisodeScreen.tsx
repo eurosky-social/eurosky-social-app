@@ -21,7 +21,7 @@ import {ConsentGate} from './components/ConsentGate'
 import {PODCAST_MOMENTS_ENABLED} from './config'
 import {wholeMinutes} from './format'
 import {EpisodeComments} from './moments/EpisodeComments'
-import {parseEpisodeUrl} from './moments/episodeLink'
+import {canComment, isEpisode, parseEpisodeUrl} from './moments/episodeLink'
 import {normalizeFeedUrl} from './parse'
 import {
   playTrack,
@@ -92,7 +92,7 @@ function Episode({
     enabled: !!feedUrl && !!idParam,
   })
   const episode = idParam
-    ? feed.data?.episodes.find(e => e.id === idParam)
+    ? feed.data?.episodes.find(e => isEpisode(e.id, idParam))
     : undefined
   const track = episode && feed.data ? toTrack(episode, feed.data) : undefined
   const loading = feed.isLoading
@@ -113,7 +113,7 @@ function Episode({
         {track ? (
           <>
             <EpisodeHeader track={track} startSeconds={startSeconds} />
-            {PODCAST_MOMENTS_ENABLED && (
+            {PODCAST_MOMENTS_ENABLED && canComment(track.feedUrl, track.id) && (
               <EpisodeComments track={track} startSeconds={startSeconds} />
             )}
             <View style={{height: MINI_PLAYER_ROOM}} />

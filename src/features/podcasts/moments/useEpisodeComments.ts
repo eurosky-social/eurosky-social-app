@@ -69,7 +69,7 @@ export function useEpisodeComments({
   const query = useQuery({
     queryKey: createEpisodeCommentsQueryKey({url}),
     enabled: PODCAST_MOMENTS_ENABLED && enabled && !!episodeId,
-    staleTime: STALE.MINUTES.ONE,
+    staleTime: STALE.MINUTES.FIVE,
     queryFn: () =>
       inTurn(async () => {
         const posts: app.bsky.feed.defs.PostView[] = []

@@ -38,6 +38,7 @@ export function EpisodeRow({
   showName = false,
   showArtwork = false,
   inHistory = false,
+  countComments = true,
 }: {
   track: PodcastTrack
   /** Name the show, for lists that mix shows. */
@@ -45,6 +46,8 @@ export function EpisodeRow({
   showArtwork?: boolean
   /** The row sits in the listening history, so its menu can take it out. */
   inHistory?: boolean
+  /** Look up the number of comments; see `EpisodeCommentsButton`. */
+  countComments?: boolean
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -160,7 +163,7 @@ export function EpisodeRow({
         )}
       </Pressable>
 
-      <EpisodeCommentsButton track={track} />
+      <EpisodeCommentsButton track={track} count={countComments} />
 
       <Menu.Root>
         <Menu.Trigger label={l`More options for ${track.title}`}>

@@ -34,6 +34,12 @@ export function readEpisodeComment(
 
   if (bsky.isType(app.bsky.embed.external.view, post.embed)) {
     note(post.embed.external?.uri)
+  } else if (
+    // A quote post that also carries the card.
+    bsky.isType(app.bsky.embed.recordWithMedia.view, post.embed) &&
+    bsky.isType(app.bsky.embed.external.view, post.embed.media)
+  ) {
+    note(post.embed.media.external?.uri)
   }
   const record = bsky.isType(app.bsky.feed.post, post.record)
     ? post.record

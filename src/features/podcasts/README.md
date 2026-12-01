@@ -88,7 +88,13 @@ the network. There is no account that posts on mu's behalf and no service.
     whichever build writes it (`EXPO_PUBLIC_PODCAST_LINK_ORIGIN` changes it);
   - the time link puts the second after a `#` (`…#t=761`), so a post that
     kept only that link is still found;
-  - `__tests__/episodeLink.test.ts` pins the address. Changing how it is
+  - the search refuses a question much over 500 characters, so an address
+    is kept under 480. An episode whose id is very long (some feeds use the
+    media file's whole address) is named by a short key worked out from the
+    id instead, and its page finds it by working out the same key for each
+    episode in the feed. A show whose feed address alone is too long has no
+    comments;
+  - `__tests__/episodeLink.test.ts` pins the address and the key. Changing how it is
     built loses every comment made so far.
 - **The card** is made from the show's feed (`moments/episodeCard.ts`, a
   marked branch in `#/lib/api/resolve.ts`), because the address is a page of
@@ -119,11 +125,15 @@ Known limits:
 - **The search is the only index.** A new comment takes a few seconds to be
   found (the app shows its own straight away), an episode shows its newest
   300 comments at most, and a list asks once per row for its count, four at
-  a time. An endpoint on Eurosky's AppView that groups posts by episode
+  a time, kept for five minutes. A show's page asks only for its first ten
+  rows; the rest show the icon without a number. An endpoint on Eurosky's AppView that groups posts by episode
   would lift all three.
 - **It depends on that search staying as it is.** If an AppView stopped
   matching links exactly, or stopped ignoring the `#`, comments would go
   unfound.
+- **The links point at `mu.social/podcasts/episode`**, so that page has to
+  be live there before comments are written anywhere, test builds included.
+  Until then a comment's card leads to a page that is not there.
 - A comment whose writer removed both the card and the time is just a post.
 - A comment on the whole episode shows after the search finds it, not at
   once.

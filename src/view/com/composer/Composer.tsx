@@ -149,6 +149,7 @@ import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTi
 import {useComposerMediaTime} from '#/features/mediaTime/composer'
 import {
   episodeTimeUrl,
+  isPodcastEpisodeUrl,
   parseEpisodeUrl,
 } from '#/features/podcasts/moments/episodeLink'
 import {app, chat} from '#/lexicons'
@@ -312,7 +313,10 @@ export const ComposePost = ({
   const [error, setError] = useState('')
   // Eurosky: optional link of the reply to a second of the replied-to video.
   // Also for a new post about a podcast episode, opened with its link card.
-  const podcastEpisode = replyTo ? undefined : parseEpisodeUrl(initExternalUri)
+  const podcastEpisode =
+    replyTo || !isPodcastEpisodeUrl(initExternalUri)
+      ? undefined
+      : parseEpisodeUrl(initExternalUri)
   const mediaTime = useComposerMediaTime(
     (replyTo || podcastEpisode) && !initEditPost ? initMediaTime : undefined,
   )

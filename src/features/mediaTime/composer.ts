@@ -1,5 +1,6 @@
 import {useState} from 'react'
 
+import {PODCAST_MOMENTS_ENABLED} from '#/features/podcasts/config'
 import {isPodcastEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {MEDIA_TIME_ENABLED} from './config'
 import {
@@ -68,7 +69,9 @@ export function resolveComposerMediaTime({
    * link, not a reply: the caller says which second, having the player.
    */
   if (!replyTo) {
-    return isPodcastEpisodeUrl(externalUri) ? explicit : undefined
+    return PODCAST_MOMENTS_ENABLED && isPodcastEpisodeUrl(externalUri)
+      ? explicit
+      : undefined
   }
   const video = getOwnVideoEmbed(replyTo.embed)
   if (!video || video.presentation === 'gif') return undefined

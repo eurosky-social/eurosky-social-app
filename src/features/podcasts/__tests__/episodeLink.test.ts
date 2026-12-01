@@ -1,9 +1,13 @@
 import {describe, expect, it} from '@jest/globals'
 
 import {
+  canComment,
+  episodeKey,
   episodeTimeUrl,
   episodeUrl,
+  isEpisode,
   isPodcastEpisodeUrl,
+  MAX_EPISODE_URL_LENGTH,
   parseEpisodeUrl,
 } from '../moments/episodeLink'
 
@@ -69,5 +73,42 @@ describe('parseEpisodeUrl', () => {
       ),
     ).toBeUndefined()
     expect(isPodcastEpisodeUrl('https://example.eu/')).toBe(false)
+  })
+})
+
+describe('episodeKey', () => {
+  const LONG = `https://traffic.example.eu/redirect/${'a'.repeat(300)}.mp3`
+
+  it('leaves an ordinary id as it is', () => {
+    expect(episodeKey('guid-1')).toBe('guid-1')
+    expect(episodeKey(ID)).toBe(ID)
+  })
+
+  /*
+   * Pinned like the address: a different key for the same id would lose the
+   * comments of every episode with a long id.
+   */
+  it('stands in for a long id with a short key, the same every time', () => {
+    const key = episodeKey(LONG)
+    expect(key).toMatch(/^~[2-7a-z]{13}$/)
+    expect(key).toBe('~xyko3v5rdqz72')
+    expect(episodeKey(key)).toBe(key)
+    expect(episodeKey(`${LONG}x`)).not.toBe(key)
+  })
+
+  it('keeps the address of an episode with a long id searchable', () => {
+    const url = episodeUrl(FEED, LONG)
+    expect(url.length).toBeLessThanOrEqual(MAX_EPISODE_URL_LENGTH)
+    expect(canComment(FEED, LONG)).toBe(true)
+    const link = parseEpisodeUrl(url)
+    expect(link?.url).toBe(url)
+    expect(isEpisode(LONG, link?.episodeId ?? '')).toBe(true)
+    expect(isEpisode('another', link?.episodeId ?? '')).toBe(false)
+  })
+
+  it('gives up on a show whose feed address alone is too long', () => {
+    expect(canComment(`https://feeds.example.eu/${'f'.repeat(600)}`, 'e')).toBe(
+      false,
+    )
   })
 })

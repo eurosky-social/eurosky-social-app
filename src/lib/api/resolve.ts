@@ -25,6 +25,7 @@ import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
 import {type Gif} from '#/features/gifPicker/types'
+import {PODCASTS_ENABLED} from '#/features/podcasts/config'
 import {describeEpisodeLink} from '#/features/podcasts/moments/episodeCard'
 import {isPodcastEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {app, chat, com} from '#/lexicons'
@@ -119,7 +120,7 @@ export async function resolveLink(
    * and keeps the address as given, to the letter: an episode's comments are
    * found by that address.
    */
-  if (isPodcastEpisodeUrl(uri)) {
+  if (PODCASTS_ENABLED && isPodcastEpisodeUrl(uri)) {
     const card = await describeEpisodeLink(uri)
     return {
       type: 'external',

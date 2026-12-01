@@ -2,6 +2,7 @@ import {type UriString} from '@atproto/syntax'
 import {type Facet, RichText} from '@bsky/sdk/richtext'
 
 import {postUriToRelativePath, toShareUrl} from '#/lib/strings/url-helpers'
+import {PODCAST_MOMENTS_ENABLED} from '#/features/podcasts/config'
 import {parseEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {app, network} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -158,7 +159,7 @@ export function parseMediaTimeLink(
    * A time in a podcast episode. There is no post behind it: the episode's
    * address stands in for one, which is also what its player reports under.
    */
-  const episode = parseEpisodeUrl(uri)
+  const episode = PODCAST_MOMENTS_ENABLED ? parseEpisodeUrl(uri) : undefined
   if (episode) {
     return episode.seconds === undefined
       ? undefined
