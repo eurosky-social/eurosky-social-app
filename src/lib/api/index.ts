@@ -46,6 +46,7 @@ import {
   type PostRecordWithMediaTime,
 } from '#/features/mediaTime/record'
 import {fetchIsTrustedTile} from '#/features/tiles/author'
+import {tileCardLink} from '#/features/tiles/links'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
 import {fetchTilesPaused, TilesPausedError} from '#/features/tiles/policy'
 import {type TileExternal} from '#/features/tiles/record'
@@ -139,7 +140,8 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
 
     /*
      * EUROSKY: the rkey is minted before the embed resolves because a tile
-     * card links to the post it sits in.
+     * card links to the post it sits in (by way of the tiles host, see
+     * `tileCardLink`).
      */
     const postContext: PostContext = {
       postUrl: toShareUrl(
@@ -670,7 +672,7 @@ async function resolveMedia(
           throw new UntrustedTileAuthorError()
         }
         const external: TileExternal = {
-          uri: postContext.postUrl as UriString,
+          uri: tileCardLink(postContext.postUrl) as UriString,
           title: resolvedLink.title,
           description: resolvedLink.description,
           thumb: blob,
