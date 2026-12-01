@@ -109,9 +109,16 @@ async function resolveDid(actor) {
 
 /** The account's PDS, and the handle its DID document gives it, if any. */
 async function resolveAccount(did) {
-  const url = did.startsWith('did:web:')
-    ? `https://${did.slice('did:web:'.length)}/.well-known/did.json`
-    : `https://plc.directory/${did}`
+  let url = `https://plc.directory/${did}`
+  if (did.startsWith('did:web:')) {
+    // AT accounts only use a did:web that is a host (with a port as %3A):
+    // one with a path is refused rather than read from the wrong place.
+    const host = did.slice('did:web:'.length)
+    if (host.includes(':')) {
+      throw new Error(`a did:web with a path is not an AT account: ${did}`)
+    }
+    url = `https://${decodeURIComponent(host)}/.well-known/did.json`
+  }
   const doc = await json(url)
   const pds = doc.service?.find(s => s.id === '#atproto_pds')?.serviceEndpoint
   if (!pds) throw new Error(`no PDS in the DID document of ${did}`)
