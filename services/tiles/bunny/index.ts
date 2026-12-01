@@ -21,7 +21,18 @@
  * sandboxed CSP, nosniff), so nothing served here runs as a page on this
  * origin. Bodies above MAX_BLOB_BYTES are refused.
  *
+ * It also answers `GET /profile/<handle or DID>/post/<rkey>` with a redirect
+ * to the same path on the app (APP_URL). A tile's card links to its post
+ * through this host: the mu apps open a link to the app's own host as a
+ * screen of theirs, and one without tile support would open the very post
+ * the card sits in, again and again. A link to this host goes to the
+ * browser, which lands on the post's page, where the tile plays. The target
+ * is APP_URL and nothing else, and the path is rebuilt from the two parts
+ * once their shape is checked, so this is not an open redirect.
+ *
  * Config (Bunny dashboard -> script -> Env Configuration), all optional:
+ *   APP_URL         where post links are redirected (default
+ *                   https://mu.social).
  *   ALLOWED_ORIGIN  Access-Control-Allow-Origin (default *: the blobs are
  *                   public, and the demo origins need them too).
  *   PLC_URL         the PLC directory (default https://plc.directory).
@@ -98,6 +109,10 @@ const DID_PLC = /^did:plc:[a-z2-7]{24}$/
 const DID_WEB = /^did:web:[a-z0-9][a-z0-9.%:_-]*$/
 /** A CIDv1 in base32, the only form `$link` and blob refs carry. */
 const CID = /^b[a-z2-7]{20,}$/
+/** A handle, or a DID, as the app writes either in a post's address. */
+const PROFILE = /^(?:did:[a-z]+:[A-Za-z0-9._:%-]{1,256}|[A-Za-z0-9.-]{1,253})$/
+/** A record key. */
+const RKEY = /^[A-Za-z0-9._:~-]{1,512}$/
 
 function env(name: string): string | undefined {
   return Deno.env.get(name) || undefined
@@ -115,6 +130,40 @@ function corsHeaders(): Record<string, string> {
     'Access-Control-Allow-Headers': 'Accept, Content-Type',
     'Access-Control-Max-Age': '86400',
   }
+}
+
+/**
+ * Where a post's link on this host leads: the same path on the app, or
+ * nothing when the path is not a post's.
+ */
+function postRedirect(pathname: string): Response | undefined {
+  const match = /^\/profile\/([^/]+)\/post\/([^/]+)\/?$/.exec(pathname)
+  if (!match) return undefined
+  let name: string
+  let rkey: string
+  try {
+    name = decodeURIComponent(match[1])
+    rkey = decodeURIComponent(match[2])
+  } catch {
+    return error(400, 'Bad post address')
+  }
+  if (!PROFILE.test(name) || !RKEY.test(rkey)) {
+    return error(400, 'Bad post address')
+  }
+  let app: URL
+  try {
+    app = new URL(env('APP_URL') || 'https://mu.social')
+  } catch {
+    return error(500, 'Bad APP_URL')
+  }
+  // A DID keeps its colons: they are fine in a path, and stay readable.
+  const part = (value: string) =>
+    encodeURIComponent(value).replace(/%3A/gi, ':')
+  const location = `${app.origin}/profile/${part(name)}/post/${part(rkey)}`
+  return new Response(null, {
+    status: 302,
+    headers: {Location: location, 'Cache-Control': 'no-store'},
+  })
 }
 
 /** An error answer; cached only when asked, as a missing blob may appear. */
@@ -275,7 +324,11 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
     return error(405, 'Method not allowed')
   }
 
-  const match = /^\/blob\/([^/]+)\/([^/]+)$/.exec(new URL(req.url).pathname)
+  const {pathname} = new URL(req.url)
+  const redirect = postRedirect(pathname)
+  if (redirect) return redirect
+
+  const match = /^\/blob\/([^/]+)\/([^/]+)$/.exec(pathname)
   if (!match) return error(404, 'Not found')
   let did: string
   let cid: string

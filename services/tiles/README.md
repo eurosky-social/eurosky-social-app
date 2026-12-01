@@ -65,6 +65,20 @@ is now, then ask for an app password of that account in the terminal, without
 showing it. Nothing keeps the password. Where there is no terminal to ask in,
 it is read from `APP_PASSWORD`.
 
+## Post links
+
+`GET /profile/<handle or DID>/post/<rkey>` answers 302 to the same path on the
+app (`APP_URL`, default `https://mu.social`). A tile's card links to its post
+through this host (`tileCardLink`, `src/features/tiles/links.ts`): the mu apps
+open a link to the app's own host as one of their screens, and one without
+tile support would open the post the card sits in instead of the page where
+the tile plays. The target is `APP_URL` alone and the path is rebuilt from the
+two parts once their shape is checked; anything else is a 400 or a 404. A
+query is dropped.
+
+The app change must not reach production before this script is published:
+until then such a link is a 404.
+
 ## Local run
 
 ```bash
@@ -74,8 +88,9 @@ node services/tiles/test.mjs http://127.0.0.1:8080
 
 The SDK listens on 8080 when run outside Bunny (no port setting). The test
 fetches a real blob of @berjon.com on eurosky.social, checks the bytes against
-the CID and the headers, and walks the error cases. Point it at a deployment
-to check that too.
+the CID and the headers, walks the error cases, and follows post links (set
+`APP_URL` for the test too where the script has another). Point it at a
+deployment to check that too.
 
 ## Deploy
 
@@ -92,6 +107,7 @@ to check that too.
    "Override: do not cache", which silently turns the Cache API off. Leave
    **Run script before cache** off.
 3. Env Configuration, all optional:
+   - `APP_URL`: where post links are redirected (default `https://mu.social`).
    - `ALLOWED_ORIGIN`: `Access-Control-Allow-Origin` (default `*`; the blobs
      are public, and the demo origins fetch them too).
    - `PLC_URL`: the PLC directory (default `https://plc.directory`).
