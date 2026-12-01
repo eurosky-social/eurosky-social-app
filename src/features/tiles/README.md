@@ -205,7 +205,10 @@ On the web a running tile is given the whole post: when the card is clicked,
 the embed measures how far it sits in from the post's edges (the avatar column,
 the padding) by the test ids upstream puts on feed items and thread posts, and
 cancels that out with negative margins, so the frame runs flush from edge to
-edge, without side borders or rounding. Nothing is measured in a quote or a DM,
+edge, without side borders or rounding. Where the author's avatar is beside the
+card (a feed item whose text is short or missing), the tile also moves down by
+what the avatar reaches below the card's top, so that it spreads under the
+avatar and not over it. Nothing is measured in a quote or a DM,
 where the tile keeps its card's width; native keeps the column too, having no
 DOM to measure the post by.
 

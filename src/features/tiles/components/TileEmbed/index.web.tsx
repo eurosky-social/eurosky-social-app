@@ -30,8 +30,13 @@ type Status = 'card' | 'loading' | 'active'
  * How far the embed sits in from the edges of the post it belongs to: the
  * avatar column on the left, the post's padding on both sides. A running
  * tile is given the whole post, so these are what it has to cancel out.
+ *
+ * `top` is how far the tile has to move down first: what is beside the embed
+ * in the space it spreads into (the author's avatar, when the post's text is
+ * short or missing) reaches that far below the embed's top edge, and the
+ * tile goes under it, not over it.
  */
-type Inset = {left: number; right: number}
+type Inset = {left: number; right: number; top: number}
 
 /*
  * The posts a running tile may spread across, by the test ids upstream puts
@@ -39,6 +44,10 @@ type Inset = {left: number; right: number}
  */
 const POST_SELECTOR =
   '[data-testid^="feedItem-by-"], [data-testid^="postThreadItem-by-"]'
+
+/* The avatars a post shows, by the test ids upstream puts on them. */
+const AVATAR_SELECTOR =
+  '[data-testid="userAvatarImage"], [data-testid="userAvatarFallback"]'
 
 /**
  * Measures where the embed sits inside its post. Undefined when it is not
@@ -55,7 +64,19 @@ function measureInset(node: unknown): Inset | undefined {
   const left = Math.round(own.left - outer.left)
   const right = Math.round(outer.right - own.right)
   if (left < 0 || right < 0 || left + right === 0) return undefined
-  return {left, right}
+  /*
+   * An avatar of the post's that is beside the embed, wholly in the margin
+   * it is about to take, and that reaches below its top edge.
+   */
+  let top = 0
+  for (const avatar of post.querySelectorAll(AVATAR_SELECTOR)) {
+    if (el.contains(avatar)) continue
+    const box = avatar.getBoundingClientRect()
+    const beside = box.right <= own.left || box.left >= own.right
+    if (!beside || box.bottom <= own.top || box.top >= own.bottom) continue
+    top = Math.max(top, Math.ceil(box.bottom - own.top))
+  }
+  return {left, right, top}
 }
 
 /**
@@ -70,7 +91,8 @@ function measureInset(node: unknown): Inset | undefined {
  * A running tile spreads to the edges of its post (`fullWidth`): the card's
  * margins inside the post are measured when it is opened and cancelled out,
  * so the frame runs flush from edge to edge and its height follows the
- * manifest's sizing at that width.
+ * manifest's sizing at that width. Where the author's avatar is beside the
+ * card, the tile first moves down to clear it.
  *
  * As it runs, a tile can ask for another height over the size protocol
  * (https://dasl.ing/tp-size.html), and one whose manifest declares `fit`
@@ -204,6 +226,7 @@ export function TileEmbed({
     const spread = inset && {
       marginLeft: -inset.left,
       marginRight: -inset.right,
+      marginTop: inset.top,
     }
     return (
       <View
