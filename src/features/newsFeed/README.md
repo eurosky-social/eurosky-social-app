@@ -104,7 +104,7 @@ The news hub - this page shaped by interests, plus the news explore spread,
 outlet directory, frontpages and article pages in `src/features/news/` and
 `src/features/frontpages/` - ships behind `NEWS_V2_ENABLED` (`config.ts`). It is on only when
 `EXPO_PUBLIC_ENABLE_NEWS_V2=true` and the Dutch API URL and service DID are
-both set, so production keeps the original pages until the news API is ready.
+both set, so a build without the news API keeps the original pages.
 
 With the flag off:
 
@@ -121,9 +121,9 @@ With the flag off:
   `/outlets` resolve to Not Found
 - the left nav, drawer and `w` shortcut point at `/news`, labelled “News”
 
-The dev, staging and Oso preview web deploys set the flag; production does
-not. Once the hub ships everywhere, delete both `legacy/` directories,
-`newsLegacy.ts` and the flag.
+Every web deploy (dev, staging, production, Oso preview) sets the flag; native
+builds do not yet. Once the hub ships everywhere, delete both `legacy/`
+directories, `newsLegacy.ts` and the flag.
 
 ## Layout
 
