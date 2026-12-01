@@ -66,6 +66,8 @@ export function TileFrame({
     onAskRef.current = onAsk
   })
   const hostRef = useRef<HTMLDivElement>(null)
+  const frameRef = useRef<HTMLIFrameElement | null>(null)
+  const titleRef = useRef(title)
   const sizerRef = useRef<TileSizeControl | null>(null)
   // The tile whose frame the runtime could not get the tile into, if any.
   const [unframed, setUnframed] = useState<Tile | null>(null)
@@ -76,12 +78,15 @@ export function TileFrame({
     if (!host) return
     const frame = tile.renderContent()
     frame.style.height = '100%'
-    frame.title = title
+    frame.title = titleRef.current
+    frameRef.current = frame
     /*
      * A credentialless frame (Chromium) gets a cookie jar and storage of its
-     * own, emptied with the page: the tile sees none of the cookies of
-     * mu.social, whose site its origin shares, and any it sets, for whatever
-     * domain, stay in there. Other browsers ignore the attribute.
+     * own, emptied with the page: nothing a tile left on an earlier visit is
+     * sent with its requests, and any cookie it sets, for whatever domain,
+     * stays in there. Tile origins are on a site of their own
+     * (`TILES_LOAD_DOMAIN`), away from mu.social, so mu's cookies were never
+     * theirs to see. Other browsers ignore the attribute.
      */
     ;(frame as HTMLIFrameElement & {credentialless?: boolean}).credentialless =
       true
@@ -114,12 +119,19 @@ export function TileFrame({
     tile.addEventListener('error', onError)
     return () => {
       sizerRef.current = null
+      frameRef.current = null
       sizer.stop()
       links.stop()
       tile.removeEventListener('error', onError)
       void tile.close()
     }
-  }, [tile, title])
+  }, [tile])
+
+  // A new name is only a new name: the frame keeps running under it.
+  useEffect(() => {
+    titleRef.current = title
+    if (frameRef.current) frameRef.current.title = title
+  }, [title])
 
   /*
    * The limits follow the column and the window, so the tile is told of them
@@ -128,7 +140,7 @@ export function TileFrame({
    */
   useEffect(() => {
     sizerRef.current?.setLimits({minWidth, maxWidth, minHeight, maxHeight})
-  }, [tile, title, minWidth, maxWidth, minHeight, maxHeight])
+  }, [tile, minWidth, maxWidth, minHeight, maxHeight])
 
   return (
     <div style={{position: 'relative', width: '100%', height}}>

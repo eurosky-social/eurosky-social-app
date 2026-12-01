@@ -2,13 +2,13 @@ import {type AtUriString} from '@atproto/syntax'
 
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {isTileUri} from './detect'
+import {tileUriDid} from './detect'
 
 /**
  * A pointer from a link card to the tile it stands for: the at-URI of the
- * `ing.dasl.masl` record and, when known, the CID of that record at posting
- * time (a strongRef, so a renderer can tell when the tile has since been
- * republished).
+ * `ing.dasl.masl` record, its repo a DID, and, when known, the CID of that
+ * record at posting time (a strongRef, so a renderer can tell when the tile
+ * has since been republished).
  */
 export type TileRef = {
   uri: AtUriString
@@ -28,10 +28,18 @@ export type TileExternal = app.bsky.embed.external.External & {
   tile?: TileRef
 }
 
+/**
+ * The pointer a card carries, if it is one mu acts on: a tile URI that names
+ * the repo by DID, which is how mu writes it. One that names it by handle is
+ * no pointer at all, and its card stays an ordinary link card: the handle
+ * would have to be resolved to learn whose tile it is, once to check the
+ * author and again to load the tile, and the owner of the name decides what
+ * each of those lookups is told (`tileUriDid`).
+ */
 function asTileRef(value: unknown): TileRef | undefined {
   if (!value || typeof value !== 'object') return undefined
   const {uri, cid} = value as {uri?: unknown; cid?: unknown}
-  if (typeof uri !== 'string' || !isTileUri(uri)) return undefined
+  if (typeof uri !== 'string' || !tileUriDid(uri)) return undefined
   return {
     uri: uri as AtUriString,
     cid: typeof cid === 'string' ? cid : undefined,

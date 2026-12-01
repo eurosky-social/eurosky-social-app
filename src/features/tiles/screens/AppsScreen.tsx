@@ -121,20 +121,49 @@ function InstalledTiles() {
             will be here.
           </Trans>
         </Text>
+        <PublicNote />
       </View>
     )
   }
 
   return (
-    <View style={[a.flex_row, a.flex_wrap, a.px_sm, a.py_xl]}>
-      {installs.map(install => (
-        <InstalledTile
-          key={install.tile.uri}
-          install={install}
-          width={`${100 / columns}%`}
-        />
-      ))}
+    <View>
+      <View style={[a.flex_row, a.flex_wrap, a.px_sm, a.py_xl]}>
+        {installs.map(install => (
+          <InstalledTile
+            key={install.tile.uri}
+            install={install}
+            width={`${100 / columns}%`}
+          />
+        ))}
+      </View>
+      <View style={[a.px_2xl, a.pb_2xl, a.align_center]}>
+        <PublicNote />
+      </View>
     </View>
+  )
+}
+
+/**
+ * An install is a record in the account's own repo (`installs.ts`), which
+ * anyone can read: said here, where the list is, and when one is made.
+ */
+function PublicNote() {
+  const t = useTheme()
+  return (
+    <Text
+      style={[
+        a.text_sm,
+        a.leading_snug,
+        a.text_center,
+        t.atoms.text_contrast_medium,
+        {maxWidth: 360},
+      ]}>
+      <Trans>
+        The apps you install are public: like your follows, they are part of
+        your account's data, which anyone can read.
+      </Trans>
+    </Text>
   )
 }
 

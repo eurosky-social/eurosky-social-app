@@ -105,7 +105,8 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
    */
   const trust = useQuery({
     queryKey: createQueryKey('tile-may-run', {uri}),
-    queryFn: () => fetchIsTrustedTile(queryClient, appviewClient, uri),
+    queryFn: () =>
+      fetchIsTrustedTile(queryClient, appviewClient, uri, {fresh: true}),
     staleTime: 0,
   })
   const trusted = trust.isFetchedAfterMount ? trust.data : undefined

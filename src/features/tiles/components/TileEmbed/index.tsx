@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useState} from 'react'
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -8,17 +8,13 @@ import {
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useLingui} from '@lingui/react/macro'
-import {useQueryClient} from '@tanstack/react-query'
 
-import {logger} from '#/logger'
-import {useAppviewClient} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
-import * as Toast from '#/components/Toast'
 import {type app} from '#/lexicons'
-import {fetchIsTrustedTile, useTileAuthor} from '../../author'
-import {fetchTilesPaused, useTilesPolicy} from '../../policy'
+import {useTileAuthor} from '../../author'
+import {useTilePlay} from '../../play'
 import {type TileRef} from '../../record'
 import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
 import {TileCard} from '../TileCard'
@@ -66,17 +62,28 @@ export function TileEmbed({
 }) {
   const {t: l} = useLingui()
   const {linkWarningDialogControl} = useGlobalDialogsControlContext()
-  const queryClient = useQueryClient()
-  const appviewClient = useAppviewClient()
   const author = useTileAuthor(tile)
-  const policy = useTilesPolicy()
-  const [checking, setChecking] = useState(autoplay && !preview)
-  const [active, setActive] = useState(false)
-  const busyRef = useRef(false)
   const [width, setWidth] = useState(0)
   const [sizing, setSizing] = useState<TileSizing | undefined>()
   // The height the running tile last asked for, over the size protocol.
   const [asked, setAsked] = useState<number | undefined>()
+  /*
+   * The checks, the card and the tile's coming and going are `useTilePlay`'s.
+   * There is nothing to load here: mounting the player is what loads the
+   * tile, and it reports its own failures (`fail`).
+   */
+  const {status, paused, activate, stop, fail} = useTilePlay<true>({
+    tile,
+    preview,
+    autoplay,
+    onOpen,
+    load: () => Promise.resolve(true as const),
+    onStop: () => {
+      setSizing(undefined)
+      setAsked(undefined)
+    },
+  })
+  const active = status === 'active'
   const title = link.title || l`Tile`
   const {height: windowHeight} = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -84,70 +91,6 @@ export function TileEmbed({
 
   const onLayout = (e: LayoutChangeEvent) => {
     setWidth(e.nativeEvent.layout.width)
-  }
-
-  const activate = async () => {
-    if (preview || active || busyRef.current) return
-    busyRef.current = true
-    setChecking(true)
-    try {
-      if (await fetchTilesPaused(queryClient)) {
-        Toast.show(l`Tiles are paused right now.`, {type: 'warning'})
-        return
-      }
-      if (!(await fetchIsTrustedTile(queryClient, appviewClient, tile))) {
-        Toast.show(
-          l`This tile can't be played here: its author isn't verified.`,
-          {type: 'warning'},
-        )
-        return
-      }
-      onOpen?.()
-      setActive(true)
-    } finally {
-      setChecking(false)
-      busyRef.current = false
-    }
-  }
-
-  /*
-   * The latest `activate` sits in a ref so the autoplay effect can call it
-   * without rerunning on every render.
-   */
-  const activateRef = useRef(activate)
-  useEffect(() => {
-    activateRef.current = activate
-  })
-  const autoplayedRef = useRef(false)
-  useEffect(() => {
-    if (!autoplay || preview || !policy.enabled || autoplayedRef.current) {
-      return
-    }
-    autoplayedRef.current = true
-    void activateRef.current()
-  }, [autoplay, preview, policy.enabled])
-
-  const deactivate = () => {
-    setActive(false)
-    setSizing(undefined)
-    setAsked(undefined)
-  }
-
-  // Paused while running (the switch flipped under it): the tile comes down.
-  useEffect(() => {
-    if (policy.enabled || !active) return
-    setActive(false)
-    setSizing(undefined)
-    setAsked(undefined)
-  }, [policy.enabled, active])
-
-  const onError = (message: string) => {
-    logger.warn('tiles: could not load tile', {
-      safeMessage: message,
-      uri: tile.uri,
-    })
-    Toast.show(l`Could not load this tile.`, {type: 'error'})
-    deactivate()
   }
 
   if (active) {
@@ -178,7 +121,7 @@ export function TileEmbed({
                   linkWarningDialogControl.open({displayText: '', href})
                 }
               }}
-              onError={onError}
+              onError={fail}
             />
           }
           action={
@@ -186,7 +129,7 @@ export function TileEmbed({
               label={l`Stop this tile`}
               size="tiny"
               color="secondary"
-              onPress={deactivate}>
+              onPress={stop}>
               <ButtonText>{l`Stop`}</ButtonText>
             </Button>
           }
@@ -207,8 +150,8 @@ export function TileEmbed({
             author={author}
             hovered={hovered}
             pressed={pressed}
-            loading={checking}
-            paused={policy.enabled ? undefined : policy}
+            loading={status === 'loading'}
+            paused={paused}
             style={style}
           />
         )}

@@ -1173,7 +1173,6 @@ export const ComposePost = ({
           appviewClient: client,
           chatClient,
           pdsClient,
-          handle: currentAccount!.handle,
           mediaTime:
             replyTo && mediaTime.value !== undefined
               ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}

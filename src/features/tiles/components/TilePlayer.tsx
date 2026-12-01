@@ -15,6 +15,14 @@ import {
 import {type TileSizing} from '../sizing'
 
 /**
+ * How long the hosted page gets to say the tile has loaded. Past this the
+ * player gives up and reports an error, so that a page that never gets
+ * there (no service worker for it, a host that does not answer) ends in the
+ * notice that the tile could not be loaded, not in a spinner for good.
+ */
+export const TILE_LOAD_TIMEOUT_MS = 45e3
+
+/**
  * A tile running on native: a WebView on the hosted page (`@dasl/tile-host`)
  * that runs the loader, sandbox and all. The page reports the manifest's
  * requested size, the sizes the tile asks for as it runs, readiness and
@@ -60,6 +68,17 @@ export function TilePlayer({
   style?: StyleProp<ViewStyle>
 }) {
   const [ready, setReady] = useState(false)
+  const onErrorRef = useRef(onError)
+  useEffect(() => {
+    onErrorRef.current = onError
+  })
+  useEffect(() => {
+    if (ready) return
+    const timer = setTimeout(() => {
+      onErrorRef.current?.('The tile did not load in time')
+    }, TILE_LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [ready])
   const source = tileHostUrl(uri)
   const hostOrigin = tileHostOrigin()
   /*

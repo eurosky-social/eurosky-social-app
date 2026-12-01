@@ -15,6 +15,9 @@ import {type TileRef} from './record'
  * Installing and uninstalling a tile from a button: `useTileInstall` with the
  * sign-in prompt and the toasts every such button shares (the one on a tile
  * post, the ones on the Apps screen and on a tile's own page).
+ *
+ * An install is a record in the account's own repo, which anyone can read,
+ * so the toast that confirms one says so; the Apps screen says it too.
  */
 export function useTileInstallToggle(tile: TileRef | string | undefined) {
   const {t: l} = useLingui()
@@ -24,7 +27,10 @@ export function useTileInstallToggle(tile: TileRef | string | undefined) {
   const onInstall = useCallback(async () => {
     try {
       await install()
-      Toast.show(l`Installed. You'll find it under Apps.`, {type: 'success'})
+      Toast.show(
+        l`Installed. You'll find it under Apps. The apps you install are public, like your follows.`,
+        {type: 'success'},
+      )
     } catch (e) {
       if (e instanceof UntrustedTileInstallError) {
         Toast.show(

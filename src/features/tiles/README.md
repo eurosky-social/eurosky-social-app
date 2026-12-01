@@ -13,8 +13,10 @@ tile's own resources and a CSP that keeps the tile from reaching anything else.
 A tile post is an ordinary `app.bsky.embed.external` link card, so every client
 shows something sensible, plus a pointer:
 
-- `external.uri` leads to the post itself on mu (`/profile/<handle>/post/<rkey>`),
-  which is why `post()` mints the record key before it resolves the embed. It
+- `external.uri` leads to the post itself on mu (`/profile/<did>/post/<rkey>`),
+  which is why `post()` mints the record key before it resolves the embed. The
+  poster is named by DID, not by handle: the link is stored for good, and a
+  handle can change. It
   is that path on the tiles host (`https://tiles.mu.social/profile/…`,
   `tileCardLink` in `links.ts`), which redirects to the app (`services/tiles`),
   and not on mu's own host: the mu apps open a link to their own host as one of
@@ -30,7 +32,9 @@ shows something sensible, plus a pointer:
 - `external.tile` is `{uri, cid}`: the strongRef of the tile record
   (`record.ts`, `TileExternal`). Lexicon objects admit unknown fields, so the PDS
   keeps it; the appview's `#viewExternal` does not carry it, so renderers read it
-  from `PostView.record`.
+  from `PostView.record`. The `uri` names the tile's repo by DID. A pointer
+  that names it by handle is not acted on, and its card stays a plain link
+  card: see "Who may post, and whose tiles run".
 
 In another client, and in a mu app that cannot run tiles, the card leads to the
 post on mu in a browser, where the tile plays. On mu,
@@ -44,7 +48,9 @@ running tile instead of following the link.
 | `detect.ts` | `at://<repo>/ing.dasl.masl/<rkey>` parsing and scanning |
 | `record.ts` | `TileRef` / `TileExternal`, reading the pointer off a post record |
 | `manifest.ts` | manifest helpers: resource CIDs, blob URLs, the screenshot |
-| `resolve.ts` | reads the tile record from the author's PDS (handle or any DID) |
+| `resolve.ts` | reads the tile record from the author's PDS (handle or any DID), and hands back a pointer by DID |
+| `play.ts` | the checks before a play, and what a tile embed does around its tile (`useTilePlay`), shared by web and native |
+| `icon.ts` | SVG icons: fetched and shown as an image from a `data:` URI |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
@@ -106,9 +112,22 @@ own verifications do not count, and a denylisted account never does
 (`permissions.ts`).
 
 The check is applied where it matters, at play time: `TileEmbed` asks
-`fetchIsTrustedTile` when the card is clicked, before the loader (web) or the
-WebView (native) touches anything of the tile. That covers posts from any
-client and authors who have lost their verification since posting. The card
+`tileMayPlay` (`play.ts`) when the card is clicked, before the loader (web) or
+the WebView (native) touches anything of the tile. That covers posts from any
+client and authors who have lost their verification since posting. A play
+asks for the author's verification anew, whatever is cached, so a withdrawn
+verification stops the next play; what can lag is the list of who may verify,
+which the app rereads once an hour, and a tile already running, which runs on.
+An author whose verification cannot be read is not trusted.
+
+The verdict is on a DID, and the tile is loaded by that same DID. A pointer
+that names the tile's repo by handle is refused outright (`tileUriDid` in
+`detect.ts`): the handle would be resolved once to check the author and again
+to load the tile, and whoever answers for the name could tell the first
+lookup a verified account's DID and the second their own. So nothing that
+decides whether a tile runs, or which one, goes by a handle. A handle typed
+into the composer or in the address of a tile's page is resolved once, in
+`fetchTileRecord`, and everything after goes by the DID that came back. The card
 shows the verdict once it is known: the footer names the author, with the check
 when they are verified and a link to their profile, and a tile by an
 unverified author says so there. The composer and the post pipeline apply the same check up front
@@ -131,6 +150,10 @@ lists the account's records once for the whole app and edits that list in
 place, so every button agrees. A tile whose author is not verified is not
 installed, since it would never run.
 
+An install record is public, like everything in a repo: anyone can list the
+tiles an account has installed. The toast that confirms an install says so,
+and so does the Apps tab.
+
 - **On a post.** A post that carries a tile has one more control, before the
   bookmark (`TileInstallButton`): an arrow into a tray, and a check in the
   brand colour once the tile is installed, on every post of that tile.
@@ -139,8 +162,12 @@ installed, since it would never run.
   the installed tiles the way a phone lists its apps: a grid of icons, four
   across (five where there is room), each with its name under it, the latest
   first. The icon is the biggest one the manifest's `icons` declares
-  (`tileIconUrl`), or the author's avatar in the same shape when it declares
-  none; the name is its `short_name`, or else its `name`. The info button on
+  (`tileIcon`), or the author's avatar in the same shape when it declares
+  none or the one it declares cannot be shown; the name is its `short_name`,
+  or else its `name`. An SVG icon is fetched and shown as an image from a
+  `data:` URI of its bytes (`icon.ts`): an image element only draws an SVG
+  served as `image/svg+xml`, and blobs often are not; and an SVG drawn as an
+  image runs no script and loads nothing. The info button on
   the icon's top right corner opens `TileInfoDialog`: the screenshot, the
   whole description, the author with avatar, name and handle, and three
   buttons, icons alone, to open the tile, to post it and to uninstall it. A
@@ -204,9 +231,20 @@ run also decide whether any do. `policy.ts` reads it with a one-minute refetch
 while any tile embed is mounted, and every gate asks it first: a card shows a
 pause icon and the record's `message` instead of offering to play, autoplay
 stays off, a tile running when the switch flips comes down, and the composer
-and the post pipeline refuse to attach one. No record, or an admin PDS that
-cannot be reached, means tiles play: the switch can stop them, an outage
-cannot. `services/tiles/policy.mjs` flips it from a terminal with the admin
+and the post pipeline refuse to attach one. No record means tiles play. A
+record that cannot be read (the admin PDS is down, the device is offline)
+leaves things as the device last knew them: it remembers a pause
+(`tilesPaused` in device storage), so tiles it knew to be paused stay paused,
+across restarts too, until the policy can be read again, and otherwise tiles
+play. The switch can stop tiles and an outage cannot, but an outage does not
+undo the switch either. A device that has never read the policy has nothing
+to go by, and plays.
+
+Both this switch and the check on the author live in the app. The hosted page
+the native apps load (`TILES_HOST_URL`) runs whatever tile its address names,
+for anyone who has the address, paused or not: it is a page on the tiles'
+own site, with nothing of mu's in reach, but it is not gated.
+`services/tiles/policy.mjs` flips the switch from a terminal with the admin
 account's app password; open apps notice within a minute, with no release.
 
 ## Playing
@@ -297,12 +335,15 @@ environment, in `.github/environments/common.env`) set, `tileBlobUrl`
 (`manifest.ts`) points those fetches, and the card screenshot the composer
 composites, at `services/tiles` instead: a Bunny Edge Script that answers
 `GET /blob/<did>/<cid>` by resolving the DID to its PDS and passing
-`com.atproto.sync.getBlob` through, so the pull zone caches each blob by CID
-for good and a tile costs its author's PDS about one fetch per resource per
-edge location rather than one per viewer. The script serves blobs with `*`
-CORS and the same inert headers the reference PDS uses; see its README for
-the deploy and the pull-zone settings to check. Unset, everything is fetched
-from the PDS as before.
+`com.atproto.sync.getBlob` through, and keeps each blob at the edge by CID, so
+a tile costs its author's PDS about one fetch per resource per edge location,
+and a short question an hour, rather than a fetch per viewer. The bytes are
+checked against the CID before they are kept. What is deleted at its PDS is
+gone from the edge within the hour, and a deny list takes down what must go
+at once. The script serves blobs with `*` CORS and the same inert headers the
+reference PDS uses; see its README for the deploy, the takedown steps and the
+pull-zone settings to check. Unset, everything is fetched from the PDS as
+before.
 
 The native path does not go through it: the hosted page (`@dasl/tile-host`)
 runs the reference loader, which fetches from the PDS itself. Teaching the

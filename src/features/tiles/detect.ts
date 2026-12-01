@@ -1,3 +1,5 @@
+import {type AtUriString} from '@atproto/syntax'
+
 import {TILE_COLLECTION} from './constants'
 
 const COLLECTION = TILE_COLLECTION.replace(/\./g, '\\.')
@@ -33,6 +35,23 @@ export function parseTileUri(input: string): ParsedTileUri | undefined {
 
 export function isTileUri(input: string): boolean {
   return parseTileUri(input) !== undefined
+}
+
+/** A tile's at-URI with its repo as a DID: the form a tile is known by. */
+export function canonicalTileUri(did: string, rkey: string): AtUriString {
+  return `at://${did}/${TILE_COLLECTION}/${rkey}`
+}
+
+/**
+ * The DID a tile URI names its repo by, undefined when it names it by handle
+ * (or is no tile URI). A handle says whose tile it is only for as long as
+ * its owner chooses: whoever answers for the name can answer one thing to
+ * one question and another to the next. So nothing that decides whether a
+ * tile runs, or which one, goes by a handle.
+ */
+export function tileUriDid(input: string): string | undefined {
+  const repo = parseTileUri(input)?.repo
+  return repo?.startsWith('did:') ? repo : undefined
 }
 
 /**
