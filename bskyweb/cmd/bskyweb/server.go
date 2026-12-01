@@ -326,6 +326,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/search", server.WebGenericNoindex)
 	e.GET("/feeds", server.WebGenericNoindex)
 	e.GET("/atmosphere", server.WebGenericNoindex)
+	e.GET("/atmosphere/activity", server.WebGenericNoindex)
 	e.GET("/notifications", server.WebGenericNoindex)
 	e.GET("/notifications/settings", server.WebGenericNoindex)
 	e.GET("/notifications/activity", server.WebGenericNoindex)
@@ -389,6 +390,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/profile/:handleOrDID/post/:rkey/liked-by", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/post/:rkey/reposted-by", server.WebGeneric)
 	e.GET("/profile/:handleOrDID/post/:rkey/quotes", server.WebGeneric)
+	e.GET("/profile/:handleOrDID/post/:rkey/video", server.WebGeneric)
 
 	// starter packs
 	e.GET("/starter-pack/:handleOrDID/:rkey", server.WebStarterPack)
@@ -400,6 +402,10 @@ func serve(cctx *cli.Context) error {
 
 	// bookmarks
 	e.GET("/saved", server.WebGenericNoindex)
+
+	// EUROSKY: installed tiles, and a tile running on a page of its own
+	e.GET("/apps", server.WebGenericNoindex)
+	e.GET("/:handleOrDID/app/:rkey", server.WebGenericNoindex)
 
 	// ipcc
 	e.GET("/ipcc", server.WebIpCC)
@@ -860,7 +866,7 @@ func bskyProfileCanonicalURL(handle, tab string) string {
 func profileAuthorFeedFilter(tab string) (string, bool) {
 	switch tab {
 	case "replies":
-		return "posts_with_replies", true
+		return "posts_and_replies_only", true
 	case "media":
 		return "posts_with_media", true
 	case "videos":

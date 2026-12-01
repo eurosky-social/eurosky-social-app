@@ -9,8 +9,11 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {plural} from '@lingui/core/macro'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
-import {type NavigationState} from '@react-navigation/native'
-import {StackActions, useNavigation} from '@react-navigation/native'
+import {
+  type NavigationState,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native'
 
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {type PressableScale} from '#/lib/custom-animations/PressableScale'
@@ -37,6 +40,7 @@ import {atoms as a, tokens, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {Divider} from '#/components/Divider'
+import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/Arrow'
 import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
@@ -220,7 +224,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
   } = useNavigationTabState()
   const {hasSession, currentAccount} = useSession()
   const inviteFriendsControl = useDialogControl()
-  const isAtmosphereExploreEnabled = ax.features.enabled(
+  const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
   )
 
@@ -343,6 +347,18 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  // EUROSKY: the tiles the account has installed.
+  const onPressApps = useCallback(() => {
+    ax.metric('nav:click', {item: 'apps', surface: 'drawer'})
+    navigation.dispatch(
+      getCommonNavigationAction(
+        {name: 'Apps', params: undefined},
+        navigation.getState(),
+      ),
+    )
+    setDrawerOpen(false)
+  }, [navigation, setDrawerOpen, ax])
+
   const onPressBookmarks = useCallback(() => {
     ax.metric('nav:click', {item: 'saved', surface: 'drawer'})
     if (IS_WEB) navigation.dispatch(getTabNavigationAction('Bookmarks'))
@@ -413,12 +429,13 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
             <NewsMenuItem onPress={onPressNews} />
+            <AppsMenuItem onPress={onPressApps} />
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
             <NotificationsMenuItem
               isActive={isAtNotifications}
               onPress={onPressNotifications}
             />
-            {isAtmosphereExploreEnabled && (
+            {isAtmosphereEnabled && (
               <AtmosphereMenuItem
                 isActive={isAtAtmosphere}
                 onPress={onPressAtmosphere}
@@ -555,26 +572,6 @@ let SearchMenuItem = ({
 }
 SearchMenuItem = memo(SearchMenuItem)
 
-function AtmosphereMenuItem({
-  isActive,
-  onPress,
-}: {
-  isActive: boolean
-  onPress: () => void
-}) {
-  const {t: l} = useLingui()
-  const t = useTheme()
-
-  return (
-    <MenuItem
-      icon={<EarthIcon style={[t.atoms.text]} width={iconWidth} />}
-      label={l`Atmosphere`}
-      bold={isActive}
-      onPress={onPress}
-    />
-  )
-}
-
 let HomeMenuItem = ({
   isActive,
   onPress,
@@ -663,6 +660,25 @@ let NotificationsMenuItem = ({
 }
 NotificationsMenuItem = memo(NotificationsMenuItem)
 
+function AtmosphereMenuItem({
+  isActive,
+  onPress,
+}: {
+  isActive: boolean
+  onPress: () => void
+}) {
+  const {t: l} = useLingui()
+  const t = useTheme()
+  return (
+    <MenuItem
+      icon={<EarthIcon width={iconWidth} style={[t.atoms.text]} />}
+      label={l`Atmosphere`}
+      bold={isActive}
+      onPress={onPress}
+    />
+  )
+}
+
 let FeedsMenuItem = ({
   isActive,
   onPress,
@@ -716,6 +732,23 @@ let NewsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   )
 }
 NewsMenuItem = memo(NewsMenuItem)
+
+let AppsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<AppsIcon style={[t.atoms.text]} width={iconWidth} />}
+      label={l({
+        message: 'Apps',
+        context: 'link to the screen of installed tiles',
+      })}
+      onPress={onPress}
+    />
+  )
+}
+AppsMenuItem = memo(AppsMenuItem)
 
 let BookmarksMenuItem = ({
   isActive,
@@ -771,16 +804,8 @@ ProfileMenuItem = memo(ProfileMenuItem)
 let SettingsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {i18n, t: l} = useLingui()
   const t = useTheme()
-  const ax = useAnalytics()
-  const isModerationInboxEnabled = ax.features.enabled(
-    ax.features.ModerationInboxEnable,
-  )
-  const unreadCountQuery = useModerationInboxUnreadCountQuery(
-    isModerationInboxEnabled,
-  )
-  const unreadCount = isModerationInboxEnabled
-    ? (unreadCountQuery.data?.unreadCounts.total ?? 0)
-    : 0
+  const unreadCountQuery = useModerationInboxUnreadCountQuery()
+  const unreadCount = unreadCountQuery.data?.unreadCounts.total ?? 0
   const count =
     unreadCount > 0
       ? unreadCount >= UNREAD_NOTIFICATION_CAP

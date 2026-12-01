@@ -1,0 +1,176 @@
+import {useEffect, useRef, useState} from 'react'
+import {type StyleProp, View, type ViewStyle} from 'react-native'
+import {WebView, type WebViewMessageEvent} from 'react-native-webview'
+import {type ShouldStartLoadRequest} from 'react-native-webview/lib/WebViewTypes'
+import {parseTileHostEvent, type TileHostLimits} from '@dasl/tile-host/messages'
+
+import {atoms as a} from '#/alf'
+import {Loader} from '#/components/Loader'
+import {
+  isOnTileHostOrigin,
+  tileHostLimitsMessage,
+  tileHostOrigin,
+  tileHostUrl,
+} from '../host'
+import {type TileSizing} from '../sizing'
+
+/**
+ * A tile running on native: a WebView on the hosted page (`@dasl/tile-host`)
+ * that runs the loader, sandbox and all. The page reports the manifest's
+ * requested size, the sizes the tile asks for as it runs, readiness and
+ * errors over the message bridge, and is told mu's limits on the tile's size.
+ * A link out of the tile comes up the same way, as a request (`onLink`): the
+ * tile opens nothing itself, and nothing is opened from here either.
+ */
+export function TilePlayer({
+  uri,
+  height,
+  limits,
+  onSizing,
+  onSize,
+  onLink,
+  onLoad,
+  onError,
+  style,
+}: {
+  uri: string
+  height: number
+  /**
+   * mu's limits on the tile's size (`tileLimits`). The page is told them, as
+   * soon as it is up and whenever they change, and passes them on to the tile.
+   */
+  limits?: TileHostLimits
+  /** The manifest's requested size, once known. */
+  onSizing?: (sizing: TileSizing | undefined) => void
+  /**
+   * The running tile asks for a size (https://dasl.ing/tp-size.html), in CSS
+   * pixels, either dimension possibly absent. The parent decides the height
+   * and passes it back as `height`; the page tells the tile what it got.
+   */
+  onSize?: (want: {width?: number; height?: number}) => void
+  /**
+   * The tile asks for a link to be opened (https://dasl.ing/tp-link.html):
+   * the user followed one in it, or it asked from script. `activated` is
+   * false when the user had not just touched the tile. The address is the
+   * tile's to choose: show it before opening anything.
+   */
+  onLink?: (url: string, activated: boolean) => void
+  onLoad?: () => void
+  onError?: (message: string) => void
+  style?: StyleProp<ViewStyle>
+}) {
+  const [ready, setReady] = useState(false)
+  const source = tileHostUrl(uri)
+  const hostOrigin = tileHostOrigin()
+  /*
+   * `WebView<P>` is `Component<WebViewProps & P>` with P undefined by default,
+   * which leaves it no props at all once a ref pins P: hence the `object`.
+   */
+  const webViewRef = useRef<WebView<object>>(null)
+  /*
+   * The page listens from the moment its script runs, and announces itself
+   * with `manifest`, its first message: nothing is sent before that. The
+   * message is a string so that the effect only runs when a limit changes.
+   */
+  const [listening, setListening] = useState(false)
+  const limitsMessage = limits ? tileHostLimitsMessage(limits) : undefined
+  useEffect(() => {
+    if (!listening || !limitsMessage) return
+    webViewRef.current?.postMessage(limitsMessage)
+  }, [listening, limitsMessage])
+
+  const onMessage = (e: WebViewMessageEvent) => {
+    const event = parseTileHostEvent(e.nativeEvent.data)
+    if (!event) return
+    switch (event.event) {
+      case 'manifest':
+        setListening(true)
+        onSizing?.(event.sizing)
+        break
+      case 'size':
+        onSize?.({width: event.width, height: event.height})
+        break
+      case 'link':
+        onLink?.(event.url, event.activated)
+        break
+      case 'load':
+        setReady(true)
+        onLoad?.()
+        break
+      case 'error':
+        onError?.(event.message)
+        break
+      default:
+        // title and protocol messages: nothing to do with them yet.
+        break
+    }
+  }
+
+  /*
+   * Only the host page belongs in the top frame. The frames under it are
+   * left alone; a top-level navigation anywhere else has no business
+   * happening (a tile opens no window and navigates nothing but itself),
+   * and is not followed. Links out of a tile arrive as `link` events.
+   */
+  const onShouldStartLoadWithRequest = (req: ShouldStartLoadRequest) => {
+    if (!req.isTopFrame) return true
+    if (isOnTileHostOrigin(req.url, hostOrigin)) return true
+    return false
+  }
+
+  return (
+    <View style={[a.w_full, {height}, style]}>
+      <WebView
+        ref={webViewRef}
+        source={{uri: source}}
+        style={[a.flex_1, a.bg_transparent]}
+        javaScriptEnabled
+        domStorageEnabled
+        onMessage={onMessage}
+        onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+        onOpenWindow={() => {}}
+        setSupportMultipleWindows
+        /*
+         * iOS only gives service workers, which the tile runtime needs, to
+         * app-bound domains; the host's domain is listed in app.config.js.
+         */
+        limitsNavigationsToAppBoundDomains
+        /*
+         * A jar of cookies of its own, gone with the WebView. The host page
+         * is the top page here, so the tiles' cookies are first-party: a
+         * tile could leave a jar large enough that Bunny refuses every later
+         * request to the tiles' hosts, the host page's own included, and the
+         * default store would keep it across launches. On iOS each tile's
+         * WebView gets a store of its own that is never written to disk; on
+         * Android, where the jar is the app's, its cookies are removed each
+         * time a tile's WebView starts (those of the other WebViews too:
+         * embedded players, the sign-up captcha).
+         */
+        incognito
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        allowsFullscreenVideo
+        scrollEnabled={false}
+        bounces={false}
+        nestedScrollEnabled
+        pullToRefreshEnabled={false}
+        webviewDebuggingEnabled={__DEV__}
+        onError={e => onError?.(e.nativeEvent.description)}
+        onHttpError={e =>
+          onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
+        }
+      />
+      {!ready && (
+        <View
+          pointerEvents="none"
+          style={[
+            a.align_center,
+            a.justify_center,
+            {position: 'absolute', top: 0, left: 0, right: 0, bottom: 0},
+          ]}>
+          <Loader size="xl" />
+        </View>
+      )}
+    </View>
+  )
+}

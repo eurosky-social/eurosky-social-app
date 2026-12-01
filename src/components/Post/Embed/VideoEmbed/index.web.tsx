@@ -25,7 +25,9 @@ import {
   VideoNotFoundError,
 } from '#/components/Post/Embed/VideoEmbed/VideoEmbedInner/VideoEmbedInnerWeb'
 import {useAnalytics} from '#/analytics'
-import {IS_WEB_FIREFOX} from '#/env'
+import {MEDIA_TIME_ENABLED} from '#/features/mediaTime/config'
+import {reportPlaybackPosition} from '#/features/mediaTime/playback'
+import {useMediaTimeWebCard} from '#/features/mediaTime/webPlayer'
 import {type app} from '#/lexicons'
 import {useActiveVideoWeb} from './ActiveVideoWebContext'
 import * as VideoFallback from './VideoEmbedInner/VideoFallback'
@@ -65,6 +67,11 @@ export function VideoEmbed({
   const isGif = embed.presentation === 'gif'
   // GIFs don't participate in the "one video at a time" system
   const active = isGif || activeFromContext
+  // Eurosky: a comment's time link can make this video jump to a second.
+  const mediaTimeSeekBridge = useMediaTimeWebCard({
+    postUri: isGif ? undefined : post?.uri,
+    containerRef: ref,
+  })
   const [durationTracker] = useState(() => {
     const tracker = createPlaybackDurationTracker({
       enabled: !isGif,
@@ -107,7 +114,8 @@ export function VideoEmbed({
 
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    // paused while fullscreen - see ViewportObserver
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]
@@ -244,9 +252,18 @@ export function VideoEmbed({
                 autoplay,
               })
             }}
-            onPlaybackProgress={progressSeconds => {
+            onPlaybackProgress={(progressSeconds, durationSeconds) => {
               durationTracker.observeProgress(progressSeconds)
+              // Eurosky: lets a reply be linked to the second being watched.
+              if (MEDIA_TIME_ENABLED && post && !isGif) {
+                reportPlaybackPosition(
+                  post.uri,
+                  progressSeconds,
+                  durationSeconds,
+                )
+              }
             }}
+            mediaTimeSeekBridge={mediaTimeSeekBridge}
             onPlaybackStateChange={state => {
               durationTracker.setBuffering(state === 'buffering')
               durationTracker.setPlaying(state === 'playing')
@@ -306,7 +323,13 @@ function ViewportObserver({
   // observing a div of 100vh height
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    /*
+     * Pause while any video is fullscreen. Fullscreen resizes the window, so
+     * the page behind the video can reflow into another layout (e.g. mobile to
+     * desktop) and move this embed offscreen. Observing that would unmount the
+     * fullscreen player via OnlyNearScreen, which exits fullscreen.
+     */
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]

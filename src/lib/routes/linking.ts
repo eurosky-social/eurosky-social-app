@@ -11,6 +11,7 @@ import {
 } from '#/lib/routes/types'
 import {CHAT_INVITE_CODE_REGEX} from '#/lib/strings/url-helpers'
 import {IS_NATIVE} from '#/env'
+import {panelAddress} from '#/features/mediaTime/panelAddress'
 import {stripWidgetTopicParams} from '#/features/trendingWidget/links'
 import {router} from '#/routes'
 
@@ -34,7 +35,10 @@ export const LINKING = {
 
   getPathFromState(state: State) {
     // find the current node in the navigation tree
-    const node = getCurrentRoute(state)
+    const current = getCurrentRoute(state)
+    // Eurosky: a video's wide screens take the address of what their panel
+    // shows
+    const node = panelAddress(current.name, current.params) ?? current
 
     // build the path
     const route = router.matchName(node.name)

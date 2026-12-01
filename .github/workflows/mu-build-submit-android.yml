@@ -1,0 +1,135 @@
+---
+name: Mu – Build and Submit Android
+
+# Builds on EAS and uploads the result to Google Play's internal testing track.
+# The upstream build-submit-android.yml is left untouched and stays gated to
+# Bluesky's repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        description: Build profile (production for Play releases)
+        default: production
+        options:
+          - production
+          - testflight-android
+      submit:
+        type: boolean
+        description: Upload the build to Google Play's internal testing track
+        default: false
+      sourceRef:
+        type: string
+        description: Source ref to build; defaults to the selected branch
+        required: false
+        default: ''
+
+# EAS does the work via EXPO_TOKEN; the GITHUB_TOKEN only checks out code
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'eurosky-social/eurosky-social-app'
+    name: Build Android
+    # The build itself runs on EAS; this runner only uploads the project and
+    # waits. Android builds React Native from source and took about 100
+    # minutes on the default EAS builder, so leave room for that plus EAS
+    # queue time.
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: mu-android-build
+      cancel-in-progress: false
+    steps:
+      - name: ⬇️ Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sourceRef || github.sha }}
+          fetch-depth: 5
+          persist-credentials: false
+
+      - name: 🔧 Setup Expo project
+        uses: $/.github/actions/setup-expo-project
+        with:
+          expo-token: ${{ secrets.EXPO_TOKEN }}
+          eas-version: '25.3.0'
+
+      # Compiled catalogs are git-ignored but not EAS-ignored, so they are
+      # uploaded with the project. EAS does not compile them itself.
+      - name: 🔤 Compile translations
+        uses: $/.github/actions/compile-i18n
+
+      # The submit step reads eas.json from the checked-out ref, so make sure
+      # that ref still points the submit profile at the internal track. Runs
+      # before the build so a bad ref fails fast.
+      - name: 🔒 Check submit track
+        if: ${{ inputs.submit }}
+        run: |
+          if ! jq -e '.submit["testflight-android"].android.track == "internal"' eas.json > /dev/null; then
+            echo "::error::eas.json at this ref does not set submit.testflight-android.android.track to \"internal\"; refusing to submit"
+            exit 1
+          fi
+
+      # EAS assigns the version code (autoIncrement) and signs with the
+      # keystore it already stores. google-services.json comes from the EAS
+      # file variable GOOGLE_SERVICES_JSON (production environment).
+      - name: 🏗️ EAS Build
+        id: build
+        env:
+          PROFILE: ${{ inputs.profile || 'production' }}
+        run: |
+          set -euo pipefail
+
+          # eas-cli exits 1 when the build errors, after printing the JSON.
+          # Keep going so the error and the build link are shown.
+          eas_exit=0
+          pnpm eas build \
+            --platform android \
+            --profile "$PROFILE" \
+            --non-interactive \
+            --freeze-credentials \
+            --wait \
+            --json > build.json || eas_exit=$?
+
+          if ! jq -e 'type == "array" and length > 0' build.json > /dev/null 2>&1; then
+            echo "::error::EAS build did not return build JSON (exit $eas_exit)"
+            cat build.json || true
+            exit 1
+          fi
+
+          status="$(jq -r '.[0].status // empty' build.json)"
+          build_id="$(jq -r '.[0].id // empty' build.json)"
+          error="$(jq -r '.[0].error.message // empty' build.json)"
+          url="https://expo.dev/accounts/eurosky/projects/mu-social/builds/$build_id"
+
+          if [ -n "$build_id" ]; then
+            {
+              echo "### Android build: ${status:-unknown}"
+              echo
+              echo "\`$(jq -r '.[0].appVersion // "?"' build.json) ($(jq -r '.[0].appBuildVersion // "?"' build.json))\`, profile \`$PROFILE\`"
+              echo
+              if [ -n "$error" ]; then
+                echo "$error"
+                echo
+              fi
+              echo "$url"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "$url"
+          fi
+
+          if [ "$eas_exit" -ne 0 ] || [ "$status" != "FINISHED" ] || [ -z "$build_id" ]; then
+            echo "::error::EAS build ${build_id:-unknown} ended with status ${status:-unknown} (exit $eas_exit)${error:+: $error}"
+            exit 1
+          fi
+
+          echo "build-id=$build_id" >> "$GITHUB_OUTPUT"
+
+      # Always the testflight-android submit profile: internal track, with the
+      # Play service account key stored in EAS. Never the production track.
+      - name: 🚀 Submit to Google Play (internal)
+        if: ${{ inputs.submit }}
+        env:
+          BUILD_ID: ${{ steps.build.outputs.build-id }}
+        run: pnpm eas submit -p android --profile testflight-android --id "$BUILD_ID" --non-interactive --wait

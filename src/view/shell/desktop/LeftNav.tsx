@@ -54,6 +54,10 @@ import {
 } from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogControlProps} from '#/components/Dialog'
+import {
+  Apps_Filled_Corner0_Rounded as AppsFilledIcon,
+  Apps_Stroke2_Corner0_Rounded as AppsIcon,
+} from '#/components/icons/Apps'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/Arrow'
 import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
@@ -428,6 +432,7 @@ function SwitchMenuItemAvatar({
 
 interface NavItemProps {
   count?: string
+  exactMatch?: boolean
   hasNew?: boolean
   href: string
   icons: {
@@ -445,13 +450,18 @@ interface NavItemProps {
 const NEWS_HUB_ROUTES = [
   'NewsFeed',
   'NewsSettings',
+  'NewsOutlets',
   'OutletDirectory',
   'Frontpage',
   'NewsArticle',
 ]
 
+/** The Apps tab and the page a tile opens on from it. */
+const APPS_ROUTES = ['Apps', 'TileApp']
+
 function NavItem({
   count,
+  exactMatch = false,
   hasNew,
   href,
   icons,
@@ -487,8 +497,9 @@ function NavItem({
       ? getTabState(navigationState, tab) !== TabState.Outside
       : isCurrent
   const isRelated =
-    currentRouteInfo.name.startsWith(pathName) ||
-    !!relatedRoutes?.includes(currentRouteInfo.name)
+    !exactMatch &&
+    (currentRouteInfo.name.startsWith(pathName) ||
+      !!relatedRoutes?.includes(currentRouteInfo.name))
   const navigation = useNavigation<NavigationProp>()
   const onPressWrapped = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
@@ -697,15 +708,9 @@ export function DesktopLeftNav({
     useLayoutBreakpoints()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
-  const isModerationInboxEnabled = ax.features.enabled(
-    ax.features.ModerationInboxEnable,
-  )
-  const moderationInboxUnreadCountQuery = useModerationInboxUnreadCountQuery(
-    isModerationInboxEnabled,
-  )
-  const moderationInboxUnreadCount = isModerationInboxEnabled
-    ? (moderationInboxUnreadCountQuery.data?.unreadCounts.total ?? 0)
-    : 0
+  const moderationInboxUnreadCountQuery = useModerationInboxUnreadCountQuery()
+  const moderationInboxUnreadCount =
+    moderationInboxUnreadCountQuery.data?.unreadCounts.total ?? 0
   const numUnreadModerationInbox =
     moderationInboxUnreadCount > 0
       ? moderationInboxUnreadCount >= UNREAD_NOTIFICATION_CAP
@@ -717,7 +722,7 @@ export function DesktopLeftNav({
         : i18n.number(moderationInboxUnreadCount)
       : undefined
   const hasHomeBadge = useHomeBadge()
-  const isAtmosphereExploreEnabled = ax.features.enabled(
+  const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
   )
   const insets = useSafeAreaInsets()
@@ -762,6 +767,21 @@ export function DesktopLeftNav({
               active: NewspaperFilledIcon,
             }}
           />
+          {/* EUROSKY: the tiles the account has installed. */}
+          <NavItem
+            label={l({
+              message: 'Apps',
+              context: 'link to the screen of installed tiles',
+            })}
+            href="/apps"
+            navItem="apps"
+            relatedRoutes={APPS_ROUTES}
+            minimal={leftNavMinimal}
+            icons={{
+              inactive: AppsIcon,
+              active: AppsFilledIcon,
+            }}
+          />
           <NavItem
             label={l`Explore`}
             href="/search"
@@ -782,19 +802,6 @@ export function DesktopLeftNav({
             count={numUnreadNotifications}
             icons={{inactive: BellIcon, active: BellFilledIcon}}
           />
-          {isAtmosphereExploreEnabled && (
-            <NavItem
-              label={l`Atmosphere`}
-              href="/atmosphere"
-              navItem="atmosphere"
-              onNavigateTab={onNavigateTab}
-              minimal={leftNavMinimal}
-              icons={{
-                inactive: EarthIcon,
-                active: EarthIcon,
-              }}
-            />
-          )}
           <NavItem
             label={l`Chat`}
             href="/messages"
@@ -807,6 +814,20 @@ export function DesktopLeftNav({
             hasNew={!aa.flags.chatDisabled && numUnreadMessages.hasNew}
             icons={{inactive: MessageIcon, active: MessageFilledIcon}}
           />
+          {isAtmosphereEnabled && (
+            <NavItem
+              label={l`Atmosphere`}
+              href="/atmosphere"
+              navItem="atmosphere"
+              onNavigateTab={onNavigateTab}
+              exactMatch
+              minimal={leftNavMinimal}
+              icons={{
+                inactive: EarthIcon,
+                active: EarthIcon,
+              }}
+            />
+          )}
           <NavItem
             label={l`Feeds`}
             href="/feeds"

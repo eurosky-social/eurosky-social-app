@@ -16,6 +16,7 @@ import {atoms as a} from '#/alf'
 import {AltBadgeWithDialog} from '#/components/AltBadgeWithDialog'
 import {useFullscreen} from '#/components/hooks/useFullscreen'
 import {useReportDialogMetadataContext} from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
+import {useMediaTimeWebSeek} from '#/features/mediaTime/webPlayer'
 import * as BandwidthEstimate from './bandwidth-estimate'
 import {loadHls} from './loadHls'
 import {
@@ -42,6 +43,7 @@ export function VideoEmbedInnerWeb({
   onPlaybackProgress,
   onPlaybackStateChange,
   onPlaybackEnd,
+  mediaTimeSeekBridge,
 }: VideoEmbedInnerWebProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -75,6 +77,15 @@ export function VideoEmbedInnerWeb({
     }
   }, [lastKnownTime])
 
+  // Eurosky: jumps requested by a comment's time link (media time comments).
+  useMediaTimeWebSeek({
+    bridge: isGif ? undefined : mediaTimeSeekBridge,
+    videoRef,
+    lastKnownTime,
+    setActive,
+    setFocused,
+  })
+
   return (
     <View
       style={[a.flex_1, a.rounded_md, a.overflow_hidden]}
@@ -93,7 +104,8 @@ export function VideoEmbedInnerWeb({
             onTimeUpdate={e => {
               const currentTime = e.currentTarget.currentTime
               lastKnownTime.current = currentTime
-              onPlaybackProgress(currentTime)
+              // Eurosky: the length too, for drawing moments along the video
+              onPlaybackProgress(currentTime, e.currentTarget.duration)
               if (
                 !playbackStartTrackedRef.current &&
                 hasPlaybackStarted(currentTime)

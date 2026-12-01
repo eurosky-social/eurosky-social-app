@@ -1,4 +1,5 @@
 import {Router} from '#/lib/routes/router'
+import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {type FlatNavigatorParams} from './lib/routes/types'
 
 type AllNavigatableRoutes = Omit<
@@ -10,12 +11,14 @@ export const router = new Router<AllNavigatableRoutes>({
   Home: ['/', '/download'],
   Search: '/search',
   Atmosphere: '/atmosphere',
+  AtmosphereActivityList: '/atmosphere/activity',
   Feeds: '/feeds',
   Notifications: '/notifications',
   NotificationsActivityList: '/notifications/activity',
   LegacyNotificationSettings: '/notifications/settings',
   Settings: '/settings',
   Lists: '/lists',
+  Apps: '/apps',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*
@@ -25,8 +28,18 @@ export const router = new Router<AllNavigatableRoutes>({
    */
   NewsExplore: ['/news/explore', '/newsroom/explore'],
   NewsArticle: ['/news/article', '/newsroom/article'],
-  OutletDirectory: ['/outlets', '/newsrooms'],
-  Frontpage: ['/frontpage/:name', '/frontpage', '/newsroom/:name', '/newsroom'],
+  NewsOutlets: '/news/outlets',
+  /*
+   * On news v2 a frontpage needs a name, so the bare paths open the directory.
+   * Matching them to `Frontpage` would rewrite the URL to the literal
+   * `/frontpage/undefined`. The legacy screen picks a default publisher instead.
+   */
+  OutletDirectory: NEWS_V2_ENABLED
+    ? ['/outlets', '/newsrooms', '/frontpage', '/newsroom']
+    : ['/outlets', '/newsrooms'],
+  Frontpage: NEWS_V2_ENABLED
+    ? ['/frontpage/:name', '/newsroom/:name']
+    : ['/frontpage/:name', '/frontpage', '/newsroom/:name', '/newsroom'],
   // moderation
   Moderation: '/moderation',
   ModerationInbox: '/moderation/inbox',
@@ -50,6 +63,12 @@ export const router = new Router<AllNavigatableRoutes>({
   PostLikedBy: '/profile/:name/post/:rkey/liked-by',
   PostRepostedBy: '/profile/:name/post/:rkey/reposted-by',
   PostQuotes: '/profile/:name/post/:rkey/quotes',
+  // Eurosky: full-screen player for a post's video (media time comments)
+  PostVideo: '/profile/:name/post/:rkey/video',
+  // Eurosky: one moment of a post's video and its comments
+  PostMoment: '/profile/:name/post/:rkey/moment/:t',
+  // Eurosky: a video's insights for its author
+  PostInsights: '/profile/:name/post/:rkey/insights',
   CustomFeed: '/profile/:name/feed/:rkey',
   CustomFeedLikedBy: '/profile/:name/feed/:rkey/liked-by',
   ProfileLabelerLikedBy: '/profile/:name/labeler/liked-by',
@@ -69,6 +88,7 @@ export const router = new Router<AllNavigatableRoutes>({
   AppearanceSettings: '/settings/appearance',
   NetworkServicesSettings: '/settings/network-services',
   ContentServiceSettings: '/settings/network-services/content-service',
+  ImageCdnSettings: '/settings/network-services/image-cdn',
   AppViewTransferSettings: '/settings/network-services/transfer-app-data',
   PetCompanionSettings: '/settings/pet-companion',
   DecorationsSettings: '/settings/decorations',
@@ -109,4 +129,10 @@ export const router = new Router<AllNavigatableRoutes>({
   VideoFeed: '/video-feed',
   Bookmarks: '/saved',
   FindContactsFlow: '/find-contacts',
+  /*
+   * EUROSKY: a tile running by itself, by its author's handle (or DID) and
+   * its record key. Last, so that no route above, each of which starts with
+   * a word of its own, is ever read as an author.
+   */
+  TileApp: '/:name/app/:rkey',
 })
