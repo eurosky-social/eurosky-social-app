@@ -21,7 +21,7 @@ import {EpisodeRow} from './components/EpisodeRow'
 import {follow, unfollow, useIsFollowing} from './library'
 import {normalizeFeedUrl, NotAPodcastFeedError} from './parse'
 import {MINI_PLAYER_ROOM} from './PodcastsScreen'
-import {toTrack, usePodcastFeedQuery} from './queries'
+import {ShowNotListedError, toTrack, usePodcastFeedQuery} from './queries'
 import {type PodcastFeed} from './types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'PodcastShow'>
@@ -80,7 +80,12 @@ function PodcastShow({feedUrl}: {feedUrl: string}) {
         ) : error || !data ? (
           <View style={[a.align_center, a.gap_md]}>
             <MessageText>
-              {error instanceof NotAPodcastFeedError ? (
+              {error instanceof ShowNotListedError ? (
+                <Trans>
+                  mu shows podcasts that are listed on Apple Podcasts, and this
+                  one is not, or could not be matched to its listing.
+                </Trans>
+              ) : error instanceof NotAPodcastFeedError ? (
                 <Trans>
                   This address answers, but not with a podcast feed. Look for a
                   link named RSS on the show’s website.

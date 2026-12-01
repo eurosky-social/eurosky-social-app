@@ -34,6 +34,18 @@ A show is identified by its feed address and nothing else. The listener finds
 one by searching, from the starter shelf, by pasting a feed address, or by
 pasting the contents of an OPML export from another app.
 
+## Which shows are shown
+
+Only podcasts that Apple Podcasts lists, as a light guard against junk feeds.
+The feed proxy enforces it (`services/podcasts/README.md`, "Apple listing"):
+it serves no feed of an unlisted show, and search leaves such shows out. The
+app's part is to say so (`ShowNotListedError` in `queries.ts`) on a show's
+or an episode's page. A show followed before it lost its listing keeps its
+card, which then opens to that message.
+
+A native build that reads feeds directly, with no proxy configured, is not
+covered.
+
 ## Search
 
 The search box on the home screen asks a podcast directory for shows by name

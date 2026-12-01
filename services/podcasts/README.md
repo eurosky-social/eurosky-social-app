@@ -44,6 +44,53 @@ Without them search still works, through fyyd's much smaller index. The
 response says which directory answered (`source`), and the app credits
 Podcast Index under its results.
 
+## Apple listing
+
+The player shows only podcasts that Apple Podcasts lists. Apple reviews what
+it lists, so this is a light guard against junk: a feed is read on a
+listener's word (a pasted address, a link in someone's post), and without it
+anyone could have the app show a feed they made up.
+
+It is enforced here, where every feed passes on the web:
+
+- **A feed** is served only if its show is listed; otherwise the answer is
+  403 `{"error": "Show not listed"}`, which the app explains to the listener.
+- **Search** leaves out unlisted shows. Most results carry an Apple id. For
+  the first three without one, Apple is asked (question 2 below); the rest
+  without one are left out.
+
+A show counts as listed when either of two questions says yes:
+
+1. Podcast Index, asked by the feed's address, knows an Apple id for it
+   (needs the search key);
+2. Apple's own search, asked by the show's title, lists a show with this
+   feed address, or with this title and author. Titles are compared by
+   their letters and digits in any script, and with the same author one
+   title may begin with the other ("Show - Publisher" for "Show").
+
+The second exists because publishers serve one show at several addresses and
+each directory knows only one. Asked by address alone, two of the nine shows
+on the starter shelf were turned away (Brussels Playbook, Affaires sensibles);
+with both questions all nine pass, with or without the search key. In a
+search test of 23 well-known European shows the rule cost nothing: 20 were
+found with it and 20 without.
+
+What to know:
+
+- It is a filter, not proof. A feed that copies a listed show's title and
+  author passes the second question.
+- An answer is kept in memory for a day when it is yes and an hour when it is
+  no. When a directory cannot be asked, the feed is served and nothing is
+  kept, so an outage elsewhere does not empty everyone's library.
+- Apple's search has no key and allows about 20 questions a minute from one
+  address. It is asked only when Podcast Index says no, and feeds are cached
+  at the edge, so that should be ample; watch it if many unknown feeds are
+  opened at once.
+- A native build with no proxy configured reads feeds directly and is not
+  covered. Set `EXPO_PUBLIC_PODCAST_PROXY_URL` in native builds for the rule
+  to hold there.
+- `REQUIRE_APPLE_LISTING=false` turns it off.
+
 ## Production
 
 `bunny/index.ts` is the production equivalent (Bunny Edge Scripting), set up

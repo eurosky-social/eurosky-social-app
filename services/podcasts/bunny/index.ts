@@ -34,7 +34,11 @@
  * not. Either way the directory sees this service and the words searched for,
  * not the listener.
  *
+ * Only shows that Apple Podcasts lists are served or found, as a light guard
+ * against junk feeds (see "Apple listing" below).
+ *
  * Config (Bunny dashboard -> script -> Env Configuration), all optional:
+ *   REQUIRE_APPLE_LISTING  'false' serves any podcast feed (default on).
  *   PODCAST_INDEX_KEY     Podcast Index API key (api.podcastindex.org).
  *   PODCAST_INDEX_SECRET  its secret. Set both as secrets, never in the app.
  *   ALLOWED_ORIGIN  Access-Control-Allow-Origin (default *).
@@ -46,7 +50,12 @@ import * as BunnySDK from 'https://esm.sh/@bunny.net/edgescript-sdk@0.11.2'
 
 const MAX_REDIRECTS = 5
 const SEARCH_COUNT = 25
+/** Asked of the directory, to have enough left after unlisted shows go. */
+const SEARCH_ASKED = 40
 const PODCAST_INDEX_URL = 'https://api.podcastindex.org/api/1.0/search/byterm'
+const PODCAST_INDEX_FEED_URL =
+  'https://api.podcastindex.org/api/1.0/podcasts/byfeedurl'
+const APPLE_SEARCH_URL = 'https://itunes.apple.com/search'
 const FYYD_URL = 'https://api.fyyd.de/0.2/search/podcast'
 const USER_AGENT = 'mu-podcasts/1.0 (+https://mu.social)'
 
@@ -157,7 +166,7 @@ async function searchPodcastIndex(
 ): Promise<DirectoryShow[]> {
   const url = new URL(PODCAST_INDEX_URL)
   url.searchParams.set('q', term)
-  url.searchParams.set('max', String(SEARCH_COUNT))
+  url.searchParams.set('max', String(SEARCH_ASKED))
   const date = String(Math.floor(Date.now() / 1000))
   const res = await fetch(url.toString(), {
     headers: {
@@ -170,7 +179,13 @@ async function searchPodcastIndex(
   })
   if (!res.ok) throw new Error(`Podcast Index answered ${res.status}`)
   const body = await res.json()
-  return collectShows(body?.feeds, row =>
+  // Asked for more than are shown: some are left out as unlisted.
+  const listed = await keepListed(
+    (Array.isArray(body?.feeds) ? body.feeds : []).filter(
+      (row: Record<string, unknown> | null) => row && !row.dead,
+    ),
+  )
+  return collectShows(listed.slice(0, SEARCH_COUNT), row =>
     // A feed the index has marked dead no longer answers.
     row.dead
       ? null
@@ -223,6 +238,229 @@ async function searchDirectory(
     }
   }
   return {source: 'fyyd', shows: await searchFyyd(term)}
+}
+
+/*
+ * Apple listing.
+ *
+ * A light guard against junk: the player only shows podcasts that Apple
+ * Podcasts lists, since Apple reviews what it lists. A feed is read on a
+ * listener's word (a pasted address, a link in someone's post), so without
+ * this anyone could have the app show a feed they made up.
+ *
+ * Two questions, the second only when the first says no:
+ *  1. Podcast Index, by the feed's address: does it know an Apple id for it?
+ *  2. Apple's own search, by the show's title: does it list a show with this
+ *     feed address, or with this title and author? Publishers often serve
+ *     one show at several addresses, and both directories know only one, so
+ *     the address alone would turn away about one well-known show in five.
+ *
+ * It is a filter, not proof: a feed that copies a listed show's title and
+ * author passes the second question.
+ */
+
+const LISTED_FOR = 24 * 60 * 60 * 1000
+const UNLISTED_FOR = 60 * 60 * 1000
+const MAX_REMEMBERED = 5000
+const listings = new Map<string, {listed: boolean; until: number}>()
+
+function tidyText(value: unknown): string {
+  return (
+    String(value ?? '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      // Letters and digits of any script: half of Europe does not write in a-z.
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+  )
+}
+
+function sameText(a: unknown, b: unknown): boolean {
+  return tidyText(a) !== '' && tidyText(a) === tidyText(b)
+}
+
+/**
+ * One title begins with the other, as when a feed adds its publisher's name
+ * ("Show - Publisher") to the title Apple has. Too loose alone; used only
+ * together with the same author.
+ */
+function startsAlike(a: unknown, b: unknown): boolean {
+  const x = tidyText(a)
+  const y = tidyText(b)
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x]
+  return short.length >= 6 && long.startsWith(short)
+}
+
+function sameFeed(a: unknown, b: unknown): boolean {
+  const tidy = (value: unknown) =>
+    String(value ?? '')
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '')
+      .toLowerCase()
+  return tidy(a) !== '' && tidy(a) === tidy(b)
+}
+
+/** What a feed says its show is called and who makes it. */
+type ShowIdentity = {title: string; author: string}
+
+function showIdentity(xml: string): ShowIdentity {
+  const firstItem = xml.search(/<item[\s>]/i)
+  const head = firstItem < 0 ? xml : xml.slice(0, firstItem)
+  const text = (name: string) => {
+    const m = head.match(
+      new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${name}>`, 'i'),
+    )
+    return m
+      ? m[1]
+          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+          .replace(/<[^>]+>/g, '')
+          .replace(/&amp;/g, '&')
+          .replace(/&#39;|&apos;/g, "'")
+          .replace(/&quot;/g, '"')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : ''
+  }
+  return {title: text('title'), author: text('itunes:author')}
+}
+
+/** Whether one of Apple's search results is the show a feed describes. */
+function isSameShow(
+  result: Record<string, unknown> | null | undefined,
+  feedUrl: string,
+  identity: ShowIdentity,
+): boolean {
+  if (sameFeed(result?.feedUrl, feedUrl)) return true
+  const sameAuthor = sameText(result?.artistName, identity.author)
+  if (sameText(result?.collectionName, identity.title)) {
+    // A feed that names no author is matched on its title alone.
+    return !identity.author || sameAuthor
+  }
+  return sameAuthor && startsAlike(result?.collectionName, identity.title)
+}
+
+async function askPodcastIndex(
+  feedUrl: string,
+  key: string,
+  secret: string,
+): Promise<boolean> {
+  const url = new URL(PODCAST_INDEX_FEED_URL)
+  url.searchParams.set('url', feedUrl)
+  const date = String(Math.floor(Date.now() / 1000))
+  const res = await fetch(url.toString(), {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': USER_AGENT,
+      'X-Auth-Key': key,
+      'X-Auth-Date': date,
+      Authorization: await sha1Hex(key + secret + date),
+    },
+  })
+  // It answers 400 for an address it does not know.
+  if (res.status === 400) return false
+  if (!res.ok) throw new Error(`Podcast Index answered ${res.status}`)
+  const body = await res.json()
+  const feed = Array.isArray(body?.feed) ? body.feed[0] : body?.feed
+  return Number(feed?.itunesId) > 0 && !feed.dead
+}
+
+async function askApple(
+  feedUrl: string,
+  identity: ShowIdentity,
+): Promise<boolean> {
+  if (!identity.title) return false
+  const url = new URL(APPLE_SEARCH_URL)
+  url.searchParams.set('media', 'podcast')
+  url.searchParams.set('entity', 'podcast')
+  url.searchParams.set('limit', '25')
+  url.searchParams.set('term', identity.title.slice(0, 200))
+  const res = await fetch(url.toString(), {
+    headers: {Accept: 'application/json'},
+  })
+  if (!res.ok) throw new Error(`Apple answered ${res.status}`)
+  const body = await res.json()
+  const results = Array.isArray(body?.results) ? body.results : []
+  return results.some((result: Record<string, unknown>) =>
+    isSameShow(result, feedUrl, identity),
+  )
+}
+
+function remember(feedUrl: string, listed: boolean) {
+  if (listings.size >= MAX_REMEMBERED) listings.clear()
+  listings.set(feedUrl, {
+    listed,
+    until: Date.now() + (listed ? LISTED_FOR : UNLISTED_FOR),
+  })
+}
+
+/** Search results without an Apple id that one search may ask Apple about. */
+const MAX_ASKED_PER_SEARCH = 3
+
+/**
+ * Keep the search results that Apple lists. Most carry an Apple id and are
+ * kept as they are. Podcast Index lacks the id for some shows that are
+ * listed all the same, so the first few without one are put to Apple by
+ * title and author; the rest are left out, as is any Apple cannot be asked
+ * about. What is learned is remembered for when the show is opened.
+ */
+async function keepListed(
+  rows: Record<string, unknown>[],
+): Promise<Record<string, unknown>[]> {
+  if (env('REQUIRE_APPLE_LISTING') === 'false') return rows
+  let asked = 0
+  const checked = await Promise.all(
+    rows.map(async (row: Record<string, unknown>) => {
+      if (Number(row?.itunesId) > 0) {
+        if (typeof row.url === 'string') remember(row.url, true)
+        return true
+      }
+      if (typeof row?.url !== 'string' || typeof row.title !== 'string') {
+        return false
+      }
+      const known = listings.get(row.url)
+      if (known && known.until > Date.now()) return known.listed
+      if (asked >= MAX_ASKED_PER_SEARCH) return false
+      asked++
+      try {
+        const listed = await askApple(row.url, {
+          title: row.title,
+          author: typeof row.author === 'string' ? row.author : '',
+        })
+        remember(row.url, listed)
+        return listed
+      } catch {
+        return false
+      }
+    }),
+  )
+  return rows.filter((_, i) => checked[i])
+}
+
+/**
+ * Whether Apple Podcasts lists the show behind a feed. Remembered for a day
+ * when it does and an hour when it does not. When a directory cannot be
+ * asked, the answer is yes and is not remembered: an outage elsewhere should
+ * not empty everyone's library.
+ */
+async function isAppleListed(feedUrl: string, xml: string): Promise<boolean> {
+  if (env('REQUIRE_APPLE_LISTING') === 'false') return true
+  const now = Date.now()
+  const known = listings.get(feedUrl)
+  if (known && known.until > now) return known.listed
+
+  let listed = false
+  try {
+    const key = env('PODCAST_INDEX_KEY')
+    const secret = env('PODCAST_INDEX_SECRET')
+    if (key && secret) listed = await askPodcastIndex(feedUrl, key, secret)
+    if (!listed) listed = await askApple(feedUrl, showIdentity(xml))
+  } catch {
+    return true
+  }
+  remember(feedUrl, listed)
+  return listed
 }
 
 /** Fetch with every redirect hop held to the same rules as the first request. */
@@ -313,6 +551,9 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
     const text = await upstream.text()
     if (text.length > maxBytes) return json(413, 'Feed too large', headers)
     if (!looksLikeFeed(text)) return json(415, 'Not a feed', headers)
+    if (!(await isAppleListed(target.toString(), text))) {
+      return json(403, 'Show not listed', headers)
+    }
 
     return new Response(trimFeed(text, maxItems), {
       status: 200,

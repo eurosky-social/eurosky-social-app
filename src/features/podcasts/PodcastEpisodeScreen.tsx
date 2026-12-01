@@ -30,7 +30,7 @@ import {
   usePlayerSelector,
 } from './player/store'
 import {MINI_PLAYER_ROOM, showHref} from './PodcastsScreen'
-import {toTrack, usePodcastFeedQuery} from './queries'
+import {ShowNotListedError, toTrack, usePodcastFeedQuery} from './queries'
 import {type PodcastTrack} from './types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'PodcastEpisode'>
@@ -125,7 +125,11 @@ function Episode({
                 <Loader size="xl" />
               </View>
             ) : (
-              <Missing found={!!feed.data} feedUrl={feedUrl} />
+              <Missing
+                found={!!feed.data}
+                unlisted={feed.error instanceof ShowNotListedError}
+                feedUrl={feedUrl}
+              />
             )}
           </>
         )}
@@ -136,9 +140,12 @@ function Episode({
 
 function Missing({
   found,
+  unlisted,
   feedUrl,
 }: {
   found: boolean
+  /** The show is not one Apple Podcasts lists, so it is not shown. */
+  unlisted: boolean
   feedUrl: string | undefined
 }) {
   const t = useTheme()
@@ -152,7 +159,12 @@ function Missing({
           a.text_center,
           t.atoms.text_contrast_medium,
         ]}>
-        {found ? (
+        {unlisted ? (
+          <Trans>
+            mu shows podcasts that are listed on Apple Podcasts, and this
+            episode’s show is not, or could not be matched to its listing.
+          </Trans>
+        ) : found ? (
           <Trans>
             This episode is not among the show’s newest. It may be too old to
             show here, or its publisher may have withdrawn it.
