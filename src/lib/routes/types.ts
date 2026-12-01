@@ -39,7 +39,7 @@ export type CommonNavigatorParams = {
   Podcasts: undefined
   /** `feed` is the show's feed address. */
   PodcastShow: {feed: string}
-  PodcastEpisode: {feed?: string; id?: string; anchor?: string; t?: string}
+  PodcastEpisode: {feed?: string; id?: string; t?: string}
   Frontpage: {name?: string; view?: 'conversation'}
   NewsExplore: undefined
   NewsOutlets: undefined

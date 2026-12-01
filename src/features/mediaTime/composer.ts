@@ -1,6 +1,6 @@
 import {useState} from 'react'
 
-import {isPodcastAnchorUri} from '#/features/podcasts/moments/anchor'
+import {isPodcastEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {MEDIA_TIME_ENABLED} from './config'
 import {
   getMediaTimeLinkGraphemes,
@@ -52,18 +52,23 @@ export function useComposerMediaTime(initialSeconds: number | undefined) {
 export function resolveComposerMediaTime({
   explicit,
   replyTo,
+  externalUri,
   getWatchedSeconds,
 }: {
   explicit: number | undefined
+  /** The link card the composer opens with, if any. */
+  externalUri?: string
   replyTo:
     {uri: string; embed?: Parameters<typeof getOwnVideoEmbed>[0]} | undefined
   getWatchedSeconds: (postUri: string) => number | undefined
 }): number | undefined {
-  if (!MEDIA_TIME_ENABLED || !replyTo) return undefined
-  // A podcast episode's post has no video of its own: its audio is in the
-  // podcast player, which reports under the post like a video player does.
-  if (isPodcastAnchorUri(replyTo.uri)) {
-    return explicit ?? getWatchedSeconds(replyTo.uri)
+  if (!MEDIA_TIME_ENABLED) return undefined
+  /*
+   * A comment on a podcast episode is a post of its own with the episode's
+   * link, not a reply: the caller says which second, having the player.
+   */
+  if (!replyTo) {
+    return isPodcastEpisodeUrl(externalUri) ? explicit : undefined
   }
   const video = getOwnVideoEmbed(replyTo.embed)
   if (!video || video.presentation === 'gif') return undefined

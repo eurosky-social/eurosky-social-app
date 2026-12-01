@@ -23,23 +23,12 @@ export const PODCAST_PROXY_URL =
   (__DEV__ && IS_WEB ? DEV_PROXY_URL : '')
 
 /**
- * The account that writes one post per episode for comments to reply to (see
- * `moments/anchor.ts`), as a DID. `EXPO_PUBLIC_PODCAST_ANCHOR_DID`.
- */
-export const PODCAST_ANCHOR_DID =
-  process.env.EXPO_PUBLIC_PODCAST_ANCHOR_DID || undefined
-
-/**
- * Comments on episodes, linked to a second of them. Needs the player, the
- * comments-on-video feature they are built on
- * (`EXPO_PUBLIC_ENABLE_MEDIA_TIME`), the anchor account, and the proxy, which
- * is what asks that account to write an episode's post.
+ * Comments on episodes, linked to a second of them (see `moments/`). Needs
+ * the player and the comments-on-video feature they share code with
+ * (`EXPO_PUBLIC_ENABLE_MEDIA_TIME`).
  */
 export const PODCAST_MOMENTS_ENABLED =
-  PODCASTS_ENABLED &&
-  process.env.EXPO_PUBLIC_ENABLE_MEDIA_TIME === 'true' &&
-  !!PODCAST_ANCHOR_DID &&
-  !!PODCAST_PROXY_URL
+  PODCASTS_ENABLED && process.env.EXPO_PUBLIC_ENABLE_MEDIA_TIME === 'true'
 
 /** Wrap a feed address in the proxy when one is configured. */
 export function buildFeedFetchUrl(feedUrl: string): string {

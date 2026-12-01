@@ -9,19 +9,20 @@ import {
   playTrackAt,
   subscribePlayer,
 } from '../player/store'
-import {episodeAnchorUri} from './anchor'
+import {episodeUrl} from './episodeLink'
 
 /*
- * The comment screens were built for video posts. They know a video by its
- * post, ask a register where that post's video is, and ask it to jump. This
- * tells that register about the podcast player, under the episode's anchor
- * post, so the same screens follow an episode.
+ * The comments-on-video code keeps a register of where each video is and
+ * which player can jump, keyed by the video's post. An episode has no post,
+ * so the podcast player reports under the episode's address instead. With
+ * that, a time link on a comment jumps the player, the composer knows the
+ * second being listened to, and the strip of comments follows playback.
  */
 
 let started = false
-let registered: {uri: string; remove: () => void} | undefined
+let registered: {key: string; remove: () => void} | undefined
 
-/** Start reporting the podcast player to the comment screens. Runs once. */
+/** Start reporting the podcast player to the comment code. Runs once. */
 export function startMomentsBridge() {
   if (started || !PODCAST_MOMENTS_ENABLED) return
   started = true
@@ -31,15 +32,15 @@ export function startMomentsBridge() {
 
 function report() {
   const {track, position, duration, unloaded, status} = getPlayerState()
-  const uri = track ? episodeAnchorUri(track.feedUrl, track.id) : undefined
+  const key = track ? episodeUrl(track.feedUrl, track.id) : undefined
 
-  if (uri !== registered?.uri) {
+  if (key !== registered?.key) {
     registered?.remove()
     registered = undefined
-    if (uri && track) {
+    if (key && track) {
       registered = {
-        uri,
-        remove: registerSeekTarget(uri, {
+        key,
+        remove: registerSeekTarget(key, {
           seek: seconds => playTrackAt(track, seconds),
           pause: pausePlayback,
           // There is one player and it is over every screen.
@@ -50,7 +51,7 @@ function report() {
   }
 
   // While a source loads the engine reports zero, which is not a position.
-  if (uri && track && !unloaded && status !== 'loading') {
-    reportPlaybackPosition(uri, position, duration || track.duration)
+  if (key && track && !unloaded && status !== 'loading') {
+    reportPlaybackPosition(key, position, duration || track.duration)
   }
 }

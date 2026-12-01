@@ -147,6 +147,10 @@ import {
 import {type Gif} from '#/features/gifPicker/types'
 import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
 import {useComposerMediaTime} from '#/features/mediaTime/composer'
+import {
+  episodeTimeUrl,
+  parseEpisodeUrl,
+} from '#/features/podcasts/moments/episodeLink'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -307,8 +311,10 @@ export const ComposePost = ({
   const [publishingStage, setPublishingStage] = useState('')
   const [error, setError] = useState('')
   // Eurosky: optional link of the reply to a second of the replied-to video.
+  // Also for a new post about a podcast episode, opened with its link card.
+  const podcastEpisode = replyTo ? undefined : parseEpisodeUrl(initExternalUri)
   const mediaTime = useComposerMediaTime(
-    replyTo && !initEditPost ? initMediaTime : undefined,
+    (replyTo || podcastEpisode) && !initEditPost ? initMediaTime : undefined,
   )
 
   /**
@@ -1169,9 +1175,22 @@ export const ComposePost = ({
           chatClient,
           pdsClient,
           mediaTime:
-            replyTo && mediaTime.value !== undefined
-              ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
-              : undefined,
+            mediaTime.value === undefined
+              ? undefined
+              : replyTo
+                ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
+                : podcastEpisode
+                  ? {
+                      // The episode's address stands in for a video post.
+                      videoPostUri: podcastEpisode.url,
+                      linkUri: episodeTimeUrl(
+                        podcastEpisode.feedUrl,
+                        podcastEpisode.episodeId,
+                        mediaTime.value,
+                      ),
+                      seconds: mediaTime.value,
+                    }
+                  : undefined,
         })
       ).uris[0]
 
@@ -1609,7 +1628,10 @@ export const ComposePost = ({
             onContentSizeChange={onScrollViewContentSizeChange}
             onLayout={onScrollViewLayout}>
             {replyTo ? <ComposerReplyTo replyTo={replyTo} /> : undefined}
-            <ComposerMediaTime state={mediaTime} />
+            <ComposerMediaTime
+              state={mediaTime}
+              medium={podcastEpisode ? 'episode' : 'video'}
+            />
             {thread.posts.map((post, index) => (
               <Fragment key={post.id + (composerState.draftId ?? '')}>
                 <ComposerPost

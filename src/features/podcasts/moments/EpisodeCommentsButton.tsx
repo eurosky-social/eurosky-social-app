@@ -5,11 +5,9 @@ import {useNavigation} from '@react-navigation/native'
 import {type NavigationProp} from '#/lib/routes/types'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Bubble_Stroke2_Corner2_Rounded as BubbleIcon} from '#/components/icons/Bubble'
-import {usePostedComments} from '#/features/mediaTime/postedComments'
 import {PODCAST_MOMENTS_ENABLED} from '../config'
 import {type PodcastTrack} from '../types'
-import {episodeAnchorUri} from './anchor'
-import {useEpisodeAnchorQuery} from './useEpisodeAnchor'
+import {useEpisodeComments} from './useEpisodeComments'
 
 /**
  * The way to an episode's comments from wherever the episode is shown: a
@@ -37,19 +35,12 @@ function Inner({
 }) {
   const {t: l, i18n} = useLingui()
   const navigation = useNavigation<NavigationProp>()
-  const {data: anchor} = useEpisodeAnchorQuery({
+  // Every post that links to the episode, linked to a second or not.
+  const {comments, partial} = useEpisodeComments({
     feedUrl: track.feedUrl,
     episodeId: track.id,
   })
-  /*
-   * Every reply to the episode's post, linked to a second or not. The count
-   * is up to a minute old, so comments this app just posted are counted from
-   * its own note of them until the AppView's number catches up.
-   */
-  const posted = usePostedComments(
-    episodeAnchorUri(track.feedUrl, track.id) ?? '',
-  )
-  const count = Math.max(anchor?.replyCount ?? 0, posted.length)
+  const count = comments.length
 
   const go = () =>
     navigation.navigate('PodcastEpisode', {feed: track.feedUrl, id: track.id})
@@ -72,7 +63,10 @@ function Inner({
       onPress={() => (wrapNavigate ? wrapNavigate(go) : go())}>
       <ButtonIcon icon={BubbleIcon} />
       {count > 0 && (
-        <ButtonText>{i18n.number(count, {notation: 'compact'})}</ButtonText>
+        <ButtonText>
+          {i18n.number(count, {notation: 'compact'})}
+          {partial ? '+' : ''}
+        </ButtonText>
       )}
     </Button>
   )

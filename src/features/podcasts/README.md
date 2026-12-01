@@ -64,61 +64,79 @@ sites.
 ## Comments on episodes
 
 An episode has a page of its own (`/podcasts/episode?feed=<url>&id=<id>`,
-opened from an episode's menu and from "Comments" in the full player). With
-`PODCAST_MOMENTS_ENABLED` it carries comments linked to a second of the
-episode, grouped into moments, on top of the comments built for video posts
-(`#/features/mediaTime`, whose README explains moments).
+opened from the comment icon on an episode row and in both players, and from
+an episode's menu). With `PODCAST_MOMENTS_ENABLED` it carries comments, each
+linked to a second of the episode or to the episode as a whole.
 
-That feature needs a post to reply to, and an episode is not a post. So each
-episode gets one, its **anchor**:
+It works the way the newsroom gathers an article's discussion
+(`#/features/news`, "Article anchoring"): nothing stands for the episode in
+the network. There is no account that posts on mu's behalf and no service.
 
-- **Who writes it:** an account mu runs (`EXPO_PUBLIC_PODCAST_ANCHOR_DID`),
-  through the feed proxy (`POST ?anchor`), the first time someone comments.
-  Until then the page says nobody has commented.
-- **Where it is:** its record key is worked out from the feed address and the
-  episode's id (`moments/anchor.ts`), so the app knows an episode's post
-  without a lookup, and a second request never writes a second post. The
-  proxy holds the same sums; `__tests__/anchor.test.ts` pins three answers
-  that both must give. Changing them orphans every comment made so far.
-- **What it says:** the show's and the episode's title, a link card to the
-  episode's page, and a field `network.eurosky.podcastEpisode` with
-  `{feedUrl, guid, title, showTitle}`, which is how a link to the post finds
-  the episode.
-- **A comment** is an ordinary reply to the anchor from the listener's own
-  account, with `network.eurosky.mediaTime` and the visible `▶ 12:41` link,
-  exactly as on a video. It is public, unlike the library.
+- **A comment** is an ordinary post from the listener's own account. It
+  carries a link card to the episode, the field `network.eurosky.mediaTime`
+  with the second, and a visible `▶ 12:41` link, as a comment on a video
+  does. It is public and shows in the writer's followers' feeds, unlike the
+  library, which is private.
+- **An episode's comments** are every post in the network that links to the
+  episode, found by searching for its address (`app.bsky.feed.searchPosts`
+  with `url`, in `moments/useEpisodeComments.ts`). Eurosky's and Bluesky's
+  AppViews both answer it, signed in or not.
+- **The address is the key** (`moments/episodeLink.ts`). The search matches
+  a link's path and query to the letter and ignores what follows a `#`
+  (checked against both AppViews on 1 December 2026). So:
+  - an episode has exactly one address, always on `https://mu.social`
+    whichever build writes it (`EXPO_PUBLIC_PODCAST_LINK_ORIGIN` changes it);
+  - the time link puts the second after a `#` (`…#t=761`), so a post that
+    kept only that link is still found;
+  - `__tests__/episodeLink.test.ts` pins the address. Changing how it is
+    built loses every comment made so far.
+- **The card** is made from the show's feed (`moments/episodeCard.ts`, a
+  marked branch in `#/lib/api/resolve.ts`), because the address is a page of
+  this app with nothing of its own to say about each episode.
 
-How the video parts are made to fit:
+On the page (`moments/EpisodeComments.tsx`): a strip of where people
+commented, "at 12:41 · Add a comment…", then the comments linked to a second
+in the order of the episode, with a heading where three or more pile up into
+a moment, then the comments on the whole episode. Tapping a time plays from
+there. The comment icon's count is the number of posts found.
 
-- `moments/bridge.ts` reports the podcast player to mediaTime's playback
-  register under the anchor's address, and registers it as the thing that
-  can jump. So the strip, the timeline, the comment field and a moment's
-  comments (`MomentStrip`, `MomentsTimeline`, `ComposerField`, `MomentRoom`)
-  follow the episode unchanged, given the anchor post in place of a video
-  post (`moments/EpisodeMoments.tsx`).
-- Three small changes in `#/features/mediaTime`, each marked: the composer
-  lets a reply to an anchor carry a time, and a time link or a thread opened
-  with `?t=` for an anchor opens the episode's page (`?anchor=<rkey>&t=`)
-  when its episode is not the one in the player.
-- Moments come from the same AppView endpoint
-  (`network.eurosky.feed.getMoments`), which answers for any post.
+Shared with the comments on video posts (`#/features/mediaTime`):
+
+- the grouping into moments (`groupIntoMoments`) and the strip
+  (`MomentStrip`), done in the app from the posts found;
+- the playback register: `moments/bridge.ts` reports the podcast player
+  under the episode's address, where a video player reports under its post.
+  That is what gives the composer the second being listened to and lets a
+  time link jump the player;
+- the composer's time control and `post()`, which take an episode's link in
+  place of a video post to reply to. The changes there are small and marked:
+  `composer.ts`, `record.ts` (`parseMediaTimeLink`, `appendMediaTimeLink`),
+  `useJumpToMediaTime.ts`, `components/ComposerMediaTime.tsx`, and the three
+  spots in `#/view/com/composer/Composer.tsx`.
 
 Known limits:
 
-- The shared parts still say "video" in places ("Comments along the video",
-  "comments on the whole video").
-- A show followed under two feed addresses has two sets of anchors. The
-  show's `podcast:guid` would be a steadier key where feeds give one.
+- **The search is the only index.** A new comment takes a few seconds to be
+  found (the app shows its own straight away), an episode shows its newest
+  300 comments at most, and a list asks once per row for its count, four at
+  a time. An endpoint on Eurosky's AppView that groups posts by episode
+  would lift all three.
+- **It depends on that search staying as it is.** If an AppView stopped
+  matching links exactly, or stopped ignoring the `#`, comments would go
+  unfound.
+- A comment whose writer removed both the card and the time is just a post.
+- A comment on the whole episode shows after the search finds it, not at
+  once.
+- A show followed under two feed addresses has two addresses per episode,
+  and so two sets of comments.
 - Shows that splice in different adverts per listener do not have the same
   second for everyone, so comments can sit a little off.
 - An episode that has dropped out of the feed's newest 150 cannot be opened,
   though its comments still exist.
-- The anchor account is the "author" of every episode, so the host badge,
-  "With <author>" and the insights page never apply.
-- The field has no lexicon file yet; `lexicons/` is generated from a
-  manifest, so adding one is its own change.
-- Not run end to end: there is no anchor account yet. See "Checks" in the
-  pull request.
+- Moments here are simpler than on a video: no page per moment, no replies
+  shown under a comment (the comment's own thread has them), no insights.
+- Anyone can write a post with an episode's link, so the page applies the
+  reader's moderation settings, as feeds do, and nothing more.
 
 ## Video podcasts
 

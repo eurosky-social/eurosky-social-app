@@ -6,7 +6,6 @@ import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
-import {usePostQuery} from '#/state/queries/post'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Pause_Filled_Corner0_Rounded as PauseIcon} from '#/components/icons/Pause'
@@ -15,13 +14,14 @@ import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {IS_WEB} from '#/env'
 import {formatMediaTime, parseMediaTimeParam} from '#/features/mediaTime/record'
 import {Artwork} from './components/Artwork'
 import {ConsentGate} from './components/ConsentGate'
 import {PODCAST_MOMENTS_ENABLED} from './config'
 import {wholeMinutes} from './format'
-import {anchorUriFromRkey, readEpisodeRef} from './moments/anchor'
-import {EpisodeMoments} from './moments/EpisodeMoments'
+import {EpisodeComments} from './moments/EpisodeComments'
+import {parseEpisodeUrl} from './moments/episodeLink'
 import {normalizeFeedUrl} from './parse'
 import {
   playTrack,
@@ -50,52 +50,52 @@ export function episodeHref(
 /**
  * One episode: what it is, a play button, and the comments people linked to
  * moments in it. The page is named by the show's feed address and the
- * episode's id, so a link to it works for anyone. A comment's time link
- * names the episode's anchor post instead (`anchor`), and the page reads
- * which episode that is from the post.
+ * episode's id, so a link to it works for anyone. That address, to the
+ * letter, is also what an episode's comments link to (`moments/episodeLink`).
  */
 export function PodcastEpisodeScreen({route}: Props) {
-  const {feed, id, anchor, t} = route.params ?? {}
+  const {feed, id, t} = route.params ?? {}
   return (
     <ConsentGate>
       <Episode
-        key={`${feed}|${id}|${anchor}`}
+        key={`${feed}|${id}`}
         feedParam={feed}
         idParam={id}
-        anchorRkey={anchor}
-        startSeconds={parseMediaTimeParam(t)}
+        startSeconds={parseMediaTimeParam(t) ?? timeFromAddress()}
       />
     </ConsentGate>
   )
 }
 
+/**
+ * A comment's link puts the second after a `#`, which the router does not
+ * pass on. Read from the browser's address; elsewhere there is none.
+ */
+function timeFromAddress(): number | undefined {
+  if (!IS_WEB || typeof window === 'undefined') return undefined
+  return parseEpisodeUrl(window.location.href.replace(/^http:/, 'https:'))
+    ?.seconds
+}
+
 function Episode({
   feedParam,
   idParam,
-  anchorRkey,
   startSeconds,
 }: {
   feedParam: string | undefined
   idParam: string | undefined
-  anchorRkey: string | undefined
   startSeconds: number | undefined
 }) {
-  const named = normalizeFeedUrl(feedParam ?? '') && idParam
-  const anchorPost = usePostQuery(
-    named || !anchorRkey ? undefined : anchorUriFromRkey(anchorRkey),
-  )
-  const ref = named
-    ? {feedUrl: normalizeFeedUrl(feedParam ?? '') ?? '', guid: idParam ?? ''}
-    : readEpisodeRef(anchorPost.data?.record)
+  const feedUrl = normalizeFeedUrl(feedParam ?? '') ?? ''
   const feed = usePodcastFeedQuery({
-    feedUrl: ref?.feedUrl ?? '',
-    enabled: !!ref,
+    feedUrl,
+    enabled: !!feedUrl && !!idParam,
   })
-  const episode = ref
-    ? feed.data?.episodes.find(e => e.id === ref.guid)
+  const episode = idParam
+    ? feed.data?.episodes.find(e => e.id === idParam)
     : undefined
   const track = episode && feed.data ? toTrack(episode, feed.data) : undefined
-  const loading = ref ? feed.isLoading : anchorPost.isLoading
+  const loading = feed.isLoading
 
   return (
     <Layout.Screen testID="podcastEpisodeScreen">
@@ -109,30 +109,27 @@ function Episode({
         <Layout.Header.Slot />
       </Layout.Header.Outer>
 
-      {track ? (
-        PODCAST_MOMENTS_ENABLED ? (
-          <EpisodeMoments
-            track={track}
-            startSeconds={startSeconds}
-            header={<EpisodeHeader track={track} startSeconds={startSeconds} />}
-          />
-        ) : (
-          <Layout.Content>
+      <Layout.Content>
+        {track ? (
+          <>
             <EpisodeHeader track={track} startSeconds={startSeconds} />
+            {PODCAST_MOMENTS_ENABLED && (
+              <EpisodeComments track={track} startSeconds={startSeconds} />
+            )}
             <View style={{height: MINI_PLAYER_ROOM}} />
-          </Layout.Content>
-        )
-      ) : (
-        <Layout.Content>
-          {loading ? (
-            <View style={[a.align_center, a.py_5xl]}>
-              <Loader size="xl" />
-            </View>
-          ) : (
-            <Missing found={!!feed.data} feedUrl={ref?.feedUrl} />
-          )}
-        </Layout.Content>
-      )}
+          </>
+        ) : (
+          <>
+            {loading ? (
+              <View style={[a.align_center, a.py_5xl]}>
+                <Loader size="xl" />
+              </View>
+            ) : (
+              <Missing found={!!feed.data} feedUrl={feedUrl} />
+            )}
+          </>
+        )}
+      </Layout.Content>
     </Layout.Screen>
   )
 }
