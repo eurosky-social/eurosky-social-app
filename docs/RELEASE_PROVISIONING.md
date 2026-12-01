@@ -187,6 +187,10 @@ to the production environment (`production`, `testflight-android`), not
 fallback; with neither present, the build omits FCM and Android push does
 not work.
 
+The checked-in `google-services.json.example` carries the package name
+`social.mu.app`, so a copy of it at `./google-services.json` compiles for
+local builds, but it points at a fake Firebase project and delivers no push.
+
 To replace the file, update the EAS variable (Expo → project → Environment
 variables), not the repo.
 

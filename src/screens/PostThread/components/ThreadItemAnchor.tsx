@@ -60,6 +60,8 @@ import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useActorStatus} from '#/features/liveNow'
+import {TileInvite} from '#/features/tiles/components/TileInvite'
+import {getTileRef} from '#/features/tiles/record'
 import {type app} from '#/lexicons'
 
 export type ThreadItemAnchorReaderSeam = ReaderSeamData & {
@@ -193,7 +195,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const inReader = !!readerSeam
   const t = useTheme()
   const ax = useAnalytics()
-  const {currentAccount} = useSession()
+  const {currentAccount, hasSession} = useSession()
   const feedItem = useFeedItemFeedback()
 
   const post = postShadow
@@ -404,6 +406,16 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         feedDescriptor={feedItem.feedDescriptor}
                       />
                     </View>
+                  )}
+                  {/*
+                   * EUROSKY: someone who is not signed in is invited in, under
+                   * the tile they came for. Nothing else asks them to sign in.
+                   */}
+                  {!hasSession && getTileRef(post) && (
+                    <TileInvite
+                      returnTo={`/post/${new AtUri(post.uri).rkey}`}
+                      style={[a.mt_md, a.mb_sm]}
+                    />
                   )}
                 </ContentHider>
               </View>

@@ -126,4 +126,57 @@ describe('tryFinishWebOAuthSignIn', () => {
     )
     expect(href.pathname).toBe('/settings/account')
   })
+
+  /*
+   * A page that asked to be returned to (a tile post a visitor signed in or
+   * up from) rides in the state, after the kind of flow: see oauth-return.ts.
+   */
+  const POST = '/profile/showcase.example/post/3mxyjaypl4s2g'
+
+  async function finishWith(state: string | null) {
+    setUrl(`https://oso.social/${CALLBACK_HASH}`)
+    mockCallback.mockResolvedValue({session: {sub: 'did:plc:abc'}, state})
+    const {tryFinishWebOAuthSignIn} = load()
+    const login = mockLogin()
+    const startOnboarding = jest.fn()
+    await expect(tryFinishWebOAuthSignIn(login, startOnboarding)).resolves.toBe(
+      true,
+    )
+    return {login, startOnboarding}
+  }
+
+  it('stays on the home page when no page asked to be returned to', async () => {
+    const {login, startOnboarding} = await finishWith(null)
+    expect(login).toHaveBeenCalledTimes(1)
+    expect(startOnboarding).not.toHaveBeenCalled()
+    expect(href.href).toBe('https://oso.social/')
+  })
+
+  it('returns someone who signed in to the page they signed in from', async () => {
+    const {startOnboarding} = await finishWith(`#${POST}`)
+    expect(startOnboarding).not.toHaveBeenCalled()
+    expect(href.href).toBe(`https://oso.social${POST}`)
+  })
+
+  it('onboards a new account, then has it on the page it came from', async () => {
+    const {startOnboarding} = await finishWith(`signup#${POST}`)
+    expect(startOnboarding).toHaveBeenCalledTimes(1)
+    expect(href.href).toBe(`https://oso.social${POST}`)
+  })
+
+  it('still onboards a new account that came from nowhere in particular', async () => {
+    const {startOnboarding} = await finishWith('signup')
+    expect(startOnboarding).toHaveBeenCalledTimes(1)
+    expect(href.href).toBe('https://oso.social/')
+  })
+
+  it('goes nowhere a state it did not write points to', async () => {
+    await finishWith('signup#//evil.example/x')
+    expect(href.href).toBe('https://oso.social/')
+  })
+
+  it('leaves a handle step-up going to account settings, whatever page asked', async () => {
+    await finishWith(`handle-stepup#${POST}`)
+    expect(href.pathname).toBe('/settings/account')
+  })
 })

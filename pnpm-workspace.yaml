@@ -78,6 +78,9 @@ patchedDependencies:
   react-native@0.88.1: patches/react-native@0.88.1.patch
 minimumReleaseAgeExclude:
   - '@atproto/*'
+  # Eurosky fork: the tile packages (dasl-tiles) are ours to release; the app
+  # tracks them without the wait.
+  - '@dasl/*'
   - '@atproto-labs/*'
   - '@bsky.app/*'
   - '@bsky/*'

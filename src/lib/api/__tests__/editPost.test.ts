@@ -10,6 +10,18 @@ import {com} from '#/lexicons'
 import {editPost} from '../index'
 
 jest.mock('#/logger', () => ({logger: {error: jest.fn(), warn: jest.fn()}}))
+/*
+ * EUROSKY: the checks a tile post goes through before it is written. No post
+ * here carries a tile, and the real modules pull the session state in.
+ */
+jest.mock('#/features/tiles/author', () => ({fetchIsTrustedTile: jest.fn()}))
+jest.mock('#/features/tiles/permissions', () => ({
+  UntrustedTileAuthorError: class extends Error {},
+}))
+jest.mock('#/features/tiles/policy', () => ({
+  fetchTilesPaused: jest.fn(),
+  TilesPausedError: class extends Error {},
+}))
 jest.mock('#/state/gallery', () => ({
   compressImage: jest.fn(),
   createInitialImages: jest.fn(),

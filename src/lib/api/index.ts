@@ -18,8 +18,10 @@ import {
   followTextChange,
   mergeKeptFacets,
 } from '#/lib/edit-post'
+import {makeProfileLink} from '#/lib/routes/links'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
+import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {compressImage} from '#/state/gallery'
 import {
@@ -43,6 +45,10 @@ import {
   MEDIA_TIME_FIELD,
   type PostRecordWithMediaTime,
 } from '#/features/mediaTime/record'
+import {fetchIsTrustedTile} from '#/features/tiles/author'
+import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
+import {fetchTilesPaused, TilesPausedError} from '#/features/tiles/policy'
+import {type TileExternal} from '#/features/tiles/record'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -73,12 +79,25 @@ interface PostOpts {
    * PDS, never the appview.
    */
   pdsClient: Client
+  /*
+   * EUROSKY: the posting account's handle, for the link a tile card carries
+   * to the post itself. Falls back to the DID.
+   */
+  handle?: string
   /**
    * Eurosky: links the first post (a reply to a video post) to a second of
    * that video. Adds the `network.eurosky.mediaTime` field and a short time
    * link at the end of the text, so other apps show the moment too.
    */
   mediaTime?: {videoPostUri: string; seconds: number}
+}
+
+/**
+ * EUROSKY: what the embed resolver needs to know about the post being written.
+ */
+type PostContext = {
+  /** The post's own web URL, known up front because the rkey is minted here. */
+  postUrl: string
 }
 
 export async function post(queryClient: QueryClient, opts: PostOpts) {
@@ -110,6 +129,24 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
   for (let i = 0; i < thread.posts.length; i++) {
     const draft = thread.posts[i]
 
+    // The sorting behavior for multiple posts sharing the same createdAt time is
+    // undefined, so what we'll do here is increment the time by 1 for every post
+    now.setMilliseconds(now.getMilliseconds() + 1)
+    tid = TID.next(tid)
+    const rkey = tid.toString()
+    const uri = `at://${did}/app.bsky.feed.post/${rkey}` as AtUriString
+    uris.push(uri)
+
+    /*
+     * EUROSKY: the rkey is minted before the embed resolves because a tile
+     * card links to the post it sits in.
+     */
+    const postContext: PostContext = {
+      postUrl: toShareUrl(
+        makeProfileLink({did, handle: opts.handle ?? ''}, 'post', rkey),
+      ),
+    }
+
     // Not awaited to avoid waterfalls.
     const rtPromise = resolveRT(opts.appviewClient, draft.richtext)
     const embedPromise = resolveEmbed(
@@ -119,6 +156,7 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       queryClient,
       draft,
       opts.onStateChange,
+      postContext,
     )
     let labels: $Typed<com.atproto.label.defs.SelfLabels> | undefined
     if (draft.labels.length) {
@@ -127,14 +165,6 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
         values: draft.labels.map(val => ({val})),
       }
     }
-
-    // The sorting behavior for multiple posts sharing the same createdAt time is
-    // undefined, so what we'll do here is increment the time by 1 for every post
-    now.setMilliseconds(now.getMilliseconds() + 1)
-    tid = TID.next(tid)
-    const rkey = tid.toString()
-    const uri = `at://${did}/app.bsky.feed.post/${rkey}` as AtUriString
-    uris.push(uri)
 
     const rt = await rtPromise
     const embed = await embedPromise
@@ -409,6 +439,7 @@ async function resolveEmbed(
   queryClient: QueryClient,
   draft: PostDraft,
   onStateChange: ((state: string) => void) | undefined,
+  postContext: PostContext,
 ): Promise<app.bsky.feed.post.Main['embed']> {
   if (draft.embed.quote) {
     const [resolvedMedia, resolvedQuote] = await Promise.all([
@@ -419,6 +450,7 @@ async function resolveEmbed(
         queryClient,
         draft.embed,
         onStateChange,
+        postContext,
       ),
       resolveRecord(
         {appviewClient, chatClient},
@@ -448,6 +480,7 @@ async function resolveEmbed(
     queryClient,
     draft.embed,
     onStateChange,
+    postContext,
   )
   if (resolvedMedia) {
     return resolvedMedia
@@ -475,6 +508,7 @@ async function resolveMedia(
   queryClient: QueryClient,
   embedDraft: EmbedDraft,
   onStateChange: ((state: string) => void) | undefined,
+  postContext: PostContext,
 ): Promise<
   | $Typed<app.bsky.embed.external.Main>
   | $Typed<app.bsky.embed.images.Main>
@@ -615,6 +649,37 @@ async function resolveMedia(
         const {path, mime} = resolvedLink.thumb.source
         const response = await uploadBlob(pdsClient, path, mime)
         blob = response.blob
+      }
+      /*
+       * EUROSKY: a tile card links to this very post and carries a pointer to
+       * the tile, so that mu can run it in place while any other client shows
+       * a card that leads here. Anyone may post one, but only a tile by one
+       * of our verified accounts will play, so any other is refused here.
+       */
+      if (resolvedLink.tile) {
+        if (await fetchTilesPaused(queryClient)) {
+          throw new TilesPausedError()
+        }
+        if (
+          !(await fetchIsTrustedTile(
+            queryClient,
+            appviewClient,
+            resolvedLink.tile,
+          ))
+        ) {
+          throw new UntrustedTileAuthorError()
+        }
+        const external: TileExternal = {
+          uri: postContext.postUrl as UriString,
+          title: resolvedLink.title,
+          description: resolvedLink.description,
+          thumb: blob,
+          tile: resolvedLink.tile,
+        }
+        return {
+          $type: 'app.bsky.embed.external',
+          external,
+        }
       }
       return {
         $type: 'app.bsky.embed.external',

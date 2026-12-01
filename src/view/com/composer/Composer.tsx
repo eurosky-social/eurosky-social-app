@@ -147,6 +147,11 @@ import {
 import {type Gif} from '#/features/gifPicker/types'
 import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
 import {useComposerMediaTime} from '#/features/mediaTime/composer'
+import {useAttachTile} from '#/features/tiles/attach'
+import {AddTileButton} from '#/features/tiles/components/AddTileButton'
+import {isTileUri} from '#/features/tiles/detect'
+import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
+import {TilesPausedError} from '#/features/tiles/policy'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -1168,6 +1173,7 @@ export const ComposePost = ({
           appviewClient: client,
           chatClient,
           pdsClient,
+          handle: currentAccount!.handle,
           mediaTime:
             replyTo && mediaTime.value !== undefined
               ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
@@ -1247,6 +1253,10 @@ export const ComposePost = ({
         err = l`We're sorry! The post you are replying to has been deleted.`
       } else if (e instanceof EmbeddingDisabledError) {
         err = l`This post's author has disabled quote posts.`
+      } else if (e instanceof UntrustedTileAuthorError) {
+        err = l`Only tiles published by verified accounts can be posted.`
+      } else if (e instanceof TilesPausedError) {
+        err = l`Tiles are paused right now, so this one can't be posted.`
       }
       setError(err)
       setIsPublishing(false)
@@ -1391,6 +1401,7 @@ export const ComposePost = ({
     editPostMutate,
     thread,
     linkQueries,
+    currentAccount,
     mediaTime.value,
   ])
 
@@ -1777,11 +1788,17 @@ let ComposerPost = memo(function ComposerPost({
       : 0
   const onImageAdd = useAddImagesWithCap(postImagesCount, dispatchPost)
 
+  // EUROSKY: a tile at-URI in the text goes through the author check.
+  const attachTile = useAttachTile(dispatchPost)
   const onNewLink = useCallback(
     (uri: string) => {
+      if (isTileUri(uri)) {
+        void attachTile(uri)
+        return
+      }
       dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
     },
-    [dispatchPost],
+    [dispatchPost, attachTile],
   )
 
   const onPhotoPasted = useCallback(
@@ -2334,6 +2351,8 @@ function ComposerFooter({
   }
 
   const onImageAdd = useAddImagesWithCap(images.length, dispatch)
+  // EUROSKY: the tile button attaches to the active post, like the others.
+  const attachTile = useAttachTile(dispatch)
 
   const onSelectGif = useCallback(
     (gif: Gif) => {
@@ -2426,6 +2445,10 @@ function ComposerFooter({
                     onAdd={onImageAdd}
                   />
                   <SelectGifBtn onSelectGif={onSelectGif} disabled={!!media} />
+                  <AddTileButton
+                    disabled={!!media || !!post.embed.link}
+                    onAttach={attachTile}
+                  />
                 </>
               )}
               {IS_WEB && gtPhone ? (

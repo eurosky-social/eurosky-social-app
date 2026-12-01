@@ -30,7 +30,10 @@ import {useShellLayout} from '#/state/shell/shell-layout'
 import {List, type ListMethods} from '#/view/com/util/List'
 import {HeaderDropdown} from '#/screens/PostThread/components/HeaderDropdown'
 import {HeaderReaderToggle} from '#/screens/PostThread/components/HeaderReaderToggle'
-import {ThreadComposePrompt} from '#/screens/PostThread/components/ThreadComposePrompt'
+import {
+  ThreadComposePrompt,
+  ThreadComposePromptPill,
+} from '#/screens/PostThread/components/ThreadComposePrompt'
 import {ThreadError} from '#/screens/PostThread/components/ThreadError'
 import {
   ThreadItemAnchor,
@@ -79,6 +82,7 @@ import {
   usePostSource,
 } from '#/features/feedFeedback/postSource'
 import {ThreadMoments} from '#/features/mediaTime/components/ThreadMoments'
+import {getTileRef} from '#/features/tiles/record'
 
 const PARENT_CHUNK_SIZE = IS_NATIVE ? 5 : 20
 const CHILDREN_CHUNK_SIZE = 50
@@ -137,6 +141,14 @@ export function PostThread({
   }, [thread.data.items])
 
   useSetPostTitle(anchor?.value.post.author)
+
+  /*
+   * EUROSKY: a post that is a tile runs it in the thread, as tall as the
+   * screen allows. On a phone its reply prompt is then in the thread, under
+   * the post, not stuck over the bottom of the page where it would cover the
+   * tile. Every other post keeps the sticky prompt.
+   */
+  const anchorIsTile = !!getTileRef(anchor?.value.post)
 
   // Track post:view event when anchor post is viewed
   const seenPostUriRef = useRef<string | null>(null)
@@ -696,6 +708,10 @@ export function PostThread({
             {gtMobile && (
               <ThreadComposePrompt onPressCompose={onReplyToAnchor} />
             )}
+            {/* EUROSKY: a tile post's prompt, in the thread on a phone. */}
+            {!gtMobile && anchorIsTile && thread.state.view !== 'reader' && (
+              <InlineComposePrompt onPressReply={onReplyToAnchor} />
+            )}
           </View>
         )
       } else if (item.type === 'showOtherReplies') {
@@ -724,6 +740,7 @@ export function PostThread({
       gtMobile,
       anchorFeedItem,
       showViewCount,
+      anchorIsTile,
     ],
   )
 
@@ -840,6 +857,7 @@ export function PostThread({
       {!gtMobile &&
         canReply &&
         hasSession &&
+        !anchorIsTile &&
         thread.state.view !== 'reader' && (
           <MobileComposePrompt onPressReply={onReplyToAnchor} />
         )}
@@ -914,6 +932,19 @@ function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
     <Animated.View style={[a.fixed, a.left_0, a.right_0, animatedStyle]}>
       <ThreadComposePrompt onPressCompose={onPressReply} />
     </Animated.View>
+  )
+}
+
+/**
+ * EUROSKY: the reply prompt as an item of the thread, under the anchor post,
+ * for a post whose tile needs the bottom of the screen.
+ */
+function InlineComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
+  const t = useTheme()
+  return (
+    <View style={[a.px_sm, a.py_sm, a.border_b, t.atoms.border_contrast_low]}>
+      <ThreadComposePromptPill onPress={onPressReply} />
+    </View>
   )
 }
 
