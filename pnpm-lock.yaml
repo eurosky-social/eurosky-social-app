@@ -339,8 +339,8 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
       '@dasl/tile-loader':
-        specifier: ^5.0.0
-        version: 5.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))
+        specifier: ^5.1.0
+        version: 5.1.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))
       '@emoji-mart/data':
         specifier: ^1.2.1
         version: 1.2.1
@@ -811,8 +811,8 @@ importers:
         specifier: ^4.14.1
         version: 4.14.2
       '@dasl/tile-server':
-        specifier: ^4.3.1
-        version: 4.3.1(supports-color@8.1.1)
+        specifier: ^4.4.0
+        version: 4.4.0(supports-color@8.1.1)
       '@eloqnt/cli':
         specifier: 0.6.26
         version: 0.6.26
@@ -2066,11 +2066,11 @@ packages:
   '@dasl/tile-lexicon@4.1.0':
     resolution: {integrity: sha512-PCJ3eFBbN49+W7UbDda3oJLHwxQc9TeYrL49eAw+gbN390+qrh/oLaIfjBHSWINwdReFy2FIWXVB9miJdj5lUA==}
 
-  '@dasl/tile-loader@5.0.0':
-    resolution: {integrity: sha512-KoIsq87jf6EcwARri7pb2zvCccEabb697wEaCsDudUFZv4Mvh97EgKJ6rN/n6gOx+CokTLfB6s7Nesr93xM0nw==}
+  '@dasl/tile-loader@5.1.0':
+    resolution: {integrity: sha512-qDWJjTBdojEXzZGShG+3AW2RvJg2gAlHVjfXWO3SIO36bj4R+HNBx3umApcFt3IYkalpteotpcCza7j9rWz0vg==}
 
-  '@dasl/tile-server@4.3.1':
-    resolution: {integrity: sha512-epzi0g+a+KdgOIrcX/IGXHaMM67gS2HRVpqqzkApOt7hnxeWJcokpgXpYihMqgFpZEcoklJpz970MlQJG00/0A==}
+  '@dasl/tile-server@4.4.0':
+    resolution: {integrity: sha512-iVImhQeEAR8jDivSvPaJA21TWNy3ocUrTcyXTCvwik1iVGd+KWokRnXmN2vodq2iDWPgZ/N7W3I2JuaXnCy55A==}
     hasBin: true
 
   '@eloqnt/cli@0.6.26':
@@ -11763,7 +11763,7 @@ snapshots:
 
   '@dasl/tile-lexicon@4.1.0': {}
 
-  '@dasl/tile-loader@5.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))':
+  '@dasl/tile-loader@5.1.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))':
     dependencies:
       '@atcute/car': 6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
       '@atcute/cid': 2.5.0
@@ -11774,7 +11774,7 @@ snapshots:
     transitivePeerDependencies:
       - '@atcute/cbor'
 
-  '@dasl/tile-server@4.3.1(supports-color@8.1.1)':
+  '@dasl/tile-server@4.4.0(supports-color@8.1.1)':
     dependencies:
       '@dasl/tile-lexicon': 4.1.0
       express: 5.3.0(supports-color@8.1.1)

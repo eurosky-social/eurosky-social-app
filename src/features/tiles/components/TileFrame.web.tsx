@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
 import {type SizeLimits} from '@dasl/tile-lexicon'
-import {type Tile} from '@dasl/tile-loader'
+import {type Tile, type TileErrorEvent} from '@dasl/tile-loader'
 import {tileLinks} from '@dasl/tile-loader/link'
 import {tileSize, type TileSizeControl} from '@dasl/tile-loader/size'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -107,14 +107,9 @@ export function TileFrame({
         openLinkDialogRef.current({displayText: '', href: url.href})
       },
     })
-    /*
-     * `frame` is a reason the loader gives from 5.1 on; the one before it
-     * only logs what the runtime said, and this never fires.
-     */
+    // `frame`: the runtime could not put the tile in its frame, in two tries.
     const onError = (ev: Event) => {
-      if ((ev as Event & {reason?: string}).reason === 'frame') {
-        setUnframed(tile)
-      }
+      if ((ev as TileErrorEvent).reason === 'frame') setUnframed(tile)
     }
     tile.addEventListener('error', onError)
     return () => {
