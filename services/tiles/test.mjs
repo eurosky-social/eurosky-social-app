@@ -180,6 +180,58 @@ async function main() {
   const web = await fetch(`${base}/blob/did:web:no-such-host.invalid/${CID}`)
   check('unresolvable did:web is 404', web.status === 404, String(web.status))
 
+  // A post's link on this host leads to the same path on the app.
+  const app = (process.env.APP_URL || 'https://mu.social').replace(/\/$/, '')
+  const to = async path => {
+    const res = await fetch(`${base}${path}`, {redirect: 'manual'})
+    return {status: res.status, location: res.headers.get('location')}
+  }
+  const HANDLE_POST = '/profile/showcase.pds.ziran.space/post/3n3krkaqt4s2y'
+  const DID_POST = `/profile/${DID}/post/3n3krkaqt4s2y`
+  for (const [name, path, want] of [
+    ['a post by handle', HANDLE_POST, HANDLE_POST],
+    ['a post by DID', DID_POST, DID_POST],
+    ['a post by an escaped DID', DID_POST.replace(/:/g, '%3A'), DID_POST],
+    [
+      'a post with a query, which is dropped',
+      `${HANDLE_POST}?u=x`,
+      HANDLE_POST,
+    ],
+    ['a post with a trailing slash', `${HANDLE_POST}/`, HANDLE_POST],
+  ]) {
+    const got = await to(path)
+    check(
+      `${name} redirects to the app`,
+      got.status === 302 && got.location === `${app}${want}`,
+      `${got.status} ${got.location}`,
+    )
+  }
+  for (const [name, path, want] of [
+    [
+      'a profile, which is not a post',
+      '/profile/showcase.pds.ziran.space',
+      404,
+    ],
+    ['a post with more path after it', `${HANDLE_POST}/liked-by`, 404],
+    ['a name that is a path', '/profile/a%2F..%2Fb/post/3n3krkaqt4s2y', 400],
+    ['a name that is another host', '/profile/x%40evil.example/post/3n3', 400],
+    ['a name with a backslash', '/profile/%5Cevil.example/post/3n3', 400],
+    ['a record key that is a path', '/profile/a.example/post/..%2F..%2Fx', 400],
+    ['an address that does not decode', '/profile/%E0%A4%A/post/3n3', 400],
+  ]) {
+    const got = await to(path)
+    check(
+      `${name} is ${want}`,
+      got.status === want && !got.location,
+      `${got.status} ${got.location ?? ''}`,
+    )
+  }
+  const posted = await fetch(`${base}${HANDLE_POST}`, {
+    method: 'POST',
+    redirect: 'manual',
+  })
+  check('POST to a post is 405', posted.status === 405, String(posted.status))
+
   if (failures) {
     console.error(`\n${failures} failure(s)`)
     process.exit(1)

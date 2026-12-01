@@ -1,5 +1,42 @@
 import {router} from '#/routes'
-import {makeTileAppLink, tileUriFromAppRoute} from './links'
+import {makeTileAppLink, tileCardLink, tileUriFromAppRoute} from './links'
+
+describe('tileCardLink', () => {
+  const POST = 'https://mu.social/profile/robin.berjon.com/post/3n3krkaqt4s2y'
+
+  it('leads to the post by way of the tiles host', () => {
+    expect(tileCardLink(POST, 'https://tiles.mu.social')).toBe(
+      'https://tiles.mu.social/profile/robin.berjon.com/post/3n3krkaqt4s2y',
+    )
+    expect(tileCardLink(POST, 'https://tiles.mu.social/')).toBe(
+      'https://tiles.mu.social/profile/robin.berjon.com/post/3n3krkaqt4s2y',
+    )
+  })
+
+  it('keeps a DID as it is written in the post address', () => {
+    expect(
+      tileCardLink(
+        'https://mu.social/profile/did:plc:a/post/3n3',
+        'https://tiles.mu.social',
+      ),
+    ).toBe('https://tiles.mu.social/profile/did:plc:a/post/3n3')
+  })
+
+  it('is not a link the apps take for one of their screens', () => {
+    const {isBskyAppUrl, isExternalUrl} = jest.requireActual<
+      typeof import('#/lib/strings/url-helpers')
+    >('#/lib/strings/url-helpers')
+    const link = tileCardLink(POST, 'https://tiles.mu.social')
+    expect(isBskyAppUrl(POST)).toBe(true)
+    expect(isBskyAppUrl(link)).toBe(false)
+    expect(isExternalUrl(link)).toBe(true)
+  })
+
+  it('is the post itself where there is no tiles host, or a bad one', () => {
+    expect(tileCardLink(POST, '')).toBe(POST)
+    expect(tileCardLink(POST, 'not a url')).toBe(POST)
+  })
+})
 
 describe('makeTileAppLink', () => {
   it('names the author by handle when there is a good one', () => {

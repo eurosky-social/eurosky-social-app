@@ -13,8 +13,17 @@ tile's own resources and a CSP that keeps the tile from reaching anything else.
 A tile post is an ordinary `app.bsky.embed.external` link card, so every client
 shows something sensible, plus a pointer:
 
-- `external.uri` is the URL of the post itself on mu (`/profile/<handle>/post/<rkey>`),
-  which is why `post()` mints the record key before it resolves the embed.
+- `external.uri` leads to the post itself on mu (`/profile/<handle>/post/<rkey>`),
+  which is why `post()` mints the record key before it resolves the embed. It
+  is that path on the tiles host (`https://tiles.mu.social/profile/…`,
+  `tileCardLink` in `links.ts`), which redirects to the app (`services/tiles`),
+  and not on mu's own host: the mu apps open a link to their own host as one of
+  their screens, so an app without tile support (every build before tiles;
+  over-the-air updates are off, so only a store release replaces one) would
+  open the very post the card sits in. A link to another host goes to the
+  browser. Bluesky's redirector does not do instead: the apps read
+  `go.bsky.app/<one word>` as a starter pack's short link. A build with no
+  tiles host links to the post directly.
 - `external.title` / `description` come from the manifest's `name` / `description`.
 - `external.thumb` is the manifest's first screenshot with a translucent play
   button drawn over it (`thumb.web.ts`), so the card reads as playable anywhere.
@@ -23,7 +32,8 @@ shows something sensible, plus a pointer:
   keeps it; the appview's `#viewExternal` does not carry it, so renderers read it
   from `PostView.record`.
 
-In another client the card links to the post on mu, where the tile plays. On mu,
+In another client, and in a mu app that cannot run tiles, the card leads to the
+post on mu in a browser, where the tile plays. On mu,
 `TileEmbed` renders the card and, when clicked, swaps the screenshot for the
 running tile instead of following the link.
 
