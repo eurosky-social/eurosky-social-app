@@ -68,3 +68,35 @@ export function getTileRef(
   if (!post || !bsky.isType(app.bsky.feed.post, post.record)) return undefined
   return getTileRefFromRecordEmbed(post.record.embed)
 }
+
+/**
+ * What a tile post says of its tile: the pointer, the name and description
+ * on its card (the tile's own, at the time it was posted), and the post's
+ * text. Undefined for a post that carries no tile.
+ */
+export function getTileCard(
+  post: app.bsky.feed.defs.PostView | undefined,
+):
+  {ref: TileRef; title: string; description: string; text: string} | undefined {
+  if (!post || !bsky.isType(app.bsky.feed.post, post.record)) return undefined
+  const ref = getTileRefFromRecordEmbed(post.record.embed)
+  if (!ref) return undefined
+  const embed: unknown = post.record.embed
+  let external: {title?: unknown; description?: unknown} | undefined
+  if (bsky.isType(app.bsky.embed.external, embed)) {
+    external = embed.external
+  } else if (
+    bsky.isType(app.bsky.embed.recordWithMedia, embed) &&
+    bsky.isType(app.bsky.embed.external, embed.media)
+  ) {
+    external = embed.media.external
+  }
+  const text = (value: unknown, max: number) =>
+    typeof value === 'string' ? value.trim().slice(0, max) : ''
+  return {
+    ref,
+    title: text(external?.title, 120),
+    description: text(external?.description, 400),
+    text: text(post.record.text, 600),
+  }
+}

@@ -19,11 +19,10 @@ import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useTileAuthor} from '../author'
-import {MIN_SEARCH_LENGTH} from '../catalogue'
+import {MIN_SEARCH_LENGTH, TILE_POSTS_DOMAIN} from '../catalogue'
 import {TileSearchResults, TrendingTiles} from '../components/TileCatalogue'
 import {TileIcon} from '../components/TileIcon'
 import {TileInfoDialog} from '../components/TileInfoDialog'
-import {TILES_INDEX_URL} from '../constants'
 import {parseTileUri} from '../detect'
 import {
   installedTiles,
@@ -47,10 +46,11 @@ const BADGE_OVERLAP = 10
  * button on its top right corner opens the sheet with the rest of what there
  * is to know, and the buttons to uninstall the tile or to post it.
  *
- * Then what there is to find: a search field over the tile index, whose
- * results take the place of everything else while there is something typed,
- * and under the installed tiles the ones that are trending
- * (`../catalogue.ts`). Both are left out when no index is configured.
+ * Then what there is to find: a search field, whose results take the place
+ * of everything else while there is something typed, and under the installed
+ * tiles the ones that are trending. Both are worked out from the posts that
+ * carry tiles (`../catalogue.ts`), and left out where there is no tiles host
+ * to find those posts by.
  */
 export function AppsScreen(
   _props: NativeStackScreenProps<CommonNavigatorParams, 'Apps'>,
@@ -61,7 +61,7 @@ export function AppsScreen(
   // What is searched for trails what is typed, so not every key is a request.
   const settled = useDebouncedValue(query, 300)
   const searching =
-    !!TILES_INDEX_URL &&
+    !!TILE_POSTS_DOMAIN &&
     query.trim().length >= MIN_SEARCH_LENGTH &&
     settled.trim().length >= MIN_SEARCH_LENGTH
   return (
@@ -78,7 +78,7 @@ export function AppsScreen(
         <Layout.Header.Slot />
       </Layout.Header.Outer>
       <Layout.Content keyboardShouldPersistTaps="handled">
-        {TILES_INDEX_URL ? (
+        {TILE_POSTS_DOMAIN ? (
           <View style={[a.px_lg, a.pt_lg]}>
             <SearchInput
               testID="tileSearchInput"
@@ -102,7 +102,7 @@ export function AppsScreen(
                 <InstalledTiles />
               </>
             ) : null}
-            {TILES_INDEX_URL ? (
+            {TILE_POSTS_DOMAIN ? (
               <>
                 <SectionTitleText>
                   <Trans context="heading: tiles that are popular right now">

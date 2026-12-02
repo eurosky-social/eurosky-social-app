@@ -52,7 +52,7 @@ running tile instead of following the link.
 | `play.ts` | the checks before a play, and what a tile embed does around its tile (`useTilePlay`), shared by web and native |
 | `icon.ts` | SVG icons: fetched and shown as an image from a `data:` URI |
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
-| `catalogue.ts` | the tile index: search, and the trending tiles |
+| `catalogue.ts` | the tiles that have been posted: search, and the trending tiles |
 | `components/TileCatalogue.tsx` | search results and the trending grid of the Apps tab |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
@@ -178,23 +178,22 @@ and so does the Apps tab.
   tile whose record is gone shows as unavailable and can still be
   uninstalled from there.
 - **Search and trending.** Above the installed tiles the Apps tab has a
-  search field, and under them the tiles that are trending. Both come from a
-  tile index, `TILES_INDEX_URL` (`EXPO_PUBLIC_TILES_INDEX_URL`, default
-  [appmosphe.re](https://appmosphe.re), a map of the tiles published on the
-  AT Protocol with an open JSON API), read in `catalogue.ts` and shown by
-  `components/TileCatalogue.tsx`. A search goes to the index as typed
-  (`/api/search`), and its results take the place of the rest of the tab; a
-  result opens the tile on its own page. Every tile on the network can be
-  found, so a result by an author who is not verified says that it will not
-  run here, and shows no icon: an icon is an image anyone can publish.
-  Trending is drawn from the latest sixty tiles the index has (`/api/feed`),
-  only those by verified authors, the most liked first and then the newest:
-  likes are the only measure of interest the index has, and few tiles have
-  any, so for now this is close to "new, by people we vouch for". Counting
-  installs or plays is the index's to add. The index says what exists and
-  nothing about what runs: a tile found there goes through the same checks
-  as any other when it is opened. With the setting empty, neither search nor
-  trending is shown.
+  search field, and under them the tiles that are trending. Both are worked
+  out from posts and nothing else (`catalogue.ts`, shown by
+  `components/TileCatalogue.tsx`). A tile post's card links through the tiles
+  host, so the app view's post search, asked for the posts that link to that
+  host (`searchPosts` with `domain`), answers with the tile posts there are,
+  the best-faring and the latest, a few hundred at most. Each carries the
+  pointer to its tile, the name and description on its card, and its counts.
+  A tile is known because someone posted it. Trending is the tiles whose
+  posts of the last seven days gathered the most likes, reposts, quotes and
+  replies, a dozen of them. A search matches what is typed against each
+  tile's name, description and what its posts say, and adds what the app
+  view's own search of tile posts finds for the same words; its results take
+  the place of the rest of the tab, and each opens the tile on its own page.
+  Only tiles by verified authors are listed, as only those run. Posts made
+  before cards linked through the tiles host are not found this way, and a
+  build with no tiles host has neither search nor trending.
 - **A tile's own page** (`/<author handle or DID>/app/<rkey>`, the `TileApp`
   route) runs the tile with no post around it, laid out like one all the same:
   its author above it, and under it two buttons, icons alone: post, and
