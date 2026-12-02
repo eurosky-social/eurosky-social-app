@@ -216,6 +216,16 @@ export function TilePlayer({
             onHttpError={e =>
               onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
             }
+            /*
+             * The system can end the process a WebView's page runs in (out
+             * of memory, a crash in it). What is left is an empty box:
+             * report it, so that it ends in the notice that the tile could
+             * not be loaded.
+             */
+            onRenderProcessGone={() => onError?.('The tile stopped running')}
+            onContentProcessDidTerminate={() =>
+              onError?.('The tile stopped running')
+            }
           />
         </View>
       </GestureDetector>

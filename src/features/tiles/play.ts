@@ -32,12 +32,28 @@ export async function tileMayPlay(
   return undefined
 }
 
+/**
+ * How long the checks before a play may take. They are requests (the policy,
+ * the author's verification), and one that never answers would otherwise
+ * leave the card showing that it is loading for good.
+ */
+export const TILE_CHECKS_TIMEOUT_MS = 20e3
+
+/** Thrown when the checks before a play did not finish in time. */
+export class TileChecksTimeoutError extends Error {
+  constructor() {
+    super('The checks before playing this tile timed out')
+  }
+}
+
 export type TilePlayResult<T> =
   {played: true; loaded: T} | {played: false; refused: TilePlayRefusal}
 
 /**
  * Plays a tile: `load` is what gets it running, and is only called once both
- * checks have passed. Whatever `load` throws is the caller's.
+ * checks have passed. Whatever `load` throws is the caller's, and so is
+ * `TileChecksTimeoutError` when the checks do not finish in time: nothing is
+ * loaded then either.
  */
 export async function playTile<T>(
   queryClient: QueryClient,
@@ -45,7 +61,16 @@ export async function playTile<T>(
   tile: TileRef | string,
   load: () => Promise<T>,
 ): Promise<TilePlayResult<T>> {
-  const refused = await tileMayPlay(queryClient, appviewClient, tile)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const refused = await Promise.race([
+    tileMayPlay(queryClient, appviewClient, tile),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new TileChecksTimeoutError()),
+        TILE_CHECKS_TIMEOUT_MS,
+      )
+    }),
+  ]).finally(() => clearTimeout(timer))
   if (refused) return {played: false, refused}
   return {played: true, loaded: await load()}
 }

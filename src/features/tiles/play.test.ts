@@ -1,7 +1,12 @@
 import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
-import {playTile, tileMayPlay} from './play'
+import {
+  playTile,
+  TILE_CHECKS_TIMEOUT_MS,
+  TileChecksTimeoutError,
+  tileMayPlay,
+} from './play'
 
 const mockPaused = jest.fn<Promise<unknown>, unknown[]>()
 const mockTrusted = jest.fn<Promise<boolean>, unknown[]>()
@@ -92,5 +97,21 @@ describe('playTile', () => {
   it('leaves a failure to load to the caller', async () => {
     load.mockRejectedValueOnce(new Error('no loader'))
     await expect(playTile(qc, client, TILE, load)).rejects.toThrow('no loader')
+  })
+
+  it('gives up, and loads nothing, when the checks never answer', async () => {
+    jest.useFakeTimers()
+    try {
+      mockTrusted.mockReturnValue(new Promise(() => {}))
+      const played = playTile(qc, client, TILE, load)
+      const outcome = expect(played).rejects.toBeInstanceOf(
+        TileChecksTimeoutError,
+      )
+      await jest.advanceTimersByTimeAsync(TILE_CHECKS_TIMEOUT_MS + 1)
+      await outcome
+      expect(load).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
