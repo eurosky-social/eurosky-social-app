@@ -71,6 +71,41 @@ describe('measureTileInset', () => {
     })
   })
 
+  /*
+   * A feed item that quotes a tile post: the embed sits in the quote's box,
+   * which has a border, its own padding and the quoted author's small avatar.
+   */
+  it('spreads a tile in a quoted post across the post that quotes it', () => {
+    const embed = view([77, 250, 300, 200])
+    const quote = view(
+      [64, 200, 326, 270],
+      [view([77, 212, 16, 16]), view([77, 232, 300, 220], [embed])],
+    )
+    const avatar = view([12, 112, 42, 42])
+    const content = view([64, 112, 326, 400], [view([64, 112, 326, 20]), quote])
+    const row = view([0, 100, 402, 430], [avatar, content])
+    view([0, 100, 402, 430], [row])
+    expect(measureTileInset(embed)).toEqual({left: 77, right: 25, top: 0})
+  })
+
+  it('measures from the post, not from a padded row inside it', () => {
+    const embed = view([64, 200, 316, 200])
+    const inner = view(
+      [10, 100, 370, 320],
+      [view([10, 112, 42, 42]), view([64, 112, 316, 300], [embed])],
+    )
+    const post = view([0, 100, 402, 320], [inner])
+    view([0, 100, 402, 320], [post])
+    expect(measureTileInset(embed)).toEqual({left: 64, right: 22, top: 0})
+  })
+
+  it('goes by width alone where no avatar is to be found', () => {
+    const embed = view([20, 100, 300, 200])
+    const box = view([0, 80, 340, 260], [embed])
+    view([0, 80, 340, 260], [box])
+    expect(measureTileInset(embed)).toEqual({left: 20, right: 20, top: 0})
+  })
+
   it('is nothing for an embed that already fills what it is in', () => {
     const embed = view([0, 0, 402, 300])
     view([0, 0, 402, 300], [embed])

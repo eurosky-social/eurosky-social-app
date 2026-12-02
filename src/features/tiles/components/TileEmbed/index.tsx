@@ -37,6 +37,9 @@ import {TilePlayer} from '../TilePlayer'
  * edge and its height follows the manifest's sizing at that width. Where the
  * author's avatar is beside the card, the tile first moves down to clear it.
  *
+ * While a tile runs, the card is no longer a way into the post: touches on
+ * it stay in it.
+ *
  * As it runs, a tile can ask for another height over the size protocol
  * (https://dasl.ing/tp-size.html), which the hosted page passes up; it gets
  * what it asks for within mu's limits, as on the web: the width is the
@@ -113,7 +116,17 @@ export function TileEmbed({
       <View
         ref={rootRef}
         style={[spread ? spread : a.w_full]}
-        onLayout={onLayout}>
+        onLayout={onLayout}
+        /*
+         * A running tile keeps the touches that land on it. The post it is
+         * in is itself a link (and so is a quote's box), and without this a
+         * tap in the tile would also open the post: the WebView takes its
+         * touches natively, and React Native still reports them to the
+         * views around it. The buttons in the card's footer are further in
+         * and answer first.
+         */
+        onStartShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}>
         <TileCard
           link={link}
           author={author}

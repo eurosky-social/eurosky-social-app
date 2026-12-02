@@ -1,5 +1,6 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
+import {Gesture, GestureDetector} from 'react-native-gesture-handler'
 import {WebView, type WebViewMessageEvent} from 'react-native-webview'
 import {type ShouldStartLoadRequest} from 'react-native-webview/lib/WebViewTypes'
 import {parseTileHostEvent, type TileHostLimits} from '@dasl/tile-host/messages'
@@ -151,6 +152,21 @@ export function TilePlayer({
    * happening (a tile opens no window and navigates nothing but itself),
    * and is not followed. Links out of a tile arrive as `link` events.
    */
+  /*
+   * A touch that starts in the tile is the tile's, for as long as it lasts:
+   * a drag in it (a game's paddle, a map, a slider) must not scroll the feed
+   * the tile sits in, nor pull the drawer out, as it would otherwise: the
+   * WebView does not scroll itself, so the list around it would take the
+   * drag. This tells the gesture system that the WebView has the touch from
+   * its start and may not be interrupted. As in a browser, a page is then
+   * scrolled from beside the tile, not from on it.
+   */
+  const ownTouches = useMemo(
+    () =>
+      Gesture.Native().shouldActivateOnStart(true).disallowInterruption(true),
+    [],
+  )
+
   const onShouldStartLoadWithRequest = (req: ShouldStartLoadRequest) => {
     if (!req.isTopFrame) return true
     if (isOnTileHostOrigin(req.url, hostOrigin)) return true
@@ -159,46 +175,50 @@ export function TilePlayer({
 
   return (
     <View style={[a.w_full, {height}, style]}>
-      <WebView
-        ref={webViewRef}
-        source={{uri: source}}
-        style={[a.flex_1, a.bg_transparent]}
-        javaScriptEnabled
-        domStorageEnabled
-        onMessage={onMessage}
-        onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-        onOpenWindow={() => {}}
-        setSupportMultipleWindows
-        /*
-         * iOS only gives service workers, which the tile runtime needs, to
-         * app-bound domains; the host's domain is listed in app.config.js.
-         */
-        limitsNavigationsToAppBoundDomains
-        /*
-         * A jar of cookies of its own, gone with the WebView. The host page
-         * is the top page here, so the tiles' cookies are first-party: a
-         * tile could leave a jar large enough that Bunny refuses every later
-         * request to the tiles' hosts, the host page's own included, and the
-         * default store would keep it across launches. On iOS each tile's
-         * WebView gets a store of its own that is never written to disk; on
-         * Android, where the jar is the app's, its cookies are removed each
-         * time a tile's WebView starts (those of the other WebViews too:
-         * embedded players, the sign-up captcha).
-         */
-        incognito
-        allowsInlineMediaPlayback
-        mediaPlaybackRequiresUserAction={false}
-        allowsFullscreenVideo
-        scrollEnabled={false}
-        bounces={false}
-        nestedScrollEnabled
-        pullToRefreshEnabled={false}
-        webviewDebuggingEnabled={__DEV__}
-        onError={e => onError?.(e.nativeEvent.description)}
-        onHttpError={e =>
-          onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
-        }
-      />
+      <GestureDetector gesture={ownTouches}>
+        <View style={[a.flex_1]} collapsable={false}>
+          <WebView
+            ref={webViewRef}
+            source={{uri: source}}
+            style={[a.flex_1, a.bg_transparent]}
+            javaScriptEnabled
+            domStorageEnabled
+            onMessage={onMessage}
+            onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+            onOpenWindow={() => {}}
+            setSupportMultipleWindows
+            /*
+             * iOS only gives service workers, which the tile runtime needs, to
+             * app-bound domains; the host's domain is listed in app.config.js.
+             */
+            limitsNavigationsToAppBoundDomains
+            /*
+             * A jar of cookies of its own, gone with the WebView. The host page
+             * is the top page here, so the tiles' cookies are first-party: a
+             * tile could leave a jar large enough that Bunny refuses every later
+             * request to the tiles' hosts, the host page's own included, and the
+             * default store would keep it across launches. On iOS each tile's
+             * WebView gets a store of its own that is never written to disk; on
+             * Android, where the jar is the app's, its cookies are removed each
+             * time a tile's WebView starts (those of the other WebViews too:
+             * embedded players, the sign-up captcha).
+             */
+            incognito
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            allowsFullscreenVideo
+            scrollEnabled={false}
+            bounces={false}
+            nestedScrollEnabled
+            pullToRefreshEnabled={false}
+            webviewDebuggingEnabled={__DEV__}
+            onError={e => onError?.(e.nativeEvent.description)}
+            onHttpError={e =>
+              onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
+            }
+          />
+        </View>
+      </GestureDetector>
       {!ready && (
         <View
           pointerEvents="none"

@@ -46,13 +46,57 @@ function boxOf(node: Node | null | undefined): Box | undefined {
 }
 
 /**
- * The post an embed is in: the nearest view around it that is wider than
- * the embed and fills what it is in. In a feed item or a thread post that
- * is the post's row, which holds the avatar column and the content column;
- * the views between it and the embed are no wider than the embed.
+ * Whether a box is the avatar of a post's author: a square about the size of
+ * one. The small avatar in the header of a quoted post is not one.
+ */
+function isAvatarBox(box: Box): boolean {
+  return (
+    box.width >= 32 && box.width <= 72 && Math.abs(box.width - box.height) <= 2
+  )
+}
+
+/** Whether a view holds an avatar, outside of the embed itself. */
+function holdsAvatar(root: Node, el: Node): boolean {
+  let seen = 0
+  const walk = (node: Node, depth: number): boolean => {
+    if (node === el || depth > MAX_DEPTH || seen >= MAX_NODES) return false
+    seen++
+    const box = boxOf(node)
+    if (box && isAvatarBox(box)) return true
+    const children = node.children
+    if (!children) return false
+    for (let i = 0; i < children.length; i++) {
+      if (walk(children[i], depth + 1)) return true
+    }
+    return false
+  }
+  return walk(root, 0)
+}
+
+/**
+ * The post an embed is in. First the nearest view around it that holds the
+ * post's avatar: in a feed item the row with the avatar column and the
+ * content column, in a thread's main post the post with its header. A
+ * quote's box is passed over, as it has no avatar of that size: a tile in a
+ * quoted post spreads across the post that quotes it. Then, from there
+ * outwards, the nearest view that is wider than the embed and fills what it
+ * is in: the row may itself sit in the post's padding.
+ *
+ * Where no view around the embed holds an avatar, the search for the view
+ * that fills what it is in starts at the embed.
  */
 function findPost(el: Node, own: Box): {node: Node; box: Box} | undefined {
+  let from = el.parentElement
   let node = el.parentElement
+  for (let i = 0; node && i < MAX_ANCESTORS; i++) {
+    const box = boxOf(node)
+    if (box && box.width >= own.width + 8 && holdsAvatar(node, el)) {
+      from = node
+      break
+    }
+    node = node.parentElement
+  }
+  node = from
   for (let i = 0; node && i < MAX_ANCESTORS; i++) {
     const box = boxOf(node)
     if (box && box.width >= own.width + 8) {
@@ -62,13 +106,6 @@ function findPost(el: Node, own: Box): {node: Node; box: Box} | undefined {
     node = node.parentElement
   }
   return undefined
-}
-
-/** Whether a box is an avatar's: a square about the size of one. */
-function isAvatarBox(box: Box): boolean {
-  return (
-    box.width >= 24 && box.width <= 72 && Math.abs(box.width - box.height) <= 2
-  )
 }
 
 /**
