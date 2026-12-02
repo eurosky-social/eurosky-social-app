@@ -37,6 +37,7 @@ running tile instead of following the link.
 | `resolve.ts` | reads the tile record from the author's PDS (handle or any DID) |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
+| `availability.ts` | whether this build has tiles at all: off on native unless `EXPO_PUBLIC_ENABLE_TILES_NATIVE=true` |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
 | `author.ts` | the author of a tile (the repo in its URI), the trust check, and the hook the card footer uses |
 | `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path and the toolbar button |
@@ -187,6 +188,9 @@ sign-in screens for every page.
 
 ## Pausing every tile
 
+In a native build without `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (see "Native")
+the record is never read and tiles are off.
+
 `social.mu.tiles.policy` (`lexicons/social/mu/tiles/policy.json`) is a
 singleton record in the brand's admin repo, the account that owns the
 trusted-verifier list in `brand.json`, so the people who decide whose tiles
@@ -299,6 +303,16 @@ runs the reference loader, which fetches from the PDS itself. Teaching the
 page a blob base URL is a change to that package.
 
 ## Native
+
+**Off in native builds.** `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (`availability.ts`)
+is a build-time switch that every gate asks before the policy record: unless a
+build sets it to `true`, iOS and Android never fetch, play or install a tile,
+tile posts are plain link cards, the composer attaches none, and the Apps tab
+and the tile routes are gone (Not Found). No build sets it today. The web
+ignores it. Turn it on only once the native path below is safe: the host page's
+messages can be forged by a tile, WebRTC is open on iOS, the player lacks
+error, teardown and media handling, and the store rules for mini-apps are not
+met.
 
 The loader needs iframes and a service worker, which React Native has no
 equivalent of, so iOS and Android run the tile in a WebView on a hosted page:

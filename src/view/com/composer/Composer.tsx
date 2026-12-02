@@ -148,6 +148,7 @@ import {type Gif} from '#/features/gifPicker/types'
 import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
 import {useComposerMediaTime} from '#/features/mediaTime/composer'
 import {useAttachTile} from '#/features/tiles/attach'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {AddTileButton} from '#/features/tiles/components/AddTileButton'
 import {isTileUri} from '#/features/tiles/detect'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
@@ -1792,7 +1793,7 @@ let ComposerPost = memo(function ComposerPost({
   const attachTile = useAttachTile(dispatchPost)
   const onNewLink = useCallback(
     (uri: string) => {
-      if (isTileUri(uri)) {
+      if (TILES_AVAILABLE && isTileUri(uri)) {
         void attachTile(uri)
         return
       }
@@ -2445,10 +2446,12 @@ function ComposerFooter({
                     onAdd={onImageAdd}
                   />
                   <SelectGifBtn onSelectGif={onSelectGif} disabled={!!media} />
-                  <AddTileButton
-                    disabled={!!media || !!post.embed.link}
-                    onAttach={attachTile}
-                  />
+                  {TILES_AVAILABLE && (
+                    <AddTileButton
+                      disabled={!!media || !!post.embed.link}
+                      onAttach={attachTile}
+                    />
+                  )}
                 </>
               )}
               {IS_WEB && gtPhone ? (

@@ -118,6 +118,7 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -768,20 +769,22 @@ export function DesktopLeftNav({
             }}
           />
           {/* EUROSKY: the tiles the account has installed. */}
-          <NavItem
-            label={l({
-              message: 'Apps',
-              context: 'link to the screen of installed tiles',
-            })}
-            href="/apps"
-            navItem="apps"
-            relatedRoutes={APPS_ROUTES}
-            minimal={leftNavMinimal}
-            icons={{
-              inactive: AppsIcon,
-              active: AppsFilledIcon,
-            }}
-          />
+          {TILES_AVAILABLE && (
+            <NavItem
+              label={l({
+                message: 'Apps',
+                context: 'link to the screen of installed tiles',
+              })}
+              href="/apps"
+              navItem="apps"
+              relatedRoutes={APPS_ROUTES}
+              minimal={leftNavMinimal}
+              icons={{
+                inactive: AppsIcon,
+                active: AppsFilledIcon,
+              }}
+            />
+          )}
           <NavItem
             label={l`Explore`}
             href="/search"
