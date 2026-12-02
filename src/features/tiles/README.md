@@ -155,9 +155,10 @@ tiles an account has installed. The toast that confirms an install says so,
 and so does the Apps tab.
 
 - **On a post.** A post that carries a tile has one more control, before the
-  bookmark (`TileInstallButton`): an arrow into a tray, and a check in the
-  brand colour once the tile is installed, on every post of that tile.
-  Pressing it again uninstalls.
+  bookmark (`TileInstallButton`): the Apps mark with a plus where its last
+  square would be, and the whole mark, filled, in the brand colour once the
+  tile is installed, on every post of that tile. Pressing it again
+  uninstalls.
 - **The Apps tab** (`/apps`, under News in the left nav and the drawer) lists
   the installed tiles the way a phone lists its apps: a grid of icons, four
   across (five where there is room), each with its name under it, the latest
@@ -337,10 +338,10 @@ composites, at `services/tiles` instead: a Bunny Edge Script that answers
 `GET /blob/<did>/<cid>` by resolving the DID to its PDS and passing
 `com.atproto.sync.getBlob` through, and keeps each blob at the edge by CID, so
 a tile costs its author's PDS about one fetch per resource per edge location,
-and a short question an hour, rather than a fetch per viewer. The bytes are
-checked against the CID before they are kept. What is deleted at its PDS is
-gone from the edge within the hour, and a deny list takes down what must go
-at once. The script serves blobs with `*` CORS and the same inert headers the
+and at most a short question a day while the tile is being played, rather
+than a fetch per viewer. The bytes are checked against the CID before they
+are kept. What is deleted at its PDS is gone from the edge within a day, and
+a deny list takes down what must go at once. The script serves blobs with `*` CORS and the same inert headers the
 reference PDS uses; see its README for the deploy, the takedown steps and the
 pull-zone settings to check. Unset, everything is fetched from the PDS as
 before.
@@ -406,6 +407,6 @@ never starts would say they do not).
   leaves once the bars and the author line are counted (`tileLimits`),
   whatever the manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
   every layout, not a measurement of the post.
-- A running tile has a Stop button at the right of the card's footer, which
+- A running tile has a Close App button at the right of the card's footer, which
   brings the card back. The mothership keeps a reference to every frame it
   has started, and the loader has no teardown API yet.

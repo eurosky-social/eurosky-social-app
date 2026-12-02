@@ -30,8 +30,8 @@ this does the same for the tile itself.
    streamed, and cannot be checked that way;
 5. answers under `*` CORS and the inert headers the reference PDS itself
    sends (`Content-Disposition: attachment`, a sandboxed CSP, `nosniff`,
-   `X-Frame-Options: DENY`), with `Cache-Control: public, max-age=3600`
-   (`REVALIDATE_SECONDS`) and the CID as `ETag`; a viewer that already holds
+   `X-Frame-Options: DENY`), with `Cache-Control: public, max-age=3600` and
+   the CID as `ETag`; a viewer that already holds
    the blob (`If-None-Match`) is answered 304.
 
 A CID names its bytes for good, so the script stores each blob in the edge
@@ -48,18 +48,21 @@ A CID says what a blob is, not whether it should still be served, so the
 cache does not keep its own counsel for long.
 
 - **Deleted at its source.** A cached blob is answered on the edge's own
-  word for `REVALIDATE_SECONDS` (an hour). After that the next request makes
-  the script ask the blob's PDS whether it still has it (a `getBlob` whose
-  body is dropped; `X-Tile-Cache: REVALIDATED`). A blob the PDS no longer
-  has is removed from the cache and answered 404, and so is every blob of an
-  account that is deleted, deactivated or taken down there, or whose DID is
-  tombstoned. So what is removed at its source is gone from this host within
-  the hour, in every region, with nobody doing anything here. Browsers are
-  told the same lifetime, and on Bunny they keep nothing at all (see
+  word for `REVALIDATE_SECONDS` (a day). The first request for it after that
+  makes the script ask the blob's PDS whether it still has it (a `getBlob`
+  whose body is dropped; `X-Tile-Cache: REVALIDATED`), so a PDS is asked
+  about a blob at most once a day per region, and only while someone is
+  asking for it. Nothing runs on a schedule: there is no job that walks the
+  cache. A blob the PDS no longer has is removed from the cache and answered
+  404, and so is every blob of an account that is deleted, deactivated or
+  taken down there, or whose DID is tombstoned. So what is removed at its
+  source is gone from this host within a day, in every region, with nobody
+  doing anything here; what cannot wait a day goes on the deny list.
+  Browsers are told an hour, and on Bunny they keep nothing at all (see
   "Verify").
 - **A PDS that cannot be asked** (down, rate limiting) leaves the cached copy
   standing (`X-Tile-Cache: STALE`), which is half the point of the cache, but
-  only for `STALE_SECONDS` (a day) since it last vouched for the blob. After
+  only for `STALE_SECONDS` (three days) since it last vouched for the blob. After
   that the blob is a 502 until the PDS answers again.
 - **Nobody asks for it.** An entry is dropped `CACHE_SECONDS` (30 days) after
   it was stored.
@@ -164,6 +167,18 @@ go down and come back, and the deny list. It needs `deno` and nothing else.
 
 ## Deploy
 
+Once the script exists on Bunny (step 1), it is published from GitHub:
+`.github/workflows/deploy-tiles-blob-cdn.yml` runs the local test, publishes
+`bunny/index.ts` with Bunny's deploy action and checks the live host,
+whenever the script changes on `eurosky/deploy` or when the workflow is run
+by hand (Actions > Deploy tile blob CDN > Run workflow). It needs two
+repository secrets, `BUNNY_TILES_BLOBS_SCRIPT_ID` and
+`BUNNY_TILES_BLOBS_DEPLOY_KEY`, both shown in the Bunny dashboard under the
+script's Deployments > Settings. Until they are set, paste the file as
+before. The loader has the same arrangement
+(`deploy-tile-loader.yml`, `BUNNY_TILE_LOADER_SCRIPT_ID`,
+`BUNNY_TILE_LOADER_DEPLOY_KEY`).
+
 1. Create a standalone Edge Script in the Bunny dashboard and paste
    `bunny/index.ts`, on its own pull zone and hostname, e.g.
    `tiles.<your-domain>`.
@@ -185,10 +200,12 @@ go down and come back, and the deny list. It needs `deno` and nothing else.
    - `DID_TTL`: seconds to remember a DID's PDS (default 3600).
    - `CACHE_SECONDS`: how long a blob nobody asks for stays cached (default
      2592000, 30 days).
-   - `REVALIDATE_SECONDS`: how long a cached blob is served before its PDS is
-     asked again whether it still has it (default 3600).
+   - `REVALIDATE_SECONDS`: how long a cached blob is served before a request
+     for it makes the script ask its PDS again whether it still has it
+     (default 86400, a day).
    - `STALE_SECONDS`: how long a cached blob outlives the last time its PDS
-     vouched for it, while that PDS cannot be asked (default 86400).
+     vouched for it, while that PDS cannot be asked (default 259200, three
+     days).
    - `DENY`: DIDs and CIDs never served (see "Takedown").
    - `ERROR_SECONDS`: a missing blob's cache TTL (default 60).
 

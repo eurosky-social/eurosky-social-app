@@ -515,12 +515,18 @@ function respond(req: Request): Response {
         ...HOST_HEADERS,
         // The page frames the dock, on the loading host, and nothing else
         // (any port, for local runs): the tile's origin is framed there.
-        'content-security-policy': HOST_HEADERS[
+        // And nothing frames the page: here it is only ever the top page of
+        // a WebView in mu's apps. @dasl/tile-host leaves this open, for hosts
+        // that put the page in a frame of their own; mu has none, and a page
+        // on mu's tile host that any site could frame would lend that site
+        // the host's name.
+        'content-security-policy': `${HOST_HEADERS[
           'content-security-policy'
         ].replace(
           '__FRAME_SRC__',
           `https://load.${base} http://load.${base}:*`,
-        ),
+        )}; frame-ancestors 'none'`,
+        'x-frame-options': 'DENY',
         'content-type': file.type,
         etag: file.etag,
         'cache-control': 'no-cache',

@@ -16,12 +16,14 @@
  *
  * What a CID cannot say is whether its blob should still be served. So:
  *
- * - A cached blob is only answered for REVALIDATE_SECONDS on the edge's own
- *   word. After that its PDS is asked whether it still has it (a `getBlob`
- *   whose body is dropped), and a blob the PDS no longer has, or whose
- *   account is gone, deactivated or taken down, is removed from the cache
- *   and answered 404. What is deleted at its source is gone from here within
- *   REVALIDATE_SECONDS, with nobody doing anything.
+ * - A cached blob is answered for REVALIDATE_SECONDS (a day) on the edge's
+ *   own word. The first request for it after that, and only a request,
+ *   makes the script ask its PDS whether it still has it (a `getBlob` whose
+ *   body is dropped): nothing runs on a schedule, and a blob nobody asks
+ *   for is never asked about. A blob the PDS no longer has, or whose account
+ *   is gone, deactivated or taken down, is removed from the cache and
+ *   answered 404. What is deleted at its source is gone from here within a
+ *   day, with nobody doing anything; DENY is for what cannot wait.
  * - A PDS that cannot be asked (down, rate limiting) leaves the cached copy
  *   standing, but only for STALE_SECONDS since it last vouched for it.
  * - DENY lists DIDs and CIDs that are never served, cached or not: the
@@ -60,12 +62,13 @@
  *   DID_TTL         seconds to remember a DID's PDS (default 3600).
  *   CACHE_SECONDS   how long a blob nobody asks for stays in the cache
  *                   (default 2592000, 30 days).
- *   REVALIDATE_SECONDS  how long a cached blob is served before its PDS is
- *                   asked again whether it still has it (default 3600). Also
- *                   the lifetime viewers are told.
+ *   REVALIDATE_SECONDS  how long a cached blob is served before a request
+ *                   for it makes the script ask its PDS again whether it
+ *                   still has it (default 86400, a day: at most one question
+ *                   a day per blob per region).
  *   STALE_SECONDS   how long a cached blob outlives the last time its PDS
  *                   vouched for it, while that PDS cannot be asked (default
- *                   86400).
+ *                   259200, three days).
  *   DENY            DIDs and CIDs that are never served, separated by commas
  *                   or spaces: a DID for every blob of an account, a CID for
  *                   a blob in any account, `<did>/<cid>` for one blob of one
@@ -164,9 +167,14 @@ function envNumber(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-/** The lifetime viewers are told: no longer than the edge trusts its own copy. */
+/**
+ * The lifetime viewers are told: an hour, or the revalidation window where
+ * that is shorter. Short, so that a browser does not go on showing for a day
+ * what the edge has dropped; a viewer that asks again gets a 304.
+ */
 function viewerCacheControl(): string {
-  return `public, max-age=${envNumber('REVALIDATE_SECONDS', 3600)}`
+  const seconds = Math.min(3600, envNumber('REVALIDATE_SECONDS', 86400))
+  return `public, max-age=${seconds}`
 }
 
 /** Whether DENY names this blob: by its account, by its CID, or by both. */
@@ -637,7 +645,7 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
       const stored = Number(hit.headers.get('X-Tile-Stored')) || 0
       const vouched = await lastVouched(cache, cacheKey, stored)
       let state = 'HIT'
-      if (now - vouched > envNumber('REVALIDATE_SECONDS', 3600) * 1000) {
+      if (now - vouched > envNumber('REVALIDATE_SECONDS', 86400) * 1000) {
         const asked = await stillThere(cacheKey, did, cid)
         if (asked === 'ok') {
           noteVouched(cache, cacheKey, now)
@@ -646,7 +654,7 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
           await hit.body?.cancel()
           await forget(cache, cacheKey)
           return error(404, asked.message, errorSeconds)
-        } else if (now - vouched > envNumber('STALE_SECONDS', 86400) * 1000) {
+        } else if (now - vouched > envNumber('STALE_SECONDS', 259200) * 1000) {
           await hit.body?.cancel()
           return error(asked.status, asked.message)
         } else {
