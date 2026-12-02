@@ -1,13 +1,17 @@
+import {useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {useDebouncedValue} from '#/lib/hooks/useDebouncedValue'
 import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
+import {useSession} from '#/state/session'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
+import {SearchInput} from '#/components/forms/SearchInput'
 import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
 import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/CircleInfo'
 import * as Layout from '#/components/Layout'
@@ -15,8 +19,11 @@ import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useTileAuthor} from '../author'
+import {MIN_SEARCH_LENGTH} from '../catalogue'
+import {TileSearchResults, TrendingTiles} from '../components/TileCatalogue'
 import {TileIcon} from '../components/TileIcon'
 import {TileInfoDialog} from '../components/TileInfoDialog'
+import {TILES_INDEX_URL} from '../constants'
 import {parseTileUri} from '../detect'
 import {
   installedTiles,
@@ -33,16 +40,30 @@ const LABEL_WIDTH = ICON_SIZE + 24
 const BADGE_OVERLAP = 10
 
 /**
- * The Apps tab: the tiles the account has installed, laid out like the apps
- * on a phone: a grid of icons, each with its name under it (the manifest's
- * `short_name` when it has one), the latest installed first. An icon opens
- * the tile on a page of its own (`TileAppScreen`); the little info button on
- * its top right corner opens the sheet with the rest of what there is to
- * know, and the buttons to uninstall the tile or to post it.
+ * The Apps tab. First the tiles the account has installed, laid out like the
+ * apps on a phone: a grid of icons, each with its name under it (the
+ * manifest's `short_name` when it has one), the latest installed first. An
+ * icon opens the tile on a page of its own (`TileAppScreen`); the little info
+ * button on its top right corner opens the sheet with the rest of what there
+ * is to know, and the buttons to uninstall the tile or to post it.
+ *
+ * Then what there is to find: a search field over the tile index, whose
+ * results take the place of everything else while there is something typed,
+ * and under the installed tiles the ones that are trending
+ * (`../catalogue.ts`). Both are left out when no index is configured.
  */
 export function AppsScreen(
   _props: NativeStackScreenProps<CommonNavigatorParams, 'Apps'>,
 ) {
+  const {t: l} = useLingui()
+  const {hasSession} = useSession()
+  const [query, setQuery] = useState('')
+  // What is searched for trails what is typed, so not every key is a request.
+  const settled = useDebouncedValue(query, 300)
+  const searching =
+    !!TILES_INDEX_URL &&
+    query.trim().length >= MIN_SEARCH_LENGTH &&
+    settled.trim().length >= MIN_SEARCH_LENGTH
   return (
     <Layout.Screen testID="appsScreen">
       <Layout.Header.Outer>
@@ -56,10 +77,51 @@ export function AppsScreen(
         </Layout.Header.Content>
         <Layout.Header.Slot />
       </Layout.Header.Outer>
-      <Layout.Content>
-        <InstalledTiles />
+      <Layout.Content keyboardShouldPersistTaps="handled">
+        {TILES_INDEX_URL ? (
+          <View style={[a.px_lg, a.pt_lg]}>
+            <SearchInput
+              testID="tileSearchInput"
+              value={query}
+              onChangeText={setQuery}
+              onClearText={() => setQuery('')}
+              label={l`Search for apps`}
+              placeholder={l`Search for apps`}
+            />
+          </View>
+        ) : null}
+        {searching ? (
+          <TileSearchResults query={settled} />
+        ) : (
+          <>
+            {hasSession ? (
+              <>
+                <SectionTitleText>
+                  <Trans>Your apps</Trans>
+                </SectionTitleText>
+                <InstalledTiles />
+              </>
+            ) : null}
+            {TILES_INDEX_URL ? (
+              <>
+                <SectionTitleText>
+                  <Trans context="heading: tiles that are popular right now">
+                    Trending
+                  </Trans>
+                </SectionTitleText>
+                <TrendingTiles />
+              </>
+            ) : null}
+          </>
+        )}
       </Layout.Content>
     </Layout.Screen>
+  )
+}
+
+function SectionTitleText({children}: {children: React.ReactNode}) {
+  return (
+    <Text style={[a.px_lg, a.pt_xl, a.text_lg, a.font_bold]}>{children}</Text>
   )
 }
 
@@ -102,7 +164,7 @@ function InstalledTiles() {
 
   if (installs.length === 0) {
     return (
-      <View style={[a.px_2xl, a.py_5xl, a.align_center, a.gap_md]}>
+      <View style={[a.px_2xl, a.py_2xl, a.align_center, a.gap_md]}>
         <AppsIcon size="3xl" style={t.atoms.text_contrast_low} />
         <Text style={[a.text_lg, a.font_semi_bold, a.text_center]}>
           <Trans>No apps yet</Trans>
@@ -128,7 +190,7 @@ function InstalledTiles() {
 
   return (
     <View>
-      <View style={[a.flex_row, a.flex_wrap, a.px_sm, a.py_xl]}>
+      <View style={[a.flex_row, a.flex_wrap, a.px_sm, a.py_md]}>
         {installs.map(install => (
           <InstalledTile
             key={install.tile.uri}
@@ -137,7 +199,7 @@ function InstalledTiles() {
           />
         ))}
       </View>
-      <View style={[a.px_2xl, a.pb_2xl, a.align_center]}>
+      <View style={[a.px_2xl, a.pb_md, a.align_center]}>
         <PublicNote />
       </View>
     </View>

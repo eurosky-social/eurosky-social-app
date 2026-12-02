@@ -36,6 +36,15 @@ export const TILES_HOST_URL =
 export const TILES_BLOB_URL =
   process.env.EXPO_PUBLIC_TILES_BLOB_URL ?? 'https://tiles.mu.social'
 
+/**
+ * Base URL of the tile index the Apps tab searches and takes its trending
+ * tiles from: appmosphe.re, a map of the tiles published on the AT Protocol
+ * (its JSON API is open to any origin). Unset means appmosphe.re; set to an
+ * empty string to leave search and trending out of the Apps tab.
+ */
+export const TILES_INDEX_URL =
+  process.env.EXPO_PUBLIC_TILES_INDEX_URL ?? 'https://appmosphe.re'
+
 /** Aspect ratio of a rendered tile whose manifest requests no size. */
 export const DEFAULT_TILE_ASPECT_RATIO = 16 / 9
 export const MIN_TILE_HEIGHT = 200

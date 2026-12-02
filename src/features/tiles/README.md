@@ -51,6 +51,9 @@ running tile instead of following the link.
 | `resolve.ts` | reads the tile record from the author's PDS (handle or any DID), and hands back a pointer by DID |
 | `play.ts` | the checks before a play, and what a tile embed does around its tile (`useTilePlay`), shared by web and native |
 | `icon.ts` | SVG icons: fetched and shown as an image from a `data:` URI |
+| `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
+| `catalogue.ts` | the tile index: search, and the trending tiles |
+| `components/TileCatalogue.tsx` | search results and the trending grid of the Apps tab |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
@@ -174,6 +177,24 @@ and so does the Apps tab.
   buttons, icons alone, to open the tile, to post it and to uninstall it. A
   tile whose record is gone shows as unavailable and can still be
   uninstalled from there.
+- **Search and trending.** Above the installed tiles the Apps tab has a
+  search field, and under them the tiles that are trending. Both come from a
+  tile index, `TILES_INDEX_URL` (`EXPO_PUBLIC_TILES_INDEX_URL`, default
+  [appmosphe.re](https://appmosphe.re), a map of the tiles published on the
+  AT Protocol with an open JSON API), read in `catalogue.ts` and shown by
+  `components/TileCatalogue.tsx`. A search goes to the index as typed
+  (`/api/search`), and its results take the place of the rest of the tab; a
+  result opens the tile on its own page. Every tile on the network can be
+  found, so a result by an author who is not verified says that it will not
+  run here, and shows no icon: an icon is an image anyone can publish.
+  Trending is drawn from the latest sixty tiles the index has (`/api/feed`),
+  only those by verified authors, the most liked first and then the newest:
+  likes are the only measure of interest the index has, and few tiles have
+  any, so for now this is close to "new, by people we vouch for". Counting
+  installs or plays is the index's to add. The index says what exists and
+  nothing about what runs: a tile found there goes through the same checks
+  as any other when it is opened. With the setting empty, neither search nor
+  trending is shown.
 - **A tile's own page** (`/<author handle or DID>/app/<rkey>`, the `TileApp`
   route) runs the tile with no post around it, laid out like one all the same:
   its author above it, and under it two buttons, icons alone: post, and
@@ -258,8 +279,11 @@ edge, without side borders or rounding. Where the author's avatar is beside the
 card (a feed item whose text is short or missing), the tile also moves down by
 what the avatar reaches below the card's top, so that it spreads under the
 avatar and not over it. Nothing is measured in a quote or a DM,
-where the tile keeps its card's width; native keeps the column too, having no
-DOM to measure the post by.
+where the tile keeps its card's width. iOS and Android do the same as the
+web: there the post is found and measured from the embed's own view and the
+views around it (`inset.ts`), with no test ids to go by: the post is the
+nearest view around the embed that is wider than it and fills what it is in,
+and an avatar is a square of an avatar's size beside the embed.
 
 The height follows the manifest's `sizing` at the width the tile ends up with
 (`sizing.ts`): the requested size scaled to the width but never shorter than
