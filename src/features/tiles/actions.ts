@@ -7,6 +7,7 @@ import {logger} from '#/logger'
 import {useAppviewClient, useRequireAuth} from '#/state/session'
 import * as Toast from '#/components/Toast'
 import {fetchIsTrustedTile} from './author'
+import {TILES_AVAILABLE} from './availability'
 import {UntrustedTileInstallError, useTileInstall} from './installs'
 import {fetchTilesPaused} from './policy'
 import {type TileRef} from './record'
@@ -86,6 +87,7 @@ export function usePostTile(): (uri: string) => Promise<void> {
   const {openComposer} = useOpenComposer()
   return useCallback(
     async (uri: string) => {
+      if (!TILES_AVAILABLE) return
       if (await fetchTilesPaused(queryClient)) {
         Toast.show(l`Tiles are paused right now, so one can't be posted.`, {
           type: 'error',

@@ -9,6 +9,7 @@ import {createQueryKey} from '#/state/queries/util'
 import {resolveDidAndPds} from '#/state/session/resolve-pds'
 import {com} from '#/lexicons'
 import {device} from '#/storage'
+import {TILES_AVAILABLE} from './availability'
 
 /**
  * The switch that pauses every tile at once: a `social.mu.tiles.policy`
@@ -41,6 +42,9 @@ export type TilesPolicy = {
 }
 
 export const TILES_ON: TilesPolicy = {enabled: true}
+
+/** The policy of a build without tiles (`availability.ts`): never read. */
+const TILES_UNAVAILABLE: TilesPolicy = {enabled: false}
 
 /** The policy a record holds; anything malformed reads as "tiles play". */
 export function parseTilesPolicy(value: unknown): TilesPolicy {
@@ -124,6 +128,7 @@ export function tilesPolicyQueryOptions() {
     staleTime: STALE.SECONDS.THIRTY,
     refetchInterval: STALE.MINUTES.ONE,
     refetchOnWindowFocus: true,
+    enabled: TILES_AVAILABLE,
   })
 }
 
@@ -133,6 +138,7 @@ export function tilesPolicyQueryOptions() {
  */
 export function useTilesPolicy(): TilesPolicy {
   const {data} = useQuery(tilesPolicyQueryOptions())
+  if (!TILES_AVAILABLE) return TILES_UNAVAILABLE
   return data ?? rememberedTilesPause() ?? TILES_ON
 }
 
@@ -141,10 +147,13 @@ export function useTilesPolicy(): TilesPolicy {
  * apply before loading anything and the composer before attaching. The
  * policy when paused, false otherwise, including when it cannot be read and
  * this device does not remember tiles being paused (`fetchTilesPolicy`).
+ * A build without tiles (`availability.ts`) is always paused, and the record
+ * is not read.
  */
 export async function fetchTilesPaused(
   queryClient: QueryClient,
 ): Promise<TilesPolicy | false> {
+  if (!TILES_AVAILABLE) return TILES_UNAVAILABLE
   try {
     const policy = await queryClient.fetchQuery(tilesPolicyQueryOptions())
     return policy.enabled ? false : policy

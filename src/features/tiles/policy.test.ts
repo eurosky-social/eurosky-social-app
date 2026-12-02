@@ -8,6 +8,8 @@ import {
   TILES_POLICY_REPO,
 } from './policy'
 
+// The suite runs as iOS; read the policy as a build with tiles does.
+jest.mock('./availability', () => ({TILES_AVAILABLE: true}))
 /* The device's storage, as a map. */
 const mockStore = new Map<string, unknown>()
 jest.mock('#/storage', () => ({

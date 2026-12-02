@@ -13,6 +13,7 @@ import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import {com} from '#/lexicons'
 import {fetchIsTrustedTile} from './author'
+import {TILES_AVAILABLE} from './availability'
 import {canonicalTileUri, parseTileUri} from './detect'
 import {type TileRef} from './record'
 import {fetchTileRecord, type TileRecord} from './resolve'
@@ -126,7 +127,7 @@ export function useTileInstallsQuery() {
   return useQuery<TileInstall[]>({
     queryKey: createTileInstallsQueryKey(did),
     queryFn: () => fetchTileInstalls(pdsClient, did!),
-    enabled: !!did,
+    enabled: !!did && TILES_AVAILABLE,
     staleTime: STALE.MINUTES.FIVE,
   })
 }

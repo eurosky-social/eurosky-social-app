@@ -6,6 +6,7 @@ import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
 import {app} from '#/lexicons'
+import {TILES_AVAILABLE} from './availability'
 import {TILES_BLOB_URL} from './constants'
 import {parseTileUri} from './detect'
 import {fetchIsTrustedTileAuthor} from './permissions'
@@ -225,7 +226,7 @@ export function useTileCatalogueQuery() {
   return useQuery({
     queryKey: createQueryKey('tile-catalogue', {domain: TILE_POSTS_DOMAIN}),
     queryFn: () => fetchTileCatalogue(queryClient, client),
-    enabled: !!TILE_POSTS_DOMAIN,
+    enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN,
     staleTime: STALE.MINUTES.FIVE,
   })
 }
@@ -262,6 +263,7 @@ export function useTileSearchQuery(query: string) {
       return [...known, ...more.filter(tile => !have.has(tile.uri))]
     },
     enabled:
+      TILES_AVAILABLE &&
       !!TILE_POSTS_DOMAIN &&
       q.length >= MIN_SEARCH_LENGTH &&
       !catalogue.isLoading,
