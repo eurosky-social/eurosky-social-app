@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useRef, useState} from 'react'
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -14,6 +14,7 @@ import {Button, ButtonText} from '#/components/Button'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import {type app} from '#/lexicons'
 import {useTileAuthor} from '../../author'
+import {measureTileInset, type TileInset} from '../../inset'
 import {useTilePlay} from '../../play'
 import {type TileRef} from '../../record'
 import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
@@ -30,6 +31,12 @@ import {TilePlayer} from '../TilePlayer'
  * shows the verdict once it is known, and the tap checks it afresh before the
  * WebView is mounted.
  *
+ * A running tile spreads to the edges of its post (`fullWidth`), as on the
+ * web: where the card sits inside the post is measured when the tile starts
+ * (`../../inset.ts`) and cancelled out, so the tile runs flush from edge to
+ * edge and its height follows the manifest's sizing at that width. Where the
+ * author's avatar is beside the card, the tile first moves down to clear it.
+ *
  * As it runs, a tile can ask for another height over the size protocol
  * (https://dasl.ing/tp-size.html), which the hosted page passes up; it gets
  * what it asks for within mu's limits, as on the web: the width is the
@@ -42,7 +49,7 @@ export function TileEmbed({
   onOpen,
   style,
   preview = false,
-  fullWidth: _fullWidth = false,
+  fullWidth = false,
   autoplay = false,
 }: {
   link: app.bsky.embed.external.ViewExternal
@@ -51,11 +58,7 @@ export function TileEmbed({
   style?: StyleProp<ViewStyle>
   /** Composer preview: not interactive. */
   preview?: boolean
-  /**
-   * Whether a running tile may spread to the edges of the post it is in.
-   * The web embed does; here the tile keeps the column, since there is no
-   * DOM to measure the post by.
-   */
+  /** Whether a running tile may spread to the edges of the post it is in. */
   fullWidth?: boolean
   /** Load the tile on mount instead of waiting for a tap. */
   autoplay?: boolean
@@ -67,6 +70,8 @@ export function TileEmbed({
   const [sizing, setSizing] = useState<TileSizing | undefined>()
   // The height the running tile last asked for, over the size protocol.
   const [asked, setAsked] = useState<number | undefined>()
+  const [inset, setInset] = useState<TileInset | undefined>()
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null)
   /*
    * The checks, the card and the tile's coming and going are `useTilePlay`'s.
    * There is nothing to load here: mounting the player is what loads the
@@ -78,9 +83,14 @@ export function TileEmbed({
     autoplay,
     onOpen,
     load: () => Promise.resolve(true as const),
+    // Measured while the card is still where it was laid out.
+    onStart: () => {
+      setInset(fullWidth ? measureTileInset(rootRef.current) : undefined)
+    },
     onStop: () => {
       setSizing(undefined)
       setAsked(undefined)
+      setInset(undefined)
     },
   })
   const active = status === 'active'
@@ -94,12 +104,21 @@ export function TileEmbed({
   }
 
   if (active) {
+    const spread = inset && {
+      marginLeft: -inset.left,
+      marginRight: -inset.right,
+      marginTop: inset.top,
+    }
     return (
-      <View style={[a.w_full]} onLayout={onLayout}>
+      <View
+        ref={rootRef}
+        style={[spread ? spread : a.w_full]}
+        onLayout={onLayout}>
         <TileCard
           link={link}
           author={author}
           style={style}
+          flush={!!spread}
           media={
             <TilePlayer
               uri={tile.uri}
@@ -139,7 +158,7 @@ export function TileEmbed({
   }
 
   return (
-    <View style={[a.w_full]} onLayout={onLayout}>
+    <View ref={rootRef} style={[a.w_full]} onLayout={onLayout}>
       <Button
         label={l`Play ${title}`}
         onPress={() => void activate()}
