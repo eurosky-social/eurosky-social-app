@@ -126,11 +126,11 @@ export function TileEmbed({
           }
           action={
             <Button
-              label={l`Stop this tile`}
+              label={l`Close this app`}
               size="tiny"
               color="secondary"
               onPress={stop}>
-              <ButtonText>{l`Stop`}</ButtonText>
+              <ButtonText>{l`Close App`}</ButtonText>
             </Button>
           }
         />
