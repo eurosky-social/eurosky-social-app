@@ -1,0 +1,43 @@
+# Publishes the tile loading server (services/tileLoader/bunny/index.ts, the
+# file `node services/tileLoader/build.mjs` writes) to its Bunny Edge Script,
+# so that nobody pastes it into the dashboard. See services/tileLoader/README.md.
+#
+# It runs when the generated script changes on the production branch, and by
+# hand. Every tile on mu loads through this script: check a tile on mu.social
+# after a run.
+#
+# Needs two repository secrets, both from the Bunny dashboard, under the
+# script's Deployments > Settings:
+#   BUNNY_TILE_LOADER_SCRIPT_ID    the script's ID
+#   BUNNY_TILE_LOADER_DEPLOY_KEY   its deploy key
+name: Deploy tile loader
+
+on:
+  push:
+    branches: [eurosky/deploy]
+    paths:
+      - services/tileLoader/bunny/index.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-tile-loader
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Publish to Bunny
+        uses: BunnyWay/actions/deploy-script@931a74b9c45ea9f9f01435fbbf1649830e67d3b3 # main, 2026-10-12
+        with:
+          script_id: ${{ secrets.BUNNY_TILE_LOADER_SCRIPT_ID }}
+          deploy_key: ${{ secrets.BUNNY_TILE_LOADER_DEPLOY_KEY }}
+          file: services/tileLoader/bunny/index.ts

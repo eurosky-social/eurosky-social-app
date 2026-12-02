@@ -1,0 +1,61 @@
+# Publishes the tile blob CDN (services/tiles/bunny/index.ts) to its Bunny
+# Edge Script, so that nobody pastes it into the dashboard. See
+# services/tiles/README.md.
+#
+# It runs when the script changes on the production branch, and by hand. The
+# script is first run here, under Deno, against a stand-in PDS
+# (services/tiles/local.test.mjs); once it is published, the live host is
+# checked (services/tiles/test.mjs).
+#
+# Needs two repository secrets, both from the Bunny dashboard, under the
+# script's Deployments > Settings:
+#   BUNNY_TILES_BLOBS_SCRIPT_ID    the script's ID
+#   BUNNY_TILES_BLOBS_DEPLOY_KEY   its deploy key
+# and the variable TILES_BLOB_URL where the host is not https://tiles.mu.social.
+name: Deploy tile blob CDN
+
+on:
+  push:
+    branches: [eurosky/deploy]
+    paths:
+      - services/tiles/bunny/index.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-tiles-blob-cdn
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - name: Run the script against a stand-in PDS
+        run: node services/tiles/local.test.mjs
+
+      - name: Publish to Bunny
+        uses: BunnyWay/actions/deploy-script@931a74b9c45ea9f9f01435fbbf1649830e67d3b3 # main, 2026-10-12
+        with:
+          script_id: ${{ secrets.BUNNY_TILES_BLOBS_SCRIPT_ID }}
+          deploy_key: ${{ secrets.BUNNY_TILES_BLOBS_DEPLOY_KEY }}
+          file: services/tiles/bunny/index.ts
+
+      - name: Check the live host
+        env:
+          TILES_BLOB_URL: ${{ vars.TILES_BLOB_URL || 'https://tiles.mu.social' }}
+        run: |
+          # The edge takes a moment to serve the new script.
+          sleep 20
+          node services/tiles/test.mjs "$TILES_BLOB_URL"
