@@ -6,6 +6,7 @@ import {parseTileHostEvent, type TileHostLimits} from '@dasl/tile-host/messages'
 
 import {atoms as a} from '#/alf'
 import {Loader} from '#/components/Loader'
+import {TILES_AVAILABLE} from '../availability'
 import {
   isOnTileHostOrigin,
   tileHostLimitsMessage,
@@ -22,7 +23,13 @@ import {type TileSizing} from '../sizing'
  * A link out of the tile comes up the same way, as a request (`onLink`): the
  * tile opens nothing itself, and nothing is opened from here either.
  */
-export function TilePlayer({
+export function TilePlayer(props: React.ComponentProps<typeof Player>) {
+  // No WebView for a tile in a build without tiles (`availability.ts`).
+  if (!TILES_AVAILABLE) return null
+  return <Player {...props} />
+}
+
+function Player({
   uri,
   height,
   limits,

@@ -4,6 +4,7 @@ import {createServiceClient} from '#/lib/lexClient'
 import {type ComposerImage} from '#/state/gallery'
 import {resolveDidAndPds} from '#/state/session/resolve-pds'
 import {com} from '#/lexicons'
+import {TILES_AVAILABLE, TilesUnavailableError} from './availability'
 import {TILE_COLLECTION} from './constants'
 import {parseTileUri} from './detect'
 import {type TileManifest, tileScreenshotUrl} from './manifest'
@@ -31,6 +32,7 @@ export class NotATileError extends Error {
  * client pointed there.
  */
 export async function fetchTileRecord(uri: string): Promise<TileRecord> {
+  if (!TILES_AVAILABLE) throw new TilesUnavailableError()
   const parsed = parseTileUri(uri)
   if (!parsed) throw new NotATileError(uri)
   const {did, pds} = await resolveDidAndPds(parsed.repo)

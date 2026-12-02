@@ -1,6 +1,9 @@
 import {type app} from '#/lexicons'
 import {getTileRef, getTileRefFromRecordEmbed} from './record'
 
+// The suite runs as iOS; read pointers as a build with tiles does.
+jest.mock('./availability', () => ({TILES_AVAILABLE: true}))
+
 const TILE = 'at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3mcjwwoqjqs2v'
 
 function external(tile: unknown) {

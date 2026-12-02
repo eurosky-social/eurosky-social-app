@@ -2,6 +2,7 @@ import {type AtUriString} from '@atproto/syntax'
 
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {TILES_AVAILABLE} from './availability'
 import {isTileUri} from './detect'
 
 /**
@@ -53,10 +54,14 @@ export function getTileRefFromRecordEmbed(embed: unknown): TileRef | undefined {
   return asTileRef((external as TileExternal).tile)
 }
 
-/** The tile pointer of a post, read from its record. */
+/**
+ * The tile pointer of a post, read from its record. Never one in a build
+ * without tiles (`availability.ts`), so the post is the link card it is.
+ */
 export function getTileRef(
   post: app.bsky.feed.defs.PostView | undefined,
 ): TileRef | undefined {
+  if (!TILES_AVAILABLE) return undefined
   if (!post || !bsky.isType(app.bsky.feed.post, post.record)) return undefined
   return getTileRefFromRecordEmbed(post.record.embed)
 }

@@ -38,6 +38,7 @@ import {
 } from '#/components/Autocomplete'
 import {useEmojiSearch} from '#/components/Autocomplete/useAutocomplete/useEmojiSearch'
 import {IS_ANDROID} from '#/env'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {findTileUris} from '#/features/tiles/detect'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -107,7 +108,7 @@ export function TextInput({
       for (const seen of seenTileUris.current) {
         if (!newText.includes(seen)) seenTileUris.current.delete(seen)
       }
-      for (const tileUri of findTileUris(newText)) {
+      for (const tileUri of TILES_AVAILABLE ? findTileUris(newText) : []) {
         if (seenTileUris.current.has(tileUri)) continue
         seenTileUris.current.add(tileUri)
         onNewLink?.(tileUri)

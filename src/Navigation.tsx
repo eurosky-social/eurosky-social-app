@@ -184,6 +184,7 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {AppsScreen} from '#/features/tiles/screens/AppsScreen'
 import {TileAppScreen} from '#/features/tiles/screens/TileAppScreen'
 import {router} from '#/routes'
@@ -244,12 +245,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="Apps"
-        getComponent={() => AppsScreen}
+        // EUROSKY: no tiles in this build (features/tiles/availability.ts).
+        getComponent={() => (TILES_AVAILABLE ? AppsScreen : NotFoundScreen)}
         options={{title: title(msg`Apps`), requireAuth: true}}
       />
       <Stack.Screen
         name="TileApp"
-        getComponent={() => TileAppScreen}
+        getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
         options={{title: title(msg`App`)}}
       />
       <Stack.Screen
