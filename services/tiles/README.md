@@ -174,8 +174,8 @@ whenever the script changes on `eurosky/deploy` or when the workflow is run
 by hand (Actions > Deploy tile blob CDN > Run workflow). It needs two
 repository secrets, `BUNNY_TILES_BLOBS_SCRIPT_ID` and
 `BUNNY_TILES_BLOBS_DEPLOY_KEY`, both shown in the Bunny dashboard under the
-script's Deployments > Settings. Until they are set, paste the file as
-before. The loader has the same arrangement
+script's Deployments > Settings. Until they are set the workflow runs and skips
+everything, and the file is pasted as before. The loader has the same arrangement
 (`deploy-tile-loader.yml`, `BUNNY_TILE_LOADER_SCRIPT_ID`,
 `BUNNY_TILE_LOADER_DEPLOY_KEY`).
 

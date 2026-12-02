@@ -110,7 +110,8 @@ Bunny's deploy action whenever the generated script changes on
 loader > Run workflow). It needs two repository secrets,
 `BUNNY_TILE_LOADER_SCRIPT_ID` and `BUNNY_TILE_LOADER_DEPLOY_KEY`, both shown
 in the Bunny dashboard under the script's Deployments > Settings. Until they
-are set, paste the file as described here. Either way, run the test against
+are set the workflow runs and skips everything, and the file is pasted as
+described here. Either way, run the test against
 the deployment afterwards.
 
 `BASE_HOST` defaults to `mu.webtil.es`: the load domain is `load.mu.webtil.es`,
