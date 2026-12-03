@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {useLingui} from '@lingui/react/macro'
 import {
   type QueryClient,
+  useInfiniteQuery,
   useQueries,
   useQuery,
   useQueryClient,
@@ -22,6 +23,7 @@ import {
   IS_DUTCH_API_CONFIGURED,
 } from './config'
 import {
+  type DutchArticleSearchResponse,
   type DutchCategoriesResponse,
   type DutchCategory,
   type DutchOutletArticlesResponse,
@@ -276,6 +278,48 @@ function localizeThemes(themes: DutchTheme[], locale: string): DutchTheme[] {
   return themes.map(theme =>
     theme.nameNl ? {...theme, name: theme.nameNl} : theme,
   )
+}
+
+const ARTICLE_SEARCH_PAGE = 20
+
+/**
+ * Every outlet's articles, latest first, for an editor to pick from: by text
+ * or address, topic and days. Unset fields leave that filter open.
+ */
+export function useDutchArticleSearchQuery({
+  q,
+  topic,
+  since,
+  until,
+  enabled = true,
+}: {
+  q?: string
+  topic?: string
+  since?: string
+  until?: string
+  enabled?: boolean
+}) {
+  const pdsClient = useMaybePdsClient()
+  return useInfiniteQuery({
+    queryKey: createQueryKey('dutchArticleSearch', {q, topic, since, until}),
+    staleTime: STALE.MINUTES.FIVE,
+    enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
+    initialPageParam: 0,
+    getNextPageParam: (last: DutchArticleSearchResponse) =>
+      last.hasMore ? last.offset + ARTICLE_SEARCH_PAGE : undefined,
+    queryFn: ({pageParam}) =>
+      fetchDutchApi<DutchArticleSearchResponse>(
+        pdsClient!,
+        buildDutchApiUrl('/api/articles/search', {
+          q,
+          topic,
+          since,
+          until,
+          limit: ARTICLE_SEARCH_PAGE,
+          offset: pageParam,
+        }),
+      ),
+  })
 }
 
 /**

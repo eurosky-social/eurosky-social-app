@@ -64,7 +64,10 @@ accounts discards the draft. In edit mode:
 - The + buttons between stories open the add dialog in two steps: first what
   goes in the spot, one of four components, **Post**, **Feed** (the feed's
   card with its latest posts), **Starter pack** (its people or posts) or
-  **Featured feeds** (several feeds in one card), then that kind's own picker,
+  **Featured feeds** (several feeds in one card), plus, when the build has
+  them, **Supplement** (one of the account's own
+  [supplements](../../supplements/README.md), with **New supplement**), then
+  that kind's own picker,
   headed by the kind chosen, with **Change component** leading back to the
   choice. A carousel skips the choice, since it holds posts only. The post
   picker finds posts in three places, **Your posts** (the account's
@@ -177,7 +180,7 @@ infinite section of the account's posts. Unsized stories vary by their
 place in a section: a lead with companions, pairs, a wide feature and a
 reversed split. Malformed records and network
 failures show a retry state instead of falling back to the default page.
-Post, feed and starter-pack references, and a featured card's feeds, can
+Post, feed, starter-pack and supplement references, and a featured card's feeds, can
 belong to any account; unsupported collections and malformed
 URIs are rejected. A page pins at most 100 items, has at most 20 sections and
 60 slots in a section.

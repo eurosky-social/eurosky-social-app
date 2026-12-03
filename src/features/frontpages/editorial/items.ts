@@ -2,6 +2,8 @@ import {type AtUriString} from '@atproto/syntax'
 import {moderatePost, type ModerationOpts} from '@bsky/sdk/moderation'
 
 import {type FeedPostSliceItem} from '#/state/queries/post-feed'
+import {type StoredSupplement} from '#/features/supplements/records'
+import {SUPPLEMENT_COLLECTION} from '#/features/supplements/supplement'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {articleFromPost, type EditorialArticle} from './articles'
@@ -9,12 +11,13 @@ import {type FeaturedFeeds, featuredUri} from './curation'
 import {articleModeration} from './moderation'
 
 export type ResourceItem = {
-  kind: 'feed' | 'starterPack'
+  kind: 'feed' | 'starterPack' | 'supplement'
   item: {uri: AtUriString}
   title: string
   url?: undefined
   feed?: app.bsky.feed.defs.GeneratorView
   starterPack?: bsky.starterPack.AnyStarterPackView
+  supplement?: StoredSupplement
 }
 /** Several feeds in one slot; the page's own, so not an AT URI. */
 export type FeaturedItem = {
@@ -90,6 +93,19 @@ export function starterPackItem(
     item: {uri: pack.uri},
     title: pack.record.name,
     starterPack: pack,
+  }
+}
+
+export function supplementUri({did, rkey}: StoredSupplement) {
+  return `at://${did}/${SUPPLEMENT_COLLECTION}/${rkey}` as AtUriString
+}
+
+export function supplementItem(stored: StoredSupplement): ResourceItem {
+  return {
+    kind: 'supplement',
+    item: {uri: supplementUri(stored)},
+    title: stored.supplement.title,
+    supplement: stored,
   }
 }
 
