@@ -32,9 +32,14 @@ export type ModerationInboxTab = 'reports' | 'account'
 export type CommonNavigatorParams = {
   NotFound: undefined
   Atmosphere: undefined
+  AtmosphereActivityList: {uris: string}
   Lists: undefined
   NewsFeed: undefined
   NewsSettings: undefined
+  /** EUROSKY: the tiles the account has installed (`features/tiles`). */
+  Apps: undefined
+  /** EUROSKY: a tile running by itself; `name` is its author's handle or DID. */
+  TileApp: {name: string; rkey: string}
   Frontpage: {name?: string; view?: 'conversation'}
   NewsExplore: undefined
   NewsOutlets: undefined
@@ -75,7 +80,25 @@ export type CommonNavigatorParams = {
   ProfileKnownFollowers: {name: string}
   ProfileSearch: {name: string} & SearchParams
   ProfileList: {name: string; rkey: string}
-  PostThread: {name: string; rkey: string; view?: 'reader'}
+  PostThread: {
+    name: string
+    rkey: string
+    view?: 'reader'
+    /** Eurosky: second to play the post's video from (`?t=` on the web). */
+    t?: string
+  }
+  /**
+   * Eurosky: full-screen player for a post's video, from second `t`. `panel`:
+   * what the moments panel shows on a wide web window (`panelAddress.ts`).
+   */
+  PostVideo: {name: string; rkey: string; t?: string; panel?: string}
+  /**
+   * Eurosky: one moment of a post's video and its comments, at second `t`.
+   * `panel`: what the moments panel shows on a wide web window.
+   */
+  PostMoment: {name: string; rkey: string; t: string; panel?: string}
+  /** Eurosky: a video's insights for its author. */
+  PostInsights: {name: string; rkey: string}
   PostLikedBy: {name: string; rkey: string}
   PostRepostedBy: {name: string; rkey: string}
   PostQuotes: {name: string; rkey: string}
@@ -105,6 +128,7 @@ export type CommonNavigatorParams = {
   AppearanceSettings: undefined
   NetworkServicesSettings: undefined
   ContentServiceSettings: undefined
+  ImageCdnSettings: undefined
   AppViewTransferSettings: undefined
   PetCompanionSettings: undefined
   DecorationsSettings: undefined
@@ -123,7 +147,19 @@ export type CommonNavigatorParams = {
   Search: SearchParams
   Hashtag: {tag: string; author?: string}
   Topic: {topic: string}
-  MessagesConversation: {conversation: string; embed?: string; accept?: true}
+  MessagesConversation: {
+    conversation: string
+    /** A post URI to stage as a quoted-post embed. */
+    embed?: string
+    /** How the share menu picked this chat for `embed`, for metrics. */
+    embedSource?: 'recentChat' | 'chatSearch'
+    /**
+     * Text to stage in the message composer, e.g. a shared external URL. It's
+     * consumed once and never sent automatically.
+     */
+    text?: string
+    accept?: true
+  }
   MessagesConversationSettings: {conversation: string}
   MessagesJoinRequests: {conversation: string}
   MessagesSettings: undefined

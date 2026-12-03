@@ -8,18 +8,17 @@ as a **dossier**.
 
 Behind a build flag: `EXPO_PUBLIC_ENABLE_SUPPLEMENTS=true`, and only with news
 v2 on (`config.ts`). Off, their routes are Not Found, the frontpage has no
-**Supplements** button or picker tab, and a supplement pinned on a frontpage is
+**Supplements** button or **Supplement** component in the add dialog, and a supplement pinned on a frontpage is
 left out of it, though its record keeps it.
 
 ## Where they show
 
 Nowhere until their editor puts them there. On their frontpage, an editor
-adds a supplement as they add a post: the **+** between stories opens the
-picker, whose **Supplements** tab lists the account's own, with **New
-supplement**. The slot shows the supplement's card (its first article's image,
-title and dates) and can be moved, sized and removed like any other
-story; a carousel takes posts only. A frontpage can only show its own account's
-supplements (`isAllowedSlotUri`).
+adds a supplement as they add a post: the **+** between stories opens the add
+dialog, where **Supplement** lists the account's own, with **New supplement**.
+The slot shows the supplement's card (its first article's image, title and
+dates) and can be moved, sized, changed with its pencil and removed like any
+other component; a carousel takes posts only.
 
 An upcoming supplement on the page shows to its editor alone, tagged
 **Upcoming**, until its start date. An archived one stays, tagged **Archived**,

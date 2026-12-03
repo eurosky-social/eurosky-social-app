@@ -38,6 +38,7 @@ import {
   type DutchThreadSort,
   type DutchThreadsResponse,
 } from './types'
+import {normalizeCountry} from './view'
 import {
   decodeDutchThreadView,
   type DutchThreadViewParams,
@@ -350,7 +351,10 @@ export function useDutchOutletsQuery({
           pdsClient!,
           buildDutchApiUrl('/api/outlets'),
         )
-        return data.outlets
+        return data.outlets.map(outlet => ({
+          ...outlet,
+          country: normalizeCountry(outlet.country),
+        }))
       } catch (error) {
         logger.error('dutchOutlets: failed to load', {safeMessage: error})
         throw error
@@ -445,19 +449,20 @@ async function fetchDutchOutlet(
       client,
       buildDutchApiUrl(`/api/outlets/${encodeURIComponent(ref)}`),
     )
+    const outlet = {
+      ...data.outlet,
+      country: normalizeCountry(data.outlet.country),
+    }
     /*
      * Cached under its other name too, so the frontpage a profile links
      * to by slug opens without asking again.
      */
-    for (const name of [data.outlet.slug, data.outlet.did]) {
+    for (const name of [outlet.slug, outlet.did]) {
       if (name && name !== ref) {
-        queryClient.setQueryData(
-          createDutchOutletQueryKey({ref: name}),
-          data.outlet,
-        )
+        queryClient.setQueryData(createDutchOutletQueryKey({ref: name}), outlet)
       }
     }
-    return data.outlet
+    return outlet
   } catch (error) {
     if (error instanceof DutchApiError && error.status === 404) return null
     logger.error('dutchOutlet: failed to load', {safeMessage: error})

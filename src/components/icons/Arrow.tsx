@@ -61,6 +61,12 @@ export const ArrowOutOfBoxModified_Stroke2_Corner2_Rounded =
     glyph: 'ArrowOutOfBoxModified_Stroke2_Corner2_Rounded',
   })
 
+export const ArrowPathUp_Stroke2_Corner1_Rounded = createSinglePathSVG({
+  path: 'M21.693 11.537A.75.75 0 0 1 21 12h-3.75v7.5a1.5 1.5 0 0 1-1.5 1.5h-7.5a1.5 1.5 0 0 1-1.5-1.5V12H3a.75.75 0 0 1-.53-1.28l9-9a.75.75 0 0 1 1.06 0l9 9a.75.75 0 0 1 .163.817Z',
+  viewBox: '0 0 24 24',
+  glyph: 'ArrowPathUp_Stroke2_Corner1_Rounded',
+})
+
 export const ArrowRight_Stroke2_Corner0_Rounded = createSinglePathSVG({
   path: 'm20.78 12.53-6.75 6.75a.75.75 0 0 1-1.06-1.06l5.47-5.47H3.75a.75.75 0 0 1 0-1.5h14.69l-5.47-5.47a.75.75 0 0 1 1.06-1.06l6.75 6.75a.75.75 0 0 1 0 1.06Z',
   viewBox: '0 0 24 24',

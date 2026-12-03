@@ -4,12 +4,7 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Plural, Trans} from '@lingui/react/macro'
 
-import {
-  MAX_DESCRIPTION,
-  MAX_DISPLAY_NAME,
-  MAX_PRONOUNS,
-  urls,
-} from '#/lib/constants'
+import {MAX_DESCRIPTION, MAX_DISPLAY_NAME, urls} from '#/lib/constants'
 import {useCallOnce} from '#/lib/once'
 import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {isOverMaxGraphemeCount} from '#/lib/strings/helpers'
@@ -24,6 +19,8 @@ import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as TextField from '#/components/forms/TextField'
+import {Pencil_Stroke2_Corner2_Rounded as PencilIcon} from '#/components/icons/Pencil'
+import {PlusSmall_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import * as Prompt from '#/components/Prompt'
@@ -43,7 +40,16 @@ import {
   useOwnProfileLinksQuery,
   usePrepareProfileLinksSave,
 } from '#/features/profileLinks'
+import {
+  PILL_DASHED_BORDER,
+  PILL_LEFT,
+  PILL_RIGHT_GRIP,
+  PILL_RIGHT_TEXT,
+  PILL_VERTICAL,
+} from '#/features/profileLinks/pillSize'
 import {type app} from '#/lexicons'
+import {PRONOUN_SUGGESTIONS, PronounsDialog} from './PronounsDialog'
+import {describePronounsChange} from './pronounSuggestions'
 
 export function EditProfileDialog({
   profile,
@@ -113,7 +119,7 @@ function DialogInner({
   setDirty: (dirty: boolean) => void
   onPressCancel: () => void
 }) {
-  const {_} = useLingui()
+  const {_, i18n} = useLingui()
   const t = useTheme()
   const ax = useAnalytics()
   const control = Dialog.useDialogContext()
@@ -128,8 +134,14 @@ function DialogInner({
     mutateAsync: updateProfileMutation,
     error: updateProfileError,
     isError: isUpdateProfileError,
-    isPending: isUpdatingProfile,
   } = useProfileUpdateMutation()
+  /*
+   * Covers the whole save, not just the profile mutation: links are written
+   * first, and a second save started meanwhile would create every new link's
+   * record again. The ref catches a second press before the re-render.
+   */
+  const [isSaving, setIsSaving] = useState(false)
+  const isSavingRef = useRef(false)
   const [imageError, setImageError] = useState('')
   const initialDisplayName = profile.displayName || ''
   const [displayName, setDisplayName] = useState(initialDisplayName)
@@ -137,6 +149,7 @@ function DialogInner({
   const [description, setDescription] = useState(initialDescription)
   const initialPronouns = profile.pronouns || ''
   const [pronouns, setPronouns] = useState(initialPronouns)
+  const pronounsControl = Dialog.useDialogControl()
   const [userBanner, setUserBanner] = useState<string | undefined | null>(
     profile.banner,
   )
@@ -166,7 +179,6 @@ function DialogInner({
   const storedLinks = linkSnapshot?.links
   const editedLinks = linkEdits?.links
   const prepareLinksSave = usePrepareProfileLinksSave()
-  const [isSaving, setIsSaving] = useState(false)
   const [linksConflict, setLinksConflict] = useState(false)
   const links = editedLinks ?? storedLinks
   const freezeLinks = () => {
@@ -255,7 +267,8 @@ function DialogInner({
   )
 
   const onPressSave = async () => {
-    if (isSaving) return
+    if (isSavingRef.current) return
+    isSavingRef.current = true
     setIsSaving(true)
     setImageError('')
     try {
@@ -293,9 +306,20 @@ function DialogInner({
       if (prepared && linksDirty) {
         logProfileLinkChanges(ax, storedLinks ?? [], prepared.savedLinks)
       }
+      const pronounsChange = describePronounsChange(
+        initialPronouns,
+        pronouns,
+        PRONOUN_SUGGESTIONS.map(s => i18n._(s)),
+      )
+      if (pronounsChange) {
+        ax.metric('profile:pronouns:save', pronounsChange)
+      }
       control.close(() => onUpdate?.())
       Toast.show(_(msg({message: 'Profile updated', context: 'toast'})))
     } catch (e: unknown) {
+      // left set on success, so Save stays off while the dialog closes
+      isSavingRef.current = false
+      setIsSaving(false)
       if (e instanceof ProfileLinksChangedError) setLinksConflict(true)
       void retryLinks()
       if (!isNetworkError(e) && !(e instanceof ProfileLinksChangedError)) {
@@ -309,8 +333,6 @@ function DialogInner({
           : _(msg`Couldn’t save your profile. Please try again.`),
         {type: 'error'},
       )
-    } finally {
-      setIsSaving(false)
     }
   }
 
@@ -321,10 +343,6 @@ function DialogInner({
   const descriptionTooLong = isOverMaxGraphemeCount({
     text: description,
     maxCount: MAX_DESCRIPTION,
-  })
-  const pronounsTooLong = isOverMaxGraphemeCount({
-    text: pronouns,
-    maxCount: MAX_PRONOUNS,
   })
   const cancelButton = useCallback(
     () => (
@@ -348,14 +366,7 @@ function DialogInner({
     <Button
       label={_(msg`Save`)}
       onPress={onPressSave}
-      disabled={
-        !dirty ||
-        isSaving ||
-        isUpdatingProfile ||
-        displayNameTooLong ||
-        descriptionTooLong ||
-        pronounsTooLong
-      }
+      disabled={!dirty || isSaving || displayNameTooLong || descriptionTooLong}
       size="small"
       color="primary"
       variant="ghost"
@@ -364,7 +375,7 @@ function DialogInner({
       <ButtonText style={[a.text_md, !dirty && t.atoms.text_contrast_low]}>
         <Trans>Save</Trans>
       </ButtonText>
-      {(isSaving || isUpdatingProfile) && <ButtonIcon icon={Loader} />}
+      {isSaving && <ButtonIcon icon={Loader} />}
     </Button>
   )
 
@@ -416,13 +427,13 @@ function DialogInner({
       <View style={[a.mt_4xl, a.px_xl, a.gap_xl]}>
         <View>
           <TextField.LabelText>
-            <Trans>Display name</Trans>
+            <Trans>Name</Trans>
           </TextField.LabelText>
           <TextField.Root isInvalid={displayNameTooLong}>
             <Dialog.Input
               value={displayName}
               onChangeText={setDisplayName}
-              label={_(msg`Display name`)}
+              label={_(msg`Name`)}
               placeholder={_(msg`e.g. Alice Lastname`)}
               testID="editProfileDisplayNameInput"
             />
@@ -437,7 +448,7 @@ function DialogInner({
               ]}>
               <Plural
                 value={MAX_DISPLAY_NAME}
-                other="Display name is too long. The maximum number of characters is #."
+                other="Name is too long. The maximum number of characters is #."
               />
             </Text>
           )}
@@ -466,14 +477,14 @@ function DialogInner({
 
         <View>
           <TextField.LabelText>
-            <Trans>Description</Trans>
+            <Trans>Bio</Trans>
           </TextField.LabelText>
           <TextField.Root isInvalid={descriptionTooLong}>
             <Dialog.Input
               value={description}
               onChangeText={setDescription}
               multiline
-              label={_(msg`Description`)}
+              label={_(msg`Bio`)}
               placeholder={_(msg`Tell us a bit about yourself`)}
               testID="editProfileDescriptionInput"
             />
@@ -488,7 +499,7 @@ function DialogInner({
               ]}>
               <Plural
                 value={MAX_DESCRIPTION}
-                other="Description is too long. The maximum number of characters is #."
+                other="Bio is too long. The maximum number of characters is #."
               />
             </Text>
           )}
@@ -498,29 +509,68 @@ function DialogInner({
           <TextField.LabelText>
             <Trans>Pronouns</Trans>
           </TextField.LabelText>
-          <TextField.Root isInvalid={pronounsTooLong}>
-            <Dialog.Input
-              defaultValue={pronouns}
-              onChangeText={setPronouns}
-              label={_(msg`Pronouns`)}
-              placeholder={_(msg`e.g. she/her`)}
-              testID="editProfilePronounsInput"
-            />
-          </TextField.Root>
-          {pronounsTooLong && (
-            <Text
-              style={[
-                a.text_sm,
-                a.mt_xs,
-                a.font_semi_bold,
-                {color: t.palette.negative_400},
-              ]}>
-              <Plural
-                value={MAX_PRONOUNS}
-                other="Pronouns are too long. The maximum number of characters is #."
-              />
-            </Text>
-          )}
+          {/*
+           * A pill that opens a sheet, rather than a full field, so pronouns
+           * stay optional and out of the way. It matches the link pills.
+           */}
+          <View style={[a.flex_row]}>
+            <Button
+              testID="editProfilePronounsBtn"
+              label={
+                pronouns
+                  ? _(msg`Edit pronouns: ${pronouns}`)
+                  : _(msg`Add pronouns`)
+              }
+              size="small"
+              color="secondary"
+              // unset, it matches the dashed "Add link" pill
+              variant={pronouns ? 'solid' : 'outline'}
+              onPress={() => pronounsControl.open()}
+              style={
+                pronouns
+                  ? {
+                      paddingVertical: PILL_VERTICAL,
+                      // starts with text, ends in a pencil sized like the drag grip
+                      paddingLeft: PILL_RIGHT_TEXT,
+                      paddingRight: PILL_RIGHT_GRIP,
+                    }
+                  : {
+                      // the outline variant draws a hairline on native; this wants a full point
+                      borderStyle: 'dashed',
+                      borderWidth: PILL_DASHED_BORDER,
+                      borderColor: t.palette.contrast_600,
+                      // less the border, so it's the same size as the solid pills
+                      paddingVertical: PILL_VERTICAL - PILL_DASHED_BORDER,
+                      paddingLeft: PILL_LEFT - PILL_DASHED_BORDER,
+                      paddingRight: PILL_RIGHT_TEXT - PILL_DASHED_BORDER,
+                    }
+              }>
+              {pronouns ? (
+                <>
+                  <ButtonText emoji numberOfLines={1} style={t.atoms.text}>
+                    {pronouns}
+                  </ButtonText>
+                  {/* sized and colored like the drag grip on the link pills */}
+                  <PencilIcon
+                    width={14}
+                    style={[{marginLeft: -2}, t.atoms.text_contrast_low]}
+                  />
+                </>
+              ) : (
+                <>
+                  <ButtonIcon icon={PlusIcon} />
+                  <ButtonText style={{marginLeft: -2}}>
+                    <Trans>Add pronouns</Trans>
+                  </ButtonText>
+                </>
+              )}
+            </Button>
+          </View>
+          <PronounsDialog
+            control={pronounsControl}
+            pronouns={pronouns}
+            onSave={setPronouns}
+          />
         </View>
 
         {!links && (

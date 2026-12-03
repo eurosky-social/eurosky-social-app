@@ -17,11 +17,6 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePostViewTracking} from '#/lib/hooks/usePostViewTracking'
 import {useSetPostTitle} from '#/lib/hooks/useSetPostTitle'
 import {
-  FeedFeedbackProvider,
-  type StateContext as FeedFeedbackStateContext,
-  useFeedFeedback,
-} from '#/state/feed-feedback'
-import {
   type ThreadView,
   type ThreadViewOption,
 } from '#/state/queries/preferences/useThreadPreferences'
@@ -32,11 +27,13 @@ import {
 import {useSession} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {useShellLayout} from '#/state/shell/shell-layout'
-import {useUnstablePostSource} from '#/state/unstable-post-source'
 import {List, type ListMethods} from '#/view/com/util/List'
 import {HeaderDropdown} from '#/screens/PostThread/components/HeaderDropdown'
 import {HeaderReaderToggle} from '#/screens/PostThread/components/HeaderReaderToggle'
-import {ThreadComposePrompt} from '#/screens/PostThread/components/ThreadComposePrompt'
+import {
+  ThreadComposePrompt,
+  ThreadComposePromptPill,
+} from '#/screens/PostThread/components/ThreadComposePrompt'
 import {ThreadError} from '#/screens/PostThread/components/ThreadError'
 import {
   ThreadItemAnchor,
@@ -74,13 +71,21 @@ import * as Layout from '#/components/Layout'
 import {ListFooter} from '#/components/Lists'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
-import {IS_NATIVE} from '#/env'
+import {IS_NATIVE, IS_WEB} from '#/env'
+import {
+  FeedFeedbackProvider,
+  FeedItemProvider,
+  useFeedFeedback,
+} from '#/features/feedFeedback'
+import {
+  feedItemFromPostSource,
+  usePostSource,
+} from '#/features/feedFeedback/postSource'
+import {ThreadMoments} from '#/features/mediaTime/components/ThreadMoments'
+import {getTileRef} from '#/features/tiles/record'
 
 const PARENT_CHUNK_SIZE = IS_NATIVE ? 5 : 20
 const CHILDREN_CHUNK_SIZE = 50
-const analyticsOnlyOnItemSeen: FeedFeedbackStateContext['onItemSeen'] = () => {}
-const analyticsOnlySendInteraction: FeedFeedbackStateContext['sendInteraction'] =
-  () => {}
 
 export function PostThread({
   uri,
@@ -90,14 +95,25 @@ export function PostThread({
   initialView?: 'reader'
 }) {
   const ax = useAnalytics()
+  const showViewCount = ax.features.enabled(ax.features.PostViewCountsEnable)
   const {gtMobile} = useBreakpoints()
   const {hasSession} = useSession()
   const initialNumToRender = useInitialNumToRender()
   const {height: windowHeight} = useWindowDimensions()
-  const anchorPostSource = useUnstablePostSource(uri)
+  const anchorPostSource = usePostSource(uri)
+  /*
+   * Only the anchor is the feed item the user tapped, so only it reports feed
+   * feedback. Parents and replies get the feed for analytics but no item.
+   */
+  const anchorFeedItem = useMemo(
+    () =>
+      anchorPostSource ? feedItemFromPostSource(anchorPostSource) : undefined,
+    [anchorPostSource],
+  )
   const feedFeedback = useFeedFeedback(
     anchorPostSource?.feedSourceInfo,
     hasSession,
+    'thread',
   )
 
   /*
@@ -125,6 +141,14 @@ export function PostThread({
   }, [thread.data.items])
 
   useSetPostTitle(anchor?.value.post.author)
+
+  /*
+   * EUROSKY: a post that is a tile runs it in the thread, as tall as the
+   * screen allows. On a phone its reply prompt is then in the thread, under
+   * the post, not stuck over the bottom of the page where it would cover the
+   * tile. Every other post keeps the sticky prompt.
+   */
+  const anchorIsTile = !!getTileRef(anchor?.value.post)
 
   // Track post:view event when anchor post is viewed
   const seenPostUriRef = useRef<string | null>(null)
@@ -179,12 +203,12 @@ export function PostThread({
       logContext: 'PostReply',
     })
 
-    if (anchorPostSource) {
+    if (anchorFeedItem) {
       feedFeedback.sendInteraction({
-        item: post.uri,
+        item: anchorFeedItem.uri,
         event: 'app.bsky.feed.defs#interactionReply',
-        feedContext: anchorPostSource.post.feedContext,
-        reqId: anchorPostSource.post.reqId,
+        feedContext: anchorFeedItem.feedContext,
+        reqId: anchorFeedItem.reqId,
       })
     }
   })
@@ -600,20 +624,27 @@ export function PostThread({
                 ref={anchorRef}
                 onLayout={() => setDeferParents(false)}
               />
-              <ThreadItemAnchor
-                item={item}
-                readerSeam={
-                  reader?.anchorSeam
-                    ? {
-                        ...reader.anchorSeam,
-                        onToggle: () => toggleSeam(item.uri),
-                        sort: thread.state.sort,
-                      }
-                    : undefined
-                }
-                threadgateRecord={thread.data.threadgate?.record ?? undefined}
-                onPostSuccess={optimisticOnPostReply}
-                postSource={anchorPostSource}
+              <FeedItemProvider value={anchorFeedItem}>
+                <ThreadItemAnchor
+                  item={item}
+                  showViewCount={showViewCount}
+                  readerSeam={
+                    reader?.anchorSeam
+                      ? {
+                          ...reader.anchorSeam,
+                          onToggle: () => toggleSeam(item.uri),
+                          sort: thread.state.sort,
+                        }
+                      : undefined
+                  }
+                  threadgateRecord={thread.data.threadgate?.record ?? undefined}
+                  onPostSuccess={optimisticOnPostReply}
+                />
+              </FeedItemProvider>
+              {/* Eurosky: moments of the video its replies are linked to */}
+              <ThreadMoments
+                items={thread.data.items}
+                videoPost={item.value.post}
               />
             </View>
           )
@@ -677,6 +708,10 @@ export function PostThread({
             {gtMobile && (
               <ThreadComposePrompt onPressCompose={onReplyToAnchor} />
             )}
+            {/* EUROSKY: a tile post's prompt, in the thread on a phone. */}
+            {!gtMobile && anchorIsTile && thread.state.view !== 'reader' && (
+              <InlineComposePrompt onPressReply={onReplyToAnchor} />
+            )}
           </View>
         )
       } else if (item.type === 'showOtherReplies') {
@@ -703,7 +738,9 @@ export function PostThread({
       optimisticOnPostReply,
       onReplyToAnchor,
       gtMobile,
-      anchorPostSource,
+      anchorFeedItem,
+      showViewCount,
+      anchorIsTile,
     ],
   )
 
@@ -743,8 +780,7 @@ export function PostThread({
           onRetry={thread.actions.refetch}
         />
       ) : (
-        <AnalyticsOnlyFeedFeedbackProvider
-          feedDescriptor={feedFeedback.feedDescriptor}>
+        <FeedFeedbackProvider value={feedFeedback}>
           <List
             ref={listRef}
             data={deferredSlices}
@@ -771,6 +807,12 @@ export function PostThread({
              * {@link https://reactnative.dev/docs/scrollview#maintainvisiblecontentposition}
              */
             maintainVisibleContentPosition={{minIndexForVisible: 0}}
+            /*
+             * The web anchor positioning in onContentSizeChangeWebOnly reads
+             * the parents' layout as they're prepended, so the thread renders
+             * every row on web.
+             */
+            disableVirtualization={IS_WEB}
             desktopFixedHeight
             sideBorders={false}
             ListFooterComponent={
@@ -809,12 +851,13 @@ export function PostThread({
              */
             updateCellsBatchingPeriod={100}
           />
-        </AnalyticsOnlyFeedFeedbackProvider>
+        </FeedFeedbackProvider>
       )}
 
       {!gtMobile &&
         canReply &&
         hasSession &&
+        !anchorIsTile &&
         thread.state.view !== 'reader' && (
           <MobileComposePrompt onPressReply={onReplyToAnchor} />
         )}
@@ -876,36 +919,6 @@ function ReaderHideRepliesButton({onPress}: {onPress: () => void}) {
   )
 }
 
-function AnalyticsOnlyFeedFeedbackProvider({
-  children,
-  feedDescriptor,
-}: React.PropsWithChildren<{
-  feedDescriptor: FeedFeedbackStateContext['feedDescriptor']
-}>) {
-  /*
-   * Non-anchor posts (parents and replies) are not the post the user tapped
-   * from a feed, so they should not report feed interactions. But they should
-   * still carry the originating feedDescriptor for analytics, so events like
-   * post:clickQuotePost can be attributed to the feed the thread was opened
-   * from. This inert context value provides feedDescriptor while keeping
-   * interaction reporting disabled (enabled: false makes sendInteraction and
-   * onItemSeen no-ops). The anchor renders its own full provider that nests
-   * inside and overrides this for its subtree.
-   */
-  const value = useMemo<FeedFeedbackStateContext>(
-    () => ({
-      enabled: false,
-      onItemSeen: analyticsOnlyOnItemSeen,
-      sendInteraction: analyticsOnlySendInteraction,
-      feedDescriptor,
-      feedSourceInfo: undefined,
-    }),
-    [feedDescriptor],
-  )
-
-  return <FeedFeedbackProvider value={value}>{children}</FeedFeedbackProvider>
-}
-
 function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
   const {footerHeight} = useShellLayout()
 
@@ -919,6 +932,19 @@ function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
     <Animated.View style={[a.fixed, a.left_0, a.right_0, animatedStyle]}>
       <ThreadComposePrompt onPressCompose={onPressReply} />
     </Animated.View>
+  )
+}
+
+/**
+ * EUROSKY: the reply prompt as an item of the thread, under the anchor post,
+ * for a post whose tile needs the bottom of the screen.
+ */
+function InlineComposePrompt({onPressReply}: {onPressReply: () => unknown}) {
+  const t = useTheme()
+  return (
+    <View style={[a.px_sm, a.py_sm, a.border_b, t.atoms.border_contrast_low]}>
+      <ThreadComposePromptPill onPress={onPressReply} />
+    </View>
   )
 }
 

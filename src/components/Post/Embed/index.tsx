@@ -1,4 +1,4 @@
-import {useCallback, useMemo} from 'react'
+import {Fragment, useCallback, useMemo} from 'react'
 import {View} from 'react-native'
 import {type $Typed} from '@atproto/lex'
 import {AtUri} from '@atproto/syntax'
@@ -41,6 +41,8 @@ import {matchCustomEmbed} from '#/features/customEmbeds/registry'
 import {FrontpageLinkChip as AggregatorFrontpageLinkChip} from '#/features/frontpages/components/FrontpageLinkChip'
 import {NewsroomLinkChip as LegacyFrontpageLinkChip} from '#/features/frontpages/legacy/NewsroomLinkChip'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {TileEmbed} from '#/features/tiles/components/TileEmbed'
+import {getTileRef} from '#/features/tiles/record'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -120,6 +122,37 @@ function MediaEmbed({
       )
     }
     case 'link': {
+      /*
+       * EUROSKY: a tile post is a link card whose record points at the tile
+       * (https://dasl.ing/). Clicking the card runs the tile in place rather
+       * than following the link. The pointer lives in the record, so this
+       * needs the owning post; without one the card renders as a plain link.
+       */
+      const tileRef = getTileRef(rest.post)
+      if (tileRef) {
+        return (
+          <ContentHider
+            modui={rest.moderation?.ui('contentMedia')}
+            activeStyle={[a.mt_sm]}>
+            <TileEmbed
+              link={embed.view.external}
+              tile={tileRef}
+              onOpen={rest.onOpen}
+              // EUROSKY: a post shown on its own (a thread's anchor, not a
+              // feed item) runs its tile at once instead of behind its card.
+              autoplay={
+                !rest.isWithinQuote &&
+                rest.viewContext === PostEmbedViewContext.ThreadHighlighted
+              }
+              // EUROSKY: a running tile takes the width of the post it is
+              // in, the post that quotes it included: it does not stay in
+              // the quote's box.
+              fullWidth={rest.viewContext !== PostEmbedViewContext.ChatMessage}
+              style={[a.mt_sm, rest.style]}
+            />
+          </ContentHider>
+        )
+      }
       // EUROSKY: client-side custom embed handlers (e.g. atmo.rsvp events).
       // Kept additive and above upstream logic to minimize merge conflicts.
       const customEmbed = matchCustomEmbed(embed.view.external)
@@ -438,8 +471,16 @@ export function QuoteEmbed({
     </ReportDialogMetadataContext.Provider>
   )
 
+  /*
+   * EUROSKY: the gallery bleed clips what is in it, which is what lets a
+   * gallery run to its edges. A quoted post that carries a tile has no
+   * gallery, and its tile, once running, spreads across the post that quotes
+   * it (see `TileEmbed`): it must not be clipped to the quote's box.
+   */
+  const Bleed = getTileRef(quote) ? Fragment : GalleryBleed
+
   return (
-    <GalleryBleed>
+    <Bleed>
       <View
         style={[viewContext !== PostEmbedViewContext.ChatMessage && a.mt_sm]}
         onPointerEnter={linkDisabled ? undefined : onPointerEnter}
@@ -478,6 +519,6 @@ export function QuoteEmbed({
           )}
         </ContentHider>
       </View>
-    </GalleryBleed>
+    </Bleed>
   )
 }

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -18,6 +19,11 @@ import {useLingui} from '@lingui/react/macro'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
 import {downloadAndResize} from '#/lib/media/manip'
 import {isUriImage} from '#/lib/media/util'
+import {
+  getClosedEmojiShortcode,
+  getEmojiAt,
+  insertEmojiAt,
+} from '#/lib/strings/emoji-manip'
 import {getMentionAt, insertMentionAt} from '#/lib/strings/mention-manip'
 import {useTheme} from '#/lib/ThemeContext'
 import {
@@ -26,10 +32,17 @@ import {
 } from '#/view/com/composer/text-input/text-input-util'
 import {atoms as a, useAlf} from '#/alf'
 import {normalizeTextStyles} from '#/alf/typography'
+import {
+  type AutocompleteEmoji,
+  type AutocompleteProfile,
+} from '#/components/Autocomplete'
+import {useEmojiSearch} from '#/components/Autocomplete/useAutocomplete/useEmojiSearch'
 import {IS_ANDROID} from '#/env'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {findTileUris} from '#/features/tiles/detect'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {Autocomplete} from './mobile/Autocomplete'
+import {type ActiveAutocomplete, Autocomplete} from './mobile/Autocomplete'
 import {type TextInputProps} from './TextInput.types'
 
 interface Selection {
@@ -53,8 +66,16 @@ export function TextInput({
   const textInput = useRef<React.ComponentRef<typeof RNTextInput>>(null)
   const textInputSelection = useRef<Selection>({start: 0, end: 0})
   const theme = useTheme()
-  const [autocompletePrefix, setAutocompletePrefix] = useState('')
+  const [activeAutocomplete, setActiveAutocomplete] =
+    useState<ActiveAutocomplete | null>(null)
   const prevLength = useRef(richtext.length)
+  const emojiSearch = useEmojiSearch()
+  /** The text as of the latest change, to tell what an edit added. */
+  const latestText = useRef(richtext.text)
+  useEffect(() => {
+    // Also follows text set from outside, such as a restored draft.
+    latestText.current = richtext.text
+  }, [richtext.text])
 
   useImperativeHandle(ref, () => ({
     focus: () => textInput.current?.focus(),
@@ -67,23 +88,63 @@ export function TextInput({
 
   const pastSuggestedUris = useRef(new Set<string>())
   const prevDetectedUris = useRef(new Map<string, LinkFacetMatch>())
+  const seenTileUris = useRef(new Set<string>())
   const onChangeText = useCallback(
     async (newText: string) => {
       const mayBePaste = newText.length > prevLength.current + 1
+      const closedEmoji = getClosedEmojiShortcode(latestText.current, newText)
+      latestText.current = newText
 
       const newRt = new RichText({text: newText})
       newRt.detectFacetsWithoutResolution()
       setRichText(newRt)
 
+      /*
+       * EUROSKY: a tile at-URI in the text (pasted, in all likelihood)
+       * attaches the tile as the embed; facet detection never sees at-URIs.
+       * A paste that is nothing but the URI stays out of the text, as on web.
+       * A URI that leaves the text may be attached again later.
+       */
+      for (const seen of seenTileUris.current) {
+        if (!newText.includes(seen)) seenTileUris.current.delete(seen)
+      }
+      for (const tileUri of TILES_AVAILABLE ? findTileUris(newText) : []) {
+        if (seenTileUris.current.has(tileUri)) continue
+        seenTileUris.current.add(tileUri)
+        onNewLink?.(tileUri)
+        if (newText.trim() === tileUri) {
+          setRichText(new RichText({text: ''}))
+          prevLength.current = 0
+          return
+        }
+      }
+
       // NOTE: BinaryFiddler
       // onChangeText happens before onSelectionChange, cursorPos is out of bound if the user deletes characters,
       const cursorPos = textInputSelection.current?.start ?? 0
-      const prefix = getMentionAt(newText, Math.min(cursorPos, newText.length))
+      const safeCursorPos = Math.min(cursorPos, newText.length)
+      const mention = getMentionAt(newText, safeCursorPos)
+      const emoji = getEmojiAt(newText, safeCursorPos)
 
-      if (prefix) {
-        setAutocompletePrefix(prefix.value)
-      } else if (autocompletePrefix) {
-        setAutocompletePrefix('')
+      if (mention?.value) {
+        setActiveAutocomplete({type: 'profile', query: mention.value})
+      } else if (emoji?.value) {
+        setActiveAutocomplete({type: 'emoji', query: emoji.value})
+      } else if (activeAutocomplete) {
+        setActiveAutocomplete(null)
+      }
+
+      // Typing the closing colon of an exact shortcode converts it, as on web.
+      if (closedEmoji) {
+        void emojiSearch(closedEmoji.value, 1, true).then(([exactItem]) => {
+          // Skip if more was typed while the emoji was looked up.
+          if (!exactItem || latestText.current !== newText) return
+          void onChangeTextRef.current(
+            newText.slice(0, closedEmoji.index) +
+              exactItem.value +
+              newText.slice(closedEmoji.end),
+          )
+        })
       }
 
       const nextDetectedUris = new Map<string, LinkFacetMatch>()
@@ -92,6 +153,9 @@ export function TextInput({
           for (const feature of facet.features) {
             if (bsky.isType(app.bsky.richtext.facet.link, feature)) {
               if (isUriImage(feature.uri)) {
+                if (!onPhotoPasted) {
+                  continue
+                }
                 const res = await downloadAndResize({
                   uri: feature.uri,
                   ...IMAGE_SIZE_CONFIG_POSTS,
@@ -116,12 +180,16 @@ export function TextInput({
       )
       prevDetectedUris.current = nextDetectedUris
       if (suggestedUri) {
-        onNewLink(suggestedUri)
+        onNewLink?.(suggestedUri)
       }
       prevLength.current = newText.length
     },
-    [setRichText, autocompletePrefix, onPhotoPasted, onNewLink],
+    [setRichText, activeAutocomplete, onPhotoPasted, onNewLink, emojiSearch],
   )
+  const onChangeTextRef = useRef(onChangeText)
+  useEffect(() => {
+    onChangeTextRef.current = onChangeText
+  }, [onChangeText])
 
   const onPaste = useCallback(
     (payload: PasteEventPayload) => {
@@ -130,7 +198,7 @@ export function TextInput({
         return
       }
 
-      if (payload.type === 'images') {
+      if (payload.type === 'images' && onPhotoPasted) {
         for (const uri of payload.uris) {
           if (isUriImage(uri)) {
             onPhotoPasted(uri)
@@ -150,17 +218,17 @@ export function TextInput({
   )
 
   const onSelectAutocompleteItem = useCallback(
-    (item: string) => {
-      void onChangeText(
-        insertMentionAt(
-          richtext.text,
-          textInputSelection.current?.start || 0,
-          item,
-        ),
-      )
-      setAutocompletePrefix('')
+    (item: AutocompleteProfile | AutocompleteEmoji) => {
+      const cursorPos = textInputSelection.current?.start || 0
+      const newText =
+        item.type === 'profile'
+          ? insertMentionAt(richtext.text, cursorPos, item.value.slice(1))
+          : insertEmojiAt(richtext.text, cursorPos, item.value)
+
+      void onChangeText(newText)
+      setActiveAutocomplete(null)
     },
-    [onChangeText, richtext, setAutocompletePrefix],
+    [onChangeText, richtext],
   )
 
   const inputTextStyle = useMemo(() => {
@@ -227,7 +295,7 @@ export function TextInput({
           style={[
             inputTextStyle,
             a.w_full,
-            !autocompletePrefix && a.h_full,
+            !activeAutocomplete && a.h_full,
             {
               textAlignVertical: 'top',
               minHeight: 60,
@@ -243,7 +311,7 @@ export function TextInput({
         </RNTextInput>
       </TextInputWrapper>
       <Autocomplete
-        prefix={autocompletePrefix}
+        active={activeAutocomplete}
         onSelect={onSelectAutocompleteItem}
       />
     </View>

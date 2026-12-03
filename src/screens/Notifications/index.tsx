@@ -1,4 +1,4 @@
-import {useCallback, useRef, useState} from 'react'
+import {useCallback, useLayoutEffect, useRef, useState} from 'react'
 import {type LayoutChangeEvent, View} from 'react-native'
 import Animated, {
   interpolate,
@@ -37,11 +37,9 @@ import {
   HomeHeaderModeProvider,
   useHomeHeaderMode,
 } from '#/view/com/util/MainScrollProvider'
-import {NotificationsScreen as LegacyNotificationsScreen} from '#/view/screens/Notifications'
 import {PageList} from '#/screens/Notifications/components/PageList'
 import * as Pager from '#/screens/Notifications/components/PagerView'
 import {TabPills} from '#/screens/Notifications/components/TabPills'
-import {NOTIFICATIONS_V2_ENABLED} from '#/screens/Notifications/config'
 import {
   type RefreshReason,
   useReturnToScreen,
@@ -61,30 +59,26 @@ import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {type Metrics, useAnalytics} from '#/analytics'
-import {IS_LIQUID_GLASS, IS_WEB} from '#/env'
+import {IS_NATIVE, IS_WEB} from '#/env'
 
 type Props = NativeStackScreenProps<
   NotificationsTabNavigatorParams,
   'Notifications'
 >
 
-export function NotificationsScreen(props: Props) {
-  if (NOTIFICATIONS_V2_ENABLED) {
-    return <NewNotificationsScreen {...props} />
-  }
-
-  return <LegacyNotificationsScreen {...props} />
-}
-
-export function NewNotificationsScreen({}: Props) {
+export function NotificationsScreen({}: Props) {
   const {t: l} = useLingui()
   const t = useTheme()
   const {openComposer} = useOpenComposer()
 
   return (
-    <Layout.Screen testID="newNotificationsScreen" noInsetTop={IS_LIQUID_GLASS}>
+    /*
+     * The fixed header pads past the top inset itself, and the lists start
+     * below its measured height, so the screen mustn't add the inset again
+     */
+    <Layout.Screen testID="notificationsScreen" noInsetTop>
       <HomeHeaderModeProvider>
-        <NewNotificationsScreenInner />
+        <NotificationsScreenInner />
       </HomeHeaderModeProvider>
       <FAB
         testID="composeFAB"
@@ -98,7 +92,7 @@ export function NewNotificationsScreen({}: Props) {
   )
 }
 
-function NewNotificationsScreenInner() {
+function NotificationsScreenInner() {
   const {t: l} = useLingui()
   const ax = useAnalytics()
   const navigation = useNavigation()
@@ -554,7 +548,7 @@ function NotificationsHeader({
   const {selectedPage} = Pager.usePager()
   const {gtMobile} = useBreakpoints()
   const insets = useSafeAreaInsets()
-  const headerPinnedHeight = IS_LIQUID_GLASS ? insets.top : 0
+  const headerPinnedHeight = IS_NATIVE ? insets.top : 0
 
   const titleStyle = useAnimatedStyle(() => {
     if (IS_WEB) return {}
@@ -580,7 +574,21 @@ function NotificationsHeader({
     }
   })
 
+  const ref = useRef<React.ComponentRef<typeof View>>(null)
   const height = useSharedValue(0)
+  const updateHeight = useCallback(
+    (headerHeight: number) => {
+      // Hidden web screens measure 0, keep the last height for coming back
+      if (headerHeight === 0) return
+      height.set(headerHeight)
+      onHeightChange(headerHeight)
+    },
+    [height, onHeightChange],
+  )
+  // onLayout arrives after the first paint, so measure before it
+  useLayoutEffect(() => {
+    updateHeight(ref.current?.getBoundingClientRect().height ?? 0)
+  }, [updateHeight])
   const [pillsHeight, setPillsHeight] = useState(0)
   /*
    * Shrinks the fade from the top as the pills move up, so that it always
@@ -597,12 +605,10 @@ function NotificationsHeader({
 
   return (
     <View
+      ref={ref}
       pointerEvents="box-none"
       style={[a.fixed, a.z_10, a.top_0, a.left_0, a.right_0]}
-      onLayout={event => {
-        height.set(event.nativeEvent.layout.height)
-        onHeightChange(event.nativeEvent.layout.height)
-      }}>
+      onLayout={event => updateHeight(event.nativeEvent.layout.height)}>
       {/*
        * On native, the background fades out under the header, down to the
        * bottom of the pills as they move up. On web, the title and the pills
@@ -639,7 +645,15 @@ function NotificationsHeader({
         </Animated.View>
       )}
       <Animated.View
-        style={[IS_LIQUID_GLASS && {paddingTop: insets.top}, titleStyle]}
+        style={[
+          /*
+           * Native extends the header under the status bar. Eurosky fork: on
+           * web (incl. standalone PWA) the fixed header must also pad past the
+           * notch/Dynamic Island, as the home header does.
+           */
+          {paddingTop: insets.top},
+          titleStyle,
+        ]}
         onLayout={onTitleLayout}>
         {IS_WEB && (
           <Layout.Center

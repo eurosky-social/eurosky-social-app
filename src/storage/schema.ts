@@ -65,6 +65,18 @@ export type Device = {
   threadgateNudged?: boolean
   inviteFriendsFollowersPromoDismissed?: boolean
   /**
+   * EUROSKY: the visitor closed the invitation shown beside a tile to someone
+   * who is signed out - see `#/features/tiles/components/TileInvite`.
+   */
+  tileInviteDismissed?: boolean
+  /**
+   * EUROSKY: tiles were paused the last time this device read the tiles
+   * policy, with the message that went with it. Kept so that a start with
+   * the policy out of reach stays paused - see `#/features/tiles/policy`.
+   * Absent whenever tiles were last known to play.
+   */
+  tilesPaused?: {message?: string}
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.
@@ -72,6 +84,13 @@ export type Device = {
   policyUpdateBannerDismissed?: boolean
   /** Device-wide override for public and authenticated AppView requests. */
   appViewOverride: AppViewPreference | undefined
+  /** Device-wide image CDN base URL, replacing the build default. */
+  imageCdnOverride?: string
+  /**
+   * AppView temporarily used instead of the preferred one while that one is
+   * failing. Cleared once the preferred AppView answers again.
+   */
+  appViewFailover?: AppViewPreference
   /**
    * Per account DID, the AppView this device's push token was last registered
    * with, so a switch of AppView can unregister it at the old one.
