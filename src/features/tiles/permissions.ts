@@ -26,15 +26,23 @@ export function isTrustedTileAuthor(
   )
 }
 
-/** Resolves the author's verification (cached) and answers `isTrustedTileAuthor`. */
+/**
+ * Resolves the author's verification and answers `isTrustedTileAuthor`. The
+ * answer may be the cached one, up to five minutes old, unless `fresh`, which
+ * asks again whatever is cached. Either way the list of who may verify is the
+ * app's shared one, which is reread once an hour. An author whose
+ * verification cannot be read is not trusted.
+ */
 export async function fetchIsTrustedTileAuthor(
   queryClient: QueryClient,
   appviewClient: Client,
   did: string,
+  {fresh = false}: {fresh?: boolean} = {},
 ): Promise<boolean> {
   try {
+    const options = muVerificationQueryOptions(queryClient, appviewClient, did)
     const verification = await queryClient.fetchQuery(
-      muVerificationQueryOptions(queryClient, appviewClient, did),
+      fresh ? {...options, staleTime: 0} : options,
     )
     return isTrustedTileAuthor(did, verification)
   } catch {

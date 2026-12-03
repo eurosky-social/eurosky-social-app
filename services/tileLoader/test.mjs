@@ -269,6 +269,12 @@ if (page.unreachable) {
     )
     const csp = here.headers['content-security-policy'] || ''
     check(
+      'no other page may frame it',
+      /(^|;\s*)frame-ancestors 'none'(;|$)/.test(csp) &&
+        here.headers['x-frame-options'] === 'DENY',
+      `${csp.split(';').pop()?.trim()} | ${here.headers['x-frame-options']}`,
+    )
+    check(
       "it may frame this server's dock, on the loading host, and nothing else",
       new RegExp(
         `frame-src https://load\\.${base.replace(/\./g, '\\.')} http://load\\.${base.replace(/\./g, '\\.')}:\\*(;|$)`,

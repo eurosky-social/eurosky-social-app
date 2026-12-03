@@ -1,5 +1,6 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
+import {Gesture, GestureDetector} from 'react-native-gesture-handler'
 import {WebView, type WebViewMessageEvent} from 'react-native-webview'
 import {type ShouldStartLoadRequest} from 'react-native-webview/lib/WebViewTypes'
 import {parseTileHostEvent, type TileHostLimits} from '@dasl/tile-host/messages'
@@ -16,10 +17,20 @@ import {
 import {type TileSizing} from '../sizing'
 
 /**
+ * How long the hosted page gets to say the tile has loaded. Past this the
+ * player gives up and reports an error, so that a page that never gets
+ * there (no service worker for it, a host that does not answer) ends in the
+ * notice that the tile could not be loaded, not in a spinner for good.
+ */
+export const TILE_LOAD_TIMEOUT_MS = 45e3
+
+/**
  * A tile running on native: a WebView on the hosted page (`@dasl/tile-host`)
  * that runs the loader, sandbox and all. The page reports the manifest's
  * requested size, the sizes the tile asks for as it runs, readiness and
  * errors over the message bridge, and is told mu's limits on the tile's size.
+ * Messages are only taken from the host page itself, not from the frames
+ * under it.
  * A link out of the tile comes up the same way, as a request (`onLink`): the
  * tile opens nothing itself, and nothing is opened from here either.
  */
@@ -67,6 +78,17 @@ function Player({
   style?: StyleProp<ViewStyle>
 }) {
   const [ready, setReady] = useState(false)
+  const onErrorRef = useRef(onError)
+  useEffect(() => {
+    onErrorRef.current = onError
+  })
+  useEffect(() => {
+    if (ready) return
+    const timer = setTimeout(() => {
+      onErrorRef.current?.('The tile did not load in time')
+    }, TILE_LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [ready])
   const source = tileHostUrl(uri)
   const hostOrigin = tileHostOrigin()
   /*
@@ -87,6 +109,24 @@ function Player({
   }, [listening, limitsMessage])
 
   const onMessage = (e: WebViewMessageEvent) => {
+    /*
+     * Only the host page speaks for the tile. The bridge can be reached from
+     * every frame in the WebView, the tile's own included, and a tile could
+     * post what the host page would: a link request that claims a tap, say.
+     * Each message comes with where it was sent from (the sending frame's
+     * URL on iOS, its origin on Android), so one from anywhere but the host
+     * page's origin is dropped. Tiles run on origins of their own, never on
+     * the host page's.
+     */
+    if (!isOnTileHostOrigin(e.nativeEvent.url, hostOrigin)) {
+      if (__DEV__) {
+        console.warn(
+          'tiles: dropped a message from a frame that is not the host page',
+          e.nativeEvent.url,
+        )
+      }
+      return
+    }
     const event = parseTileHostEvent(e.nativeEvent.data)
     if (!event) return
     switch (event.event) {
@@ -119,6 +159,21 @@ function Player({
    * happening (a tile opens no window and navigates nothing but itself),
    * and is not followed. Links out of a tile arrive as `link` events.
    */
+  /*
+   * A touch that starts in the tile is the tile's, for as long as it lasts:
+   * a drag in it (a game's paddle, a map, a slider) must not scroll the feed
+   * the tile sits in, nor pull the drawer out, as it would otherwise: the
+   * WebView does not scroll itself, so the list around it would take the
+   * drag. This tells the gesture system that the WebView has the touch from
+   * its start and may not be interrupted. As in a browser, a page is then
+   * scrolled from beside the tile, not from on it.
+   */
+  const ownTouches = useMemo(
+    () =>
+      Gesture.Native().shouldActivateOnStart(true).disallowInterruption(true),
+    [],
+  )
+
   const onShouldStartLoadWithRequest = (req: ShouldStartLoadRequest) => {
     if (!req.isTopFrame) return true
     if (isOnTileHostOrigin(req.url, hostOrigin)) return true
@@ -127,46 +182,60 @@ function Player({
 
   return (
     <View style={[a.w_full, {height}, style]}>
-      <WebView
-        ref={webViewRef}
-        source={{uri: source}}
-        style={[a.flex_1, a.bg_transparent]}
-        javaScriptEnabled
-        domStorageEnabled
-        onMessage={onMessage}
-        onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-        onOpenWindow={() => {}}
-        setSupportMultipleWindows
-        /*
-         * iOS only gives service workers, which the tile runtime needs, to
-         * app-bound domains; the host's domain is listed in app.config.js.
-         */
-        limitsNavigationsToAppBoundDomains
-        /*
-         * A jar of cookies of its own, gone with the WebView. The host page
-         * is the top page here, so the tiles' cookies are first-party: a
-         * tile could leave a jar large enough that Bunny refuses every later
-         * request to the tiles' hosts, the host page's own included, and the
-         * default store would keep it across launches. On iOS each tile's
-         * WebView gets a store of its own that is never written to disk; on
-         * Android, where the jar is the app's, its cookies are removed each
-         * time a tile's WebView starts (those of the other WebViews too:
-         * embedded players, the sign-up captcha).
-         */
-        incognito
-        allowsInlineMediaPlayback
-        mediaPlaybackRequiresUserAction={false}
-        allowsFullscreenVideo
-        scrollEnabled={false}
-        bounces={false}
-        nestedScrollEnabled
-        pullToRefreshEnabled={false}
-        webviewDebuggingEnabled={__DEV__}
-        onError={e => onError?.(e.nativeEvent.description)}
-        onHttpError={e =>
-          onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
-        }
-      />
+      <GestureDetector gesture={ownTouches}>
+        <View style={[a.flex_1]} collapsable={false}>
+          <WebView
+            ref={webViewRef}
+            source={{uri: source}}
+            style={[a.flex_1, a.bg_transparent]}
+            javaScriptEnabled
+            domStorageEnabled
+            onMessage={onMessage}
+            onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+            onOpenWindow={() => {}}
+            setSupportMultipleWindows
+            /*
+             * iOS only gives service workers, which the tile runtime needs, to
+             * app-bound domains; the host's domain is listed in app.config.js.
+             */
+            limitsNavigationsToAppBoundDomains
+            /*
+             * A jar of cookies of its own, gone with the WebView. The host page
+             * is the top page here, so the tiles' cookies are first-party: a
+             * tile could leave a jar large enough that Bunny refuses every later
+             * request to the tiles' hosts, the host page's own included, and the
+             * default store would keep it across launches. On iOS each tile's
+             * WebView gets a store of its own that is never written to disk; on
+             * Android, where the jar is the app's, its cookies are removed each
+             * time a tile's WebView starts (those of the other WebViews too:
+             * embedded players, the sign-up captcha).
+             */
+            incognito
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            allowsFullscreenVideo
+            scrollEnabled={false}
+            bounces={false}
+            nestedScrollEnabled
+            pullToRefreshEnabled={false}
+            webviewDebuggingEnabled={__DEV__}
+            onError={e => onError?.(e.nativeEvent.description)}
+            onHttpError={e =>
+              onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
+            }
+            /*
+             * The system can end the process a WebView's page runs in (out
+             * of memory, a crash in it). What is left is an empty box:
+             * report it, so that it ends in the notice that the tile could
+             * not be loaded.
+             */
+            onRenderProcessGone={() => onError?.('The tile stopped running')}
+            onContentProcessDidTerminate={() =>
+              onError?.('The tile stopped running')
+            }
+          />
+        </View>
+      </GestureDetector>
       {!ready && (
         <View
           pointerEvents="none"

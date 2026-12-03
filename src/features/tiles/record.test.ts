@@ -69,6 +69,26 @@ describe('getTileRefFromRecordEmbed', () => {
   })
 })
 
+describe('a pointer by handle', () => {
+  /*
+   * Whose tile `at://some.domain/…` is depends on what the domain answers
+   * when asked, and it is asked more than once on the way to playing it. So
+   * such a card is not a tile post at all.
+   */
+  it('is not a pointer', () => {
+    expect(
+      getTileRefFromRecordEmbed(
+        external({uri: 'at://some.domain/ing.dasl.masl/3mcjwwoqjqs2v'}),
+      ),
+    ).toBe(undefined)
+    expect(
+      getTileRef(
+        post(external({uri: 'at://robin.berjon.com/ing.dasl.masl/bad'})),
+      ),
+    ).toBe(undefined)
+  })
+})
+
 describe('getTileRef', () => {
   it('reads the pointer from the post record', () => {
     expect(getTileRef(post(external({uri: TILE})))).toEqual({

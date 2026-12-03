@@ -17,6 +17,18 @@ jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock('react-native-webview', () => ({
   WebView: (props: unknown) => mockWebView(props),
 }))
+// The player keeps the WebView's touches with a gesture; here it only has to
+// render what it wraps.
+jest.mock('react-native-gesture-handler', () => {
+  const gesture = {
+    shouldActivateOnStart: () => gesture,
+    disallowInterruption: () => gesture,
+  }
+  return {
+    Gesture: {Native: () => gesture},
+    GestureDetector: ({children}: {children: unknown}) => children,
+  }
+})
 
 const TILE = 'at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3mcjwwoqjqs2v'
 

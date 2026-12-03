@@ -98,17 +98,51 @@ function declaredIconSize(sizes: string | undefined): number {
   return best
 }
 
+/** What a manifest says is an SVG: the type of the resource, or of the icon. */
+const SVG_TYPE = /^\s*image\/svg\+xml\s*(?:;|$)/i
+
 /**
- * The blob URL of a tile's icon: the biggest one its manifest declares, a
- * monochrome mask only when there is nothing else (it is meant to be tinted,
- * not shown). Undefined when the manifest has no icon among its resources.
+ * Whether an icon is an SVG, by what the manifest says of it: the
+ * `content-type` of its resource or the `type` of the icon entry, and its
+ * file name when neither is given. The type a PDS stored the blob under is
+ * not asked: publishers get it wrong often enough (`application/octet-stream`)
+ * that it decides nothing.
  */
-export function tileIconUrl(
+function isSvgIcon(
+  manifest: TileManifest,
+  icon: {src: string; type?: unknown},
+): boolean {
+  const declared = [
+    tileResource(manifest, icon.src)?.['content-type'],
+    icon.type,
+  ]
+    .filter((type): type is string => typeof type === 'string')
+    .filter(type => type.trim() !== '')
+  if (declared.length > 0) return declared.some(type => SVG_TYPE.test(type))
+  return /\.svg$/i.test(icon.src.split(/[?#]/)[0])
+}
+
+export type TileIconSource = {
+  /** The blob URL of the icon. */
+  url: string
+  /**
+   * The icon is an SVG. It is never handed to an image element by its URL
+   * (see `icon.ts`), so this is what tells the two kinds apart.
+   */
+  svg: boolean
+}
+
+/**
+ * A tile's icon: the biggest one its manifest declares, a monochrome mask
+ * only when there is nothing else (it is meant to be tinted, not shown).
+ * Undefined when the manifest has no icon among its resources.
+ */
+export function tileIcon(
   manifest: TileManifest,
   pds: string,
   did: string,
   cdn: string = TILES_BLOB_URL,
-): string | undefined {
+): TileIconSource | undefined {
   const icons = [...(manifest.icons ?? [])]
     .filter(icon => typeof icon?.src === 'string')
     .sort((x, y) => {
@@ -118,7 +152,22 @@ export function tileIconUrl(
     })
   for (const icon of icons) {
     const cid = tileResourceCid(manifest, icon.src)
-    if (cid) return tileBlobUrl(pds, did, cid, cdn)
+    if (cid) {
+      return {
+        url: tileBlobUrl(pds, did, cid, cdn),
+        svg: isSvgIcon(manifest, icon),
+      }
+    }
   }
   return undefined
+}
+
+/** The blob URL of a tile's icon (`tileIcon`), whatever kind it is. */
+export function tileIconUrl(
+  manifest: TileManifest,
+  pds: string,
+  did: string,
+  cdn: string = TILES_BLOB_URL,
+): string | undefined {
+  return tileIcon(manifest, pds, did, cdn)?.url
 }

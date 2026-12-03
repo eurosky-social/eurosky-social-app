@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useRef, useState} from 'react'
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -8,17 +8,14 @@ import {
 } from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useLingui} from '@lingui/react/macro'
-import {useQueryClient} from '@tanstack/react-query'
 
-import {logger} from '#/logger'
-import {useAppviewClient} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
-import * as Toast from '#/components/Toast'
 import {type app} from '#/lexicons'
-import {fetchIsTrustedTile, useTileAuthor} from '../../author'
-import {fetchTilesPaused, useTilesPolicy} from '../../policy'
+import {useTileAuthor} from '../../author'
+import {measureTileInset, type TileInset} from '../../inset'
+import {useTilePlay} from '../../play'
 import {type TileRef} from '../../record'
 import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
 import {TileCard} from '../TileCard'
@@ -34,6 +31,15 @@ import {TilePlayer} from '../TilePlayer'
  * shows the verdict once it is known, and the tap checks it afresh before the
  * WebView is mounted.
  *
+ * A running tile spreads to the edges of its post (`fullWidth`), as on the
+ * web: where the card sits inside the post is measured when the tile starts
+ * (`../../inset.ts`) and cancelled out, so the tile runs flush from edge to
+ * edge and its height follows the manifest's sizing at that width. Where the
+ * author's avatar is beside the card, the tile first moves down to clear it.
+ *
+ * While a tile runs, the card is no longer a way into the post: touches on
+ * it stay in it.
+ *
  * As it runs, a tile can ask for another height over the size protocol
  * (https://dasl.ing/tp-size.html), which the hosted page passes up; it gets
  * what it asks for within mu's limits, as on the web: the width is the
@@ -46,7 +52,7 @@ export function TileEmbed({
   onOpen,
   style,
   preview = false,
-  fullWidth: _fullWidth = false,
+  fullWidth = false,
   autoplay = false,
 }: {
   link: app.bsky.embed.external.ViewExternal
@@ -55,28 +61,42 @@ export function TileEmbed({
   style?: StyleProp<ViewStyle>
   /** Composer preview: not interactive. */
   preview?: boolean
-  /**
-   * Whether a running tile may spread to the edges of the post it is in.
-   * The web embed does; here the tile keeps the column, since there is no
-   * DOM to measure the post by.
-   */
+  /** Whether a running tile may spread to the edges of the post it is in. */
   fullWidth?: boolean
   /** Load the tile on mount instead of waiting for a tap. */
   autoplay?: boolean
 }) {
   const {t: l} = useLingui()
   const {linkWarningDialogControl} = useGlobalDialogsControlContext()
-  const queryClient = useQueryClient()
-  const appviewClient = useAppviewClient()
   const author = useTileAuthor(tile)
-  const policy = useTilesPolicy()
-  const [checking, setChecking] = useState(autoplay && !preview)
-  const [active, setActive] = useState(false)
-  const busyRef = useRef(false)
   const [width, setWidth] = useState(0)
   const [sizing, setSizing] = useState<TileSizing | undefined>()
   // The height the running tile last asked for, over the size protocol.
   const [asked, setAsked] = useState<number | undefined>()
+  const [inset, setInset] = useState<TileInset | undefined>()
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null)
+  /*
+   * The checks, the card and the tile's coming and going are `useTilePlay`'s.
+   * There is nothing to load here: mounting the player is what loads the
+   * tile, and it reports its own failures (`fail`).
+   */
+  const {status, paused, activate, stop, fail} = useTilePlay<true>({
+    tile,
+    preview,
+    autoplay,
+    onOpen,
+    load: () => Promise.resolve(true as const),
+    // Measured while the card is still where it was laid out.
+    onStart: () => {
+      setInset(fullWidth ? measureTileInset(rootRef.current) : undefined)
+    },
+    onStop: () => {
+      setSizing(undefined)
+      setAsked(undefined)
+      setInset(undefined)
+    },
+  })
+  const active = status === 'active'
   const title = link.title || l`Tile`
   const {height: windowHeight} = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -86,77 +106,32 @@ export function TileEmbed({
     setWidth(e.nativeEvent.layout.width)
   }
 
-  const activate = async () => {
-    if (preview || active || busyRef.current) return
-    busyRef.current = true
-    setChecking(true)
-    try {
-      if (await fetchTilesPaused(queryClient)) {
-        Toast.show(l`Tiles are paused right now.`, {type: 'warning'})
-        return
-      }
-      if (!(await fetchIsTrustedTile(queryClient, appviewClient, tile))) {
-        Toast.show(
-          l`This tile can't be played here: its author isn't verified.`,
-          {type: 'warning'},
-        )
-        return
-      }
-      onOpen?.()
-      setActive(true)
-    } finally {
-      setChecking(false)
-      busyRef.current = false
-    }
-  }
-
-  /*
-   * The latest `activate` sits in a ref so the autoplay effect can call it
-   * without rerunning on every render.
-   */
-  const activateRef = useRef(activate)
-  useEffect(() => {
-    activateRef.current = activate
-  })
-  const autoplayedRef = useRef(false)
-  useEffect(() => {
-    if (!autoplay || preview || !policy.enabled || autoplayedRef.current) {
-      return
-    }
-    autoplayedRef.current = true
-    void activateRef.current()
-  }, [autoplay, preview, policy.enabled])
-
-  const deactivate = () => {
-    setActive(false)
-    setSizing(undefined)
-    setAsked(undefined)
-  }
-
-  // Paused while running (the switch flipped under it): the tile comes down.
-  useEffect(() => {
-    if (policy.enabled || !active) return
-    setActive(false)
-    setSizing(undefined)
-    setAsked(undefined)
-  }, [policy.enabled, active])
-
-  const onError = (message: string) => {
-    logger.warn('tiles: could not load tile', {
-      safeMessage: message,
-      uri: tile.uri,
-    })
-    Toast.show(l`Could not load this tile.`, {type: 'error'})
-    deactivate()
-  }
-
   if (active) {
+    const spread = inset && {
+      marginLeft: -inset.left,
+      marginRight: -inset.right,
+      marginTop: inset.top,
+    }
     return (
-      <View style={[a.w_full]} onLayout={onLayout}>
+      <View
+        ref={rootRef}
+        style={[spread ? spread : a.w_full]}
+        onLayout={onLayout}
+        /*
+         * A running tile keeps the touches that land on it. The post it is
+         * in is itself a link (and so is a quote's box), and without this a
+         * tap in the tile would also open the post: the WebView takes its
+         * touches natively, and React Native still reports them to the
+         * views around it. The buttons in the card's footer are further in
+         * and answer first.
+         */
+        onStartShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}>
         <TileCard
           link={link}
           author={author}
           style={style}
+          flush={!!spread}
           media={
             <TilePlayer
               uri={tile.uri}
@@ -178,16 +153,16 @@ export function TileEmbed({
                   linkWarningDialogControl.open({displayText: '', href})
                 }
               }}
-              onError={onError}
+              onError={fail}
             />
           }
           action={
             <Button
-              label={l`Stop this tile`}
+              label={l`Close this app`}
               size="tiny"
               color="secondary"
-              onPress={deactivate}>
-              <ButtonText>{l`Stop`}</ButtonText>
+              onPress={stop}>
+              <ButtonText>{l`Close App`}</ButtonText>
             </Button>
           }
         />
@@ -196,7 +171,7 @@ export function TileEmbed({
   }
 
   return (
-    <View style={[a.w_full]} onLayout={onLayout}>
+    <View ref={rootRef} style={[a.w_full]} onLayout={onLayout}>
       <Button
         label={l`Play ${title}`}
         onPress={() => void activate()}
@@ -207,8 +182,8 @@ export function TileEmbed({
             author={author}
             hovered={hovered}
             pressed={pressed}
-            loading={checking}
-            paused={policy.enabled ? undefined : policy}
+            loading={status === 'loading'}
+            paused={paused}
             style={style}
           />
         )}
