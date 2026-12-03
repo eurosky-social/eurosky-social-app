@@ -21,7 +21,7 @@ const oneKey = (did: string, rkey: string) =>
   createQueryKey('supplement', {did, rkey})
 
 /** A supplement is read from its editor's PDS, not from the reader's. */
-function useReadClient() {
+export function useReadClient() {
   const pdsClient = usePdsClient()
   const {currentAccount} = useSession()
   return async (did: DidString): Promise<Client> => {

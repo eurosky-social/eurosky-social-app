@@ -1,4 +1,5 @@
 import {View} from 'react-native'
+import {type DidString} from '@atproto/syntax'
 import {
   mergeModUIResults,
   moderateFeedGenerator,
@@ -19,10 +20,19 @@ import {Default as FeedCard} from '#/components/FeedCard'
 import {Loader} from '#/components/Loader'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {Text} from '#/components/Typography'
+import {SupplementCard} from '#/features/supplements/components'
+import {readSupplement} from '#/features/supplements/records'
+import {useReadClient} from '#/features/supplements/state'
+import {localDay, supplementStatus} from '#/features/supplements/supplement'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type StarterPackViewMode} from './curation'
-import {feedItem, type ResourceItem, starterPackItem} from './items'
+import {
+  feedItem,
+  type ResourceItem,
+  starterPackItem,
+  supplementItem,
+} from './items'
 import {LatestPosts} from './LatestPosts'
 import {StarterPackHeader} from './StarterPackHeader'
 import {StarterPackPeople} from './StarterPackPeople'
@@ -59,7 +69,7 @@ export function resourceModeration(item: ResourceItem, opts: ModerationOpts) {
   }
 }
 
-/** Use the app's regular feed and starter-pack cards and destinations, not article-shaped imitations. */
+/** Use the app's regular feed, starter-pack and supplement cards and destinations, not article-shaped imitations. */
 export function ResourceSlot({
   item,
   controls,
@@ -70,6 +80,7 @@ export function ResourceSlot({
   starterPackMode?: StarterPackViewMode
 }) {
   const client = useAppviewClient()
+  const readClient = useReadClient()
   const {currentAccount} = useSession()
   const opts = useModerationOpts()
   const {t: l} = useLingui()
@@ -79,9 +90,19 @@ export function ResourceSlot({
       viewer: currentAccount?.did,
     }),
     staleTime: STALE.MINUTES.ONE,
-    initialData: item.feed ? item : undefined,
+    initialData: item.feed || item.supplement ? item : undefined,
     placeholderData: item.starterPack ? item : undefined,
     async queryFn() {
+      if (item.kind === 'supplement') {
+        const [did, , rkey] = item.item.uri.slice('at://'.length).split('/')
+        const stored = await readSupplement(
+          await readClient(did as DidString),
+          did as DidString,
+          rkey,
+        )
+        if (!stored) throw new Error('Supplement not found')
+        return supplementItem(stored)
+      }
       if (item.kind === 'feed')
         return feedItem(
           (
@@ -104,12 +125,22 @@ export function ResourceSlot({
   const modui =
     query.data && opts ? resourceModeration(query.data, opts) : undefined
   if (modui?.filter) return null
+  /* Until it starts, a supplement is its editor's alone, even on the page. */
+  const stored = query.data?.supplement
+  if (
+    stored &&
+    stored.did !== currentAccount?.did &&
+    supplementStatus(stored.supplement, localDay()) === 'upcoming'
+  )
+    return null
   return (
     <ContentHider modui={modui} testID="editorialResourceSlot">
       <View style={[a.relative, a.gap_md, !!controls && {paddingTop: 56}]}>
         {controls}
         {query.isPending ? (
           <Loader size="lg" />
+        ) : stored ? (
+          <SupplementCard stored={stored} />
         ) : query.data?.feed ? (
           <View style={[a.gap_lg]}>
             <FeedCard view={query.data.feed} />

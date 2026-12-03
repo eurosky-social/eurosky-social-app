@@ -59,8 +59,9 @@ accounts discards the draft. In edit mode:
 - Drag the top-left grip to reorder stories. The first story becomes the lead.
   Pointer events support mouse and touch; arrow keys, Home and End work from a
   focused grip. Escape or a cancelled pointer gesture leaves the order unchanged.
-- The + buttons between stories open a picker for existing posts, feeds and
-  starter packs. Posts are the account's own originals; the feed picker combines
+- The + buttons between stories open a picker for existing posts, feeds,
+  starter packs and the account's own [supplements](../../supplements/README.md),
+  with **New supplement** in that tab. Posts are the account's own originals; the feed picker combines
   pinned feeds (including other creators' feeds) and feeds created by the account.
   Pinned items are disabled; a post on the page automatically can be picked,
   which pins it at that place. Filtering and loading older picker pages
@@ -114,8 +115,8 @@ accounts discards the draft. In edit mode:
 - **Show cover photo at the top** fills the top of the page, edge to edge of
   the spread, with the account's banner at 3:1. It is on for a page nobody has
   arranged, needs a banner, and is never shown for a banner the reader's moderation would blur.
-- There is no hiding: a post is pinned or automatic. A feed or starter pack has
-  a top-right X that removes it from its slot.
+- There is no hiding: a post is pinned or automatic. A feed, starter pack or
+  supplement has a top-right X that removes it from its slot.
 - Reordering, pinning and resizing animate with FLIP transitions, even
   across columns. Reduced-motion preferences disable these transitions. The page
   uses document scrolling only, including edge auto-scroll while dragging.
@@ -143,7 +144,7 @@ infinite section of the account's posts. Unsized stories vary by their
 place in a section: a lead with companions, pairs, a wide feature and a
 reversed split. Malformed records and network
 failures show a retry state instead of falling back to the default page.
-Post references are limited to the account's own post URIs. Feed and starter-pack
+Post and supplement references are limited to the account's own. Feed and starter-pack
 references can belong to other creators; unsupported collections and malformed
 URIs are rejected. A page pins at most 100 items, has at most 20 sections and
 60 slots in a section.

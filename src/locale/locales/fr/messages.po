@@ -17359,8 +17359,8 @@ msgstr "Ce dossier est complet. Retirez un article pour en ajouter un autre."
 msgid "Search articles from every outlet"
 msgstr "Rechercher des articles de tous les médias"
 
-msgid "Only this topic and these dates"
-msgstr "Uniquement ce sujet et ces dates"
+msgid "Only these dates"
+msgstr "Uniquement ces dates"
 
 msgid "Couldn’t search articles. You can still add one by link."
 msgstr "Impossible de rechercher des articles. Vous pouvez toujours en ajouter un par lien."
@@ -17455,12 +17455,6 @@ msgstr "Supprimer ce dossier ?"
 msgid "It will be removed for everyone. This can’t be undone. The articles themselves are not affected."
 msgstr "Il sera supprimé pour tout le monde. Cette action est irréversible. Les articles eux-mêmes ne sont pas concernés."
 
-msgid "Select a topic"
-msgstr "Choisir un sujet"
-
-msgid "Couldn’t load the topics."
-msgstr "Impossible de charger les sujets."
-
 msgid "Start date"
 msgstr "Date de début"
 
@@ -17476,27 +17470,40 @@ msgstr "La date de fin ne peut pas précéder la date de début."
 msgid "It moves to the archive after its end date. Without one, it stays current."
 msgstr "Il passe aux archives après sa date de fin. Sans date de fin, il reste d’actualité."
 
-msgctxt "A frontpage's section of supplements"
+msgctxt "Temporary news themes an editor curates"
 msgid "Supplements"
 msgstr "Dossiers"
-
-msgid "Couldn’t load your supplements."
-msgstr "Impossible de charger vos dossiers."
-
-msgid "Supplements gather coverage of a temporary theme, such as an election, and show here."
-msgstr "Les dossiers rassemblent la couverture d’un thème temporaire, comme une élection, et apparaissent ici."
-
-msgid "Hide archived supplements"
-msgstr "Masquer les dossiers archivés"
-
-msgid "Show archived supplements"
-msgstr "Afficher les dossiers archivés"
-
-msgid "Show archived supplements ({0})"
-msgstr "Afficher les dossiers archivés ({0})"
 
 msgid "Open {editorName}’s frontpage"
 msgstr "Ouvrir la une de {editorName}"
 
 msgid "By {editorName}"
 msgstr "Par {editorName}"
+
+msgid "Your supplements"
+msgstr "Vos dossiers"
+
+msgid "No supplements yet."
+msgstr "Aucun dossier pour l’instant."
+
+msgid "A supplement gathers coverage of a temporary theme, such as an election. Once published, add it to your front page from the + between stories."
+msgstr "Un dossier rassemble la couverture d’un thème temporaire, comme une élection. Une fois publié, ajoutez-le à votre une avec le + entre les articles."
+
+msgid "Couldn’t load your supplements."
+msgstr "Impossible de charger vos dossiers."
+
+msgctxt "Supplements before their start date"
+msgid "Upcoming"
+msgstr "À venir"
+
+msgctxt "Supplements between their dates"
+msgid "Current"
+msgstr "En cours"
+
+msgctxt "Supplements past their end date"
+msgid "Archive"
+msgstr "Archives"
+
+msgctxt "Create a supplement"
+msgid "New"
+msgstr "Nouveau"

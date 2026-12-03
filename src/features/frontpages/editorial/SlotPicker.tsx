@@ -3,9 +3,11 @@ import {Pressable, View} from 'react-native'
 import {Image} from 'expo-image'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query'
 import chunk from 'lodash.chunk'
 
+import {type NavigationProp} from '#/lib/routes/types'
 import {POST_TOMBSTONE, usePostShadow} from '#/state/cache/post-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {STALE} from '#/state/queries'
@@ -16,10 +18,19 @@ import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as TextField from '#/components/forms/TextField'
-import {PlusSmall_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
+import {
+  PlusLarge_Stroke2_Corner0_Rounded as PlusLarge,
+  PlusSmall_Stroke2_Corner0_Rounded as Plus,
+} from '#/components/icons/Plus'
 import {Loader} from '#/components/Loader'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {Text} from '#/components/Typography'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
+import {
+  listSupplements,
+  type StoredSupplement,
+} from '#/features/supplements/records'
+import {useReadClient} from '#/features/supplements/state'
 import {app} from '#/lexicons'
 import {articleLinkKey} from './articleLinks'
 import {type EditorialArticle} from './articles'
@@ -30,15 +41,17 @@ import {
   isResourceItem,
   pickerArticles,
   starterPackItem,
+  supplementItem,
 } from './items'
 import {articleModeration} from './moderation'
 import {resourceModeration} from './ResourceSlot'
 
-type Kind = 'posts' | 'feeds' | 'starterPacks'
+type Kind = 'posts' | 'feeds' | 'starterPacks' | 'supplements'
 type Page = {
   posts?: app.bsky.feed.defs.FeedViewPost[]
   feeds?: app.bsky.feed.defs.GeneratorView[]
   starterPacks?: app.bsky.graph.defs.StarterPackViewBasic[]
+  supplements?: StoredSupplement[]
   cursor?: string
 }
 
@@ -71,7 +84,11 @@ export function InsertSlotButton({
       }>
       <Button
         testID="insertFrontpageSlot"
-        label={l`Add existing post, feed or starter pack here`}
+        label={
+          SUPPLEMENTS_ENABLED
+            ? l`Add a post, feed, starter pack or supplement here`
+            : l`Add existing post, feed or starter pack here`
+        }
         color="secondary"
         size="small"
         shape="round"
@@ -141,6 +158,8 @@ function SlotPickerInner({
   const [filter, setFilter] = useState('')
   const opts = useModerationOpts()
   const client = useAppviewClient()
+  const readClient = useReadClient()
+  const navigation = useNavigation<NavigationProp>()
   const {currentAccount} = useSession()
   const preferences = usePreferencesQuery()
   const pinnedUris = (preferences.data?.savedFeeds ?? [])
@@ -189,6 +208,9 @@ function SlotPickerInner({
         })
         return {posts: result.feed, cursor: result.cursor}
       }
+      /* An account has few supplements, all listed at once. */
+      if (kind === 'supplements')
+        return {supplements: await listSupplements(await readClient(did), did)}
       if (kind === 'feeds') {
         const result = await client.call(app.bsky.feed.getActorFeeds, {
           actor: did,
@@ -220,6 +242,7 @@ function SlotPickerInner({
               const value = starterPackItem(pack)
               return value ? [value] : []
             }),
+          ...(page.supplements ?? []).map(supplementItem),
         ]),
       ]
     : []
@@ -239,6 +262,10 @@ function SlotPickerInner({
     posts: l`Posts`,
     feeds: l`Feeds`,
     starterPacks: l`Starter packs`,
+    supplements: l({
+      message: 'Supplements',
+      context: 'Temporary news themes an editor curates',
+    }),
   }
   return (
     <Dialog.ScrollableInner
@@ -287,7 +314,9 @@ function SlotPickerInner({
         <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
           {(postsOnly
             ? (['posts'] as const)
-            : (['posts', 'feeds', 'starterPacks'] as const)
+            : SUPPLEMENTS_ENABLED
+              ? (['posts', 'feeds', 'starterPacks', 'supplements'] as const)
+              : (['posts', 'feeds', 'starterPacks'] as const)
           ).map(value => (
             <Button
               key={value}
@@ -303,6 +332,22 @@ function SlotPickerInner({
             </Button>
           ))}
         </View>
+        {kind === 'supplements' && currentAccount?.did === did && (
+          <Button
+            testID="supplementNew"
+            label={l`New supplement`}
+            size="small"
+            color="secondary"
+            style={[a.self_start]}
+            onPress={() =>
+              control.close(() => navigation.navigate('SupplementNew'))
+            }>
+            <ButtonIcon icon={PlusLarge} />
+            <ButtonText>
+              <Trans>New supplement</Trans>
+            </ButtonText>
+          </Button>
+        )}
         <TextField.Root>
           <Dialog.Input
             testID="filterFrontpageSlots"
@@ -419,7 +464,9 @@ function PickerRow({
     <ContentHider modui={modui}>
       <PickerRowBody
         title={item.title}
-        image={item.feed?.avatar}
+        image={
+          item.feed?.avatar ?? item.supplement?.supplement.items[0]?.imageUrl
+        }
         pinned={pinned}
         included={included}
         onSelect={onSelect}

@@ -1,22 +1,35 @@
 # Supplements
 
 A supplement is a temporary news theme, such as an election or the World Cup,
-with coverage from various outlets. It has a title, a start date, an optional
-end date and a topic. An editor adds and removes its articles, much as on a
+with coverage from various outlets. It has a title, a start date and an optional
+end date. An editor adds and removes its articles, much as on a
 [frontpage](../frontpages/editorial/README.md). Dutch and French readers see it
 as a **dossier**.
 
-News v2 only. With news v2 off, these routes are Not Found.
+Behind a build flag: `EXPO_PUBLIC_ENABLE_SUPPLEMENTS=true`, and only with news
+v2 on (`config.ts`). Off, their routes are Not Found, the frontpage has no
+**Supplements** button or picker tab, and a supplement pinned on a frontpage is
+left out of it, though its record keeps it.
 
 ## Where they show
 
-On their editor's frontpage (`FrontpageSupplements`, below its top bar): the
-current ones, then the archive behind **Show archived supplements**. The
-editor also sees their upcoming ones and **New supplement**. Readers see the
-section only when there is something in it; it is hidden while the front page
-itself is being arranged, and for an account the reader blocks or is blocked
-by. A supplement's page names its editor, linking back to the frontpage.
+Nowhere until their editor puts them there. On their frontpage, an editor
+adds a supplement as they add a post: the **+** between stories opens the
+picker, whose **Supplements** tab lists the account's own, with **New
+supplement**. The slot shows the supplement's card (its first article's image,
+title and dates) and can be moved, sized and removed like any other
+story; a carousel takes posts only. A frontpage can only show its own account's
+supplements (`isAllowedSlotUri`).
 
+An upcoming supplement on the page shows to its editor alone, tagged
+**Upcoming**, until its start date. An archived one stays, tagged **Archived**,
+until the editor removes it. A supplement's page names its editor, linking
+back to the frontpage.
+
+- `/news/supplements` - **Your supplements**: the signed-in account's own,
+  upcoming, current and archived, with **New**. The owner reaches it from
+  **Supplements** beside **Edit front page**. Discarding a new supplement or
+  deleting one with no page to go back to lands here.
 - `/news/supplements/new` - a new one, as a draft in the editor.
 - `/news/supplements/:name/:rkey` - one supplement, by handle or DID.
 
@@ -50,8 +63,8 @@ Only the account holding the record sees **Edit**. Changes stay in a local draft
 until **Publish**; **Discard** drops them. In the draft:
 
 - **Add articles** searches every outlet (`GET /api/articles/search`), starting
-  from the supplement's topic and dates. Unticking **Only this topic and these
-  dates** searches everything.
+  from the supplement's dates. Unticking **Only these dates** searches
+  everything.
 - **Add an article by link** takes any page with a headline, for a source the
   aggregator does not read. Its outlet is named after the site.
 - Each article can be moved up or down, or removed. The first is the lead. The
@@ -59,15 +72,11 @@ until **Publish**; **Discard** drops them. In the draft:
   100.
 - **Delete** removes the record, after asking.
 
-The topic comes from the aggregator's vocabulary (`GET /api/topics`), so
-supplements and the article search share one list. The record keeps the topic's
-name too, for when the vocabulary changes.
-
 ## Finding them
 
-Nothing indexes these records, and nothing needs to: a frontpage lists its own
-account's, read from that account's repository. There is no list across
-editors.
+Nothing indexes these records, and nothing needs to: a frontpage pins them by
+URI, and the picker lists its own account's, read from that account's
+repository. There is no list across editors.
 
 ## Not built
 

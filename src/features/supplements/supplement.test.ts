@@ -28,7 +28,6 @@ const article = (url: string): SupplementArticle => ({
 
 const supplement = (overrides: Partial<Supplement> = {}): Supplement => ({
   title: 'De verkiezingen',
-  topic: {slug: 'elections', name: 'Elections'},
   startDate: '2026-11-01',
   items: [],
   ...overrides,
@@ -173,11 +172,10 @@ describe('drafts', () => {
   const ready = {
     ...emptyDraft('2026-11-06'),
     title: ' De verkiezingen ',
-    topic: {slug: 'elections', name: 'Elections'},
   }
 
   it('names what is missing before publishing', () => {
-    expect(draftProblems(emptyDraft('2026-11-06'))).toEqual(['title', 'topic'])
+    expect(draftProblems(emptyDraft('2026-11-06'))).toEqual(['title'])
     expect(draftProblems(ready)).toEqual([])
     expect(draftProblems({...ready, startDate: ''})).toContain('startDate')
     expect(draftProblems({...ready, endDate: '2026-11-05'})).toEqual([
@@ -189,7 +187,6 @@ describe('drafts', () => {
     expect(supplementFromDraft(emptyDraft('2026-11-06'))).toBeUndefined()
     expect(supplementFromDraft(ready)).toEqual({
       title: 'De verkiezingen',
-      topic: ready.topic,
       startDate: '2026-11-06',
       items: [],
     })

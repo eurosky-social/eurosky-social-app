@@ -69,19 +69,26 @@ export function defaultCuration(): Curation {
 
 export function referenceKind(
   uri: string,
-): 'article' | 'feed' | 'starterPack' | undefined {
+): 'article' | 'feed' | 'starterPack' | 'supplement' | undefined {
   if (/^at:\/\/did:[^/]+\/app\.bsky\.feed\.post\/[^/]+$/.test(uri))
     return 'article'
   if (/^at:\/\/did:[^/]+\/app\.bsky\.feed\.generator\/[^/]+$/.test(uri))
     return 'feed'
   if (/^at:\/\/did:[^/]+\/app\.bsky\.graph\.starterpack\/[^/]+$/.test(uri))
     return 'starterPack'
+  if (/^at:\/\/did:[^/]+\/social\.mu\.supplement\/[^/]+$/.test(uri))
+    return 'supplement'
 }
 
-/** Posts must be the publisher's own; feeds and starter packs may be curated from other creators. */
+/** Posts and supplements must be the publisher's own; feeds and starter packs may be curated from other creators. */
 export function isAllowedSlotUri(uri: string, did: string) {
   const kind = referenceKind(uri)
   if (kind === 'article') return isOwnPostUri(uri, did)
+  if (kind === 'supplement')
+    return isOwnPostUri(
+      uri.replace('/social.mu.supplement/', '/app.bsky.feed.post/'),
+      did,
+    )
   if (!kind) return false
   const author = uri.slice('at://'.length).split('/')[0]
   if (!isDidString(author)) return false
