@@ -155,3 +155,15 @@ export function decodeDutchThreadView(
 function joinSorted(values: string[] | undefined): string | undefined {
   return values?.length ? [...values].sort().join(',') : undefined
 }
+
+/**
+ * An outlet's country as the app keys it: lower case, with `uk` read as `gb`.
+ * The service stores outlets' countries as they were entered, so the same
+ * country can come back as `GB`, `gb` or `uk`, and each would otherwise be its
+ * own choice in the settings.
+ */
+export function normalizeCountry(country: string | null): string | null {
+  if (!country) return null
+  const code = country.trim().toLowerCase()
+  return code === 'uk' ? 'gb' : code
+}
