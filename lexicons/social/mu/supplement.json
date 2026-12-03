@@ -8,11 +8,10 @@
       "description": "A temporary news theme an editor curates, such as an election or a tournament, with coverage from various outlets. It is archived after its end date, which readers work out from the dates. Articles are kept as they were when picked, so they outlive the news archive they came from.",
       "record": {
         "type": "object",
-        "required": ["version", "title", "topic", "startDate", "items", "updatedAt"],
+        "required": ["version", "title", "startDate", "items", "updatedAt"],
         "properties": {
           "version": {"type": "integer", "const": 1},
           "title": {"type": "string", "maxLength": 120},
-          "topic": {"type": "ref", "ref": "#topic"},
           "startDate": {
             "type": "string",
             "maxLength": 10,
@@ -31,18 +30,6 @@
           },
           "updatedAt": {"type": "string", "format": "datetime"}
         }
-      }
-    },
-    "topic": {
-      "type": "object",
-      "required": ["slug", "name"],
-      "properties": {
-        "slug": {
-          "type": "string",
-          "maxLength": 40,
-          "description": "A topic of the news aggregator's vocabulary."
-        },
-        "name": {"type": "string", "maxLength": 100}
       }
     },
     "article": {

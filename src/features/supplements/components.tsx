@@ -6,7 +6,6 @@ import {atoms as a, useTheme} from '#/alf'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {articleViewLinkFor} from '#/features/news/article/articleLink'
-import {useDutchTopicsQuery} from '#/features/news/dutch/queries'
 import {useExploreSpread} from '#/features/news/explore/components/ExploreColumn'
 import {type RssItem} from '#/features/news/rss/types'
 import {type StoredSupplement} from './records'
@@ -34,13 +33,6 @@ export function useSupplementDates() {
     const end = formatDay(endDate)
     return startDate === endDate ? start : `${start} – ${end}`
   }
-}
-
-/** The topic in the reader's language, or as it was named when it was picked. */
-export function useTopicName() {
-  const {topics} = useDutchTopicsQuery()
-  const names = new Map(topics.map(topic => [topic.slug, topic.name]))
-  return (topic: Supplement['topic']) => names.get(topic.slug) ?? topic.name
 }
 
 export function StatusTag({status}: {status: SupplementStatus}) {
@@ -89,12 +81,11 @@ function Thumbnail({uri, ratio}: {uri?: string; ratio: number}) {
   )
 }
 
-/** A supplement in the list: its first article's image, title, topic and dates. */
+/** A supplement in the list: its first article's image, title and dates. */
 export function SupplementCard({stored}: {stored: StoredSupplement}) {
   const t = useTheme()
   const {supplement} = stored
   const dates = useSupplementDates()
-  const topicName = useTopicName()
   return (
     <Link
       testID={`supplementCard-${stored.rkey}`}
@@ -111,7 +102,7 @@ export function SupplementCard({stored}: {stored: StoredSupplement}) {
           {supplement.title}
         </Text>
         <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-          {topicName(supplement.topic)} · {dates(supplement)}
+          {dates(supplement)}
         </Text>
       </View>
     </Link>

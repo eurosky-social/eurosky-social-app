@@ -24,7 +24,7 @@ import {
 
 /**
  * Where an editor finds articles: the news aggregator's, from every outlet,
- * starting from the supplement's own topic and dates; or any page by its link,
+ * starting from the supplement's own dates; or any page by its link,
  * for a source the aggregator does not read.
  */
 export function ArticlePicker({
@@ -41,7 +41,6 @@ export function ArticlePicker({
   const q = useDebouncedValue(text.trim(), 300)
   const search = useDutchArticleSearchQuery({
     q: q || undefined,
-    topic: narrow ? draft.topic?.slug : undefined,
     since: narrow ? draft.startDate || undefined : undefined,
     until: narrow ? draft.endDate || undefined : undefined,
   })
@@ -72,12 +71,12 @@ export function ArticlePicker({
       />
       <Toggle.Item
         name="supplement_narrow"
-        label={l`Only this topic and these dates`}
+        label={l`Only these dates`}
         value={narrow}
         onChange={setNarrow}>
         <Toggle.Checkbox />
         <Toggle.LabelText>
-          <Trans>Only this topic and these dates</Trans>
+          <Trans>Only these dates</Trans>
         </Toggle.LabelText>
       </Toggle.Item>
 

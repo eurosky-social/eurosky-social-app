@@ -17964,8 +17964,8 @@ msgstr "Dit dossier is vol. Verwijder een artikel om een ander toe te voegen."
 msgid "Search articles from every outlet"
 msgstr "Zoek artikelen van alle media"
 
-msgid "Only this topic and these dates"
-msgstr "Alleen dit onderwerp en deze data"
+msgid "Only these dates"
+msgstr "Alleen deze data"
 
 msgid "Couldn’t search articles. You can still add one by link."
 msgstr "Kan niet zoeken naar artikelen. Je kunt er nog wel een toevoegen via een link."
@@ -18060,12 +18060,6 @@ msgstr "Dit dossier verwijderen?"
 msgid "It will be removed for everyone. This can’t be undone. The articles themselves are not affected."
 msgstr "Het wordt voor iedereen verwijderd. Dit kan niet ongedaan worden gemaakt. De artikelen zelf blijven bestaan."
 
-msgid "Select a topic"
-msgstr "Kies een onderwerp"
-
-msgid "Couldn’t load the topics."
-msgstr "Kan de onderwerpen niet laden."
-
 msgid "Start date"
 msgstr "Startdatum"
 
@@ -18081,27 +18075,40 @@ msgstr "De einddatum kan niet voor de startdatum liggen."
 msgid "It moves to the archive after its end date. Without one, it stays current."
 msgstr "Het gaat na de einddatum naar het archief. Zonder einddatum blijft het actueel."
 
-msgctxt "A frontpage's section of supplements"
+msgctxt "Temporary news themes an editor curates"
 msgid "Supplements"
 msgstr "Dossiers"
-
-msgid "Couldn’t load your supplements."
-msgstr "Kan je dossiers niet laden."
-
-msgid "Supplements gather coverage of a temporary theme, such as an election, and show here."
-msgstr "Dossiers bundelen berichtgeving over een tijdelijk thema, zoals verkiezingen, en verschijnen hier."
-
-msgid "Hide archived supplements"
-msgstr "Gearchiveerde dossiers verbergen"
-
-msgid "Show archived supplements"
-msgstr "Gearchiveerde dossiers tonen"
-
-msgid "Show archived supplements ({0})"
-msgstr "Gearchiveerde dossiers tonen ({0})"
 
 msgid "Open {editorName}’s frontpage"
 msgstr "Open de frontpage van {editorName}"
 
 msgid "By {editorName}"
 msgstr "Door {editorName}"
+
+msgid "Your supplements"
+msgstr "Jouw dossiers"
+
+msgid "No supplements yet."
+msgstr "Nog geen dossiers."
+
+msgid "A supplement gathers coverage of a temporary theme, such as an election. Once published, add it to your front page from the + between stories."
+msgstr "Een dossier bundelt berichtgeving over een tijdelijk thema, zoals verkiezingen. Voeg het na publicatie toe aan je voorpagina met de + tussen de verhalen."
+
+msgid "Couldn’t load your supplements."
+msgstr "Kan je dossiers niet laden."
+
+msgctxt "Supplements before their start date"
+msgid "Upcoming"
+msgstr "Binnenkort"
+
+msgctxt "Supplements between their dates"
+msgid "Current"
+msgstr "Actueel"
+
+msgctxt "Supplements past their end date"
+msgid "Archive"
+msgstr "Archief"
+
+msgctxt "Create a supplement"
+msgid "New"
+msgstr "Nieuw"

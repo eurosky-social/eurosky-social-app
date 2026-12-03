@@ -45,13 +45,6 @@ const articleSchema = z.object({
 export const supplementSchema = z
   .object({
     title: z.string().trim().min(1).max(MAX_TITLE_LENGTH),
-    topic: z.object({
-      slug: z
-        .string()
-        .regex(/^[a-z][a-z0-9-]*$/)
-        .max(40),
-      name: z.string().min(1).max(MAX_NAME_LENGTH),
-    }),
     startDate: dayField,
     endDate: dayField.optional(),
     items: z.array(articleSchema).max(MAX_SUPPLEMENT_ITEMS),
@@ -74,19 +67,17 @@ export const supplementRecordSchema = z.intersection(
 
 export type Supplement = z.infer<typeof supplementSchema>
 export type SupplementArticle = Supplement['items'][number]
-export type SupplementTopic = Supplement['topic']
 
 /** A supplement being edited: nothing is required until it is published. */
 export type SupplementDraft = {
   title: string
-  topic?: SupplementTopic
   startDate: string
   /** Empty when it has no end. */
   endDate: string
   items: SupplementArticle[]
 }
 
-export type DraftProblem = 'title' | 'topic' | 'startDate' | 'endDate'
+export type DraftProblem = 'title' | 'startDate' | 'endDate'
 
 export function emptyDraft(today: string): SupplementDraft {
   return {title: '', startDate: today, endDate: '', items: []}
@@ -101,7 +92,6 @@ export function draftProblems(draft: SupplementDraft): DraftProblem[] {
   const problems: DraftProblem[] = []
   const title = draft.title.trim()
   if (!title || title.length > MAX_TITLE_LENGTH) problems.push('title')
-  if (!draft.topic) problems.push('topic')
   if (!isDay(draft.startDate)) problems.push('startDate')
   if (
     draft.endDate &&
@@ -117,7 +107,6 @@ export function supplementFromDraft(
 ): Supplement | undefined {
   const parsed = supplementSchema.safeParse({
     title: draft.title,
-    topic: draft.topic,
     startDate: draft.startDate,
     endDate: draft.endDate || undefined,
     items: draft.items,

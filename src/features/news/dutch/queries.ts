@@ -37,7 +37,6 @@ import {
   type DutchThreadResponse,
   type DutchThreadSort,
   type DutchThreadsResponse,
-  type DutchTopicsResponse,
 } from './types'
 import {
   decodeDutchThreadView,
@@ -278,41 +277,6 @@ function localizeThemes(themes: DutchTheme[], locale: string): DutchTheme[] {
   return themes.map(theme =>
     theme.nameNl ? {...theme, name: theme.nameNl} : theme,
   )
-}
-
-/**
- * The vocabulary of topics, named in the reader's language where the service
- * has it, in name order. Curated like the themes, so as rarely asked for.
- */
-export function useDutchTopicsQuery({
-  enabled = true,
-}: {enabled?: boolean} = {}) {
-  const {i18n} = useLingui()
-  const pdsClient = useMaybePdsClient()
-  const query = useQuery({
-    queryKey: createQueryKey('dutchTopics', {scope: DUTCH_WORLD_SCOPE}),
-    staleTime: STALE.HOURS.ONE,
-    enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
-    async queryFn() {
-      const data = await fetchDutchApi<DutchTopicsResponse>(
-        pdsClient!,
-        buildDutchApiUrl('/api/topics', {scope: DUTCH_WORLD_SCOPE}),
-      )
-      return data.topics
-    },
-  })
-  const dutch = i18n.locale === 'nl' || i18n.locale.startsWith('nl-')
-  return {
-    topics: (query.data ?? [])
-      .filter(topic => topic.enabled)
-      .map(topic => ({
-        ...topic,
-        name: dutch && topic.nameNl ? topic.nameNl : topic.name,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name, i18n.locale)),
-    isLoading: query.isLoading,
-    isError: query.isError,
-  }
 }
 
 const ARTICLE_SEARCH_PAGE = 20

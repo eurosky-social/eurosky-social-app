@@ -22,6 +22,7 @@ import {
   ownRoom,
   pinStory,
   placeStory,
+  referenceKind,
   removeSection,
   setArticleSize,
   setSectionFill,
@@ -393,6 +394,15 @@ describe('published records', () => {
     ).toBe(true)
     expect(
       isAllowedSlotUri('at://did:plc:other/app.bsky.graph.list/x', DID),
+    ).toBe(false)
+  })
+
+  it('accepts only supplements owned by this repository', () => {
+    const own = `at://${DID}/social.mu.supplement/3lsupplement`
+    expect(referenceKind(own)).toBe('supplement')
+    expect(isAllowedSlotUri(own, DID)).toBe(true)
+    expect(
+      isAllowedSlotUri('at://did:plc:other/social.mu.supplement/x', DID),
     ).toBe(false)
   })
 })

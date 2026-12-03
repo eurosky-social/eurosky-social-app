@@ -30,7 +30,7 @@ import {
   useExploreSpread,
 } from '#/features/news/explore/components/ExploreColumn'
 import {ExploreSkeleton} from '#/features/news/explore/components/ExploreSkeleton'
-import {FrontpageSupplements} from '#/features/supplements/FrontpageSupplements'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
 import {type app} from '#/lexicons'
 import {Article} from './Article'
 import {ArticleGrid, ArticleGridItem} from './ArticleGrid'
@@ -184,7 +184,13 @@ export function EditorialFrontpage({
   ].filter(article => !articleModeration(article, moderationOpts).filter)
   const resources = [...pinned].flatMap((uri): EditorialItem[] => {
     const kind = referenceKind(uri)
-    if (kind !== 'feed' && kind !== 'starterPack') return []
+    /* Pinned supplements stay in the record, but a build without them leaves them out. */
+    if (
+      kind !== 'feed' &&
+      kind !== 'starterPack' &&
+      (kind !== 'supplement' || !SUPPLEMENTS_ENABLED)
+    )
+      return []
     const added = editing
       ? draft.added?.find(
           value => value.item.uri === uri && isResourceItem(value),
@@ -194,7 +200,12 @@ export function EditorialFrontpage({
       added ?? {
         kind,
         item: {uri: uri as AtUriString},
-        title: kind === 'feed' ? l`Feed` : l`Starter pack`,
+        title:
+          kind === 'feed'
+            ? l`Feed`
+            : kind === 'starterPack'
+              ? l`Starter pack`
+              : l`Supplement`,
       },
     ]
   })
@@ -272,7 +283,7 @@ export function EditorialFrontpage({
   function editErrorMessage(error: unknown) {
     const reason = error instanceof Error ? error.message : undefined
     return reason === 'CarouselTakesPosts'
-      ? l`A carousel holds posts only, not feeds or starter packs.`
+      ? l`A carousel holds posts only, not feeds, starter packs or supplements.`
       : reason === 'CurationLimit'
         ? l`You can pin up to 100 items, with up to 60 slots in a section.`
         : l`Couldn’t place the item there. Choose another place.`
@@ -565,6 +576,20 @@ export function EditorialFrontpage({
                     </ButtonText>
                   </Button>
                 )}
+                {SUPPLEMENTS_ENABLED && !editing && isOwner && (
+                  <Link
+                    testID="frontpageSupplements"
+                    to="/news/supplements"
+                    label={l`Your supplements`}
+                    size="small"
+                    color="secondary">
+                    <ButtonText>
+                      <Trans context="Temporary news themes an editor curates">
+                        Supplements
+                      </Trans>
+                    </ButtonText>
+                  </Link>
+                )}
                 {!isOwner && (
                   <ProfileCard.FollowButton
                     profile={profile}
@@ -576,10 +601,6 @@ export function EditorialFrontpage({
               </View>
             )}
           </View>
-
-          {!editing && !blocked && (
-            <FrontpageSupplements did={profile.did} isOwner={isOwner} />
-          )}
 
           {editing && (
             <EditorToolbar

@@ -34,7 +34,6 @@ const did = 'did:plc:editor' as DidString
 const read = {rkey: 'one', cid: 'c1'}
 const supplement: Supplement = {
   title: 'De verkiezingen',
-  topic: {slug: 'elections', name: 'Elections'},
   startDate: '2026-11-01',
   items: [],
 }

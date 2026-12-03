@@ -26,10 +26,8 @@ import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import * as Prompt from '#/components/Prompt'
-import * as Select from '#/components/Select'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
-import {useDutchTopicsQuery} from '#/features/news/dutch/queries'
 import {
   ExploreColumn,
   ExploreHeaderOuter,
@@ -37,13 +35,7 @@ import {
   useExploreSpread,
 } from '#/features/news/explore/components/ExploreColumn'
 import {ArticlePicker} from './ArticlePicker'
-import {
-  ArticleCard,
-  Rows,
-  StatusTag,
-  useSupplementDates,
-  useTopicName,
-} from './components'
+import {ArticleCard, Rows, StatusTag, useSupplementDates} from './components'
 import {type StoredSupplement, SupplementConflictError} from './records'
 import {
   useDeleteSupplementMutation,
@@ -201,7 +193,6 @@ function SupplementPage({
   const remove = useDeleteSupplementMutation(did)
   const deleteControl = Prompt.usePromptControl()
   const dates = useSupplementDates()
-  const topicName = useTopicName()
   const columns = wide ? 3 : gtMobile ? 2 : 1
 
   const items = draft?.items ?? stored?.supplement.items ?? []
@@ -222,7 +213,7 @@ function SupplementPage({
     setConflict(false)
     if (stored) setDraft(undefined)
     else if (navigation.canGoBack()) navigation.goBack()
-    else navigation.navigate('Frontpage', {name: did})
+    else navigation.navigate('Supplements')
   }
 
   async function publish() {
@@ -256,7 +247,7 @@ function SupplementPage({
       await remove.mutateAsync(stored)
       Toast.show(l`Supplement deleted`)
       if (navigation.canGoBack()) navigation.goBack()
-      else navigation.navigate('Frontpage', {name: did})
+      else navigation.navigate('Supplements')
     } catch {
       setError(l`Couldn’t delete the supplement. Try again.`)
     }
@@ -342,7 +333,6 @@ function SupplementPage({
                 {stored.supplement.title}
               </Text>
               <Text style={[a.text_md, t.atoms.text_contrast_medium]}>
-                {topicName(stored.supplement.topic)} ·{' '}
                 {dates(stored.supplement)}
               </Text>
               {editorName && (
@@ -458,16 +448,7 @@ function SupplementForm({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {topics, isLoading, isError} = useDutchTopicsQuery()
   const invalidEnd = problems.includes('endDate')
-  /* A topic since dropped from the vocabulary stays selectable while kept. */
-  const options = [
-    ...topics.map(topic => ({label: topic.name, value: topic.slug})),
-    ...(draft.topic && !topics.some(topic => topic.slug === draft.topic?.slug)
-      ? [{label: draft.topic.name, value: draft.topic.slug}]
-      : []),
-  ]
-
   return (
     <View style={[a.gap_md, {maxWidth: 600}]}>
       <View>
@@ -483,39 +464,6 @@ function SupplementForm({
             onChangeText={title => onChange({title})}
           />
         </TextField.Root>
-      </View>
-
-      <View>
-        <TextField.LabelText>
-          <Trans>Topic</Trans>
-        </TextField.LabelText>
-        <Select.Root
-          disabled={isLoading || isError}
-          value={draft.topic?.slug}
-          onValueChange={slug => {
-            const label = options.find(option => option.value === slug)?.label
-            if (label) onChange({topic: {slug, name: label}})
-          }}>
-          <Select.Trigger label={l`Select a topic`}>
-            <Select.ValueText placeholder={l`Select a topic`} />
-            <Select.Icon />
-          </Select.Trigger>
-          <Select.Content
-            label={l`Select a topic`}
-            items={options}
-            renderItem={({label, value}) => (
-              <Select.Item value={value} label={label}>
-                <Select.ItemIndicator />
-                <Select.ItemText>{label}</Select.ItemText>
-              </Select.Item>
-            )}
-          />
-        </Select.Root>
-        {isError && (
-          <Text style={[a.text_xs, a.pt_xs, {color: t.palette.negative_500}]}>
-            <Trans>Couldn’t load the topics.</Trans>
-          </Text>
-        )}
       </View>
 
       <View style={[a.flex_row, a.flex_wrap, a.gap_md]}>
