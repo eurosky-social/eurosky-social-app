@@ -29,7 +29,7 @@ export function useTileInstallToggle(tile: TileRef | string | undefined) {
     try {
       await install()
       Toast.show(
-        l`Installed. You'll find it under Apps. The apps you install are public, like your follows.`,
+        l`Installed. You'll find it under Minis. The apps you install are public, like your follows.`,
         {type: 'success'},
       )
     } catch (e) {

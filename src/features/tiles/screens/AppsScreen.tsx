@@ -71,7 +71,7 @@ export function AppsScreen(
         <Layout.Header.Content>
           <Layout.Header.TitleText>
             <Trans context="screen title: the tiles the user has installed">
-              Apps
+              Minis
             </Trans>
           </Layout.Header.TitleText>
         </Layout.Header.Content>
