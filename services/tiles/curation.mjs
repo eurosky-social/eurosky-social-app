@@ -122,7 +122,7 @@ function toRecord(value) {
         return true
       })
   }
-  const words = (list, where, maxLength) => {
+  const words = (list, where, maxLength, minLength = 1) => {
     if (list === undefined) return []
     if (
       !Array.isArray(list) ||
@@ -134,6 +134,11 @@ function toRecord(value) {
     if (list.length > 50) problems.push(`${where}: more than 50`)
     return list.map((w, i) => {
       within(w.trim(), `${where}[${i}]`, {maxLength})
+      if (w.trim().length < minLength) {
+        problems.push(
+          `${where}[${i}]: shorter than ${minLength} characters, which would hide far too much`,
+        )
+      }
       return w.trim()
     })
   }
@@ -185,7 +190,8 @@ function toRecord(value) {
       categories,
       hidden: {
         tiles: tiles(hidden.tiles, 'hidden.tiles', 500),
-        text: words(hidden.text, 'hidden.text', 200),
+        // Matched anywhere in a name or description: "a" would hide it all.
+        text: words(hidden.text, 'hidden.text', 200, 3),
         categories: words(hidden.categories, 'hidden.categories', 64),
       },
       updatedAt: new Date().toISOString(),
