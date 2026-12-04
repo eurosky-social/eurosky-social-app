@@ -25,9 +25,17 @@ export type TextInputProps = {
   hasRightPadding: boolean
   isActive: boolean
   setRichText: (v: RichText) => void
-  onPhotoPasted: (uri: string) => void
+  /**
+   * Attaches pasted or dropped media, and on native images linked in the
+   * text. Left out when the post can't take media, such as an edit.
+   */
+  onPhotoPasted?: (uri: string) => void
   onPressPublish: (richtext: RichText) => void
-  onNewLink: (uri: string) => void
+  /**
+   * Suggests a link card for a link in the text. Left out when the post can't
+   * take one, such as an edit.
+   */
+  onNewLink?: (uri: string) => void
   onError: (err: string) => void
   onFocus: () => void
 } & Pick<

@@ -11,15 +11,24 @@ const VIEWBOX_HEIGHT = 251.8
  * `size` sets the height and the width follows the aspect ratio.
  */
 export function FortyVerse(props: Props) {
-  const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+  /* Measured as a square icon, so a size token gives the height. */
+  const {
+    fill,
+    height,
+    style,
+    gradient,
+    viewBox: _viewBox,
+    width: _width,
+    ...rest
+  } = useCommonSVGProps(props)
 
   return (
     <Svg
       fill="none"
       {...rest}
       viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-      width={(size * VIEWBOX_WIDTH) / VIEWBOX_HEIGHT}
-      height={size}
+      width={(height * VIEWBOX_WIDTH) / VIEWBOX_HEIGHT}
+      height={height}
       style={[style]}>
       {gradient}
       <Path

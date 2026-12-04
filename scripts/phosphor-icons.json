@@ -47,6 +47,11 @@
         "name": "ArrowBottom_Stroke2_Corner0_Rounded",
         "icon": "arrow-down",
         "weight": "regular"
+      },
+      {
+        "name": "ArrowPathUp_Stroke2_Corner1_Rounded",
+        "icon": "arrow-fat-up",
+        "weight": "fill"
       }
     ],
     "ArrowBoxLeft": [
@@ -995,6 +1000,11 @@
     "Pencil": [
       {
         "name": "Pencil_Stroke2_Corner0_Rounded",
+        "icon": "pencil-simple",
+        "weight": "regular"
+      },
+      {
+        "name": "Pencil_Stroke2_Corner2_Rounded",
         "icon": "pencil-simple",
         "weight": "regular"
       },

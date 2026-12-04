@@ -18,8 +18,10 @@ steps require external accounts and cannot be done from the repo alone.
 | EAS project | `@eurosky/mu-social` (slug `mu-social`, id `52e14cdd-ab10-4b16-a0f4-fc918a9fa323`) |
 | Sentry org | `eurosky` (only used when `SENTRY_AUTH_TOKEN` is set) |
 
-Placeholders that still need real values (search the repo for `REPLACE_WITH_`):
-`eas.json` submit block (`ascAppId` and ASC API key id/issuer).
+| App Store Connect app ID | `6803062360` (`eas.json` `submit.production.ios.ascAppId`) |
+
+The App Store Connect API key for `eas submit` is never committed: `eas.json`
+reads it from the environment (see "Uploading to App Store Connect" below).
 
 ## Prerequisites
 
@@ -46,15 +48,15 @@ or EAS commands error with a slug-mismatch.
      `social.mu.app.BlueskyNSE`.
    - App Group `group.social.mu.app`, and attach it to the main app + Share +
      NSE App IDs.
-2. In **App Store Connect**, create a new app for `social.mu.app`. Copy its
-   numeric **Apple ID** → `eas.json` `submit.production.ios.ascAppId`.
+2. In **App Store Connect**, the app for `social.mu.app` exists; its numeric
+   **Apple ID** `6803062360` is `eas.json` `submit.production.ios.ascAppId`.
    (Also add the numeric ID to any regular App Store smart-banner metadata if
    that is restored.)
 3. Create an **App Store Connect API key** (Users and Access → Integrations →
-   App Store Connect API, role: App Manager). Download the `.p8`. Fill
-   `eas.json`: `ascApiKeyId`, `ascApiKeyIssuerId`, and place the file at
-   `ascApiKeyPath` (`./credentials/asc-api-key.p8`, git-ignored). The Stichting
-   Modal Apple Team ID is already configured in `eas.json`.
+   Team Keys, role: App Manager) and download the `.p8`. Keep it outside the
+   repo, e.g. in `~/.appstoreconnect/private_keys/`, and use it as described in
+   "Uploading to App Store Connect" below. The Stichting Modal Apple Team ID is
+   already configured in `eas.json`.
 4. Let EAS manage signing certs + provisioning profiles:
    `eas credentials -p ios` (or it will prompt on first `eas build`). Sign in
    with the Apple account when asked; EAS creates the distribution cert and
@@ -72,9 +74,11 @@ or EAS commands error with a slug-mismatch.
    release to testing tracks; production release access is not needed.
    Securely obtain its JSON key and upload it to EAS with
    `pnpm dlx eas-cli@latest credentials -p android`, under Google Service Account
-   → Play Store submissions. `submit.testflight-android` uses the EAS-managed
-   key. The separate production profile still references the git-ignored
-   `./credentials/google-play-service-account.json` file.
+   → Play Store submissions. Do not add it to GitHub. `submit.testflight-android`
+   (internal track) uses the EAS-managed key, and so does the "Mu – Build and
+   Submit Android" workflow. The separate `submit.production` profile still
+   references the git-ignored `./credentials/google-play-service-account.json`
+   file and the `production` track; CI never uses it.
 4. The first manual Play upload is **already complete**: Play Console showed
    version **1.127.0 (14)** available to internal testers on July 16, 2026.
    Subsequent uploads can use EAS Submit once its service-account key is set up.
@@ -172,28 +176,55 @@ separate Play Console rollout after its store and policy requirements are met.
 
 ## 4. Firebase (Android push / FCM)
 
-Firebase can be deferred while push is intentionally unsupported. The app
-config omits `googleServicesFile` when `google-services.json` is absent, so an
-Android build can still compile, but remote Android push will not work.
+Configured; not yet confirmed by a push arriving on a device.
 
-1. Create a Firebase project for Eurosky, add an Android app with package
-   `social.mu.app`.
-2. Download the real `google-services.json` to the repo root. Its
-   `package_name` must be `social.mu.app`; do not use the upstream
-   `google-services.json.example` unchanged.
-3. Upload the FCM/APNs keys to your push backend as needed (the app sends
-   `appId: 'social.mu.app'` to the notification service —
-   `src/lib/notifications/notifications.ts`; the backend must accept that topic).
+Firebase project `mu-social-c7914` has an Android app `social.mu.app`. Its
+`google-services.json` is stored in EAS as the sensitive file variable
+`GOOGLE_SERVICES_JSON` in the **production** environment; `app.config.js`
+reads that path on the EAS builder. It reaches builds whose profile resolves
+to the production environment (`production`, `testflight-android`), not
+`preview` or `development`. A local `./google-services.json` still works as a
+fallback; with neither present, the build omits FCM and Android push does
+not work.
+
+The checked-in `google-services.json.example` carries the package name
+`social.mu.app`, so a copy of it at `./google-services.json` compiles for
+local builds, but it points at a fake Firebase project and delivers no push.
+
+To replace the file, update the EAS variable (Expo → project → Environment
+variables), not the repo.
+
+Upload the FCM/APNs keys to your push backend as needed (the app sends
+`appId: 'social.mu.app'` to the notification service —
+`src/lib/notifications/pushAppView.ts`; the backend must accept that topic).
 
 ## 5. CI (GitHub Actions)
 
-- The iOS/Android build+submit workflows were un-gated to run under
-  `eurosky-social/eurosky-social-app` (were pinned to `bluesky-social/social-app`).
-- Add repo secret **`EXPO_TOKEN`** (Expo → access tokens, scoped to the org).
-  Optional: `SENTRY_AUTH_TOKEN`.
-- Trigger via Actions → "Build and Submit iOS" / "Build and Submit Android"
-  (`workflow_dispatch`), profile `testflight` / `testflight-android` first, then
-  `production`.
+- iOS: Actions → **"Mu – Build and Submit iOS"** (`mu-build-submit-ios.yml`,
+  `workflow_dispatch`). It builds on EAS with the chosen profile (`production`
+  for App Store releases, `testflight` for the internal icon/flags) and uploads
+  the result to App Store Connect. Choosing the build for a version and
+  submitting it for review stays manual in App Store Connect.
+- The upstream `build-submit-ios.yml` is kept identical to upstream and stays
+  gated to `bluesky-social/social-app`, so upstream syncs do not conflict. It
+  builds on a Bluesky-only macOS runner; do not un-gate it.
+- Android: Actions → **"Mu – Build and Submit Android"**
+  (`mu-build-submit-android.yml`, `workflow_dispatch`). It builds on EAS with
+  the chosen profile (`production` or `testflight-android`) on a `large`
+  builder. Builds took about 100 minutes on the default builder; `large` has
+  not been timed yet. The job allows 240 minutes. With **submit** on (off by
+  default), it uploads the AAB with the `testflight-android` submit profile:
+  Play's **internal** track, using the service-account key stored in EAS (§3).
+  Before building, it checks that `eas.json` at the built ref still sets that
+  profile to `internal`. It never submits to the production track; promote
+  releases in Play Console. Run it with submit off until the key is in EAS.
+- The upstream `build-submit-android.yml` is gated to
+  `bluesky-social/social-app` like the iOS one. It needs a Bluesky-only
+  runner and secrets; do not un-gate it.
+- Repo secrets: **`EXPO_TOKEN`** (Expo → access tokens, scoped to the org;
+  the only secret the Android workflow needs), and for the iOS upload
+  `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_BASE64` (the
+  `.p8` file, base64-encoded) of an App Manager team key.
 - Still gated to upstream (intentionally left off): the `bskyweb`/`embedr`/
   `ogcard`/`link` AWS/GHCR docker pushes, `sync-internal`, and the OTA
   `bundle-deploy-eas-update` / `nightly-build` (OTA needs a Eurosky-hosted update
@@ -249,9 +280,25 @@ pnpm dlx eas-cli@latest build -p ios --profile testflight
 ```
 
 EAS's `autoIncrement` assigns the next number. Select `testflight`, not the
-implicit `production` profile, to retain the TestFlight icon. Submission still
-requires replacing the `eas.json` ASC placeholders above. Do not use EAS counter
-values to infer the number of a manually archived Xcode build.
+implicit `production` profile, to retain the TestFlight icon. Upload the
+finished build as described below. Do not use EAS counter values to infer the
+number of a manually archived Xcode build.
+
+### Uploading to App Store Connect
+
+`eas.json` reads the App Store Connect API key from three environment
+variables, so neither the key nor its IDs are committed:
+
+```bash
+export ASC_API_KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_<key id>.p8"
+export ASC_API_KEY_ID=<key id>
+export ASC_API_KEY_ISSUER_ID=<issuer id, shown above the key list in App Store Connect>
+pnpm dlx eas-cli@latest submit -p ios --id <EAS build id>
+```
+
+All three are required: without them `eas submit -p ios` stops with
+`"ascApiKeyPath" is not allowed to be empty`. The "Mu – Build and Submit iOS"
+workflow sets them from the `ASC_*` repo secrets.
 
 ### AppView default
 
@@ -276,7 +323,7 @@ pnpm build-ios                     # eas build -p ios (bumps build number)
 pnpm build-android                 # eas build -p android
 # submit:
 eas submit -p ios --profile production
-eas submit -p android --profile production
+eas submit -p android --profile testflight-android   # internal track, EAS-stored key
 ```
 
 After the first `pnpm prebuild`, confirm the generated iOS scheme/product is

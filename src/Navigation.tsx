@@ -86,6 +86,7 @@ import {createNativeStackNavigatorWithAuth} from '#/view/shell/createNativeStack
 import {DesktopLeftNav} from '#/view/shell/desktop/LeftNav'
 import {getNativeTabBarVisibility} from '#/view/shell/nativeTabBarVisibility'
 import {AtmosphereScreen} from '#/screens/Atmosphere'
+import {AtmosphereActivityListScreen} from '#/screens/Atmosphere/ActivityList'
 import {CustomFeedScreen} from '#/screens/CustomFeed'
 import {CustomFeedLikedByScreen} from '#/screens/CustomFeed/CustomFeedLikedBy'
 import {SharedPreferencesTesterScreen} from '#/screens/E2E/SharedPreferencesTesterScreen'
@@ -111,6 +112,9 @@ import {NotificationsActivityListScreen} from '#/screens/Notifications/ActivityL
 import {PostLikedByScreen} from '#/screens/Post/PostLikedBy'
 import {PostQuotesScreen} from '#/screens/Post/PostQuotes'
 import {PostRepostedByScreen} from '#/screens/Post/PostRepostedBy'
+import {PostInsightsScreen} from '#/screens/PostInsights'
+import {PostMomentScreen} from '#/screens/PostMoment'
+import {PostVideoScreen} from '#/screens/PostVideo'
 import {ProfileKnownFollowersScreen} from '#/screens/Profile/KnownFollowers'
 import {ProfileFollowersScreen} from '#/screens/Profile/ProfileFollowers'
 import {ProfileFollowsScreen} from '#/screens/Profile/ProfileFollows'
@@ -138,6 +142,7 @@ import {LegacyNotificationSettingsScreen} from '#/screens/Settings/LegacyNotific
 import {NetworkServicesSettingsScreen} from '#/screens/Settings/NetworkServicesSettings'
 import {AppViewTransferSettingsScreen} from '#/screens/Settings/NetworkServicesSettings/AppViewTransfer'
 import {ContentServiceSettingsScreen} from '#/screens/Settings/NetworkServicesSettings/ContentServiceSettings'
+import {ImageCdnSettingsScreen} from '#/screens/Settings/NetworkServicesSettings/ImageCdnSettings'
 import {NotificationSettingsScreen} from '#/screens/Settings/NotificationSettings'
 import {ActivityNotificationSettingsScreen} from '#/screens/Settings/NotificationSettings/ActivityNotificationSettings'
 import {PetCompanionSettingsScreen} from '#/screens/Settings/PetCompanionSettings'
@@ -158,9 +163,15 @@ import {
   useEmailDialogControl,
 } from '#/components/dialogs/EmailDialog'
 import {useAnalytics} from '#/analytics'
+import {Features, features} from '#/analytics/features'
 import {setNavigationMetadata} from '#/analytics/metadata'
 import {BRAND} from '#/config/brand'
-import {IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
+import {
+  ENABLE_IMAGE_CDN_SETTINGS,
+  IS_LIQUID_GLASS,
+  IS_NATIVE,
+  IS_WEB,
+} from '#/env'
 import {EventRsvpsScreen} from '#/features/events/EventRsvpsScreen'
 import {EventScreen} from '#/features/events/EventScreen'
 import {EventsScreen} from '#/features/events/EventsScreen'
@@ -176,7 +187,20 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
+import {
+  NewSupplementScreen as NewsSupplementNewScreen,
+  SupplementScreen,
+} from '#/features/supplements/SupplementScreen'
+import {SupplementsScreen} from '#/features/supplements/SupplementsScreen'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {AppsScreen} from '#/features/tiles/screens/AppsScreen'
+import {TileAppScreen} from '#/features/tiles/screens/TileAppScreen'
 import {router} from '#/routes'
+
+const MODERATION_INBOX_ENABLED = features.enabled(
+  Features.ModerationInboxEnable,
+)
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
 
@@ -209,7 +233,12 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="Atmosphere"
         getComponent={() => AtmosphereScreen}
-        options={{title: title(msg`Atmosphere`)}}
+        options={{title: title(msg`Atmosphere`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="AtmosphereActivityList"
+        getComponent={() => AtmosphereActivityListScreen}
+        options={{title: title(msg`Activity`), requireAuth: true}}
       />
       <Stack.Screen
         name="Lists"
@@ -222,6 +251,17 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsFeedScreen : LegacyNewsFeedScreen
         }
         options={{title: title(msg`News`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Apps"
+        // EUROSKY: no tiles in this build (features/tiles/availability.ts).
+        getComponent={() => (TILES_AVAILABLE ? AppsScreen : NotFoundScreen)}
+        options={{title: title(msg`Apps`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="TileApp"
+        getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
+        options={{title: title(msg`App`)}}
       />
       <Stack.Screen
         name="NewsSettings"
@@ -258,6 +298,27 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsOutletsScreen : NotFoundScreen
         }
         options={{title: title(msg`Outlets`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Supplements"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? SupplementsScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Your supplements`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="SupplementNew"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? NewsSupplementNewScreen : NotFoundScreen
+        }
+        options={{title: title(msg`New supplement`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Supplement"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? SupplementScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Supplement`), requireAuth: true}}
       />
       <Stack.Screen
         name="OutletDirectory"
@@ -300,22 +361,36 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="ModerationInbox"
-        getComponent={() => ModerationInboxScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED ? ModerationInboxScreen : NotFoundScreen
+        }
         options={{title: title(msg`Moderation inbox`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxSettings"
-        getComponent={() => ModerationInboxSettingsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxSettingsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Mod inbox settings`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxReportDetails"
-        getComponent={() => ModerationInboxReportDetailsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxReportDetailsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Your report`), requireAuth: true}}
       />
       <Stack.Screen
         name="ModerationInboxNoticeDetails"
-        getComponent={() => ModerationInboxNoticeDetailsScreen}
+        getComponent={() =>
+          MODERATION_INBOX_ENABLED
+            ? ModerationInboxNoticeDetailsScreen
+            : NotFoundScreen
+        }
         options={{title: title(msg`Notice`), requireAuth: true}}
       />
       <Stack.Screen
@@ -405,6 +480,25 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={({route}) => ({
           title: title(msg`Post by @${route.params.name}`),
         })}
+      />
+      <Stack.Screen
+        name="PostVideo"
+        getComponent={() => PostVideoScreen}
+        options={({route}) => ({
+          title: title(msg`Video by @${route.params.name}`),
+        })}
+      />
+      <Stack.Screen
+        name="PostMoment"
+        getComponent={() => PostMomentScreen}
+        options={({route}) => ({
+          title: title(msg`Moment in a video by @${route.params.name}`),
+        })}
+      />
+      <Stack.Screen
+        name="PostInsights"
+        getComponent={() => PostInsightsScreen}
+        options={{title: title(msg`Video insights`)}}
       />
       <Stack.Screen
         name="PostLikedBy"
@@ -555,6 +649,16 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           requireAuth: true,
         }}
       />
+      {ENABLE_IMAGE_CDN_SETTINGS && (
+        <Stack.Screen
+          name="ImageCdnSettings"
+          getComponent={() => ImageCdnSettingsScreen}
+          options={{
+            title: title(msg`Image CDN`),
+            requireAuth: true,
+          }}
+        />
+      )}
       <Stack.Screen
         name="AppViewTransferSettings"
         getComponent={() => AppViewTransferSettingsScreen}
@@ -854,7 +958,10 @@ function NativeTabBar(props: BottomTabBarProps) {
     signupQueued: !!currentAccount?.signupQueued,
     showLoggedOut,
     onboardingActive: onboardingState.isActive,
-    isVideoFeed: currentRouteName === 'VideoFeed',
+    isVideoFeed:
+      currentRouteName === 'VideoFeed' ||
+      currentRouteName === 'PostVideo' ||
+      currentRouteName === 'PostMoment',
   })
 
   useEffect(() => {

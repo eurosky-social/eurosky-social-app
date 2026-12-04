@@ -3,6 +3,7 @@ import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 
 import {IMAGE_SIZE_CONFIG_2K_1MB} from '#/lib/constants'
 import {getLinkMeta, type LinkMeta} from '#/lib/link-meta/link-meta'
+import {createLinkPreviewTelemetry} from '#/lib/link-meta/linkPreviewTelemetry'
 import {resolveShortLink} from '#/lib/link-meta/resolve-short-link'
 import {downloadAndResize} from '#/lib/media/manip'
 import {
@@ -24,6 +25,9 @@ import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
 import {type Gif} from '#/features/gifPicker/types'
+import {isTileUri} from '#/features/tiles/detect'
+import {type TileRef} from '#/features/tiles/record'
+import {resolveTile} from '#/features/tiles/resolve'
 import {app, chat, com} from '#/lexicons'
 import {createGIFDescription} from '../gif-alt-text'
 
@@ -40,6 +44,12 @@ type ResolvedExternalLink = {
    */
   associatedRefs?: LinkMeta['associatedRefs']
   view?: LinkMeta['view']
+  /**
+   * EUROSKY: set when the link is a tile (`at://…/ing.dasl.masl/…`). The card
+   * is built from the tile's manifest, and the post pipeline turns it into a
+   * link to the post itself carrying this pointer.
+   */
+  tile?: TileRef
 }
 
 type ResolvedPostRecord = {
@@ -108,6 +118,10 @@ export async function resolveLink(
   {appviewClient, chatClient}: LinkResolvers,
   uri: string,
 ): Promise<ResolvedLink> {
+  // EUROSKY: tiles are at-URIs, which nothing below would know what to do with.
+  if (isTileUri(uri)) {
+    return resolveTileLink(uri)
+  }
   if (isShortLink(uri)) {
     uri = await resolveShortLink(uri)
   }
@@ -234,6 +248,23 @@ export async function resolveLink(
   }
 }
 
+/**
+ * EUROSKY: a tile becomes an external card made from its manifest (name,
+ * description, screenshot with a play button). Its `uri` is still the at-URI
+ * here; `post()` swaps in the post's own URL once it knows the record key.
+ */
+async function resolveTileLink(uri: string): Promise<ResolvedExternalLink> {
+  const tile = await resolveTile(uri)
+  return {
+    type: 'external',
+    uri: tile.ref.uri,
+    title: tile.title,
+    description: tile.description,
+    thumb: tile.thumb,
+    tile: tile.ref,
+  }
+}
+
 export async function resolveGif(gif: Gif): Promise<ResolvedExternalLink> {
   const gifUrl = gif.media_formats.gif.url
   const params = new URLSearchParams()
@@ -286,20 +317,42 @@ function getAuthorDid(author: string | undefined): string | undefined {
 }
 
 async function resolveExternal(uri: string): Promise<ResolvedExternalLink> {
-  const result = await getLinkMeta(uri)
-  return {
-    type: 'external',
-    uri: result.url,
-    title: result.title ?? '',
-    description: result.description ?? '',
-    thumb: result.image ? await imageToThumb(result.image) : undefined,
-    authorDid: getAuthorDid(result.author),
-    /*
-     * New fields from Standard Site integration. Other fields are derived from
-     * opengraph/oembed as before.
-     */
-    associatedRefs: result.associatedRefs,
-    view: result.view,
+  let telemetry: ReturnType<typeof createLinkPreviewTelemetry> | undefined
+  try {
+    const result = await getLinkMeta(uri, undefined, () => {
+      telemetry = createLinkPreviewTelemetry()
+      telemetry.startMetadata()
+    })
+    telemetry?.finishMetadata(Boolean(result.image))
+    if (result.image) {
+      telemetry?.startThumbnail()
+    }
+    const thumb = result.image ? await imageToThumb(result.image) : undefined
+    telemetry?.finish(
+      result.error
+        ? 'metadata_error'
+        : !result.image
+          ? 'no_image'
+          : thumb
+            ? 'success'
+            : 'thumbnail_error',
+    )
+    return {
+      type: 'external',
+      uri: result.url,
+      title: result.title ?? '',
+      description: result.description ?? '',
+      thumb,
+      authorDid: getAuthorDid(result.author),
+      /*
+       * New fields from Standard Site integration. Other fields are derived from
+       * opengraph/oembed as before.
+       */
+      associatedRefs: result.associatedRefs,
+      view: result.view,
+    }
+  } finally {
+    telemetry?.finish('error')
   }
 }
 

@@ -1,4 +1,3 @@
-import {NOTIFICATIONS_V2_ENABLED} from '#/screens/Notifications/config'
 import {Features} from '#/analytics/features/types'
 
 export {Features} from '#/analytics/features/types'
@@ -27,7 +26,9 @@ const VALUES: Readonly<Record<Features, unknown>> = Object.freeze({
   [Features.OnboardingInterestsRequiredEnable]: false,
   [Features.ModerationInboxEnable]: false,
   [Features.AtmosphereScreenEnable]: false,
-  [Features.NotificationsV2Enable]: NOTIFICATIONS_V2_ENABLED,
+  [Features.ShareDestinationsEnable]: false,
+  [Features.PostViewCountsEnable]: false,
+  [Features.WebListVirtualizationEnable]: false,
   [Features.StarterPacksConfig]: Object.freeze({limit: 150}),
   [Features.TrendingDiscoverValues]: Object.freeze({
     topics: 5,

@@ -1,6 +1,7 @@
 import {View} from 'react-native'
 import Animated from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
+import {LinearGradient} from 'expo-linear-gradient'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {useNavigation} from '@react-navigation/native'
@@ -15,13 +16,19 @@ import {useShellHeaderLayout} from '#/state/shell/shell-layout'
 import {useHomeHeaderTransform} from '#/view/com/util/MainScrollProvider'
 import {Logo} from '#/view/icons/Logo'
 import {MoreFeedsLink} from '#/view/shell/desktop/Feeds'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {
+  atoms as a,
+  useBreakpoints,
+  useTheme,
+  utils,
+  type ViewStyleProp,
+} from '#/alf'
 import {ButtonIcon} from '#/components/Button'
 import {Hashtag_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/Hashtag'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
-import {IS_DEV, IS_LIQUID_GLASS, IS_PARTNER_PREVIEW, IS_WEB} from '#/env'
+import {IS_DEV, IS_LIQUID_GLASS, IS_NATIVE, IS_PARTNER_PREVIEW} from '#/env'
 
 export function HomeHeaderLayoutMobile({
   children,
@@ -55,86 +62,142 @@ export function HomeHeaderLayoutMobile({
     </PressableScale>
   )
 
+  /*
+   * On tablets, stay inside the center column like `NativeCenterBorders`, so
+   * the header doesn't cover the column's borders or swallow touches on either
+   * side of it
+   */
+  const widthStyle = gtMobile
+    ? [a.w_full, a.self_center, {maxWidth: Layout.CENTER_COLUMN_WIDTH}]
+    : {left: 0, right: 0}
+
   return (
-    <Animated.View
-      style={[
-        a.fixed,
-        a.z_10,
-        t.atoms.bg,
-        {top: 0},
-        /*
-         * On tablets, stay inside the center column like `NativeCenterBorders`,
-         * so the header doesn't cover the column's borders or swallow touches
-         * on either side of it
-         */
-        gtMobile
-          ? [a.w_full, a.self_center, {maxWidth: Layout.CENTER_COLUMN_WIDTH}]
-          : {left: 0, right: 0},
-        // Eurosky fork: the home header is position:fixed at top:0, so on web
-        // (incl. standalone PWA) it must pad past the notch/Dynamic Island.
-        // Other screens get this via Layout.Screen; the fixed home header does not.
-        (IS_LIQUID_GLASS || IS_WEB) && {paddingTop: insets.top},
-        headerMinimalShellTransform,
-      ]}
-      onLayout={onLayout}>
-      {IS_PARTNER_PREVIEW ? (
-        /*
-         * Oso: the logo stays centred between two equal sides, so the
-         * "+ More feeds" link (as under the desktop feed list) never runs
-         * into it.
-         */
-        <Layout.Header.Outer noBottomBorder>
-          <View style={[a.flex_1, a.align_start]}>
-            <Layout.Header.MenuButton />
-          </View>
-          {logo}
-          <View style={[a.flex_1, a.align_end, a.pl_sm]}>
-            {hasSession && (
-              <MoreFeedsLink
-                compact
-                style={[
-                  a.self_end,
-                  // Line the "+" up with the page edge, like the menu button.
-                  {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET - 4},
-                ]}
-              />
-            )}
-          </View>
-        </Layout.Header.Outer>
-      ) : (
-        <Layout.Header.Outer noBottomBorder>
-          <Layout.Header.Slot>
-            <Layout.Header.MenuButton />
-          </Layout.Header.Slot>
+    <>
+      {/*
+       * The feed scrolls under the status bar, where liquid glass blurs it with
+       * a scroll edge effect (see `HomeTabNavigator`). Elsewhere, fade it out
+       * so the status bar stays legible once the header hides. The header
+       * covers it while shown
+       */}
+      {IS_NATIVE && !IS_LIQUID_GLASS && <StatusBarFade style={widthStyle} />}
+      <Animated.View
+        style={[
+          a.fixed,
+          a.z_10,
+          t.atoms.bg,
+          {top: 0},
+          widthStyle,
+          /*
+           * Native extends the header under the status bar. Eurosky fork: on
+           * web (incl. standalone PWA) the fixed header must also pad past the
+           * notch/Dynamic Island, which other screens get via Layout.Screen.
+           */
+          {paddingTop: insets.top},
+          headerMinimalShellTransform,
+        ]}
+        onLayout={onLayout}>
+        {IS_PARTNER_PREVIEW ? (
+          /*
+           * Oso: the logo stays centred between two equal sides, so the
+           * "+ More feeds" link (as under the desktop feed list) never runs
+           * into it.
+           */
+          <Layout.Header.Outer noBottomBorder>
+            <View style={[a.flex_1, a.align_start]}>
+              <Layout.Header.MenuButton />
+            </View>
+            {logo}
+            <View style={[a.flex_1, a.align_end, a.pl_sm]}>
+              {hasSession && (
+                <MoreFeedsLink
+                  compact
+                  style={[
+                    a.self_end,
+                    // Line the "+" up with the page edge, like the menu button.
+                    {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET - 4},
+                  ]}
+                />
+              )}
+            </View>
+          </Layout.Header.Outer>
+        ) : (
+          <Layout.Header.Outer noBottomBorder>
+            <Layout.Header.Slot>
+              <Layout.Header.MenuButton />
+            </Layout.Header.Slot>
 
-          <View style={[a.flex_1, a.align_center]}>{logo}</View>
+            <View style={[a.flex_1, a.align_center]}>{logo}</View>
 
-          <Layout.Header.Slot>
-            {hasSession && (
-              <Link
-                testID="viewHeaderHomeFeedPrefsBtn"
-                to={{screen: 'Feeds'}}
-                hitSlop={HITSLOP_10}
-                label={_(msg`View your feeds and explore more`)}
-                size="small"
-                variant="ghost"
-                color="secondary"
-                shape="square"
-                onPress={() => {
-                  ax.metric('nav:click', {item: 'feeds', surface: 'topBar'})
-                }}
-                style={[
-                  a.justify_center,
-                  {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET},
-                  a.bg_transparent,
-                ]}>
-                <ButtonIcon icon={FeedsIcon} size="lg" />
-              </Link>
-            )}
-          </Layout.Header.Slot>
-        </Layout.Header.Outer>
-      )}
-      {children}
-    </Animated.View>
+            <Layout.Header.Slot>
+              {hasSession && (
+                <Link
+                  testID="viewHeaderHomeFeedPrefsBtn"
+                  to={{screen: 'Feeds'}}
+                  hitSlop={HITSLOP_10}
+                  label={_(msg`View your feeds and explore more`)}
+                  size="small"
+                  variant="ghost"
+                  color="secondary"
+                  shape="square"
+                  onPress={() => {
+                    ax.metric('nav:click', {item: 'feeds', surface: 'topBar'})
+                  }}
+                  style={[
+                    a.justify_center,
+                    {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET},
+                    a.bg_transparent,
+                  ]}>
+                  <ButtonIcon icon={FeedsIcon} size="lg" />
+                </Link>
+              )}
+            </Layout.Header.Slot>
+          </Layout.Header.Outer>
+        )}
+        {children}
+      </Animated.View>
+    </>
+  )
+}
+
+/**
+ * Opacity of the fade behind the status bar, down its height: e^(-4x^2),
+ * rescaled to reach 0 at the bottom. It holds up behind the status bar's icons,
+ * then tails off with no visible edge. Sampled, as a gradient only
+ * interpolates linearly between its stops
+ */
+const STATUS_BAR_FADE_STOPS = Array.from({length: 11}, (_, i) => {
+  const x = i / 10
+  const end = Math.exp(-4)
+  return {location: x, opacity: (Math.exp(-4 * x * x) - end) / (1 - end)}
+})
+
+/**
+ * The background fading out from behind the status bar, as far below it as
+ * it is tall.
+ */
+function StatusBarFade({style}: ViewStyleProp) {
+  const t = useTheme()
+  const {top} = useSafeAreaInsets()
+  return (
+    <LinearGradient
+      // Android doesn't pick up new colors when the theme changes
+      key={t.name}
+      pointerEvents="none"
+      style={[a.fixed, a.z_10, {top: 0, height: top * 2}, style]}
+      start={[0.5, 0]}
+      end={[0.5, 1]}
+      colors={
+        STATUS_BAR_FADE_STOPS.map(stop =>
+          utils.alpha(t.atoms.bg.backgroundColor, stop.opacity),
+        ) as [string, string, ...string[]]
+      }
+      locations={
+        STATUS_BAR_FADE_STOPS.map(stop => stop.location) as [
+          number,
+          number,
+          ...number[],
+        ]
+      }
+    />
   )
 }

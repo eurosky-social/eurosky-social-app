@@ -5,6 +5,7 @@ import {
   dutchThreadViewParams,
   encodeDutchThreadView,
   languagesForPlaces,
+  normalizeCountry,
 } from './view'
 
 describe('languagesForPlaces', () => {
@@ -16,6 +17,20 @@ describe('languagesForPlaces', () => {
     expect(languagesForPlaces(['nl', 'en'], {countries: ['be']})).toEqual([
       'nl',
       'en',
+      'fr',
+    ])
+  })
+
+  it('knows every country with an outlet, several languages too', () => {
+    expect(languagesForPlaces(['en'], {countries: ['at']})).toEqual([
+      'en',
+      'de',
+    ])
+    expect(languagesForPlaces(['en'], {countries: ['lv', 'ch']})).toEqual([
+      'en',
+      'lv',
+      'ru',
+      'de',
       'fr',
     ])
   })
@@ -89,5 +104,20 @@ describe('decodeDutchThreadView', () => {
       boost: undefined,
       articles: 'matching',
     })
+  })
+})
+
+describe('normalizeCountry', () => {
+  it('reads every spelling of the UK as gb', () => {
+    expect(normalizeCountry('GB')).toBe('gb')
+    expect(normalizeCountry('gb')).toBe('gb')
+    expect(normalizeCountry('UK')).toBe('gb')
+    expect(normalizeCountry('uk')).toBe('gb')
+  })
+
+  it('lower-cases other codes and keeps a missing one missing', () => {
+    expect(normalizeCountry('NL')).toBe('nl')
+    expect(normalizeCountry(null)).toBeNull()
+    expect(normalizeCountry('')).toBeNull()
   })
 })

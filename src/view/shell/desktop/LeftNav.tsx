@@ -53,6 +53,10 @@ import {
 } from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogControlProps} from '#/components/Dialog'
+import {
+  Apps_Filled_Corner0_Rounded as AppsFilledIcon,
+  Apps_Stroke2_Corner0_Rounded as AppsIcon,
+} from '#/components/icons/Apps'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/Arrow'
 import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
@@ -92,6 +96,7 @@ import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {osoButton} from '#/features/osoAuthStyles'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -421,6 +426,7 @@ function SwitchMenuItemAvatar({
 
 interface NavItemProps {
   count?: string
+  exactMatch?: boolean
   hasNew?: boolean
   href: string
   icons: {
@@ -439,13 +445,20 @@ const NEWS_HUB_ROUTES = [
   'NewsFeed',
   'NewsSettings',
   'NewsOutlets',
+  'Supplements',
+  'SupplementNew',
+  'Supplement',
   'OutletDirectory',
   'Frontpage',
   'NewsArticle',
 ]
 
+/** The Apps tab and the page a tile opens on from it. */
+const APPS_ROUTES = ['Apps', 'TileApp']
+
 function NavItem({
   count,
+  exactMatch = false,
   hasNew,
   href,
   icons,
@@ -481,8 +494,9 @@ function NavItem({
       ? getTabState(navigationState, tab) !== TabState.Outside
       : isCurrent
   const isRelated =
-    currentRouteInfo.name.startsWith(pathName) ||
-    !!relatedRoutes?.includes(currentRouteInfo.name)
+    !exactMatch &&
+    (currentRouteInfo.name.startsWith(pathName) ||
+      !!relatedRoutes?.includes(currentRouteInfo.name))
   const navigation = useNavigation<NavigationProp>()
   const onPressWrapped = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
@@ -699,7 +713,7 @@ export function DesktopLeftNav({
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const hasHomeBadge = useHomeBadge()
-  const isAtmosphereExploreEnabled = ax.features.enabled(
+  const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
   )
   const insets = useSafeAreaInsets()
@@ -759,6 +773,23 @@ export function DesktopLeftNav({
               active: OsoEventsIcons.active,
             }}
           />
+          {/* EUROSKY: the tiles the account has installed. */}
+          {TILES_AVAILABLE && (
+            <NavItem
+              label={l({
+                message: 'Apps',
+                context: 'link to the screen of installed tiles',
+              })}
+              href="/apps"
+              navItem="apps"
+              relatedRoutes={APPS_ROUTES}
+              minimal={leftNavMinimal}
+              icons={{
+                inactive: AppsIcon,
+                active: AppsFilledIcon,
+              }}
+            />
+          )}
           <NavItem
             label={l`Explore`}
             href="/search"
@@ -779,12 +810,13 @@ export function DesktopLeftNav({
             count={numUnreadNotifications}
             icons={{inactive: BellIcon, active: BellFilledIcon}}
           />
-          {isAtmosphereExploreEnabled && (
+          {isAtmosphereEnabled && (
             <NavItem
               label={l`Atmosphere`}
               href="/atmosphere"
               navItem="atmosphere"
               onNavigateTab={onNavigateTab}
+              exactMatch
               minimal={leftNavMinimal}
               icons={{
                 inactive: EarthIcon,

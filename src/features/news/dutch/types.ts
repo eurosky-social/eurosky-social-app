@@ -219,3 +219,10 @@ export interface DutchOutletArticlesResponse {
   hasMore: boolean
   articles: DutchOutletArticle[]
 }
+
+/** `/api/articles/search`: a page of every outlet's articles, latest first. */
+export interface DutchArticleSearchResponse {
+  offset: number
+  hasMore: boolean
+  articles: DutchArticle[]
+}

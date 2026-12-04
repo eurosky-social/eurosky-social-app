@@ -1,15 +1,23 @@
 // @ts-check
 const pkg = require('./package.json')
+const {getNativeQueries} = require('./src/components/ShareDialog/catalog.ts')
 
 /**
- * FCM config for Android push. Gitignored (see .gitignore) and provisioned
- * out-of-band - present for credentialed local/EAS builds, absent otherwise.
- * When absent we omit the key entirely so prebuild doesn't fail trying to copy
- * a missing file; Android remote push just isn't configured on that build. We
- * probe with `require.resolve` (module-relative, like the requires above) to
- * avoid importing the `fs`/`path` builtins, which the lint config forbids here.
+ * FCM config for Android push (Firebase project mu-social-c7914, app
+ * social.mu.app; Courier sends with the same project's key). Gitignored (see
+ * .gitignore), so EAS never uploads a local copy: EAS builds get it from the
+ * GOOGLE_SERVICES_JSON file variable of their EAS environment, which holds the
+ * path of the file on the builder. Local builds can still use
+ * ./google-services.json. When neither exists we omit the key entirely so
+ * prebuild doesn't fail trying to copy a missing file; Android remote push
+ * just isn't configured on that build. We probe with `require.resolve`
+ * (module-relative, like the requires above) to avoid importing the
+ * `fs`/`path` builtins, which the lint config forbids here.
  */
 const GOOGLE_SERVICES_FILE = (() => {
+  if (process.env.GOOGLE_SERVICES_JSON) {
+    return process.env.GOOGLE_SERVICES_JSON
+  }
   try {
     require.resolve('./google-services.json')
     return './google-services.json'
@@ -31,6 +39,28 @@ const brand = require('./src/config/brand.json')
 const brandMeta = brand
 const BRAND_ACCENT = brand.colors.accents[brand.colors.defaultAccent]
 const APPLE_TEAM_ID = process.env.EXPO_APPLE_TEAM_ID ?? '2472Y2UN4X'
+
+/*
+ * EUROSKY: tiles play on iOS in a WebView on a hosted page (see
+ * src/features/tiles/README.md). WKWebView only gives service workers, which
+ * the tile runtime needs, to app-bound domains, so the page's domain and the
+ * loading server's go in WKAppBoundDomains (subdomains included; ten at most).
+ */
+const TILES_HOST_URL = String(
+  process.env.EXPO_PUBLIC_TILES_HOST_URL ??
+    'https://mu.webtil.es/.well-known/web-tiles/host/',
+)
+const TILES_LOAD_DOMAIN = String(
+  process.env.EXPO_PUBLIC_TILES_LOAD_DOMAIN ?? 'load.mu.webtil.es',
+)
+const TILES_APP_BOUND_DOMAINS = Array.from(
+  new Set([
+    new URL(TILES_HOST_URL).hostname,
+    TILES_LOAD_DOMAIN.replace(/^https?:\/\//, '')
+      .replace(/:\d+$/, '')
+      .replace(/^load\./, ''),
+  ]),
+)
 
 /**
  * @param {import('@expo/config-types').ExpoConfig} _config
@@ -55,6 +85,12 @@ module.exports = function (_config) {
   const IS_DEV = !IS_TESTFLIGHT && !IS_PRODUCTION
 
   const USE_SENTRY = Boolean(process.env.SENTRY_AUTH_TOKEN)
+
+  /**
+   * Apps the share sheet can detect, generated from the share platform
+   * catalog. Changing these needs a native build.
+   */
+  const SHARE_PLATFORM_QUERIES = getNativeQueries()
 
   const IOS_ICON_FILE =
     PLATFORM === 'web' // web build doesn't like .icon files
@@ -94,9 +130,11 @@ module.exports = function (_config) {
         icon: IOS_ICON_FILE,
         infoPlist: {
           UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'],
+          WKAppBoundDomains: TILES_APP_BOUND_DOMAINS,
           CADisableMinimumFrameDurationOnPhone: true,
           UIBackgroundModes: ['remote-notification'],
           NSUserActivityTypes: ['INSendMessageIntent'],
+          LSApplicationQueriesSchemes: SHARE_PLATFORM_QUERIES.iosSchemes,
           NSCameraUsageDescription:
             'Used for profile pictures, posts, and other kinds of content.',
           NSPhotoLibraryAddUsageDescription:
@@ -288,6 +326,12 @@ module.exports = function (_config) {
           },
         ],
         [
+          'expo-media-library',
+          {
+            preventAutomaticLimitedAccessAlert: true,
+          },
+        ],
+        [
           'expo-localization',
           {
             /*
@@ -385,6 +429,13 @@ module.exports = function (_config) {
         './plugins/withAndroidManifestLargeHeapPlugin.js',
         './plugins/withAndroidManifestFCMIconPlugin.js',
         './plugins/withAndroidManifestIntentQueriesPlugin.js',
+        [
+          './plugins/withAndroidManifestSharePlatformQueriesPlugin.js',
+          {
+            packages: SHARE_PLATFORM_QUERIES.androidPackages,
+            schemes: SHARE_PLATFORM_QUERIES.androidSchemes,
+          },
+        ],
         './plugins/withAndroidManifestOptionalCameraPlugin.js',
         './plugins/withAndroidStylesAccentColorPlugin.js',
         './plugins/withAndroidNoJitpackPlugin.js',

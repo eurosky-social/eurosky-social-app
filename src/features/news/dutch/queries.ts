@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {useLingui} from '@lingui/react/macro'
 import {
   type QueryClient,
+  useInfiniteQuery,
   useQueries,
   useQuery,
   useQueryClient,
@@ -22,6 +23,7 @@ import {
   IS_DUTCH_API_CONFIGURED,
 } from './config'
 import {
+  type DutchArticleSearchResponse,
   type DutchCategoriesResponse,
   type DutchCategory,
   type DutchOutletArticlesResponse,
@@ -36,6 +38,7 @@ import {
   type DutchThreadSort,
   type DutchThreadsResponse,
 } from './types'
+import {normalizeCountry} from './view'
 import {
   decodeDutchThreadView,
   type DutchThreadViewParams,
@@ -277,6 +280,48 @@ function localizeThemes(themes: DutchTheme[], locale: string): DutchTheme[] {
   )
 }
 
+const ARTICLE_SEARCH_PAGE = 20
+
+/**
+ * Every outlet's articles, latest first, for an editor to pick from: by text
+ * or address, topic and days. Unset fields leave that filter open.
+ */
+export function useDutchArticleSearchQuery({
+  q,
+  topic,
+  since,
+  until,
+  enabled = true,
+}: {
+  q?: string
+  topic?: string
+  since?: string
+  until?: string
+  enabled?: boolean
+}) {
+  const pdsClient = useMaybePdsClient()
+  return useInfiniteQuery({
+    queryKey: createQueryKey('dutchArticleSearch', {q, topic, since, until}),
+    staleTime: STALE.MINUTES.FIVE,
+    enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
+    initialPageParam: 0,
+    getNextPageParam: (last: DutchArticleSearchResponse) =>
+      last.hasMore ? last.offset + ARTICLE_SEARCH_PAGE : undefined,
+    queryFn: ({pageParam}) =>
+      fetchDutchApi<DutchArticleSearchResponse>(
+        pdsClient!,
+        buildDutchApiUrl('/api/articles/search', {
+          q,
+          topic,
+          since,
+          until,
+          limit: ARTICLE_SEARCH_PAGE,
+          offset: pageParam,
+        }),
+      ),
+  })
+}
+
 /**
  * A theme's name by its slug. Until the themes load, or for a slug the
  * service no longer serves, the slug stands in, as the service does itself.
@@ -306,7 +351,10 @@ export function useDutchOutletsQuery({
           pdsClient!,
           buildDutchApiUrl('/api/outlets'),
         )
-        return data.outlets
+        return data.outlets.map(outlet => ({
+          ...outlet,
+          country: normalizeCountry(outlet.country),
+        }))
       } catch (error) {
         logger.error('dutchOutlets: failed to load', {safeMessage: error})
         throw error
@@ -401,19 +449,20 @@ async function fetchDutchOutlet(
       client,
       buildDutchApiUrl(`/api/outlets/${encodeURIComponent(ref)}`),
     )
+    const outlet = {
+      ...data.outlet,
+      country: normalizeCountry(data.outlet.country),
+    }
     /*
      * Cached under its other name too, so the frontpage a profile links
      * to by slug opens without asking again.
      */
-    for (const name of [data.outlet.slug, data.outlet.did]) {
+    for (const name of [outlet.slug, outlet.did]) {
       if (name && name !== ref) {
-        queryClient.setQueryData(
-          createDutchOutletQueryKey({ref: name}),
-          data.outlet,
-        )
+        queryClient.setQueryData(createDutchOutletQueryKey({ref: name}), outlet)
       }
     }
-    return data.outlet
+    return outlet
   } catch (error) {
     if (error instanceof DutchApiError && error.status === 404) return null
     logger.error('dutchOutlet: failed to load', {safeMessage: error})
