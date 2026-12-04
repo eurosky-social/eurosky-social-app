@@ -447,5 +447,11 @@ never starts would say they do not).
   whatever the manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
   every layout, not a measurement of the post.
 - A running tile has a Close App button at the right of the card's footer, which
-  brings the card back. The mothership keeps a reference to every frame it
+  brings the card back.
+- A running tile is also put away when its screen is left for another one in
+  the app (another tab, such as Home to Notifications, or a screen opened over
+  it): that screen stays mounted, and the tile would go on running in it,
+  sound included (`focus.ts`). In a post the card comes back; on a tile's own
+  page the tile starts again when the page is come back to. A browser tab or
+  window that loses focus, or the app going to the background, stops nothing. The mothership keeps a reference to every frame it
   has started, and the loader has no teardown API yet.
