@@ -258,7 +258,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="TileApp"
         getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
-        options={{title: title(msg`App`)}}
+        options={{title: title(msg`Mini`)}}
       />
       <Stack.Screen
         name="NewsSettings"

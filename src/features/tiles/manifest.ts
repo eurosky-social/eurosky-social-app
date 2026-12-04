@@ -171,3 +171,39 @@ export function tileIconUrl(
 ): string | undefined {
   return tileIcon(manifest, pds, did, cdn)?.url
 }
+
+/**
+ * How much a tile weighs: the bytes of all its resources, as its manifest's
+ * blob references give them. Undefined when none of them says, as in a
+ * manifest whose resources are bare links.
+ */
+export function tileTotalBytes(manifest: TileManifest): number | undefined {
+  let total = 0
+  let known = false
+  for (const entry of Object.values(manifest.resources ?? {})) {
+    const src: unknown = entry?.src
+    if (!src || typeof src !== 'object' || !('size' in src)) continue
+    const size = Number(src.size)
+    if (Number.isFinite(size) && size > 0) {
+      total += size
+      known = true
+    }
+  }
+  return known ? total : undefined
+}
+
+const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+
+/**
+ * The colour a tile gives for itself (its `theme_color`, or else its
+ * `background_color`), when it is a plain hex one: what stands behind its
+ * icon where a screenshot would be and there is none.
+ */
+export function tileColour(manifest: TileManifest): string | undefined {
+  for (const colour of [manifest.theme_color, manifest.background_color]) {
+    if (typeof colour === 'string' && HEX_COLOUR.test(colour.trim())) {
+      return colour.trim()
+    }
+  }
+  return undefined
+}
