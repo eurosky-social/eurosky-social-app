@@ -54,7 +54,7 @@ it('fills the registry from the API and waits for it meanwhile', async () => {
     expect(getPublisherRegistry().find('liberation')?.did).toBe(outlet.did),
   )
   expect(getPublisherRegistry().pending).toBe(false)
-  expect(getPublisherRegistry().publishers).toHaveLength(16)
+  expect(getPublisherRegistry().publishers).toHaveLength(PUBLISHERS.length + 1)
 })
 
 it.each([403, 401])(

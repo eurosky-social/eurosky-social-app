@@ -44,8 +44,8 @@
       "sidebar": ["home", "following", "saved", "latest", "publisher", "shorts"],
       "drawer": ["home", "following", "saved", "latest", "publisher", "shorts"],
       "bottomBar": ["home", "following", "latest", "shorts", "saved"],
-      "signedOutSidebar": ["home", "latest", "publisher", "shorts"],
-      "signedOutDrawer": ["home", "latest", "publisher", "shorts"],
+      "signedOutSidebar": ["home", "latest", "shorts"],
+      "signedOutDrawer": ["home", "latest", "shorts"],
       "groups": {
         "home": "forYou",
         "following": "forYou",

@@ -1,6 +1,8 @@
 /**
  * The bundled accounts: the registry when the news API cannot be read (signed
  * out, refused, offline, not configured) and the featured set Discover reads.
+ * English-language publications only, and no more than the feed asks in one
+ * page (`MAX_SOURCES_PER_PAGE`), so Discover's first page reaches all of them.
  * IDs are the news API's outlet slugs, so a link works on either registry.
  * Expected to go once the news service has public endpoints; read publishers
  * through `./registry`, not from here.
@@ -67,33 +69,51 @@ export const PUBLISHERS = [
     did: 'did:plc:ln72v57ivz2g46uqf4xxqiuh',
   },
   {
-    id: 'france-24',
-    name: 'FRANCE 24',
-    domain: 'france24.com',
-    did: 'did:plc:wkreszch2k4mumsrlkeaflgn',
-  },
-  {
     id: 'politico-europe',
     name: 'POLITICO Europe',
     domain: 'politico.eu',
     did: 'did:plc:bak7f4b3jsiqlpyo6o4ejaji',
   },
   {
-    id: 'spiegel',
-    name: 'DER SPIEGEL',
-    domain: 'spiegel.de',
-    did: 'did:plc:6xofcnvvojjnmggqx43zghwh',
+    id: 'new-york-times',
+    name: 'The New York Times',
+    domain: 'nytimes.com',
+    did: 'did:plc:eclio37ymobqex2ncko63h4r',
   },
   {
-    id: 'zeit-de',
-    name: 'ZEIT',
-    domain: 'zeit.de',
-    did: 'did:plc:42pjb4dy3p3ubiekmwpkthen',
+    id: 'the-economist',
+    name: 'The Economist',
+    domain: 'economist.com',
+    did: 'did:plc:mhzk3blh4pfxo3fqh2meowbb',
   },
   {
-    id: 'le-monde',
-    name: 'Le Monde',
-    domain: 'lemonde.fr',
-    did: 'did:plc:qqxqxgdu5z3he2piqfbfaku4',
+    id: 'euronews',
+    name: 'Euronews',
+    domain: 'euronews.com',
+    did: 'did:plc:6uybbvnd3pfjh5oztjngzdss',
+  },
+  {
+    id: 'irish-times',
+    name: 'The Irish Times',
+    domain: 'irishtimes.com',
+    did: 'did:plc:465tbrqfeduj3lhludc6nbog',
+  },
+  {
+    id: 'kyiv-independent',
+    name: 'The Kyiv Independent',
+    domain: 'kyivindependent.com',
+    did: 'did:plc:yazbevg3wkzp5llnzb44tqgh',
+  },
+  {
+    id: 'propublica',
+    name: 'ProPublica',
+    domain: 'propublica.org',
+    did: 'did:plc:k4jt6heuiamymgi46yeuxtpt',
+  },
+  {
+    id: 'bellingcat',
+    name: 'Bellingcat',
+    domain: 'bellingcat.com',
+    did: 'did:plc:sb54dpdfefflykmf5bcfvr7t',
   },
 ] as const

@@ -15,7 +15,7 @@ While the first answer is on its way the registry is `pending`; the directory, p
 
 To move to a public endpoint, replace `usePublisherSource()`; the bundled list then only remains as Discover's featured set.
 
-**Which publishers feed what.** `discoverPublisherDids()` (`discover.ts`) is the one place that chooses Discover's and Shorts' sources: the fifteen bundled accounts, as the registry knows them. Following reads every registry publisher the reader follows: `FollowingNews` reads the registry's profiles in `getProfiles` batches of 25 (`useProfilesBatchQueries`) and passes the followed DIDs, in registry order, in the feed descriptor.
+**Which publishers feed what.** `discoverPublisherDids()` (`discover.ts`) is the one place that chooses Discover's and Shorts' sources: the eighteen bundled accounts, as the registry knows them. They are English-language publications only, and must stay within `MAX_SOURCES_PER_PAGE` (20) so the first page asks all of them. Following reads every registry publisher the reader follows: `FollowingNews` reads the registry's profiles in `getProfiles` batches of 25 (`useProfilesBatchQueries`) and passes the followed DIDs, in registry order, in the feed descriptor.
 
 **Feed.** `PublisherFeedAPI` reads author feeds from the AppView and interleaves source queues round-robin, preserving each source's order and the current turn across pages.
 
@@ -54,7 +54,7 @@ News publisher originals use shared article bodies in selected and ancestor thre
 
 The web Shorts screen and desktop sidebar use a scoped dark ALF context, leaving saved theme, accent and typography preferences untouched. Captions use smaller regular text, with More/Less only when clipped. The full-bottom fade is rendered below playback controls, avoiding both the old hard edge and dimmed controls. Captions, action rail, fade, navigation and player controls hide together after two seconds; interaction wakes them without pausing playback, while open menus and keyboard-focused controls remain usable. Explicit mute/unmute choices carry across clips. There is no top-left close button; Back/Escape remain.
 
-News signed-in menus are Home, Publisher, Shorts, Saved and Profile; public menus are Home, Publisher and Shorts. Settings remains directly available but omitted from menus. Native retains the existing authentication shell; physical-device playback, history, auth and account-switch checks remain pending. When introducing new `.web.tsx` variants into a running Expo process, restart Metro with `--clear` if its cached resolver still chooses the native entry point.
+News signed-in menus are Discover, Following, Saved, News, Publishers and Video (the bottom bar has no Publishers); signed-out menus are Discover, News and Video. Signed-out readers get no Publishers entry in any menu, but `/publishers` and `/publisher/:publisher` stay public, as source badges link to publisher pages. Settings remains directly available but omitted from menus. Native retains the existing authentication shell; physical-device playback, history, auth and account-switch checks remain pending. When introducing new `.web.tsx` variants into a running Expo process, restart Metro with `--clear` if its cached resolver still chooses the native entry point.
 
 ## Validation
 

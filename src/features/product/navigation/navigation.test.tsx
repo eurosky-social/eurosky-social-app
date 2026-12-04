@@ -314,18 +314,8 @@ describe('news navigation (#5)', () => {
   })
 
   it('shows signed-out readers only public destinations', () => {
-    expect(ids(false, 'sidebar')).toEqual([
-      'home',
-      'latest',
-      'publisher',
-      'shorts',
-    ])
-    expect(ids(false, 'drawer')).toEqual([
-      'home',
-      'latest',
-      'publisher',
-      'shorts',
-    ])
+    expect(ids(false, 'sidebar')).toEqual(['home', 'latest', 'shorts'])
+    expect(ids(false, 'drawer')).toEqual(['home', 'latest', 'shorts'])
   })
 
   it('puts Discover, Following, News, Video and Saved in the bottom bar', () => {

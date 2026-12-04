@@ -2,6 +2,7 @@ import {isDidString} from '@atproto/lex'
 
 import {router} from '#/routes'
 import {discoverPublisherDids} from './discover'
+import {MAX_SOURCES_PER_PAGE} from './feed'
 import {PUBLISHERS} from './publishers'
 import {
   createPublisherRegistry,
@@ -39,7 +40,7 @@ it('has unique stable IDs and valid account DIDs', () => {
   expect(PUBLISHERS.every(publisher => isDidString(publisher.did))).toBe(true)
 })
 it('is the bundled list until the API answers, by ID and by DID', () => {
-  expect(getPublisherRegistry().publishers).toHaveLength(15)
+  expect(getPublisherRegistry().publishers).toBe(PUBLISHERS)
   for (const publisher of PUBLISHERS) {
     expect(findPublisherByDid(publisher.did)).toBe(publisher)
     expect(findPublisher(publisher.id)).toBe(publisher)
@@ -75,7 +76,7 @@ it("takes the API's outlets and slugs, keeping bundled accounts it does not list
     createPublisherRegistry([...publishersFromOutlets([outlet]), renamed]),
   )
   const registry = getPublisherRegistry()
-  expect(registry.publishers).toHaveLength(16)
+  expect(registry.publishers).toHaveLength(PUBLISHERS.length + 1)
   expect(findPublisher('liberation')?.did).toBe(outlet.did)
   expect(findPublisherByDid(PUBLISHERS[0].did)).toBe(renamed)
   expect(findPublisher(PUBLISHERS[0].id)).toBeUndefined()
@@ -90,6 +91,9 @@ it("falls back to the bundled list when the API's answer goes", () => {
   setPublisherRegistry(createPublisherRegistry(undefined))
   expect(findPublisher('liberation')).toBeUndefined()
   expect(getPublisherRegistry().publishers).toBe(PUBLISHERS)
+})
+it("bundles no more publishers than Discover's first page can ask", () => {
+  expect(PUBLISHERS.length).toBeLessThanOrEqual(MAX_SOURCES_PER_PAGE)
 })
 it('reads Discover from the featured set, whatever else the registry holds', () => {
   const featured = PUBLISHERS.map(publisher => publisher.did)

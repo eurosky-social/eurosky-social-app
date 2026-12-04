@@ -145,9 +145,9 @@ describe("with the API's outlets", () => {
       },
     ]
     render(root())
-    expect(mockBatches.mock.lastCall?.[0].map(batch => batch.length)).toEqual([
-      25, 25, 25,
-    ])
+    const batches = mockBatches.mock.lastCall?.[0] ?? []
+    expect(batches.flat()).toHaveLength(outlets.length + PUBLISHERS.length)
+    expect(batches.map(batch => batch.length).slice(0, 3)).toEqual([25, 25, 25])
     expect(mockStories).toHaveBeenLastCalledWith([outlets[40].did])
   })
   it('asks for nothing and shows no suggestions until the registry has settled', () => {
