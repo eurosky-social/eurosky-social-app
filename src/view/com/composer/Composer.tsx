@@ -1254,9 +1254,9 @@ export const ComposePost = ({
       } else if (e instanceof EmbeddingDisabledError) {
         err = l`This post's author has disabled quote posts.`
       } else if (e instanceof UntrustedTileAuthorError) {
-        err = l`Only tiles published by verified accounts can be posted.`
+        err = l`Only minis published by verified accounts can be posted.`
       } else if (e instanceof TilesPausedError) {
-        err = l`Tiles are paused right now, so this one can't be posted.`
+        err = l`Minis are paused right now, so this one can't be posted.`
       }
       setError(err)
       setIsPublishing(false)
