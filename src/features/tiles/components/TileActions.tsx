@@ -28,6 +28,7 @@ export function TileActions({
   handle,
   available = true,
   onPost,
+  onShare,
   style,
 }: {
   /** The tile's at-URI. */
@@ -42,6 +43,11 @@ export function TileActions({
    */
   available?: boolean
   onPost: () => void
+  /**
+   * Takes the place of sharing the link straight away. A sheet passes it on
+   * native, to close itself before the share sheet opens.
+   */
+  onShare?: (share: () => void) => void
   style?: StyleProp<ViewStyle>
 }) {
   const {t: l} = useLingui()
@@ -54,6 +60,7 @@ export function TileActions({
   const canToggle = hasSession
     ? installed !== undefined && (installed || available)
     : available
+  const share = () => shareTile(uri, handle)
   return (
     <View style={[a.flex_row, a.flex_wrap, a.gap_sm, style]}>
       {canToggle && (
@@ -97,7 +104,7 @@ export function TileActions({
           label={IS_WEB ? l`Copy the link to ${name}` : l`Share ${name}`}
           size="small"
           color="secondary"
-          onPress={() => shareTile(uri, handle)}>
+          onPress={() => (onShare ? onShare(share) : share())}>
           <ButtonIcon icon={IS_WEB ? LinkIcon : ShareIcon} />
           <ButtonText>
             {IS_WEB ? (

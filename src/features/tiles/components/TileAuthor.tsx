@@ -1,19 +1,23 @@
 import {View} from 'react-native'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 
 import {makeProfileLink} from '#/lib/routes/links'
+import {type NavigationProp} from '#/lib/routes/types'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {PreviewableUserAvatar, UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
+import {Button} from '#/components/Button'
 import {Link} from '#/components/Link'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {Text} from '#/components/Typography'
 import {VerificationCheck} from '#/components/verification/VerificationCheck'
+import {IS_NATIVE} from '#/env'
 import {type TileAuthor} from '../author'
 
 /**
@@ -105,17 +109,21 @@ export function TileAuthorLine({
  */
 export function TileAuthorRow({
   author,
-  onPress,
+  closeSheet,
 }: {
   author: TileAuthor
   /**
-   * Runs as a link to the profile is followed: the sheet this row is in
-   * closes itself. Inside a sheet the badges are not buttons, since they
-   * would open a dialog over it.
+   * Closes the sheet this row is in, when it is in one, and then runs what
+   * it is given. A link to the profile closes the sheet: on native the
+   * profile opens only once the sheet has closed, since a screen pushed
+   * while a sheet is still closing races with it. Inside a sheet the badges
+   * are not buttons, since they would open a dialog over it.
    */
-  onPress?: () => void
+  closeSheet?: (then?: () => void) => void
 }) {
   const t = useTheme()
+  const {t: l} = useLingui()
+  const navigation = useNavigation<NavigationProp>()
   const profile = useProfileShadow(author.profile)
   const moderationOpts = useModerationOpts()
   const moderation = moderationOpts
@@ -127,23 +135,48 @@ export function TileAuthorRow({
       profile.displayName || handle,
       moderation?.ui('displayName'),
     ) || handle
+  /*
+   * In a sheet on native the profile is opened from here, after the sheet
+   * has closed, and the links are kept from doing it themselves. On the web
+   * a link is followed as any link is, and the sheet just closes.
+   */
+  const deferred = !!closeSheet && IS_NATIVE
+  const openProfile = () => {
+    closeSheet?.(() => navigation.push('Profile', {name: profile.did}))
+  }
+  const avatar = (
+    <PreviewableUserAvatar
+      size={42}
+      profile={profile}
+      moderation={moderation?.ui('avatar')}
+      type={profile.associated?.labeler ? 'labeler' : 'user'}
+      disableNavigation={deferred}
+      onBeforePress={closeSheet ? () => closeSheet() : undefined}
+    />
+  )
 
   return (
     <View style={[a.flex_1, a.flex_row, a.align_center, a.gap_md]}>
       <View collapsable={false}>
-        <PreviewableUserAvatar
-          size={42}
-          profile={profile}
-          moderation={moderation?.ui('avatar')}
-          type={profile.associated?.labeler ? 'labeler' : 'user'}
-          onBeforePress={onPress}
-        />
+        {deferred ? (
+          <Button label={l`View ${name}'s profile`} onPress={openProfile}>
+            {avatar}
+          </Button>
+        ) : (
+          avatar
+        )}
       </View>
       <Link
         to={makeProfileLink(profile)}
         style={[a.flex_1]}
         label={name}
-        onPress={() => onPress?.()}>
+        onPress={() => {
+          if (deferred) {
+            openProfile()
+            return false
+          }
+          closeSheet?.()
+        }}>
         <View style={[a.flex_1, a.align_start]}>
           <ProfileHoverCard did={profile.did} style={[a.w_full]}>
             <View style={[a.flex_row, a.align_center]}>
@@ -162,7 +195,7 @@ export function TileAuthorRow({
                 <ProfileBadges
                   profile={profile}
                   size="md"
-                  interactive={!onPress}
+                  interactive={!closeSheet}
                 />
               </View>
             </View>
