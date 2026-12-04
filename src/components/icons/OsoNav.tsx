@@ -29,15 +29,16 @@ function createOsoNavIcon({
 }) {
   return forwardRef<Svg, Props>(function OsoNavIcon(props, ref) {
     const t = useTheme()
-    const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+    const {fill, width, height, style, gradient, ...rest} =
+      useCommonSVGProps(props)
     return (
       <SvgRoot
         fill="none"
         {...rest}
         ref={ref}
         viewBox={`${x - 2} ${y - 2} 16 16`}
-        width={size}
-        height={size}
+        width={width}
+        height={height}
         style={[style]}>
         {gradient}
         {active && <Circle cx={x + 6} cy={y + 6} r={8} fill={fill} />}
@@ -150,15 +151,16 @@ export function createOsoNavIconsFrom(Icon: IconWithSvgMeta) {
   function create(active: boolean) {
     return forwardRef<Svg, Props>(function OsoNavIconFrom(props, ref) {
       const t = useTheme()
-      const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+      const {fill, width, height, style, gradient, ...rest} =
+        useCommonSVGProps(props)
       return (
         <SvgRoot
           fill="none"
           {...rest}
           ref={ref}
           viewBox={viewBox}
-          width={size}
-          height={size}
+          width={width}
+          height={height}
           style={[style]}>
           {gradient}
           {active && (

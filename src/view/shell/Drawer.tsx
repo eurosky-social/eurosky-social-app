@@ -9,8 +9,11 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {plural} from '@lingui/core/macro'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
-import {type NavigationState} from '@react-navigation/native'
-import {StackActions, useNavigation} from '@react-navigation/native'
+import {
+  type NavigationState,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native'
 
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {type PressableScale} from '#/lib/custom-animations/PressableScale'
@@ -37,6 +40,7 @@ import {atoms as a, tokens, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {Divider} from '#/components/Divider'
+import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/Arrow'
 import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
@@ -65,6 +69,7 @@ import {IS_NATIVE, IS_PARTNER_PREVIEW, IS_WEB} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 
 const iconWidth = 26
 /*
@@ -299,6 +304,18 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  // EUROSKY: the tiles the account has installed.
+  const onPressApps = useCallback(() => {
+    ax.metric('nav:click', {item: 'apps', surface: 'drawer'})
+    navigation.dispatch(
+      getCommonNavigationAction(
+        {name: 'Apps', params: undefined},
+        navigation.getState(),
+      ),
+    )
+    setDrawerOpen(false)
+  }, [navigation, setDrawerOpen, ax])
+
   const onPressSettings = useCallback(() => {
     ax.metric('nav:click', {item: 'settings', surface: 'drawer'})
     if (IS_WEB) navigation.dispatch(getTabNavigationAction('Settings'))
@@ -362,6 +379,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
             <FeedsMenuItem isActive={isAtHome} onPress={onPressHome} />
             <NewsMenuItem onPress={onPressNews} />
             <EventsMenuItem onPress={onPressEvents} />
+            {TILES_AVAILABLE && <AppsMenuItem onPress={onPressApps} />}
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
             <NotificationsMenuItem
               isActive={isAtNotifications}
@@ -596,6 +614,23 @@ let NewsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
 }
 NewsMenuItem = memo(NewsMenuItem)
 
+let AppsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<AppsIcon style={[t.atoms.text]} width={iconWidth} />}
+      label={l({
+        message: 'Apps',
+        context: 'link to the screen of installed tiles',
+      })}
+      onPress={onPress}
+    />
+  )
+}
+AppsMenuItem = memo(AppsMenuItem)
+
 let EventsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {t: l} = useLingui()
   const t = useTheme()
@@ -613,16 +648,8 @@ EventsMenuItem = memo(EventsMenuItem)
 let SettingsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {i18n, t: l} = useLingui()
   const t = useTheme()
-  const ax = useAnalytics()
-  const isModerationInboxEnabled = ax.features.enabled(
-    ax.features.ModerationInboxEnable,
-  )
-  const unreadCountQuery = useModerationInboxUnreadCountQuery(
-    isModerationInboxEnabled,
-  )
-  const unreadCount = isModerationInboxEnabled
-    ? (unreadCountQuery.data?.unreadCounts.total ?? 0)
-    : 0
+  const unreadCountQuery = useModerationInboxUnreadCountQuery()
+  const unreadCount = unreadCountQuery.data?.unreadCounts.total ?? 0
   const count =
     unreadCount > 0
       ? unreadCount >= UNREAD_NOTIFICATION_CAP

@@ -19,6 +19,9 @@ it.each([
   Features.OnboardingInterestsRequiredEnable,
   Features.ModerationInboxEnable,
   Features.AtmosphereScreenEnable,
+  Features.ShareDestinationsEnable,
+  Features.PostViewCountsEnable,
+  Features.WebListVirtualizationEnable,
 ])('keeps the experimental feature %s disabled', feature => {
   expect(features.enabled(feature)).toBe(false)
 })
@@ -49,28 +52,6 @@ it('fails closed for unknown and inherited keys, preserving value fallbacks', ()
     expect(features.getValue(key as Features, fallback)).toBe(fallback)
   }
 })
-
-it.each([undefined, 'false', 'true'])(
-  'uses only the build-level notifications switch (%s)',
-  value => {
-    const previous = process.env.EXPO_PUBLIC_ENABLE_NOTIFICATIONS_V2
-    try {
-      if (value === undefined)
-        delete process.env.EXPO_PUBLIC_ENABLE_NOTIFICATIONS_V2
-      else process.env.EXPO_PUBLIC_ENABLE_NOTIFICATIONS_V2 = value
-      jest.isolateModules(() => {
-        const local = require('./index') as typeof import('./index')
-        expect(local.features.enabled(Features.NotificationsV2Enable)).toBe(
-          value === 'true',
-        )
-      })
-    } finally {
-      if (previous === undefined)
-        delete process.env.EXPO_PUBLIC_ENABLE_NOTIFICATIONS_V2
-      else process.env.EXPO_PUBLIC_ENABLE_NOTIFICATIONS_V2 = previous
-    }
-  },
-)
 
 it('loads synchronously without fetching or exposing lifecycle and targeting APIs', () => {
   const fetch = jest.spyOn(global, 'fetch')

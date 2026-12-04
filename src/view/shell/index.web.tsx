@@ -31,6 +31,7 @@ import {useAgeAssurance} from '#/ageAssurance'
 import {DataUnavailableScreen} from '#/ageAssurance/components/DataUnavailableScreen'
 import {RedirectOverlay} from '#/ageAssurance/components/RedirectOverlay'
 import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
+import {AppViewFailoverPrompt} from '#/features/appView/FailoverPrompt'
 import {OsoNoAccessScreen, useOsoAgeGate} from '#/features/osoAgeGate'
 import {PetCompanion} from '#/features/petCompanion'
 import {FlatNavigator, RoutesContainer} from '#/Navigation'
@@ -72,6 +73,7 @@ function ShellInner() {
       <Lightbox />
       <NuxDialogs />
       <GlobalReportDialog />
+      <AppViewFailoverPrompt />
 
       {/* Until policy update has been completed by the user, don't render anything that is portaled */}
       {policyUpdateState.completed && (

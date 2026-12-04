@@ -5,7 +5,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {useBreakpoints} from '#/alf'
-import {IS_LIQUID_GLASS, IS_PARTNER_PREVIEW, IS_WEB} from '#/env'
+import {IS_NATIVE, IS_PARTNER_PREVIEW, IS_WEB} from '#/env'
 
 export function useHeaderOffset() {
   const {gtMobile} = useBreakpoints()
@@ -31,7 +31,7 @@ export function useHeaderOffset() {
   if (IS_PARTNER_PREVIEW && measuredHeight > 0) {
     return measuredHeight
   }
-  const navBarHeight = 52 + (IS_LIQUID_GLASS ? insets.top : 0)
+  const navBarHeight = 52 + (IS_NATIVE ? insets.top : 0)
   const tabBarPad = 10 + 10 + 3 // padding + border
   const normalLineHeight = 20 // matches tab bar
   const tabBarText = normalLineHeight * fontScale

@@ -23,6 +23,12 @@ jest.mock('#/state/queries/postgate/util', () => ({
 }))
 jest.mock('./logger', () => ({logger: {debug: jest.fn()}}))
 jest.mock('./storage', () => ({}))
+let mockTilesAvailable = false
+jest.mock('#/features/tiles/availability', () => ({
+  get TILES_AVAILABLE() {
+    return mockTilesAvailable
+  },
+}))
 
 it('restores legacy seasonal drafts as ordinary posts without losing their text', async () => {
   let state = createComposerState({
@@ -48,4 +54,50 @@ it('restores legacy seasonal drafts as ordinary posts without losing their text'
   expect(posts[0].richtext.text).toBe('Trick or treat')
   expect(posts[0]).not.toHaveProperty('halloweenCostumeNumber')
   expect(posts[1]).not.toHaveProperty('halloweenCostumeNumber')
+})
+
+describe('restoring a draft with a tile', () => {
+  const TILE = 'at://did:plc:author/ing.dasl.masl/minesweeper'
+
+  function draftWithLink(uri: string) {
+    return app.bsky.draft.defs.draft.parse({
+      $type: 'app.bsky.draft.defs#draft',
+      posts: [
+        {
+          $type: 'app.bsky.draft.defs#draftPost',
+          text: 'Play this',
+          embedExternals: [
+            {$type: 'app.bsky.draft.defs#draftEmbedExternal', uri},
+          ],
+        },
+      ],
+    })
+  }
+
+  afterEach(() => {
+    mockTilesAvailable = false
+  })
+
+  it('leaves the tile out where tiles are off, and keeps the text', async () => {
+    const {posts} = await draftToComposerPosts(draftWithLink(TILE), new Map())
+    expect(posts[0].richtext.text).toBe('Play this')
+    expect(posts[0].embed.link).toBeUndefined()
+  })
+
+  it('keeps the tile where tiles are on, as on the web', async () => {
+    mockTilesAvailable = true
+    const {posts} = await draftToComposerPosts(draftWithLink(TILE), new Map())
+    expect(posts[0].embed.link).toEqual({type: 'link', uri: TILE})
+  })
+
+  it('still restores an ordinary link where tiles are off', async () => {
+    const {posts} = await draftToComposerPosts(
+      draftWithLink('https://example.com/'),
+      new Map(),
+    )
+    expect(posts[0].embed.link).toEqual({
+      type: 'link',
+      uri: 'https://example.com/',
+    })
+  })
 })

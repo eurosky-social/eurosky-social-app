@@ -6,12 +6,17 @@ import {useLingui} from '@lingui/react/macro'
 import {ErrorMessage} from '#/view/com/util/error/ErrorMessage'
 import {getAtmosphereApps} from '#/screens/Atmosphere/data/exploreData'
 import {useAtmosphereAppsQuery} from '#/screens/Atmosphere/data/useAtmosphereAppsQuery'
+import {getAppMetric} from '#/screens/Atmosphere/metrics/apps'
+import {useAtmosphereMetricContext} from '#/screens/Atmosphere/metrics/context'
+import {useLoadMetrics} from '#/screens/Atmosphere/metrics/useLoadMetrics'
 import {TabPills} from '#/screens/Notifications/components/TabPills'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {useAnalytics} from '#/analytics'
 import {AppCard} from './components/AppCard'
+import {useAtmosphereAppCategories} from './components/appCategories'
 
 export function AtmosphereAppsTab() {
   const t = useTheme()
@@ -19,21 +24,18 @@ export function AtmosphereAppsTab() {
   const {data, isError, isPending, refetch} = useAtmosphereAppsQuery()
   const [selectedKey, setSelectedKey] = useState('all')
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const ax = useAnalytics()
+  const metricContext = useAtmosphereMetricContext()
   const dragProgress = useSharedValue(0)
+  const metrics = useLoadMetrics({
+    hasData: !!data,
+    isError,
+    itemCount: data ? getAtmosphereApps(data).length : 0,
+  })
 
-  /** Keys other than `all` are the category values sent by the backend. */
   const categoryDefinitions = [
     {key: 'all', label: l`All`},
-    {key: 'writing', label: l`Blogging`},
-    {key: 'photography', label: l`Photo`},
-    {key: 'video', label: l`Video`},
-    {key: 'games', label: l`Games`},
-    {key: 'feeds', label: l`Feeds`},
-    {key: 'social', label: l`Social`},
-    {key: 'dev', label: l`Dev`},
-    {key: 'audio', label: l`Audio`},
-    {key: 'events', label: l`Events`},
-    {key: 'utils', label: l`Utils`},
+    ...useAtmosphereAppCategories(),
   ]
   /*
    * Only show categories with at least one renderable app. All is always
@@ -56,6 +58,7 @@ export function AtmosphereAppsTab() {
   }, [selectedIndex, dragProgress])
 
   async function onRefresh() {
+    metrics.logRefresh()
     setIsRefreshing(true)
     try {
       await refetch()
@@ -76,7 +79,9 @@ export function AtmosphereAppsTab() {
   const errorMessage = (
     <ErrorMessage
       message={l`Could not load Atmosphere content. Please try again.`}
-      onPressTryAgain={() => void refetch()}
+      onPressTryAgain={() => {
+        void refetch()
+      }}
     />
   )
 
@@ -122,12 +127,36 @@ export function AtmosphereAppsTab() {
           tabs={categories}
           selectedTab={activeKey}
           dragProgress={dragProgress}
-          onSelectTab={setSelectedKey}
+          onSelectTab={key => {
+            if (key === activeKey) return
+            if (metricContext) {
+              ax.metric('atmosphere:apps:categorySelected', {
+                ...metricContext,
+                category: key,
+                previousCategory: activeKey,
+                resultCount: getAtmosphereApps(
+                  data,
+                  key === 'all' ? undefined : key,
+                ).length,
+              })
+            }
+            setSelectedKey(key)
+          }}
           getAccessibilityHint={tab => l`Shows ${tab.label} apps`}
         />
         <View style={[a.gap_md, a.px_lg]}>
           {apps.length ? (
-            apps.map(app => <AppCard key={app.id} app={app} />)
+            apps.map((app, index) => (
+              <AppCard
+                key={app.id}
+                app={app}
+                metric={getAppMetric({
+                  app,
+                  position: index,
+                  selectedCategory: activeKey,
+                })}
+              />
+            ))
           ) : (
             <Text
               style={[

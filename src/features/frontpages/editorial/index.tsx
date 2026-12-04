@@ -31,6 +31,7 @@ import {
   useExploreSpread,
 } from '#/features/news/explore/components/ExploreColumn'
 import {ExploreSkeleton} from '#/features/news/explore/components/ExploreSkeleton'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
 import {type app} from '#/lexicons'
 import {Article} from './Article'
 import {ArticleGrid, ArticleGridItem} from './ArticleGrid'
@@ -208,7 +209,13 @@ export function EditorialFrontpage({
       const card = featuredFeeds(curation, uri)
       return card ? [featuredItem(card, l`Featured feeds`)] : []
     }
-    if (kind !== 'feed' && kind !== 'starterPack') return []
+    /* Pinned supplements stay in the record, but a build without them leaves them out. */
+    if (
+      kind !== 'feed' &&
+      kind !== 'starterPack' &&
+      (kind !== 'supplement' || !SUPPLEMENTS_ENABLED)
+    )
+      return []
     const added = editing
       ? draft.added?.find(
           value => value.item.uri === uri && isResourceItem(value),
@@ -218,7 +225,12 @@ export function EditorialFrontpage({
       added ?? {
         kind,
         item: {uri: uri as AtUriString},
-        title: kind === 'feed' ? l`Feed` : l`Starter pack`,
+        title:
+          kind === 'feed'
+            ? l`Feed`
+            : kind === 'starterPack'
+              ? l`Starter pack`
+              : l`Supplement`,
       },
     ]
   })
@@ -296,7 +308,7 @@ export function EditorialFrontpage({
   function editErrorMessage(error: unknown) {
     const reason = error instanceof Error ? error.message : undefined
     return reason === 'CarouselTakesPosts'
-      ? l`A carousel holds posts only, not feeds or starter packs.`
+      ? l`A carousel holds posts only, not feeds, starter packs or supplements.`
       : reason === 'FeaturedTakesFeeds'
         ? l`A featured-feeds card holds feeds only.`
         : reason === 'CurationLimit'
@@ -452,8 +464,8 @@ export function EditorialFrontpage({
 
   /**
    * Opens the add dialog on a pinned story's spot, at its own kind's step, to
-   * change it: a featured-feeds card's feeds and title, or another post, feed
-   * or starter pack in its place; changing the kind replaces it.
+   * change it: a featured-feeds card's feeds and title, or another post, feed,
+   * starter pack or supplement in its place; changing the kind replaces it.
    */
   function openReplacement(
     section: string,
@@ -469,7 +481,9 @@ export function EditorialFrontpage({
         : isResourceItem(story)
           ? story.kind === 'feed'
             ? 'feeds'
-            : 'starterPacks'
+            : story.kind === 'supplement'
+              ? 'supplements'
+              : 'starterPacks'
           : 'posts',
       key: current.key + 1,
     }))
@@ -647,6 +661,20 @@ export function EditorialFrontpage({
                       <Trans>Edit front page</Trans>
                     </ButtonText>
                   </Button>
+                )}
+                {SUPPLEMENTS_ENABLED && !editing && isOwner && (
+                  <Link
+                    testID="frontpageSupplements"
+                    to="/news/supplements"
+                    label={l`Your supplements`}
+                    size="small"
+                    color="secondary">
+                    <ButtonText>
+                      <Trans context="Temporary news themes an editor curates">
+                        Supplements
+                      </Trans>
+                    </ButtonText>
+                  </Link>
                 )}
                 {!isOwner && (
                   <ProfileCard.FollowButton
