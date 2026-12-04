@@ -379,12 +379,12 @@ page a blob base URL is a change to that package.
 
 ## Native
 
-**Off in native builds.** `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (`availability.ts`)
+**A switch for native builds.** `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (`availability.ts`)
 is a build-time switch that every gate asks before the policy record: unless a
 build sets it to `true`, iOS and Android never fetch, play or install a tile,
 tile posts are plain link cards, the composer attaches none, and the Apps tab
-and the tile routes are gone (Not Found). No build sets it today. The web
-ignores it. Turn it on only once the native path below is safe. Of the
+and the tile routes are gone (Not Found). The `production`, `testflight` and
+`testflight-android` profiles in `eas.json` set it. The web ignores it. Of the
 problems that put the switch there, two are dealt with: the player takes
 messages from the host page only, so a tile can no longer forge them, and a
 tile that never loads or whose WebView process dies ends in a notice. Still
