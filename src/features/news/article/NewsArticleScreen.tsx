@@ -11,6 +11,11 @@ import {Bubbles_Stroke2_Corner2_Rounded as BubblesIcon} from '#/components/icons
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {
+  NewsLabelerProvider,
+  rankNewsTopics,
+  useNewsLabelsQuery,
+} from '../labeler'
 import {useArticleDiscussionQuery} from '../queries'
 import {ArticleCoverage} from './ArticleCoverage'
 import {ArticleHeader} from './ArticleHeader'
@@ -33,7 +38,15 @@ const BOTTOM_BUFFER = 200
  * The discussion is every post that features the article, each with a few of
  * its replies, rendered as feed slices (see `useArticleThreadItems`).
  */
-export function NewsArticleScreen({route}: Props) {
+export function NewsArticleScreen(props: Props) {
+  return (
+    <NewsLabelerProvider>
+      <NewsArticleScreenInner {...props} />
+    </NewsLabelerProvider>
+  )
+}
+
+function NewsArticleScreenInner({route}: Props) {
   const {
     url,
     title,
@@ -57,6 +70,10 @@ export function NewsArticleScreen({route}: Props) {
   const posts = data?.posts ?? []
   const sharers = posts.map(post => post.author)
   const items = useArticleThreadItems({posts, anchorUri: data?.anchor?.uri})
+  const {data: newsLabels} = useNewsLabelsQuery({
+    uris: posts.map(post => post.uri),
+  })
+  const topics = rankNewsTopics(posts, newsLabels)
 
   const header = (
     <Layout.Center>
@@ -71,6 +88,7 @@ export function NewsArticleScreen({route}: Props) {
         outletSlug={outletSlug}
         sharers={sharers}
         anchor={data?.anchor ?? undefined}
+        topics={topics}
       />
       {!rightNavVisible && (
         <ArticleCoverage

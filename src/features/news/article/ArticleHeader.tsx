@@ -25,9 +25,11 @@ import {
   useFrontpages,
 } from '#/features/frontpages/frontpages'
 import {type app} from '#/lexicons'
+import {type NewsTopic} from '../labeler'
 import {getPublisherName} from '../publishers'
 import {useOgImageQuery} from '../queries'
 import {ArticleSocialStack} from './ArticleSocialStack'
+import {ArticleTopics} from './ArticleTopics'
 
 /**
  * The focused article itself, above its discussion feed: the piece shown large -
@@ -49,6 +51,7 @@ export function ArticleHeader({
   outletSlug,
   sharers = [],
   anchor,
+  topics = [],
 }: {
   url: string
   title?: string
@@ -66,6 +69,8 @@ export function ArticleHeader({
    * quotes it so every share grows the one conversation, as on the frontpage.
    */
   anchor?: app.bsky.feed.defs.PostView
+  /** The news labeler's topics for the article, most common first. */
+  topics?: NewsTopic[]
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -163,6 +168,8 @@ export function ArticleHeader({
           />
         </Link>
       )}
+
+      <ArticleTopics topics={topics} />
 
       {!!title && (
         <Link

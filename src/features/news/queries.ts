@@ -9,6 +9,7 @@ import {useFrontpageProfiles} from '#/features/frontpages/frontpages'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type ExploreArticle} from './explore/cluster'
+import {newsLabelerCallOptions} from './labeler'
 import {getPublisherRssUrls, type Publisher} from './publishers'
 import {buildRssFetchUrl} from './rss/config'
 import {extractOgImage, extractSiteIcon, parseRssFeed} from './rss/parse'
@@ -150,12 +151,16 @@ function articleDiscussionQueryOptions({
     staleTime: STALE.MINUTES.FIVE,
     enabled: !!url,
     queryFn: async () => {
-      const data = await client.call(app.bsky.feed.searchPosts, {
-        q: url,
-        url: url as UriString,
-        sort: 'top',
-        limit: 25,
-      })
+      const data = await client.call(
+        app.bsky.feed.searchPosts,
+        {
+          q: url,
+          url: url as UriString,
+          sort: 'top',
+          limit: 25,
+        },
+        newsLabelerCallOptions(client),
+      )
       const posts = data.posts.filter(post => postReferencesUrl(post, url))
       let anchor = publisherDid
         ? (posts.find(post => post.author.did === publisherDid) ?? null)
@@ -168,13 +173,17 @@ function articleDiscussionQueryOptions({
        */
       if (!anchor && publisherDid) {
         try {
-          const publisherData = await client.call(app.bsky.feed.searchPosts, {
-            q: url,
-            url: url as UriString,
-            author: publisherDid as DidString,
-            sort: 'latest',
-            limit: 100,
-          })
+          const publisherData = await client.call(
+            app.bsky.feed.searchPosts,
+            {
+              q: url,
+              url: url as UriString,
+              author: publisherDid as DidString,
+              sort: 'latest',
+              limit: 100,
+            },
+            newsLabelerCallOptions(client),
+          )
           anchor =
             publisherData.posts.find(post => postReferencesUrl(post, url)) ??
             null
@@ -428,11 +437,15 @@ export function useArticleThreadRepliesQueries({uris}: {uris: string[]}) {
       queryKey: createArticleThreadRepliesQueryKey({uri}),
       staleTime: STALE.MINUTES.ONE,
       async queryFn() {
-        const data = await client.call(app.bsky.feed.getPostThread, {
-          uri: uri as AtUriString,
-          depth: 1,
-          parentHeight: 0,
-        })
+        const data = await client.call(
+          app.bsky.feed.getPostThread,
+          {
+            uri: uri as AtUriString,
+            depth: 1,
+            parentHeight: 0,
+          },
+          newsLabelerCallOptions(client),
+        )
         const thread = data.thread
         if (!bsky.isType(app.bsky.feed.defs.threadViewPost, thread)) {
           return [] as app.bsky.feed.defs.PostView[]

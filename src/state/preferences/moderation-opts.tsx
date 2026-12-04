@@ -15,7 +15,7 @@ moderationOptsContext.displayName = 'ModerationOptsContext'
 /**
  * Replaces the viewer's moderation settings for everything below it. Used by
  * the moderation playground (`DebugMod`) to render content under made-up
- * settings.
+ * settings, and by the news section to apply its labeler by default.
  */
 export const moderationOptsOverrideContext = createContext<
   ModerationOpts | undefined
