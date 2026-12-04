@@ -1,4 +1,5 @@
 import {act, render, screen} from '@testing-library/react-native'
+import {type ReactTestRendererJSON} from 'react-test-renderer'
 
 import {Provider as ClockProvider} from '#/state/shell/tick-every-minute'
 import {ProfileBadges} from '#/components/ProfileBadges'
@@ -75,9 +76,19 @@ jest.mock('#/components/CakeDayBadge', () => ({
     return <View testID="cakeDayBadge" {...props} />
   },
 }))
+jest.mock('#/components/SupporterBadge', () => ({
+  SupporterBadge: (props: object) => {
+    const {View} = require('react-native') as typeof import('react-native')
+    return <View testID="supporterBadge" {...props} />
+  },
+}))
+jest.mock('#/features/supporter', () => ({
+  useIsSupporter: () => mockSupporter,
+}))
 
 let mockVerified = false
 let mockBot = false
+let mockSupporter = false
 const profile = {did: 'did:plc:example', handle: 'example.test'} as const
 const cakeProfile: app.bsky.actor.defs.ProfileViewBasic = {
   did: 'did:plc:cakeday',
@@ -98,6 +109,7 @@ function badges(
 beforeEach(() => {
   mockVerified = false
   mockBot = false
+  mockSupporter = false
   jest.useFakeTimers().setSystemTime(new Date('2026-06-15T12:00:00Z'))
 })
 
@@ -224,4 +236,62 @@ it('shows and removes the cake across UTC midnight without remounting', () => {
   jest.setSystemTime(new Date('2026-06-15T23:59:30Z'))
   act(() => jest.advanceTimersByTime(60_000))
   expect(screen.queryByTestId('cakeDayBadge')).toBeNull()
+})
+
+it('does not render the supporter mark for a nonmember', () => {
+  mockVerified = true
+  render(<ProfileBadges profile={profile} size="sm" />)
+  expect(screen.queryByTestId('supporterBadge')).toBeNull()
+})
+
+it('renders the supporter mark at the verification size with no other badge', () => {
+  mockSupporter = true
+  render(<ProfileBadges profile={profile} size="sm" allowFontScaling={false} />)
+  expect(screen.getByTestId('supporterBadge').props).toMatchObject({
+    width: 12,
+    interactive: false,
+    hitSlop: {top: 20, bottom: 20, left: 20, right: 20},
+  })
+})
+
+it('shares the hit area between the verification and supporter badges', () => {
+  mockVerified = true
+  mockSupporter = true
+  render(
+    <ProfileBadges
+      profile={profile}
+      size="lg"
+      interactive
+      allowFontScaling={false}
+    />,
+  )
+  expect(screen.getByTestId('verificationButton').props.hitSlop).toEqual({
+    top: 20,
+    bottom: 20,
+    left: 20,
+    right: 4,
+  })
+  expect(screen.getByTestId('supporterBadge').props).toMatchObject({
+    width: 18,
+    interactive: true,
+    hitSlop: {top: 20, bottom: 20, left: 4, right: 20},
+  })
+})
+
+it('places the supporter mark right after the check, before other badges', () => {
+  mockVerified = true
+  mockBot = true
+  mockSupporter = true
+  render(<ProfileBadges profile={profile} size="md" interactive />)
+  const root = screen.toJSON() as ReactTestRendererJSON
+  const order = (root.children as ReactTestRendererJSON[]).map(
+    child => child.props.testID,
+  )
+  expect(order).toEqual(['verificationButton', 'supporterBadge', 'botButton'])
+  expect(screen.getByTestId('supporterBadge').props.hitSlop).toEqual({
+    top: 20,
+    bottom: 20,
+    left: 4,
+    right: 4,
+  })
 })

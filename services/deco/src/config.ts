@@ -1,3 +1,30 @@
+/**
+ * Outgoing requests to Mollie and the PDS give up after this. Mollie waits 15
+ * seconds for a webhook answer and retries after a failure, so a hung request
+ * must fail rather than hold the handler.
+ */
+export const REQUEST_TIMEOUT_MS = 10_000
+
+/** For tests: a stand-in `fetch` and a shorter timeout. */
+export type HttpOptions = {
+  fetch?: typeof fetch
+  timeoutMs?: number
+}
+
+/** `fetch` with a timeout on every request, on top of the caller's signal. */
+export function timedFetch(options: HttpOptions = {}): typeof fetch {
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(timeoutMs)
+    const own = init?.signal ??
+      (input instanceof Request ? input.signal : undefined)
+    return (options.fetch ?? fetch)(input, {
+      ...init,
+      signal: own ? AbortSignal.any([own, timeout]) : timeout,
+    })
+  }
+}
+
 export type DecoConfig = {
   serviceDid: string
   publicUrl: string
@@ -77,20 +104,36 @@ export function loadConfig(): DecoConfig {
     )
   }
 
+  const mollieApiKey = required('MOLLIE_API_KEY')
+  const devTrustDidHeader = env('DEV_TRUST_DID_HEADER') === '1'
+  if (devTrustDidHeader && !mollieApiKey.startsWith('test_')) {
+    throw new Error(
+      'DEV_TRUST_DID_HEADER is only allowed with a Mollie test key',
+    )
+  }
+
+  /*
+   * Without a database every isolate keeps its own memory, lost on restart,
+   * while Mollie keeps charging. Only acceptable with test money.
+   */
+  if (!env('DB_URL')?.trim() && !mollieApiKey.startsWith('test_')) {
+    throw new Error('DB_URL is required unless MOLLIE_API_KEY is a test key')
+  }
+
   return {
     serviceDid,
     publicUrl,
     allowedOrigin: env('ALLOWED_ORIGIN') || '*',
     plcDirectoryUrl: env('PLC_DIRECTORY_URL') || 'https://plc.eurosky.network',
-    devTrustDidHeader: env('DEV_TRUST_DID_HEADER') === '1',
-    mollieApiKey: required('MOLLIE_API_KEY'),
+    devTrustDidHeader,
+    mollieApiKey,
     mollieAmount,
     mollieCurrency: (env('MOLLIE_CURRENCY') || 'EUR').toUpperCase(),
-    mollieDescription: env('MOLLIE_DESCRIPTION') || 'Eurosky+ subscription',
+    mollieDescription: env('MOLLIE_DESCRIPTION') || 'Mu supporter subscription',
     billingMonths: positiveInteger('BILLING_MONTHS', 1, 12),
     checkoutRedirectUrl: cleanUrl(
       'CHECKOUT_REDIRECT_URL',
-      'https://mu.social/settings/decorations?checkout=return',
+      'https://mu.social/settings/supporter?checkout=return',
     ),
     issuerPdsUrl: cleanUrl('DECO_ISSUER_PDS_URL'),
     issuerIdentifier: required('DECO_ISSUER_IDENTIFIER'),
@@ -98,6 +141,10 @@ export function loadConfig(): DecoConfig {
     issuerDid,
     subscriberListUri,
     sweepSecret: required('SWEEP_SECRET'),
-    graceDays: positiveInteger('GRACE_DAYS', 5, 30),
+    /*
+     * SEPA direct-debit renewals can take about five business days to reach
+     * `paid`, so a shorter grace period would drop paying members for days.
+     */
+    graceDays: positiveInteger('GRACE_DAYS', 10, 30),
   }
 }

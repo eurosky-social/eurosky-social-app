@@ -27,7 +27,6 @@ const RECORD_LABELS: Record<string, MessageDescriptor> = {
   'app.bsky.notification.declaration': msg`Notification settings`,
   'chat.bsky.actor.declaration': msg`Chat settings`,
   'social.mu.newsFeedPrefs': msg`News feed settings`,
-  'social.mu.deco.settings': msg`Decoration settings`,
 }
 
 export function getRecordLabel(

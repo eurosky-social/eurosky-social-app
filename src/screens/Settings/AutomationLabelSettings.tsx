@@ -18,10 +18,12 @@ import {BotBadge} from '#/components/BotBadge'
 import * as Toggle from '#/components/forms/Toggle'
 import {Bot_Filled_Corner0_Rounded as RobotIcon} from '#/components/icons/Bot'
 import * as Layout from '#/components/Layout'
+import {SupporterBadge} from '#/components/SupporterBadge'
 import {Text} from '#/components/Typography'
 import {useSimpleVerificationState} from '#/components/verification'
 import {VerificationCheck} from '#/components/verification/VerificationCheck'
 import {useAnalytics} from '#/analytics'
+import {useIsSupporter} from '#/features/supporter'
 import {com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -38,6 +40,7 @@ export function AutomationLabelSettingsScreen({}: Props) {
   const {data: profile} = useProfileQuery({did: currentAccount?.did})
   const updateProfile = useProfileUpdateMutation()
   const verification = useSimpleVerificationState({profile})
+  const isSupporter = useIsSupporter(profile?.did)
 
   const isBotLabeled =
     profile?.labels?.some(l => l.val === 'bot' && l.src === profile.did) ??
@@ -149,6 +152,7 @@ export function AutomationLabelSettingsScreen({}: Props) {
                         size="sm"
                       />
                     )}
+                    {isSupporter && <SupporterBadge width={16} />}
                     <View style={{top: platform({ios: -1})}}>
                       <BotBadge profile={profile} alwaysShow width={17} />
                     </View>
