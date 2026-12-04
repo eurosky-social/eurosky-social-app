@@ -35,15 +35,17 @@ jobs:
     name: Publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      # Only to see whether they are set: a secret cannot be read in an `if`.
-      SCRIPT_ID: ${{ secrets.BUNNY_TILE_LOADER_SCRIPT_ID }}
-      DEPLOY_KEY: ${{ secrets.BUNNY_TILE_LOADER_DEPLOY_KEY }}
     steps:
+      # A secret cannot be read in an `if`, so this step says whether both are
+      # set. It is given that and no more: the values themselves go to the
+      # publishing step alone, and no other step of the job sees them.
       - name: See whether the Bunny secrets are set
         id: secrets
+        env:
+          HAVE_SCRIPT_ID: ${{ secrets.BUNNY_TILE_LOADER_SCRIPT_ID != '' }}
+          HAVE_DEPLOY_KEY: ${{ secrets.BUNNY_TILE_LOADER_DEPLOY_KEY != '' }}
         run: |
-          if [ -n "$SCRIPT_ID" ] && [ -n "$DEPLOY_KEY" ]; then
+          if [ "$HAVE_SCRIPT_ID" = "true" ] && [ "$HAVE_DEPLOY_KEY" = "true" ]; then
             echo "set=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::BUNNY_TILE_LOADER_SCRIPT_ID and BUNNY_TILE_LOADER_DEPLOY_KEY are not both set: nothing was published."
