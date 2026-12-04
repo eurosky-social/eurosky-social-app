@@ -165,7 +165,7 @@ export function TileAuthorRow({
     <View style={[a.flex_1, a.flex_row, a.align_center, a.gap_md]}>
       <View collapsable={false}>
         {deferred ? (
-          <Button label={l`View ${name}'s profile`} onPress={openProfile}>
+          <Button label={l`View ${name}’s profile`} onPress={openProfile}>
             {avatar}
           </Button>
         ) : (
