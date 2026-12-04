@@ -170,7 +170,7 @@ export function useTilePlay<T>({
         safeMessage: reason,
         uri: tile.uri,
       })
-      Toast.show(l`Could not load this tile.`, {type: 'error'})
+      Toast.show(l`Could not load this mini.`, {type: 'error'})
       stop()
     },
     [l, stop, tile.uri],
@@ -198,8 +198,8 @@ export function useTilePlay<T>({
       if (!result.played) {
         Toast.show(
           result.refused === 'paused'
-            ? l`Tiles are paused right now.`
-            : l`This tile can't be played here: its author isn't verified.`,
+            ? l`Minis are paused right now.`
+            : l`This mini can't be played here: its author isn't verified.`,
           {type: 'warning'},
         )
         setStatus('card')

@@ -53,6 +53,6 @@ export async function fetchIsTrustedTileAuthor(
 /** Thrown by the post pipeline when the tile being attached has an unverified author. */
 export class UntrustedTileAuthorError extends Error {
   constructor() {
-    super('Only tiles published by verified accounts can be posted')
+    super('Only minis published by verified accounts can be posted')
   }
 }

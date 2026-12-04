@@ -32,7 +32,7 @@ export function useAttachTile(
     async (uri: string) => {
       if (!TILES_AVAILABLE) return false
       if (await fetchTilesPaused(queryClient)) {
-        Toast.show(l`Tiles are paused right now, so one can't be added.`, {
+        Toast.show(l`Minis are paused right now, so one can't be added.`, {
           type: 'error',
         })
         return false
@@ -52,7 +52,7 @@ export function useAttachTile(
         !(await fetchIsTrustedTile(queryClient, appviewClient, tile))
       ) {
         Toast.show(
-          l`Only tiles published by verified accounts can be posted.`,
+          l`Only minis published by verified accounts can be posted.`,
           {
             type: 'error',
           },

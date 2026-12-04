@@ -129,6 +129,23 @@ is now, then ask for an app password of that account in the terminal, without
 showing it. Nothing keeps the password. Where there is no terminal to ask in,
 it is read from `APP_PASSWORD`.
 
+
+`curation.mjs` is not part of the CDN either: it writes the Minis tab's
+curation (the categories, each a list of tiles picked by hand, and what is
+kept out of Trending) as the `social.mu.tiles.curation` record of the same
+admin account. See the header of the script and "The categories" in
+`src/features/tiles/README.md`.
+
+```sh
+node services/tiles/curation.mjs status
+node services/tiles/curation.mjs check my-curation.json
+node services/tiles/curation.mjs put my-curation.json
+```
+
+With no file, `put` writes the curation the app is built with
+(`src/features/tiles/curation.default.json`). Until there is a record, every
+client goes by that file.
+
 ## Post links
 
 `GET /profile/<handle or DID>/post/<rkey>` answers 302 to the same path on the

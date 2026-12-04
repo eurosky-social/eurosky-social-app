@@ -1,12 +1,53 @@
+import {QueryClient} from '@tanstack/react-query'
+
 import {type app} from '#/lexicons'
-import {searchCatalogue, tilesFromPosts, trendingTiles} from './catalogue'
+import {
+  fetchTileCatalogue,
+  fetchTileCategory,
+  postHeat,
+  searchCatalogue,
+  tilesFromPosts,
+  trendingTiles,
+} from './catalogue'
 
 jest.mock('#/state/queries', () => ({STALE: {MINUTES: {FIVE: 1}}}))
 jest.mock('#/state/queries/util', () => ({
   createQueryKey: (root: string, args: unknown) => [root, args],
 }))
 jest.mock('#/state/session', () => ({}))
-jest.mock('./permissions', () => ({}))
+// The suite runs as iOS; read the catalogue as a build with tiles does.
+jest.mock('./availability', () => ({TILES_AVAILABLE: true}))
+/* Who is verified: everyone but the authors named here. */
+const mockUntrusted = new Set<string>()
+jest.mock('./permissions', () => ({
+  fetchIsTrustedTileAuthor: (_q: unknown, _c: unknown, did: string) =>
+    Promise.resolve(!mockUntrusted.has(did)),
+}))
+/* A tile's record is its address, and may be listed unless named here. */
+const mockUnlisted = new Set<string>()
+const mockGone = new Set<string>()
+jest.mock('./installs', () => ({
+  tileRecordQueryOptions: (uri: string) => ({
+    queryKey: ['tile-record', uri],
+    queryFn: () =>
+      mockGone.has(uri)
+        ? Promise.reject(new Error('gone'))
+        : Promise.resolve({ref: {uri}}),
+  }),
+}))
+jest.mock('./curation', () => ({
+  hiddenKey: () => '',
+  tileIsListable: (record: {ref: {uri: string}}) =>
+    !mockUnlisted.has(record.ref.uri),
+}))
+
+const HIDDEN = {tiles: [], text: [], categories: []}
+
+beforeEach(() => {
+  mockUntrusted.clear()
+  mockUnlisted.clear()
+  mockGone.clear()
+})
 
 type PostView = app.bsky.feed.defs.PostView
 
@@ -101,6 +142,20 @@ describe('tilesFromPosts', () => {
   })
 })
 
+describe('postHeat', () => {
+  const now = Date.parse('2026-12-04T00:00:00.000Z')
+
+  it('is the root of how a post has fared, halved every three days', () => {
+    expect(
+      postHeat(post(PONG, {likes: 16, at: '2026-12-04T00:00:00.000Z'}), now),
+    ).toBe(4)
+    expect(
+      postHeat(post(PONG, {likes: 16, at: '2026-12-01T00:00:00.000Z'}), now),
+    ).toBeCloseTo(2)
+    expect(postHeat(post(PONG, {at: '2026-12-04T00:00:00.000Z'}), now)).toBe(0)
+  })
+})
+
 describe('trendingTiles', () => {
   const now = Date.parse('2026-12-02T12:00:00.000Z')
 
@@ -119,13 +174,114 @@ describe('trendingTiles', () => {
     ])
   })
 
-  it('shows a dozen at most', () => {
-    const posts = Array.from({length: 20}, (_, i) =>
-      post(`at://did:plc:author${i}/ing.dasl.masl/t`, {
-        at: '2026-12-01T00:00:00.000Z',
-      }),
+  it('puts a tile several posts did well with before one post that did better', () => {
+    const at = '2026-12-02T00:00:00.000Z'
+    const tiles = trendingTiles(
+      [
+        post(DOOM, {likes: 30, at}),
+        post(PONG, {likes: 9, at}),
+        post(PONG, {likes: 9, at}),
+        post(PONG, {likes: 9, at}),
+      ],
+      now,
     )
-    expect(trendingTiles(posts, now)).toHaveLength(12)
+    // Three roots of 9 come to more than one root of 30.
+    expect(tiles.map(t => t.uri)).toEqual([PONG, DOOM])
+  })
+
+  it('puts what is doing well today before what did as well days ago', () => {
+    const tiles = trendingTiles(
+      [
+        post(PONG, {likes: 10, at: '2026-11-27T00:00:00.000Z'}),
+        post(DOOM, {likes: 10, at: '2026-12-02T00:00:00.000Z'}),
+      ],
+      now,
+    )
+    expect(tiles.map(t => t.uri)).toEqual([DOOM, PONG])
+  })
+})
+
+/* An app view that answers a search for tile posts with these. */
+function appView(
+  posts: PostView[],
+  {honoursParam = true}: {honoursParam?: boolean} = {},
+) {
+  const junk = [post(undefined, {title: 'Not a tile'})]
+  const calls: {q: string; domain?: string}[] = []
+  return {
+    calls,
+    call: (_method: unknown, params: {q: string; domain?: string}) => {
+      calls.push({q: params.q, domain: params.domain})
+      const byOperator = params.q.includes('domain:tiles.mu.social')
+      const found = byOperator || (params.domain && honoursParam)
+      return Promise.resolve({posts: found ? posts : junk})
+    },
+  }
+}
+
+function recent(tile: string, likes: number) {
+  return post(tile, {likes, at: new Date().toISOString()})
+}
+
+describe('fetchTileCatalogue', () => {
+  const queryClient = () =>
+    new QueryClient({defaultOptions: {queries: {retry: false}}})
+  type Client = Parameters<typeof fetchTileCatalogue>[1]
+
+  it('leaves out of Trending what may not be listed, and keeps it for search', async () => {
+    mockUnlisted.add(DOOM)
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    const {tiles, trending} = await fetchTileCatalogue(
+      queryClient(),
+      client as unknown as Client,
+      HIDDEN,
+    )
+    expect(trending.map(t => t.uri)).toEqual([PONG])
+    expect(tiles.map(t => t.uri)).toEqual([DOOM, PONG])
+  })
+
+  it('leaves out a tile whose record cannot be read, and one by an unverified author', async () => {
+    mockGone.add(DOOM)
+    mockUntrusted.add('did:plc:author1')
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    const {tiles, trending} = await fetchTileCatalogue(
+      queryClient(),
+      client as unknown as Client,
+      HIDDEN,
+    )
+    expect(trending).toEqual([])
+    expect(tiles.map(t => t.uri)).toEqual([DOOM])
+  })
+
+  it('asks by the domain: operator when the domain parameter is ignored', async () => {
+    const client = appView([recent(PONG, 5)], {honoursParam: false})
+    const {trending} = await fetchTileCatalogue(
+      queryClient(),
+      client as unknown as Client,
+      HIDDEN,
+    )
+    expect(trending.map(t => t.uri)).toEqual([PONG])
+    expect(client.calls.some(c => c.q === 'domain:tiles.mu.social')).toBe(true)
+  })
+})
+
+describe('fetchTileCategory', () => {
+  type Client = Parameters<typeof fetchTileCategory>[1]
+
+  it('keeps the order, less what cannot be shown', async () => {
+    const GONE = 'at://did:plc:author3/ing.dasl.masl/gone'
+    const BARE = 'at://did:plc:author4/ing.dasl.masl/bare'
+    const BAD = 'at://did:plc:author5/ing.dasl.masl/bad'
+    mockGone.add(GONE)
+    mockUnlisted.add(BARE)
+    mockUntrusted.add('did:plc:author5')
+    const tiles = await fetchTileCategory(
+      new QueryClient({defaultOptions: {queries: {retry: false}}}),
+      {} as Client,
+      [DOOM, GONE, BARE, BAD, PONG],
+      HIDDEN,
+    )
+    expect(tiles).toEqual([DOOM, PONG])
   })
 })
 

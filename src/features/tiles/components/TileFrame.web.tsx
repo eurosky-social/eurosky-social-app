@@ -167,7 +167,7 @@ function ReloadNotice() {
         t.atoms.bg_contrast_25,
       ]}>
       <Text style={[a.text_md, a.font_semi_bold, a.text_center]}>
-        <Trans>This mini-app didn't load</Trans>
+        <Trans>This mini didn't load</Trans>
       </Text>
       <Text
         style={[

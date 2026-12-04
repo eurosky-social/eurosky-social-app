@@ -97,7 +97,7 @@ export function TileEmbed({
     },
   })
   const active = status === 'active'
-  const title = link.title || l`Tile`
+  const title = link.title || l`Mini`
   const {height: windowHeight} = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const limits = tileLimits(width, windowHeight - insets.top - insets.bottom)
@@ -158,11 +158,11 @@ export function TileEmbed({
           }
           action={
             <Button
-              label={l`Close this app`}
+              label={l`Close this mini`}
               size="tiny"
               color="secondary"
               onPress={stop}>
-              <ButtonText>{l`Close App`}</ButtonText>
+              <ButtonText>{l`Close mini`}</ButtonText>
             </Button>
           }
         />
