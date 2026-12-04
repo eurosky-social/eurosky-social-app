@@ -1,3 +1,4 @@
+import {useCallback} from 'react'
 import {type $Typed} from '@atproto/lex'
 import {AtUri, toDatetimeString} from '@atproto/syntax'
 import {
@@ -16,6 +17,7 @@ import {useAppviewClient} from '#/state/session'
 import {PRODUCT} from '#/config/product'
 import {assertBookmarkingEnabled} from '#/features/product/bookmarking'
 import {selectBookmarksForProduct} from '#/features/publishers/bookmarks'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -24,6 +26,7 @@ export const createBookmarksQueryKey = () => [bookmarksQueryKeyRoot]
 
 export function useBookmarksQuery() {
   const client = useAppviewClient()
+  const registry = usePublisherRegistry()
 
   return useInfiniteQuery<
     app.bsky.bookmark.getBookmarks.$OutputBody,
@@ -33,8 +36,17 @@ export function useBookmarksQuery() {
     string | undefined
   >({
     queryKey: createBookmarksQueryKey(),
-    enabled: PRODUCT.capabilities.bookmarking,
-    select: selectBookmarksForProduct,
+    /*
+     * Not until the registry has settled: on the bundled list the selection
+     * below would drop the other publishers' posts and page on for more.
+     */
+    enabled: PRODUCT.capabilities.bookmarking && !registry.pending,
+    /* Selected again when the registry changes what counts as a publisher. */
+    select: useCallback(
+      (data: InfiniteData<app.bsky.bookmark.getBookmarks.$OutputBody>) =>
+        selectBookmarksForProduct(data, PRODUCT, registry),
+      [registry],
+    ),
     async queryFn({pageParam}) {
       assertBookmarkingEnabled()
       return await client.call(app.bsky.bookmark.getBookmarks, {

@@ -68,18 +68,8 @@ it.each(['bottomBar', 'nativeBottomBar'] as const)(
 
 it('exposes only public news destinations in signed-out navigation', () => {
   const news = getProduct('news').navigation
-  expect(news.signedOutSidebar).toEqual([
-    'home',
-    'latest',
-    'publisher',
-    'shorts',
-  ])
-  expect(news.signedOutDrawer).toEqual([
-    'home',
-    'latest',
-    'publisher',
-    'shorts',
-  ])
+  expect(news.signedOutSidebar).toEqual(['home', 'latest', 'shorts'])
+  expect(news.signedOutDrawer).toEqual(['home', 'latest', 'shorts'])
 })
 
 it('supports adding and reordering existing destinations on mobile', () => {

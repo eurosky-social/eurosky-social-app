@@ -1,6 +1,6 @@
 import {i18n} from '@lingui/core'
 import {I18nProvider} from '@lingui/react'
-import {render, screen} from '@testing-library/react-native'
+import {act, render, screen} from '@testing-library/react-native'
 
 import {NewsStories} from './Stories'
 
@@ -67,13 +67,21 @@ beforeEach(() => {
   mockFeed = {isPending: false, data: {pages: [{slices: []}]}}
 })
 
-function renderStories() {
-  return render(
+function stories() {
+  return (
     <I18nProvider i18n={i18n}>
       <NewsStories />
-    </I18nProvider>,
+    </I18nProvider>
   )
 }
+function renderStories() {
+  return render(stories())
+}
+/** The prefetch waits for the frame that paints the stories just loaded. */
+const nextFrame = () =>
+  act(
+    () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+  )
 
 it('lays Discover out as a sectioned front page with Shorts', () => {
   renderStories()
@@ -107,17 +115,26 @@ it('shows skeleton cards while the first page loads', () => {
   expect(screen.queryByTestId('sectionedFrontPage')).toBeNull()
 })
 
-it('fetches the second page straight away so Discover can build its sections', () => {
+it('fetches the next pages straight away so Discover can build its sections', async () => {
   const fetchNextPage = jest.fn()
   mockArticles = Array.from({length: 30}, (_, i) => ({
     item: {uri: `at://did:plc:pub/app.bsky.feed.post/${i}`},
   }))
   mockFeed = {...mockFeed, hasNextPage: true, fetchNextPage}
-  renderStories()
+  const view = renderStories()
+  await nextFrame()
   expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  /* A page from the feed's queues can arrive without a render in between. */
+  mockFeed = {
+    ...mockFeed,
+    data: {pages: [{slices: []}, {slices: []}]},
+  }
+  view.rerender(stories())
+  await nextFrame()
+  expect(fetchNextPage).toHaveBeenCalledTimes(2)
 })
 
-it('does not prefetch for Following', () => {
+it('does not prefetch for Following', async () => {
   const fetchNextPage = jest.fn()
   mockArticles = Array.from({length: 30}, (_, i) => ({
     item: {uri: `at://did:plc:pub/app.bsky.feed.post/${i}`},
@@ -128,10 +145,11 @@ it('does not prefetch for Following', () => {
       <NewsStories publisherDids={['did:plc:pub']} />
     </I18nProvider>,
   )
+  await nextFrame()
   expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('does not retry the prefetch after the second page fails', () => {
+it('does not retry the prefetch after the second page fails', async () => {
   const fetchNextPage = jest.fn()
   mockArticles = Array.from({length: 30}, (_, i) => ({
     item: {uri: `at://did:plc:pub/app.bsky.feed.post/${i}`},
@@ -143,10 +161,11 @@ it('does not retry the prefetch after the second page fails', () => {
     fetchNextPage,
   }
   renderStories()
+  await nextFrame()
   expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('stops prefetching after three pages', () => {
+it('stops prefetching after three pages', async () => {
   const fetchNextPage = jest.fn()
   mockArticles = Array.from({length: 30}, (_, i) => ({
     item: {uri: `at://did:plc:pub/app.bsky.feed.post/${i}`},
@@ -158,10 +177,11 @@ it('stops prefetching after three pages', () => {
     data: {pages: [{slices: []}, {slices: []}, {slices: []}]},
   }
   renderStories()
+  await nextFrame()
   expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('shows every story newest first on the News page, without Shorts or prefetch', () => {
+it('shows every story newest first on the News page, without Shorts or prefetch', async () => {
   const fetchNextPage = jest.fn()
   mockArticles = Array.from({length: 30}, (_, i) => ({
     item: {uri: `at://did:plc:pub/app.bsky.feed.post/${i}`},
@@ -176,5 +196,6 @@ it('shows every story newest first on the News page, without Shorts or prefetch'
     'latest',
   )
   expect(screen.queryByTestId('homeShortsRow')).toBeNull()
+  await nextFrame()
   expect(fetchNextPage).not.toHaveBeenCalled()
 })

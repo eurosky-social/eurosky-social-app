@@ -49,6 +49,7 @@ import {Text} from '#/components/Typography'
 import {WhoCanReply} from '#/components/WhoCanReply'
 import {Features} from '#/analytics'
 import {canBookmarkPost} from '#/features/product/bookmarking'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -147,6 +148,8 @@ function ReaderSeamControlsInner({
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
+  const registry = usePublisherRegistry()
+  const canBookmark = canBookmarkPost(postShadow, undefined, registry)
   const {currentAccount, hasSession} = useSession()
   const {openComposer} = useOpenComposer()
   const formatPostStatCount = useFormatPostStatCount()
@@ -209,7 +212,7 @@ function ReaderSeamControlsInner({
     post.repostCount ||
     post.likeCount ||
     post.quoteCount ||
-    (canBookmarkPost(post) && post.bookmarkCount)
+    (canBookmark && post.bookmarkCount)
 
   return (
     <View style={[a.gap_xs, presentation === 'article' ? a.pt_lg : a.pt_xs]}>
@@ -272,7 +275,7 @@ function ReaderSeamControlsInner({
             </Link>
           ) : null}
           <LikesStat post={post} />
-          {canBookmarkPost(post) && post.bookmarkCount ? (
+          {canBookmark && post.bookmarkCount ? (
             <Text
               testID="bookmarkCount-expanded"
               style={[a.text_md, t.atoms.text_contrast_medium]}>

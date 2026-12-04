@@ -76,6 +76,7 @@ import {ListFooter} from '#/components/Lists'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {publisherThreadArticle} from '#/features/publishers/threadArticle'
 
 const PARENT_CHUNK_SIZE = IS_NATIVE ? 5 : 20
@@ -94,6 +95,7 @@ export function PostThread({
   const ax = useAnalytics()
   const {gtMobile} = useBreakpoints()
   const {hasSession} = useSession()
+  const registry = usePublisherRegistry()
   const initialNumToRender = useInitialNumToRender()
   const {height: windowHeight} = useWindowDimensions()
   const anchorPostSource = useUnstablePostSource(uri)
@@ -570,7 +572,7 @@ export function PostThread({
     ({item, index}: {item: ReaderItem; index: number}) => {
       if (item.type === 'threadPost') {
         if (item.depth < 0) {
-          if (!reader && publisherThreadArticle(item))
+          if (!reader && publisherThreadArticle(item, undefined, registry))
             return (
               <ThreadItemPublisher
                 item={item}
@@ -714,6 +716,7 @@ export function PostThread({
       onReplyToAnchor,
       gtMobile,
       anchorPostSource,
+      registry,
     ],
   )
 

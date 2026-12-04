@@ -19,7 +19,7 @@ import {ContentHider} from '#/components/moderation/ContentHider'
 import {Text} from '#/components/Typography'
 import {type PostArticle} from '#/features/articles/articles'
 import {articleModeration} from '#/features/articles/moderation'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 import {
   cardAccessibleName,
@@ -81,7 +81,7 @@ function NewsCardInner({
   const topic = cardTopic(article.item.record)
   const format =
     kind === 'youtube' ? 'YouTube' : kind === 'video' ? l`Video` : undefined
-  const publisher = findPublisherByDid(post.author.did)
+  const publisher = usePublisherRegistry().findByDid(post.author.did)
   const publisherName =
     publisher?.name ?? post.author.displayName ?? post.author.handle
   /* Social posts show what the publisher wrote; news cards the article's title. */

@@ -1,7 +1,7 @@
 import {AtUri} from '@atproto/syntax'
 
 import {PRODUCT, type ProductConfig} from '#/config/product'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {getPublisherRegistry} from '#/features/publishers/registry'
 
 export class BookmarkingUnavailableError extends Error {
   constructor(message = 'Bookmarking is not available in this app') {
@@ -16,14 +16,18 @@ export function assertBookmarkingEnabled(product: ProductConfig = PRODUCT) {
 }
 
 /** Canonical publisher DIDs, never a handle, caption, or quoted post's author. */
-export function canBookmarkUri(uri: string, product: ProductConfig = PRODUCT) {
+export function canBookmarkUri(
+  uri: string,
+  product: ProductConfig = PRODUCT,
+  registry = getPublisherRegistry(),
+) {
   if (!product.capabilities.bookmarking) return false
   if (product.id !== 'news') return true
   try {
     const parsed = new AtUri(uri)
     return (
       parsed.collection === 'app.bsky.feed.post' &&
-      !!findPublisherByDid(parsed.host)
+      !!registry.findByDid(parsed.host)
     )
   } catch {
     return false
@@ -33,12 +37,13 @@ export function canBookmarkUri(uri: string, product: ProductConfig = PRODUCT) {
 export function canBookmarkPost(
   post: {uri: string; author: {did: string}},
   product: ProductConfig = PRODUCT,
+  registry = getPublisherRegistry(),
 ) {
   return (
-    canBookmarkUri(post.uri, product) &&
+    canBookmarkUri(post.uri, product, registry) &&
     (product.id !== 'news' ||
       (new AtUri(post.uri).host === post.author.did &&
-        !!findPublisherByDid(post.author.did)))
+        !!registry.findByDid(post.author.did)))
   )
 }
 

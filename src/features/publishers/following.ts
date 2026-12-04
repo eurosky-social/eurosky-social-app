@@ -1,4 +1,4 @@
-import {PUBLISHERS} from './publishers'
+import {getPublisherRegistry} from './registry'
 
 /** Only registered publisher identities and the active account's real follow state. */
 export function followedPublisherDids(
@@ -11,15 +11,17 @@ export function followedPublisherDids(
       blockingByList?: unknown
     }
   }[],
+  registry = getPublisherRegistry(),
 ) {
-  return PUBLISHERS.filter(publisher =>
-    profiles.some(
-      profile =>
-        profile.did === publisher.did &&
-        !!profile.viewer?.following &&
-        !profile.viewer.blocking &&
-        !profile.viewer.blockedBy &&
-        !profile.viewer.blockingByList,
-    ),
-  ).map(publisher => publisher.did)
+  return registry.sort(
+    profiles
+      .filter(
+        profile =>
+          !!profile.viewer?.following &&
+          !profile.viewer.blocking &&
+          !profile.viewer.blockedBy &&
+          !profile.viewer.blockingByList,
+      )
+      .map(profile => profile.did),
+  )
 }

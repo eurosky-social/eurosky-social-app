@@ -24,6 +24,7 @@ import {useAnalytics} from '#/analytics'
 import {PRODUCT} from '#/config/product'
 import {IS_WEB} from '#/env'
 import {canBookmarkPost} from '#/features/product/bookmarking'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 import {usePostBookmark} from '../BookmarkButton'
 
@@ -44,6 +45,7 @@ export function PostMenuControlItems({
   logContext: 'FeedItem' | 'PostThreadItem' | 'Post' | 'ImmersiveVideo'
 }) {
   const {t: l} = useLingui()
+  const registry = usePublisherRegistry()
   const ax = useAnalytics()
   const haptics = useHaptics()
   const requireAuth = useRequireAuth()
@@ -201,7 +203,7 @@ export function PostMenuControlItems({
             position="right"
           />
         </Menu.Item>
-        {canBookmarkPost(post) && (
+        {canBookmarkPost(post, PRODUCT, registry) && (
           <Menu.Item
             testID="postDropdownBookmarkBtn"
             label={bookmarkLabel}

@@ -57,6 +57,7 @@ import {Features, useAnalytics} from '#/analytics'
 import {ArticleContent} from '#/features/articles/Article'
 import {articleModeration} from '#/features/articles/moderation'
 import {useActorStatus} from '#/features/liveNow'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {publisherFeedArticle} from '#/features/publishers/threadArticle'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -524,11 +525,14 @@ let PostContent = ({
   )
 
   const moderationOpts = useModerationOpts()
+  const registry = usePublisherRegistry()
   const article =
     record && moderationOpts
       ? publisherFeedArticle(
           {_reactKey: post.uri, uri: post.uri, post, record, moderation},
           sourceFeedDescriptor ?? feedDescriptor,
+          undefined,
+          registry,
         )
       : undefined
 

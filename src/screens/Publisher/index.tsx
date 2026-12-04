@@ -20,7 +20,7 @@ import {Text} from '#/components/Typography'
 import {articlesFromAuthorFeed} from '#/features/articles/articles'
 import {articleModeration} from '#/features/articles/moderation'
 import {FrontPage, FrontPageSkeleton} from '#/features/newsCards/FrontPage'
-import {findPublisher} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 import {PublisherProfileDetails} from './ProfileDetails'
 
@@ -29,7 +29,8 @@ export function PublisherScreen({
   route,
   navigation,
 }: NativeStackScreenProps<CommonNavigatorParams, 'Publisher'>) {
-  const selected = findPublisher(route.params?.publisher)
+  const registry = usePublisherRegistry()
+  const selected = registry.find(route.params?.publisher)
   const {t: l} = useLingui()
   useSetTitle(selected?.name ?? l`Publisher`)
   const back = (
@@ -51,6 +52,13 @@ export function PublisherScreen({
           name={selected.name}
           back={back}
         />
+      ) : registry.pending ? (
+        <Layout.Content>
+          <PublisherHeader back={back} />
+          <Status>
+            <Loader size="lg" />
+          </Status>
+        </Layout.Content>
       ) : (
         <>
           <Layout.Content>

@@ -45,6 +45,7 @@ import {IS_IOS} from '#/env'
 import {Article} from '#/features/articles/Article'
 import {articleFromPost} from '#/features/articles/articles'
 import {PublisherByline} from '#/features/publishers/Byline'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -104,6 +105,8 @@ function BookmarksInner() {
   const initialNumToRender = useInitialNumToRender()
   const [isPTRing, setIsPTRing] = useState(false)
   const trackPostView = usePostViewTracking('Bookmarks')
+  /* The query waits for the registry, which says whose posts can be saved. */
+  const {pending: registryPending} = usePublisherRegistry()
   const {
     data,
     isLoading,
@@ -146,7 +149,7 @@ function BookmarksInner() {
   const items = useMemo(() => {
     const i: ListItem[] = []
 
-    if (isLoading) {
+    if (isLoading || registryPending) {
       i.push({type: 'loading', key: 'loading'})
     } else if ((PRODUCT.id !== 'news' && error) || !data) {
       // handled in Footer
@@ -182,7 +185,7 @@ function BookmarksInner() {
     }
 
     return i
-  }, [isLoading, error, data, hasNextPage])
+  }, [isLoading, registryPending, error, data, hasNextPage])
 
   const isEmpty = items.length === 1 && items[0]?.type === 'empty'
 
