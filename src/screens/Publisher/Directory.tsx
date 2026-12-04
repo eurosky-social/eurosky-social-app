@@ -18,6 +18,7 @@ import {
 import {formatCount} from '#/view/com/util/numeric/format'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
@@ -25,6 +26,7 @@ import {ProfileBadges} from '#/components/ProfileBadges'
 import {RichText} from '#/components/RichText'
 import * as Select from '#/components/Select'
 import {Text} from '#/components/Typography'
+import {IS_NATIVE} from '#/env'
 import {usePageGeometry} from '#/features/product/layout/usePageGeometry'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
@@ -51,6 +53,8 @@ export function PublisherDirectoryScreen() {
   const registry = usePublisherRegistry()
   const [language, setLanguage] = useState(ALL)
   const [count, setCount] = useState(PAGE_SIZE)
+  /* Native: a page was added and the list has not reported its new height. */
+  const [adding, setAdding] = useState(false)
   const languages = [
     ...new Set(
       registry.publishers.flatMap(publisher => publisher.language ?? []),
@@ -58,29 +62,47 @@ export function PublisherDirectoryScreen() {
   ]
     .map(code => ({value: code, label: codeToLanguageName(code, i18n.locale)}))
     .sort((x, y) => x.label.localeCompare(y.label, i18n.locale))
+  /* A registry without the chosen language (back on the bundled list) shows all. */
+  const activeLanguage = languages.some(item => item.value === language)
+    ? language
+    : ALL
   const matching =
-    language === ALL
+    activeLanguage === ALL
       ? registry.publishers
-      : registry.publishers.filter(publisher => publisher.language === language)
+      : registry.publishers.filter(
+          publisher => publisher.language === activeLanguage,
+        )
   /* Nothing is shown, read or paged until the registry has settled. */
   const shown = registry.pending ? [] : matching.slice(0, count)
   const batches = publisherProfileBatches(registry)
+  const position = new Map(
+    registry.publishers.map((publisher, index) => [publisher, index]),
+  )
   const shownBatches = [
     ...new Set(
       shown.map(publisher =>
-        Math.floor(
-          registry.publishers.indexOf(publisher) / PROFILES_BATCH_SIZE,
-        ),
+        Math.floor((position.get(publisher) ?? 0) / PROFILES_BATCH_SIZE),
       ),
     ),
   ].map(index => batches[index])
-  const {profiles} = useProfilesBatchQueries({batches: shownBatches})
+  const {profiles, isError, refetch} = useProfilesBatchQueries({
+    batches: shownBatches,
+  })
+  const profileByDid = new Map<string, (typeof profiles)[number]>(
+    profiles.map(profile => [profile.did, profile]),
+  )
   const {sentinel, ...scroll} = useInfiniteScroll({
-    hasNextPage: shown.length < matching.length && !registry.pending,
-    isFetchingNextPage: false,
+    hasNextPage: shown.length < matching.length,
+    /*
+     * Adding a page is synchronous, but on native the scroll metrics are stale
+     * until the list reports its new height; asking again before that would
+     * run through the whole registry. On web the hook measures the DOM itself.
+     */
+    isFetchingNextPage: adding,
     isError: false,
     fetchNextPage: () => {
-      setCount(count + PAGE_SIZE)
+      if (IS_NATIVE) setAdding(true)
+      setCount(current => current + PAGE_SIZE)
       return Promise.resolve()
     },
   })
@@ -95,10 +117,11 @@ export function PublisherDirectoryScreen() {
         </Layout.Header.Content>
         {languages.length > 1 && (
           <Select.Root
-            value={language}
+            value={activeLanguage}
             onValueChange={value => {
               setLanguage(value)
               setCount(PAGE_SIZE)
+              setAdding(false)
             }}>
             <Select.Trigger label={l`Filter by language`}>
               <Select.ValueText />
@@ -121,7 +144,31 @@ export function PublisherDirectoryScreen() {
         webPageScroll
         testID="publisherDirectoryScroll"
         {...scroll}
+        onContentSizeChange={(width, height) => {
+          /* Native only; the web hook watches a sentinel instead. */
+          const measure: {
+            onContentSizeChange?: (width: number, height: number) => void
+          } = scroll
+          measure.onContentSizeChange?.(width, height)
+          setAdding(false)
+        }}
         contentContainerStyle={[a.pb_4xl]}>
+        {isError && (
+          <View style={[a.p_lg, a.align_center, a.gap_md]}>
+            <Text>
+              <Trans>Couldn’t load publishers.</Trans>
+            </Text>
+            <Button
+              label={l`Try again`}
+              color="secondary"
+              size="small"
+              onPress={refetch}>
+              <ButtonText>
+                <Trans>Try again</Trans>
+              </ButtonText>
+            </Button>
+          </View>
+        )}
         {registry.pending ? (
           <View style={[a.p_lg, a.align_center]}>
             <Loader size="lg" />
@@ -132,9 +179,7 @@ export function PublisherDirectoryScreen() {
               <PublisherCard
                 key={publisher.id}
                 publisher={publisher}
-                profile={profiles.find(
-                  profile => profile.did === publisher.did,
-                )}
+                profile={profileByDid.get(publisher.did)}
               />
             ))}
           </PublisherGrid>

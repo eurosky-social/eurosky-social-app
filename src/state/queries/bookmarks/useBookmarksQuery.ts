@@ -36,7 +36,11 @@ export function useBookmarksQuery() {
     string | undefined
   >({
     queryKey: createBookmarksQueryKey(),
-    enabled: PRODUCT.capabilities.bookmarking,
+    /*
+     * Not until the registry has settled: on the bundled list the selection
+     * below would drop the other publishers' posts and page on for more.
+     */
+    enabled: PRODUCT.capabilities.bookmarking && !registry.pending,
     /* Selected again when the registry changes what counts as a publisher. */
     select: useCallback(
       (data: InfiniteData<app.bsky.bookmark.getBookmarks.$OutputBody>) =>

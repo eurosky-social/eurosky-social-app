@@ -300,6 +300,8 @@ it('retries a source that fails after the first page went out', async () => {
   const second = api.fetch({cursor: page.cursor, limit: 2})
   pending.get('b')?.reject(new Error('offline'))
   expect(authors((await second).feed)).toEqual(['a', 'a'])
+  /* Let the failure settle, so the next page sees a source to ask again. */
+  await new Promise(resolve => setImmediate(resolve))
   const third = api.fetch({cursor: '2', limit: 2})
   expect(call).toHaveBeenCalledTimes(3)
   pending.get('b')?.resolve(posts('b', 1))
@@ -335,6 +337,57 @@ it('drops answers to requests a refresh has replaced', async () => {
   pending.get('a')?.resolve(posts('a', 2))
   pending.get('b')?.resolve(posts('b', 2))
   expect(authors((await refresh).feed)).toEqual(['a', 'b', 'a', 'b'])
+})
+
+it('asks nothing for a page that is already cancelled', async () => {
+  const {client, call} = clientFor({a: posts('a', 2)})
+  const controller = new AbortController()
+  controller.abort(new Error('cancelled'))
+  await expect(
+    new PublisherFeedAPI({client, dids: ['a']}).fetch({
+      cursor: undefined,
+      limit: 2,
+      signal: controller.signal,
+    }),
+  ).rejects.toThrow('cancelled')
+  expect(call).not.toHaveBeenCalled()
+})
+
+it('fails a page that a refresh overtook instead of draining the new queues', async () => {
+  const {client, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a']})
+  const overtaken = api.fetch({cursor: undefined, limit: 2})
+  const refresh = api.fetch({cursor: undefined, limit: 2})
+  await expect(overtaken).rejects.toThrow('Aborted')
+  pending.get('a')?.resolve(posts('a', 2))
+  expect(authors((await refresh).feed)).toEqual(['a', 'a'])
+})
+
+it('reaches the error UI when every source fails after the wait is over', async () => {
+  jest.useFakeTimers()
+  try {
+    const {client, pending} = deferredClient()
+    const api = new PublisherFeedAPI({client, dids: ['a', 'b']})
+    const first = api.fetch({cursor: undefined, limit: 30})
+    const failed = expect(first).rejects.toThrow('offline')
+    await jest.advanceTimersByTimeAsync(FIRST_PAGE_WAIT_MS + 1000)
+    pending.get('a')?.reject(new Error('offline'))
+    pending.get('b')?.reject(new Error('offline'))
+    await failed
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('peeks at the latest post and aborts what the probe did not wait for', async () => {
+  const {client, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b', 'c']})
+  const peek = api.peekLatest()
+  pending.get('a')?.resolve(posts('a', 2))
+  pending.get('b')?.resolve(posts('b', 2))
+  const slow = pending.get('c')
+  expect((await peek)?.post.author.did).toBe('a')
+  expect(slow?.signal?.aborted).toBe(true)
 })
 
 it('caps the sources asked per page and brings the rest in on the next', async () => {

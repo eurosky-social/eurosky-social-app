@@ -75,7 +75,12 @@ export class PublisherFeedAPI implements FeedAPI {
 
   async peekLatest() {
     const probe = new PublisherFeedAPI(this.options)
-    return (await probe.fetch({cursor: undefined, limit: 1})).feed[0]
+    try {
+      return (await probe.fetch({cursor: undefined, limit: 1})).feed[0]
+    } finally {
+      /* The probe returns on its quorum; nobody will read the rest. */
+      probe.abort()
+    }
   }
 
   async fetch({
@@ -87,8 +92,11 @@ export class PublisherFeedAPI implements FeedAPI {
     limit: number
     signal?: AbortSignal
   }): Promise<FeedAPIResponse> {
+    /* Before anything is asked, or it would be asked only to be aborted. */
+    if (signal?.aborted) throw abortReason(signal)
     const first = !cursor
     if (first) this.reset()
+    const sources = this.sources
     /*
      * Requests the first page did not wait for are part of this page, and
      * count against its cap. New sources go before top-ups, so everything the
@@ -114,6 +122,8 @@ export class PublisherFeedAPI implements FeedAPI {
       ...starting.map(source => this.load(source, each)),
     ]
     const errors = await this.answers(requests, starting, signal, limit, first)
+    /* A refresh replaced the queues while this page waited: they are not its. */
+    if (this.sources !== sources) throw new Error('Aborted')
 
     const feed: app.bsky.feed.defs.FeedViewPost[] = []
     let emptyTurns = 0
@@ -160,11 +170,21 @@ export class PublisherFeedAPI implements FeedAPI {
     const errors: unknown[] = []
     let settled = 0
     let overdue = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let onAbort: (() => void) | undefined
     return new Promise<unknown[]>((resolve, reject) => {
+      let done = false
+      let timer: ReturnType<typeof setTimeout> | undefined
+      /* Cleans up in the same step, so nothing fires for a page already out. */
+      const finish = (error?: Error) => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        if (error) reject(error)
+        else resolve(errors)
+      }
       const check = () => {
-        if (settled === requests.length) return resolve(errors)
+        if (done) return
+        if (settled === requests.length) return finish()
         const queued = this.sources.reduce(
           (sum, source) => sum + source.queue.length,
           0,
@@ -176,15 +196,13 @@ export class PublisherFeedAPI implements FeedAPI {
               (!first ||
                 settled >= Math.ceil(requests.length * FIRST_PAGE_QUORUM))
         )
-          resolve(errors)
+          finish()
       }
-      onAbort = () => {
-        const reason =
-          signal?.reason instanceof Error ? signal.reason : new Error('Aborted')
+      const onAbort = () => {
+        const reason = abortReason(signal)
         this.abort(started, reason)
-        reject(reason)
+        finish(reason)
       }
-      if (signal?.aborted) return onAbort()
       signal?.addEventListener('abort', onAbort)
       if (first)
         timer = setTimeout(() => {
@@ -198,9 +216,6 @@ export class PublisherFeedAPI implements FeedAPI {
           check()
         })
       check()
-    }).finally(() => {
-      clearTimeout(timer)
-      if (onAbort) signal?.removeEventListener('abort', onAbort)
     })
   }
 
@@ -262,6 +277,10 @@ export class PublisherFeedAPI implements FeedAPI {
       source.queue.push(item)
     }
   }
+}
+
+function abortReason(signal?: AbortSignal) {
+  return signal?.reason instanceof Error ? signal.reason : new Error('Aborted')
 }
 
 export function isPublisherOriginal(

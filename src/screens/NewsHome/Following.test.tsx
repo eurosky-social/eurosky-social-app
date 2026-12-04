@@ -116,6 +116,13 @@ it('passes only followed publishers to the reader and returns to suggestions aft
   expect(view.queryByTestId('followingStories')).toBeNull()
   expect(view.getAllByTestId('suggestedFollow')).toHaveLength(3)
 })
+it('shows the error, not a feed of part of the follows, when a batch of profiles fails', () => {
+  mockError = true
+  mockProfiles[1].viewer.following = 'at://follow/one'
+  const view = render(root())
+  expect(view.getByText('Couldn’t load publishers.')).toBeTruthy()
+  expect(mockStories).not.toHaveBeenCalled()
+})
 it('shows an error rather than claiming the account follows no publishers', () => {
   mockError = true
   const view = render(root())

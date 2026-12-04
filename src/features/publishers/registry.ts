@@ -1,4 +1,4 @@
-import {useSyncExternalStore} from 'react'
+import {createContext, useContext, useSyncExternalStore} from 'react'
 
 import {PRODUCT} from '#/config/product'
 import {IS_DUTCH_API_CONFIGURED} from '#/features/news/dutch/config'
@@ -37,9 +37,16 @@ export function createPublisherRegistry(
   loaded?: readonly Publisher[],
   pending = false,
 ): PublisherRegistry {
+  /* By DID and by ID: either one twice would break lookups and list keys. */
   const dids = new Set(loaded?.map(publisher => publisher.did))
+  const ids = new Set(loaded?.map(publisher => publisher.id))
   const publishers: readonly Publisher[] = loaded
-    ? [...loaded, ...PUBLISHERS.filter(publisher => !dids.has(publisher.did))]
+    ? [
+        ...loaded,
+        ...PUBLISHERS.filter(
+          publisher => !dids.has(publisher.did) && !ids.has(publisher.id),
+        ),
+      ]
     : PUBLISHERS
   const byId = new Map(publishers.map(publisher => [publisher.id, publisher]))
   const byDid = new Map(publishers.map(publisher => [publisher.did, publisher]))
@@ -63,9 +70,9 @@ export const CAN_READ_PUBLISHERS =
   PRODUCT.id === 'news' && IS_DUTCH_API_CONFIGURED
 
 /*
- * Pending from the start where the API can be asked, so a direct link to one
- * of its outlets waits for `PublisherRegistrySync` instead of flashing "not
- * found" on the bundled list.
+ * What code outside React reads, mirrored from `PublisherRegistryProvider`.
+ * Pending from the start where the API can be asked, as the provider's first
+ * render is.
  */
 let registry = createPublisherRegistry(undefined, CAN_READ_PUBLISHERS)
 const listeners = new Set<() => void>()
@@ -87,13 +94,31 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** The current registry; re-renders when the API's list arrives or goes. */
+/**
+ * The registry of the account whose tree this is, from
+ * `PublisherRegistryProvider`. It is derived while rendering, so a tree
+ * mounted for another account never sees the previous account's list.
+ */
+export const PublisherRegistryContext = createContext<
+  PublisherRegistry | undefined
+>(undefined)
+
+function subscribeToNothing() {
+  return () => {}
+}
+
+/**
+ * The current registry; re-renders when the API's list arrives or goes.
+ * Without a provider (the social product, tests) it is the module's registry.
+ */
 export function usePublisherRegistry() {
-  return useSyncExternalStore(
-    subscribe,
+  const provided = useContext(PublisherRegistryContext)
+  const stored = useSyncExternalStore(
+    provided ? subscribeToNothing : subscribe,
     getPublisherRegistry,
     getPublisherRegistry,
   )
+  return provided ?? stored
 }
 
 export function findPublisherByDid(did?: string) {

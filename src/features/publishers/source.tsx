@@ -1,4 +1,5 @@
-import {useEffect} from 'react'
+import {useEffect, useMemo} from 'react'
+import {isDidString} from '@atproto/lex'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {GCTIME, STALE} from '#/state/queries'
@@ -10,6 +11,7 @@ import {
   CAN_READ_PUBLISHERS,
   createPublisherRegistry,
   type Publisher,
+  PublisherRegistryContext,
   setPublisherRegistry,
 } from './registry'
 
@@ -39,14 +41,24 @@ export function usePublisherSource(): PublisherSource | undefined {
 /**
  * Only an outlet with a Bluesky account can be read or followed. An outlet
  * with several accounts (its desks and journalists) is its own `did` alone.
+ * A DID or slug listed twice counts once, and a malformed DID not at all: one
+ * would fail the whole `getProfiles` batch it is read in.
  */
 export function publishersFromOutlets(
   outlets: readonly DutchOutletListing[],
 ): Publisher[] {
   const dids = new Set<string>()
+  const slugs = new Set<string>()
   return outlets.flatMap(outlet => {
-    if (!outlet.did || dids.has(outlet.did)) return []
+    if (
+      !outlet.did ||
+      !isDidString(outlet.did) ||
+      dids.has(outlet.did) ||
+      slugs.has(outlet.slug)
+    )
+      return []
     dids.add(outlet.did)
+    slugs.add(outlet.slug)
     return {
       id: outlet.slug,
       name: outlet.name,
@@ -61,12 +73,26 @@ export const createPublisherRegistryQueryKey = () =>
   createQueryKey('publisherRegistry', {}, {persistedVersion: 1})
 
 /**
+ * Provides the registry to the tree below, where this build reads one from
+ * the news API. Elsewhere (the social product, the API not configured) the
+ * module's bundled registry stands and nothing is mounted or re-rendered.
+ * Mounted once per account, below the session and query providers.
+ */
+export function PublisherRegistryProvider({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  if (!CAN_READ_PUBLISHERS) return children
+  return <LoadedPublisherRegistry>{children}</LoadedPublisherRegistry>
+}
+
+/**
  * Keeps the registry on the source's last good answer, and on the bundled list
  * where there is none. The answer is persisted, so a returning reader starts
- * on it and it is refreshed behind them. Mounted once, below the session and
- * query providers.
+ * on it and it is refreshed behind them.
  */
-export function PublisherRegistrySync() {
+function LoadedPublisherRegistry({children}: {children: React.ReactNode}) {
   const source = usePublisherSource()
   const queryClient = useQueryClient()
   const query = useQuery({
@@ -91,9 +117,22 @@ export function PublisherRegistrySync() {
     },
   })
   const publishers = source ? query.data : undefined
-  const pending = !!source && query.isPending
+  /*
+   * A paused query is offline with nothing persisted: the bundled list is the
+   * answer until the connection is back, when the query resumes by itself.
+   */
+  const pending = !!source && query.isPending && !query.isPaused
+  const registry = useMemo(
+    () => createPublisherRegistry(publishers, pending),
+    [publishers, pending],
+  )
+  /* For code outside React, which is not rendering and can wait a commit. */
   useEffect(() => {
-    setPublisherRegistry(createPublisherRegistry(publishers, pending))
-  }, [publishers, pending])
-  return null
+    setPublisherRegistry(registry)
+  }, [registry])
+  return (
+    <PublisherRegistryContext.Provider value={registry}>
+      {children}
+    </PublisherRegistryContext.Provider>
+  )
 }

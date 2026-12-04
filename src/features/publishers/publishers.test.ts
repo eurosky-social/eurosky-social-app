@@ -70,6 +70,30 @@ it('keeps only outlets with an account, as their own account alone', () => {
     },
   ])
 })
+it('skips a slug listed twice and a malformed DID', () => {
+  expect(
+    publishersFromOutlets([
+      outlet,
+      {...outlet, did: 'did:plc:other'},
+      {...outlet, slug: 'malformed', did: 'not-a-did'},
+    ]).map(publisher => publisher.did),
+  ).toEqual([outlet.did])
+})
+it('lets an API outlet take a bundled slug rather than listing the slug twice', () => {
+  const taken = {
+    id: PUBLISHERS[0].id,
+    name: 'Another account',
+    domain: 'other.test',
+    did: 'did:plc:other',
+  }
+  const registry = createPublisherRegistry([taken])
+  expect(registry.publishers).toHaveLength(PUBLISHERS.length)
+  expect(new Set(registry.publishers.map(publisher => publisher.id)).size).toBe(
+    PUBLISHERS.length,
+  )
+  expect(registry.find(PUBLISHERS[0].id)).toBe(taken)
+  expect(registry.findByDid(PUBLISHERS[0].did)).toBeUndefined()
+})
 it("takes the API's outlets and slugs, keeping bundled accounts it does not list", () => {
   const renamed = {...PUBLISHERS[0], id: 'wired-us', name: 'Wired'}
   setPublisherRegistry(

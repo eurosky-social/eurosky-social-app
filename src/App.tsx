@@ -80,7 +80,7 @@ import {
   prefetchLiveEvents,
   Provider as LiveEventsProvider,
 } from '#/features/liveEvents/context'
-import {PublisherRegistrySync} from '#/features/publishers/source'
+import {PublisherRegistryProvider} from '#/features/publishers/source'
 import * as Geo from '#/geolocation'
 import {Splash} from '#/Splash'
 
@@ -169,9 +169,10 @@ function InnerApp() {
                                                         <GlobalGestureEventsProvider>
                                                           <IntentDialogProvider>
                                                             <TranslateOnDeviceProvider>
-                                                              <PublisherRegistrySync />
-                                                              <TestCtrls />
-                                                              <Shell />
+                                                              <PublisherRegistryProvider>
+                                                                <TestCtrls />
+                                                                <Shell />
+                                                              </PublisherRegistryProvider>
                                                             </TranslateOnDeviceProvider>
                                                           </IntentDialogProvider>
                                                         </GlobalGestureEventsProvider>

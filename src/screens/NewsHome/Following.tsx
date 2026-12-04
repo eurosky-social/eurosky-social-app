@@ -33,7 +33,9 @@ export function FollowingNews({header}: {header: React.ReactNode}) {
   })
   const profiles = useProfileShadows(query.profiles)
   const isPending = registry.pending || query.isPending
-  const followed = isPending ? [] : followedPublisherDids(profiles, registry)
+  /* Nor a selection missing a batch that failed: it would be cached as the feed. */
+  const followed =
+    isPending || query.isError ? [] : followedPublisherDids(profiles, registry)
   if (followed.length)
     return (
       <NewsStories

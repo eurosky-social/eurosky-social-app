@@ -6,12 +6,12 @@ The news product uses direct AT Protocol posts, independently of RSS, outlet API
 
 **Registry.** `registry.ts` holds the publishers the product knows: `id` (the news API's outlet slug, used in `/publisher/:publisher`), `name`, `domain`, `did` and, where known, `language`. Components read it with `usePublisherRegistry()`, which re-renders when it changes; code outside React uses `getPublisherRegistry()` / `findPublisher()` / `findPublisherByDid()`. Pass the hook's registry into helpers called from components (`publisherThreadArticle`, `publisherFeedArticle`, `canBookmarkPost`): React Compiler caches calls by their arguments and cannot see the module-level registry change.
 
-`source.ts` is the only file that knows where the registry comes from. `usePublisherSource()` returns a `PublisherSource` (`load(): Promise<Publisher[]>`), today the news API's `/api/outlets` through the existing client in `src/features/news/dutch/queries.ts`, or `undefined` where the reader cannot ask (signed out, or `EXPO_PUBLIC_DUTCH_API_URL` / `EXPO_PUBLIC_DUTCH_API_SERVICE_DID` unset). `PublisherRegistrySync`, mounted once in `App`, runs that as one persisted query (`persistedVersion`, stale after an hour) and writes the result to the registry:
+`source.tsx` is the only file that knows where the registry comes from. `usePublisherSource()` returns a `PublisherSource` (`load(): Promise<Publisher[]>`), today the news API's `/api/outlets` through the existing client in `src/features/news/dutch/queries.ts`, or `undefined` where the reader cannot ask (signed out, or `EXPO_PUBLIC_DUTCH_API_URL` / `EXPO_PUBLIC_DUTCH_API_SERVICE_DID` unset). `PublisherRegistryProvider`, mounted in `App` around the shell (so once per account), runs that as one persisted query (`persistedVersion`, stale after an hour). It derives the registry while rendering and provides it through context, so a tree mounted for another account, or after signing out, never renders with the previous account's list; an effect mirrors it into the module for code outside React. Where the build has no API to read (the social product, or the variables unset) it mounts nothing. The registry is:
 
 - the last good answer when there is one, restored from the device before the network answers and refreshed behind the reader; a failed refresh keeps it;
-- the bundled list (`publishers.ts`) otherwise: signed out, 401/403, network error, not configured. A failed read is not retried until the next launch.
+- the bundled list (`publishers.ts`) otherwise: signed out, 401/403, network error, offline with nothing persisted (the read resumes when the connection is back), not configured. A failed read is not retried until the next launch.
 
-While the first answer is on its way the registry is `pending`; the directory, publisher page, Following and news profiles wait for it rather than answering from the bundled list. Only outlets with a DID are publishers. An outlet with several accounts is its own `did` alone; its desks and journalists (`sources.accounts`) are not publishers. Bundled accounts the API does not list (The Associated Press, NPR) stay in the registry, after the API's.
+While the first answer is on its way the registry is `pending`; the directory, publisher page, Following, Saved and news profiles wait for it rather than answering from the bundled list. Only outlets with a well-formed DID are publishers, and a DID or slug counts once. An outlet with several accounts is its own `did` alone; its desks and journalists (`sources.accounts`) are not publishers. Bundled accounts the API does not list (The Associated Press, NPR) stay in the registry, after the API's.
 
 To move to a public endpoint, replace `usePublisherSource()`; the bundled list then only remains as Discover's featured set.
 
@@ -23,9 +23,14 @@ To move to a public endpoint, replace `usePublisherSource()`; the bundled list t
 - The first page asks each source for 10 posts (more when few sources share the page) and returns as soon as it is full and two thirds of its sources have answered, or after two seconds with whatever has arrived. Later pages ask for 30 and return without waiting when the queues can already fill them.
 - Requests a page did not wait for keep loading into their queues and take their turns from the next page on. Nothing is refetched, lost or shown twice; a source that fails keeps its cursor and is asked again on the next page.
 - Only original posts from the last seven days qualify; reposts, replies and duplicate post URIs are excluded. Shorts requests `posts_with_video` and excludes GIFs.
-- Queues and cursors live in the post-feed query's API instance. Refresh aborts what is in flight and resets them. Cancellation aborts every request; total failure reaches normal query error UI.
+- Queues and cursors live in the post-feed query's API instance. Refresh aborts what is in flight and resets them. Cancelling a page aborts the requests that page started; requests an earlier page left running finish, because the query cancels a page whenever another is asked for. Total failure reaches normal query error UI.
 
 Home builds Discover's sections from the first 60 stories, so it asks for the next pages straight away; those come from the queues, and Top stories are chosen from the sources that made the first page.
+
+**Known tradeoffs.**
+
+- A thread of a publisher that is not bundled, opened directly on a cold start, renders as an ordinary post until the registry arrives and then as an article. Holding every thread for the registry would slow all of them down for the sake of this one case.
+- A reader profile's replies feed (`publisher-replies`) is filtered when it is fetched. If it was fetched on the bundled list (offline, or after a failed registry read), replies to other publishers stay out of the cached pages until the feed is refreshed.
 
 ## Home
 
@@ -37,7 +42,7 @@ After the first four visible articles, Home inserts a horizontal Shorts row of r
 
 ## Directory and details
 
-- `PublisherDirectory` at `/publishers` (`/publisher` alias) has two-column wide-web cards and one-column mobile/native cards. Real moderated avatars, names/handles, genuine badges, bios, follower counts and shared Follow controls; no fabricated statistics. Directory queries profiles only, never all author feeds. It shows 24 publishers and adds 24 near the end of the list, reading only the profile batches (25 accounts, the same ones Following reads) of the cards shown. When the registry knows languages, the header has a language filter.
+- `PublisherDirectory` at `/publishers` (`/publisher` alias) has two-column wide-web cards and one-column mobile/native cards. Real moderated avatars, names/handles, genuine badges, bios, follower counts and shared Follow controls; no fabricated statistics. Directory queries profiles only, never all author feeds. It shows 24 publishers and adds 24 near the end of the list, reading only the profile batches (25 accounts, the same ones Following reads) of the cards shown. When the registry knows more than one language, the header has a language filter. A failed profile batch shows a retry above the list.
 - `Publisher` at `/publisher/:publisher` has a larger scrolling identity/Follow block, real follower/post counts (no following count), rich bio and safe profile links. Its ordinary back button scrolls away. Direct-entry back falls back to the directory; invalid IDs show not-found/Browse publishers.
 - Details use chronological moderated author-feed originals and automatic pagination. Shared newspaper bands pair each feature with only one smaller story. Reversed features put that companion first on the left, preserving visual and DOM reading order. Appending never regroups existing bands.
 - Normal Follow/Follow back/Following copy, permissions, mutation queues and profile shadows are reused. There are no subscription relationships, editing/curation controls or layout records.

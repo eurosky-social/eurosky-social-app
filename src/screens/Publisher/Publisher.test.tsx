@@ -37,6 +37,8 @@ jest.mock('#/state/queries/profile', () => ({
   useProfileQuery: jest.fn(() => mockProfile),
   useProfilesBatchQueries: jest.fn(({batches}: {batches: string[][]}) => ({
     profiles: batches.flat().map(did => ({did, handle: 'publisher.test'})),
+    isError: mockProfilesError,
+    refetch: mockRefetchProfiles,
   })),
 }))
 jest.mock('#/components/Select', () => ({
@@ -153,6 +155,8 @@ jest.mock('#/features/news/dutch/queries', () => {
 
 const mockProfileLinks = jest.fn()
 const mockFollowButton = jest.fn()
+let mockProfilesError = false
+const mockRefetchProfiles = jest.fn()
 const mockSelect = jest.fn<void, [{onValueChange: (value: string) => void}]>()
 const mockFeedQuery = jest.fn()
 const mockFrontPage = jest.fn()
@@ -321,6 +325,50 @@ describe("with the API's outlets", () => {
     })
     expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
     expect(lastBatches()).toHaveLength(2)
+  })
+  it('adds one page at a time on native, waiting for the list to report its new height', async () => {
+    const screen = directory()
+    const list = screen.getByTestId('publisherDirectoryScroll')
+    const nearEnd = (height: number) => ({
+      nativeEvent: {
+        contentOffset: {y: height - 900},
+        contentSize: {height},
+        layoutMeasurement: {height: 800},
+      },
+    })
+    /*
+     * Outside act(), as on a device: the render comes after the microtask in
+     * which the scroll hook forgets its request, while its metrics still say
+     * "near the end". That render must not page on.
+     */
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    ;(list.props as {onScroll: (event: object) => void}).onScroll(nearEnd(2000))
+    await act(async () => {})
+    await act(async () => {})
+    error.mockRestore()
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
+    fireEvent(list, 'contentSizeChange', 400, 4000)
+    await act(async () => {})
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
+    fireEvent.scroll(list, nearEnd(4000))
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(72)
+  })
+  it('shows every publisher again when the chosen language leaves the registry', () => {
+    const screen = directory()
+    act(() => mockSelect.mock.lastCall?.[0].onValueChange('fr'))
+    mockSelect.mockClear()
+    act(() => setPublisherRegistry(createPublisherRegistry()))
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(
+      PUBLISHERS.length,
+    )
+    expect(mockSelect).not.toHaveBeenCalled()
+  })
+  it('offers a retry when a batch of profiles fails', () => {
+    mockProfilesError = true
+    const screen = directory()
+    fireEvent.press(screen.getByText('Try again'))
+    expect(mockRefetchProfiles).toHaveBeenCalledTimes(1)
+    mockProfilesError = false
   })
   it('filters by language and starts again from the first page', () => {
     const screen = directory()
