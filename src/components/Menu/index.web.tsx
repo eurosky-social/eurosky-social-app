@@ -287,11 +287,12 @@ export function Item({
   )
 }
 
-export function ItemText({children, style}: ItemTextProps) {
+export function ItemText({children, style, numberOfLines}: ItemTextProps) {
   const t = useTheme()
   const {disabled, destructive} = useMenuItemContext()
   return (
     <Text
+      numberOfLines={numberOfLines}
       style={[
         a.flex_1,
         a.font_semi_bold,

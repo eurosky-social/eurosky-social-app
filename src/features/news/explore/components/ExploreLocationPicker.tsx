@@ -1,7 +1,7 @@
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon} from '#/components/icons/Chevron'
 import {type Props as SVGIconProps} from '#/components/icons/common'
@@ -99,6 +99,7 @@ export function PickerButton({
   icon: Icon,
   leading,
   text,
+  suffix,
 }: {
   /** The trigger props `Menu.Trigger` hands its child. */
   props: TriggerChildProps['props']
@@ -107,9 +108,14 @@ export function PickerButton({
   icon: React.ComponentType<SVGIconProps>
   /** Shown in place of the icon, e.g. an interest's outlets. */
   leading?: React.ReactElement
+  /** Truncated to fit. */
   text: string
+  /** Shown after the text in full, e.g. how many more it leaves out. */
+  suffix?: string
 }) {
   const t = useTheme()
+  const {gtPhone} = useBreakpoints()
+  const color = {color: t.palette.primary_500}
   return (
     <Button
       {...props}
@@ -124,15 +130,24 @@ export function PickerButton({
         a.py_xs,
         a.border,
         pillColors(t),
+        /* It sits in a horizontal scroll, which never squeezes it. */
+        {maxWidth: gtPhone ? 400 : 260},
       ]}>
-      {leading ?? <Icon size="sm" style={{color: t.palette.primary_500}} />}
+      <View style={[a.flex_shrink_0]}>
+        {leading ?? <Icon size="sm" style={color} />}
+      </View>
       <Text
         emoji
         numberOfLines={1}
-        style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+        style={[a.flex_shrink, a.text_sm, a.font_bold, color]}>
         {text}
       </Text>
-      <ChevronDownIcon size="xs" style={{color: t.palette.primary_500}} />
+      {!!suffix && (
+        <Text style={[a.flex_shrink_0, a.text_sm, a.font_bold, color]}>
+          {suffix}
+        </Text>
+      )}
+      <ChevronDownIcon size="xs" style={[a.flex_shrink_0, color]} />
     </Button>
   )
 }
@@ -147,12 +162,19 @@ function pillColors(t: ReturnType<typeof useTheme>) {
 /** One choice of a picker, ticked while it is the page's. */
 export function PickerItem({
   name,
+  suffix,
+  label = suffix ? `${name} ${suffix}` : name,
   selected,
   onPress,
   leading,
   trailing,
 }: {
+  /** Truncated to fit. */
   name: string
+  /** Shown after the name in full, e.g. how many more it leaves out. */
+  suffix?: string
+  /** For assistive tech, where the name is shortened. */
+  label?: string
   selected: boolean
   onPress: () => void
   /** Shown ahead of the name, e.g. an interest's outlets. */
@@ -161,9 +183,14 @@ export function PickerItem({
   trailing?: React.ReactNode
 }) {
   return (
-    <Menu.Item label={name} onPress={onPress}>
+    <Menu.Item label={label} onPress={onPress}>
       {leading}
-      <Menu.ItemText>{name}</Menu.ItemText>
+      <Menu.ItemText numberOfLines={1}>{name}</Menu.ItemText>
+      {!!suffix && (
+        <Menu.ItemText style={[a.flex_0, a.flex_shrink_0]}>
+          {suffix}
+        </Menu.ItemText>
+      )}
       {trailing}
       <Menu.ItemRadio selected={selected} />
     </Menu.Item>
