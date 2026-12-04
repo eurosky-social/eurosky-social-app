@@ -144,7 +144,9 @@ node services/tiles/curation.mjs put my-curation.json
 
 `check` and `put` hold a file to the limits of the lexicon
 (`lexicons/social/mu/tiles/curation.json`), which no PDS applies to the
-record, and refuse one with no category in it. Where there is a record
+record, and refuse one with no category in it, or with a hidden word under
+three characters (it is matched anywhere in a name or description, so it
+would hide nearly everything). Where there is a record
 already, `put` shows it beside what is to be written and asks before writing
 over it; with no terminal to ask in (a script, with `APP_PASSWORD`), it
 writes over a record only when given `--yes`. The write names the record it
