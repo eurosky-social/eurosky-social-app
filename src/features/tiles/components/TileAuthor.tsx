@@ -1,7 +1,7 @@
 import {View} from 'react-native'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
-import {useNavigation} from '@react-navigation/native'
+import {StackActions, useNavigation} from '@react-navigation/native'
 
 import {makeProfileLink} from '#/lib/routes/links'
 import {type NavigationProp} from '#/lib/routes/types'
@@ -142,7 +142,13 @@ export function TileAuthorRow({
    */
   const deferred = !!closeSheet && IS_NATIVE
   const openProfile = () => {
-    closeSheet?.(() => navigation.push('Profile', {name: profile.did}))
+    /*
+     * Dispatched, as a link does it: a sheet is drawn outside the screens,
+     * where `useNavigation` gives the container, which has no `push`.
+     */
+    closeSheet?.(() =>
+      navigation.dispatch(StackActions.push('Profile', {name: profile.did})),
+    )
   }
   const avatar = (
     <PreviewableUserAvatar
