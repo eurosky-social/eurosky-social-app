@@ -25,6 +25,7 @@ import {fetchIsTrustedTile, useTileAuthor} from '../author'
 import {TileAuthorRow} from '../components/TileAuthor'
 import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
+import {useIsScreenFocused} from '../focus'
 import {useTileRecordQuery} from '../installs'
 import {tileUriFromAppRoute} from '../links'
 import {useTilesPolicy} from '../policy'
@@ -90,6 +91,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
   const appviewClient = useAppviewClient()
   const queryClient = useQueryClient()
   const policy = useTilesPolicy()
+  const focused = useIsScreenFocused()
   const uri = record.ref.uri
   const author = useTileAuthor(record.ref)
   const {installed, pending, toggle} = useTileInstallToggle(record.ref)
@@ -167,6 +169,15 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
             <Trans>Could not load this tile.</Trans>
           </NoticeText>
         </Notice>
+      ) : !focused ? (
+        /*
+         * This page was left (another tab, a screen over it) and stays
+         * mounted: the tile is taken down, so that it and its sound stop,
+         * and starts again when the page is come back to.
+         */
+        <View style={[a.p_2xl, a.align_center]}>
+          <Loader size="lg" />
+        </View>
       ) : (
         <TileRunner
           key={`${uri}#${attempt}`}
