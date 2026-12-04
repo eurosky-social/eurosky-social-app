@@ -12,7 +12,7 @@ import {InterestEditDialog} from '#/features/newsFeed/components/interests/Inter
 import {type NewsInterest} from '#/features/newsFeed/state/prefs'
 import {useDutchOutletsQuery} from '../../dutch/queries'
 import {feedOutletsForInterest} from '../interests'
-import {useInterestTitle} from '../useInterestTitle'
+import {useInterestTitle, useShortInterestTitle} from '../useInterestTitle'
 import {PickerButton, PickerItem} from './ExploreLocationPicker'
 import {InterestLogos} from './InterestLogos'
 
@@ -35,6 +35,7 @@ export function ExploreInterestPicker({
 }) {
   const {t: l} = useLingui()
   const titleOf = useInterestTitle()
+  const shortTitleOf = useShortInterestTitle()
   const editControl = Dialog.useDialogControl()
   /* The dialog stays mounted, so it can open as soon as one is picked. */
   const [editing, setEditing] = useState<NewsInterest | undefined>()
@@ -67,7 +68,7 @@ export function ExploreInterestPicker({
                 current && current.countries.length > 0 ? PinIcon : WorldIcon
               }
               leading={current ? logosOf(current) : undefined}
-              text={current ? titleOf(current) : ''}
+              text={current ? shortTitleOf(current) : ''}
             />
           )}
         </Menu.Trigger>
@@ -76,7 +77,8 @@ export function ExploreInterestPicker({
             {interests.map(interest => (
               <PickerItem
                 key={interest.id}
-                name={titleOf(interest)}
+                name={shortTitleOf(interest)}
+                label={titleOf(interest)}
                 selected={interest.id === selectedId}
                 onPress={() => onSelect(interest.id)}
                 leading={logosOf(interest)}

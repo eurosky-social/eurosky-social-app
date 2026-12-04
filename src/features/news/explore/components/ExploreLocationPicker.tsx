@@ -1,7 +1,7 @@
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon} from '#/components/icons/Chevron'
 import {type Props as SVGIconProps} from '#/components/icons/common'
@@ -110,6 +110,7 @@ export function PickerButton({
   text: string
 }) {
   const t = useTheme()
+  const {gtPhone} = useBreakpoints()
   return (
     <Button
       {...props}
@@ -129,7 +130,12 @@ export function PickerButton({
       <Text
         emoji
         numberOfLines={1}
-        style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+        style={[
+          a.text_sm,
+          a.font_bold,
+          /* It sits in a horizontal scroll, which never squeezes it. */
+          {maxWidth: gtPhone ? 320 : 200, color: t.palette.primary_500},
+        ]}>
         {text}
       </Text>
       <ChevronDownIcon size="xs" style={{color: t.palette.primary_500}} />
@@ -147,12 +153,15 @@ function pillColors(t: ReturnType<typeof useTheme>) {
 /** One choice of a picker, ticked while it is the page's. */
 export function PickerItem({
   name,
+  label = name,
   selected,
   onPress,
   leading,
   trailing,
 }: {
   name: string
+  /** For assistive tech, where the name is shortened. */
+  label?: string
   selected: boolean
   onPress: () => void
   /** Shown ahead of the name, e.g. an interest's outlets. */
@@ -161,7 +170,7 @@ export function PickerItem({
   trailing?: React.ReactNode
 }) {
   return (
-    <Menu.Item label={name} onPress={onPress}>
+    <Menu.Item label={label} onPress={onPress}>
       {leading}
       <Menu.ItemText>{name}</Menu.ItemText>
       {trailing}
