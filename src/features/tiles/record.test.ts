@@ -1,6 +1,9 @@
 import {type app} from '#/lexicons'
 import {getTileRef, getTileRefFromRecordEmbed} from './record'
 
+// The suite runs as iOS; read pointers as a build with tiles does.
+jest.mock('./availability', () => ({TILES_AVAILABLE: true}))
+
 const TILE = 'at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3mcjwwoqjqs2v'
 
 function external(tile: unknown) {
@@ -63,6 +66,26 @@ describe('getTileRefFromRecordEmbed', () => {
       }),
     ).toBe(undefined)
     expect(getTileRefFromRecordEmbed(undefined)).toBe(undefined)
+  })
+})
+
+describe('a pointer by handle', () => {
+  /*
+   * Whose tile `at://some.domain/…` is depends on what the domain answers
+   * when asked, and it is asked more than once on the way to playing it. So
+   * such a card is not a tile post at all.
+   */
+  it('is not a pointer', () => {
+    expect(
+      getTileRefFromRecordEmbed(
+        external({uri: 'at://some.domain/ing.dasl.masl/3mcjwwoqjqs2v'}),
+      ),
+    ).toBe(undefined)
+    expect(
+      getTileRef(
+        post(external({uri: 'at://robin.berjon.com/ing.dasl.masl/bad'})),
+      ),
+    ).toBe(undefined)
   })
 })
 

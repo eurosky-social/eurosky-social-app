@@ -14,7 +14,7 @@ import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {Download_Stroke2_Corner0_Rounded as InstallIcon} from '#/components/icons/Download'
+import {AppsPlus_Stroke2_Corner0_Rounded as InstallIcon} from '#/components/icons/Apps'
 import {PaperPlane_Stroke2_Corner0_Rounded as PostIcon} from '#/components/icons/PaperPlane'
 import {Trash_Stroke2_Corner0_Rounded as UninstallIcon} from '#/components/icons/Trash'
 import * as Layout from '#/components/Layout'
@@ -25,6 +25,7 @@ import {fetchIsTrustedTile, useTileAuthor} from '../author'
 import {TileAuthorRow} from '../components/TileAuthor'
 import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
+import {useIsScreenFocused} from '../focus'
 import {useTileRecordQuery} from '../installs'
 import {tileUriFromAppRoute} from '../links'
 import {useTilesPolicy} from '../policy'
@@ -90,6 +91,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
   const appviewClient = useAppviewClient()
   const queryClient = useQueryClient()
   const policy = useTilesPolicy()
+  const focused = useIsScreenFocused()
   const uri = record.ref.uri
   const author = useTileAuthor(record.ref)
   const {installed, pending, toggle} = useTileInstallToggle(record.ref)
@@ -105,7 +107,8 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
    */
   const trust = useQuery({
     queryKey: createQueryKey('tile-may-run', {uri}),
-    queryFn: () => fetchIsTrustedTile(queryClient, appviewClient, uri),
+    queryFn: () =>
+      fetchIsTrustedTile(queryClient, appviewClient, uri, {fresh: true}),
     staleTime: 0,
   })
   const trusted = trust.isFetchedAfterMount ? trust.data : undefined
@@ -166,6 +169,15 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
             <Trans>Could not load this tile.</Trans>
           </NoticeText>
         </Notice>
+      ) : !focused ? (
+        /*
+         * This page was left (another tab, a screen over it) and stays
+         * mounted: the tile is taken down, so that it and its sound stop,
+         * and starts again when the page is come back to.
+         */
+        <View style={[a.p_2xl, a.align_center]}>
+          <Loader size="lg" />
+        </View>
       ) : (
         <TileRunner
           key={`${uri}#${attempt}`}

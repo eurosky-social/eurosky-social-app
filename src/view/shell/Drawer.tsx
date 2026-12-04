@@ -84,6 +84,7 @@ import {IS_NATIVE, IS_WEB} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 
 const iconWidth = 26
 type SecondarySidebarTab =
@@ -429,7 +430,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
             <NewsMenuItem onPress={onPressNews} />
-            <AppsMenuItem onPress={onPressApps} />
+            {TILES_AVAILABLE && <AppsMenuItem onPress={onPressApps} />}
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
             <NotificationsMenuItem
               isActive={isAtNotifications}

@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useRef, useState} from 'react'
 import {
   type LayoutChangeEvent,
   type StyleProp,
@@ -8,23 +8,17 @@ import {
 } from 'react-native'
 import {type Tile} from '@dasl/tile-loader'
 import {useLingui} from '@lingui/react/macro'
-import {useQueryClient} from '@tanstack/react-query'
 
-import {logger} from '#/logger'
-import {useAppviewClient} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
-import * as Toast from '#/components/Toast'
 import {type app} from '#/lexicons'
-import {fetchIsTrustedTile, useTileAuthor} from '../../author'
+import {useTileAuthor} from '../../author'
 import {getTileMothership} from '../../mothership'
-import {fetchTilesPaused, useTilesPolicy} from '../../policy'
+import {useTilePlay} from '../../play'
 import {type TileRef} from '../../record'
-import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
+import {tileHeight, tileLimits} from '../../sizing'
 import {TileCard} from '../TileCard'
 import {TileFrame} from '../TileFrame'
-
-type Status = 'card' | 'loading' | 'active'
 
 /**
  * How far the embed sits in from the edges of the post it belongs to: the
@@ -124,105 +118,48 @@ export function TileEmbed({
   autoplay?: boolean
 }) {
   const {t: l} = useLingui()
-  const queryClient = useQueryClient()
-  const appviewClient = useAppviewClient()
   const author = useTileAuthor(tile)
-  const policy = useTilesPolicy()
-  const [status, setStatus] = useState<Status>(
-    autoplay && !preview ? 'loading' : 'card',
-  )
   const [width, setWidth] = useState(0)
-  const [sizing, setSizing] = useState<TileSizing | undefined>()
   // The height the running tile last asked for, over the size protocol.
   const [asked, setAsked] = useState<number | undefined>()
   const [inset, setInset] = useState<Inset | undefined>()
-  const busyRef = useRef(false)
   const rootRef = useRef<React.ComponentRef<typeof View>>(null)
-  // The loaded tile, while it runs: `TileFrame` puts it in the page.
-  const [loaded, setLoaded] = useState<Tile | null>(null)
+  /*
+   * The checks, the card and the tile's coming and going are `useTilePlay`'s;
+   * what is the web's own is how a tile is loaded (by the loader, in this
+   * page) and that it spreads across its post.
+   */
+  const {status, loaded, paused, activate, stop} = useTilePlay<Tile>({
+    tile,
+    preview,
+    autoplay,
+    onOpen,
+    load: async () => {
+      const started = await getTileMothership().loadTile(tile.uri)
+      if (!started) throw new Error(`No loader matched ${tile.uri}`)
+      return started
+    },
+    // Loaded for an embed that has since left the page: nothing shows it.
+    discard: started => void started.close(),
+    onStart: () => {
+      setInset(fullWidth ? measureInset(rootRef.current) : undefined)
+    },
+    // Back to the card. Removing the frame tears the tile down.
+    onStop: () => {
+      setAsked(undefined)
+      setInset(undefined)
+    },
+  })
   const title = link.title || l`Tile`
   const {height: viewportHeight} = useWindowDimensions()
   const limits = tileLimits(width, viewportHeight)
-  const height = tileHeight(sizing, width, asked, limits)
+  const height = tileHeight(loaded?.manifest.sizing, width, asked, limits)
 
   const onLayout = (e: LayoutChangeEvent) => {
     setWidth(e.nativeEvent.layout.width)
   }
 
-  const activate = async () => {
-    if (preview || status === 'active' || busyRef.current) return
-    busyRef.current = true
-    setStatus('loading')
-    try {
-      if (await fetchTilesPaused(queryClient)) {
-        Toast.show(l`Tiles are paused right now.`, {type: 'warning'})
-        setStatus('card')
-        return
-      }
-      if (!(await fetchIsTrustedTile(queryClient, appviewClient, tile))) {
-        Toast.show(
-          l`This tile can't be played here: its author isn't verified.`,
-          {type: 'warning'},
-        )
-        setStatus('card')
-        return
-      }
-      onOpen?.()
-      const started = await getTileMothership().loadTile(tile.uri)
-      if (!started) throw new Error(`No loader matched ${tile.uri}`)
-      setLoaded(started)
-      setSizing(started.manifest.sizing)
-      setInset(fullWidth ? measureInset(rootRef.current) : undefined)
-      setStatus('active')
-    } catch (e) {
-      logger.warn('tiles: could not load tile', {
-        safeMessage: e,
-        uri: tile.uri,
-      })
-      Toast.show(l`Could not load this tile.`, {type: 'error'})
-      setStatus('card')
-    } finally {
-      busyRef.current = false
-    }
-  }
-
-  /*
-   * The latest `activate` sits in a ref so the autoplay effect can call it
-   * without rerunning on every render.
-   */
-  const activateRef = useRef(activate)
-  useEffect(() => {
-    activateRef.current = activate
-  })
-  const autoplayedRef = useRef(false)
-  useEffect(() => {
-    if (!autoplay || preview || !policy.enabled || autoplayedRef.current) {
-      return
-    }
-    autoplayedRef.current = true
-    void activateRef.current()
-  }, [autoplay, preview, policy.enabled])
-
-  // Stopped: back to the card. Removing the frame tears the tile down.
-  const deactivate = () => {
-    setLoaded(null)
-    setSizing(undefined)
-    setAsked(undefined)
-    setInset(undefined)
-    setStatus('card')
-  }
-
-  // Paused while running (the switch flipped under it): the tile comes down.
-  useEffect(() => {
-    if (policy.enabled || status !== 'active') return
-    setLoaded(null)
-    setSizing(undefined)
-    setAsked(undefined)
-    setInset(undefined)
-    setStatus('card')
-  }, [policy.enabled, status])
-
-  if (status === 'active' && loaded) {
+  if (loaded) {
     const spread = inset && {
       marginLeft: -inset.left,
       marginRight: -inset.right,
@@ -249,11 +186,11 @@ export function TileEmbed({
           }
           action={
             <Button
-              label={l`Stop this tile`}
+              label={l`Close this app`}
               size="tiny"
               color="secondary"
-              onPress={deactivate}>
-              <ButtonText>{l`Stop`}</ButtonText>
+              onPress={stop}>
+              <ButtonText>{l`Close App`}</ButtonText>
             </Button>
           }
         />
@@ -274,7 +211,7 @@ export function TileEmbed({
             hovered={hovered}
             pressed={pressed}
             loading={status === 'loading'}
-            paused={policy.enabled ? undefined : policy}
+            paused={paused}
             style={style}
           />
         )}

@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
 import {Image} from 'expo-image'
 import {moderateProfile} from '@bsky/sdk/moderation'
@@ -7,7 +8,8 @@ import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import {Window_Stroke2_Corner2_Rounded as PlaceholderIcon} from '#/components/icons/Window'
 import {type TileAuthor} from '../author'
-import {tileIconUrl} from '../manifest'
+import {useSvgIconQuery} from '../icon'
+import {tileIcon} from '../manifest'
 import {type TileRecord} from '../resolve'
 
 /**
@@ -15,6 +17,11 @@ import {type TileRecord} from '../resolve'
  * `icons`. A tile that declares none goes by its author's avatar, cut to the
  * same shape (and blurred or left out as moderation says, like any avatar);
  * with no avatar either, a plain square with the generic tile mark on it.
+ * The same goes for an icon that is declared but cannot be shown.
+ *
+ * An SVG icon is drawn as an image from a `data:` URI of its bytes, which
+ * is what lets it show whatever type its blob is served under, and never
+ * runs anything in it (`../icon.ts`).
  */
 export function TileIcon({
   record,
@@ -37,9 +44,16 @@ export function TileIcon({
 }) {
   const t = useTheme()
   const moderationOpts = useModerationOpts()
-  const url = record
-    ? tileIconUrl(record.manifest, record.pds, record.did)
+  const icon = record
+    ? tileIcon(record.manifest, record.pds, record.did)
     : undefined
+  const svg = useSvgIconQuery(icon?.svg ? icon.url : undefined)
+  const uri = icon?.svg ? svg.data : icon?.url
+  // The icon that would not draw, so that the next one gets its chance.
+  const [broken, setBroken] = useState<string | undefined>()
+  const shown = uri && uri !== broken ? uri : undefined
+  // An SVG still being fetched: the square stays empty, as while loading.
+  const pending = loading || (!!icon?.svg && svg.isLoading)
   const avatar = author?.profile.avatar
   const moderation =
     author && moderationOpts
@@ -57,14 +71,15 @@ export function TileIcon({
         {width: size, height: size, borderRadius: Math.round(size * 0.22)},
         style,
       ]}>
-      {url ? (
+      {shown ? (
         <Image
-          source={{uri: url}}
+          source={{uri: shown}}
           style={{width: size, height: size}}
           contentFit="cover"
           accessibilityIgnoresInvertColors
+          onError={() => setBroken(shown)}
         />
-      ) : loading ? null : avatar ? (
+      ) : pending ? null : avatar ? (
         <UserAvatar
           type="user"
           shape="square"

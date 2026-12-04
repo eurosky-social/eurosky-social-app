@@ -70,6 +70,13 @@ export type Device = {
    */
   tileInviteDismissed?: boolean
   /**
+   * EUROSKY: tiles were paused the last time this device read the tiles
+   * policy, with the message that went with it. Kept so that a start with
+   * the policy out of reach stays paused - see `#/features/tiles/policy`.
+   * Absent whenever tiles were last known to play.
+   */
+  tilesPaused?: {message?: string}
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.

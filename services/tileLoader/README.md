@@ -103,6 +103,17 @@ when its first argument is on `localhost`.
 
 ## Deploy
 
+Once the script exists on Bunny, it is published from GitHub:
+`.github/workflows/deploy-tile-loader.yml` publishes `bunny/index.ts` with
+Bunny's deploy action whenever the generated script changes on
+`eurosky/deploy`, or when the workflow is run by hand (Actions > Deploy tile
+loader > Run workflow). It needs two repository secrets,
+`BUNNY_TILE_LOADER_SCRIPT_ID` and `BUNNY_TILE_LOADER_DEPLOY_KEY`, both shown
+in the Bunny dashboard under the script's Deployments > Settings. Until they
+are set the workflow runs and skips everything, and the file is pasted as
+described here. Either way, run the test against
+the deployment afterwards.
+
 `BASE_HOST` defaults to `mu.webtil.es`: the load domain is `load.mu.webtil.es`,
 tile origins are `<random>.mu.webtil.es` (and tiles' CIDs, `<CID>.mu.webtil.es`),
 and the host page is at `https://mu.webtil.es/.well-known/web-tiles/host/`.

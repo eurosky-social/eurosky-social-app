@@ -8,6 +8,7 @@ import {useAppviewClient, useChatClient} from '#/state/session'
 import {type PostAction} from '#/view/com/composer/state/composer'
 import * as Toast from '#/components/Toast'
 import {fetchIsTrustedTile} from './author'
+import {TILES_AVAILABLE} from './availability'
 import {fetchTilesPaused} from './policy'
 
 /**
@@ -29,6 +30,7 @@ export function useAttachTile(
   const chatClient = useChatClient()
   return useCallback(
     async (uri: string) => {
+      if (!TILES_AVAILABLE) return false
       if (await fetchTilesPaused(queryClient)) {
         Toast.show(l`Tiles are paused right now, so one can't be added.`, {
           type: 'error',

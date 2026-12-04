@@ -2,6 +2,7 @@ import {parseCid} from '@atproto/lex'
 
 import {
   tileBlobUrl,
+  tileIcon,
   tileIconUrl,
   type TileManifest,
   tileResourceCid,
@@ -193,5 +194,59 @@ describe('tileIconUrl', () => {
         {src: '/small.png', sizes: '48x48'},
       ]),
     ).toBe(blob('bafysmall'))
+  })
+})
+
+describe('tileIcon', () => {
+  const icon = (
+    entry: {src: string; type?: string; sizes?: string},
+    resource: Record<string, unknown> = {},
+  ) =>
+    tileIcon(
+      {
+        resources: {[entry.src]: {src: {$link: 'bafyicon'}, ...resource}},
+        icons: [entry],
+      },
+      'https://pds.test',
+      'did:plc:a',
+      'https://tiles.test',
+    )
+
+  it('gives the blob URL, and says a raster icon is not an SVG', () => {
+    expect(icon({src: '/icon.png'}, {'content-type': 'image/png'})).toEqual({
+      url: 'https://tiles.test/blob/did:plc:a/bafyicon',
+      svg: false,
+    })
+  })
+
+  it('knows an SVG by the type of its resource or of the icon', () => {
+    expect(icon({src: '/i'}, {'content-type': 'image/svg+xml'})?.svg).toBe(true)
+    expect(
+      icon({src: '/i'}, {'content-type': 'image/svg+xml; charset=utf-8'})?.svg,
+    ).toBe(true)
+    expect(icon({src: '/i', type: 'image/svg+xml'})?.svg).toBe(true)
+    // What the blob itself was stored as says nothing either way.
+    expect(
+      icon(
+        {src: '/i', type: 'image/svg+xml'},
+        {
+          src: {
+            $type: 'blob',
+            ref: {$link: 'bafyicon'},
+            mimeType: 'application/octet-stream',
+          },
+          'content-type': 'image/svg+xml',
+        },
+      )?.svg,
+    ).toBe(true)
+  })
+
+  it('goes by the file name only when no type is given', () => {
+    expect(icon({src: '/icon.svg'})?.svg).toBe(true)
+    expect(icon({src: '/icon.SVG?v=2'})?.svg).toBe(true)
+    expect(icon({src: '/icon.svg'}, {'content-type': 'image/png'})?.svg).toBe(
+      false,
+    )
+    expect(icon({src: '/svg.png'})?.svg).toBe(false)
   })
 })

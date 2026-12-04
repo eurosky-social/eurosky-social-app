@@ -80,11 +80,6 @@ interface PostOpts {
    * PDS, never the appview.
    */
   pdsClient: Client
-  /*
-   * EUROSKY: the posting account's handle, for the link a tile card carries
-   * to the post itself. Falls back to the DID.
-   */
-  handle?: string
   /**
    * Eurosky: links the first post (a reply to a video post) to a second of
    * that video. Adds the `network.eurosky.mediaTime` field and a short time
@@ -97,7 +92,11 @@ interface PostOpts {
  * EUROSKY: what the embed resolver needs to know about the post being written.
  */
 type PostContext = {
-  /** The post's own web URL, known up front because the rkey is minted here. */
+  /**
+   * The post's own web URL, known up front because the rkey is minted here.
+   * By DID, not by handle: it is stored in the record for good, and a handle
+   * can change, which would leave the link dead.
+   */
   postUrl: string
 }
 
@@ -144,9 +143,7 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
      * `tileCardLink`).
      */
     const postContext: PostContext = {
-      postUrl: toShareUrl(
-        makeProfileLink({did, handle: opts.handle ?? ''}, 'post', rkey),
-      ),
+      postUrl: toShareUrl(makeProfileLink({did, handle: ''}, 'post', rkey)),
     }
 
     // Not awaited to avoid waterfalls.

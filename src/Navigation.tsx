@@ -184,6 +184,13 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
+import {
+  NewSupplementScreen as NewsSupplementNewScreen,
+  SupplementScreen,
+} from '#/features/supplements/SupplementScreen'
+import {SupplementsScreen} from '#/features/supplements/SupplementsScreen'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {AppsScreen} from '#/features/tiles/screens/AppsScreen'
 import {TileAppScreen} from '#/features/tiles/screens/TileAppScreen'
 import {router} from '#/routes'
@@ -244,12 +251,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="Apps"
-        getComponent={() => AppsScreen}
+        // EUROSKY: no tiles in this build (features/tiles/availability.ts).
+        getComponent={() => (TILES_AVAILABLE ? AppsScreen : NotFoundScreen)}
         options={{title: title(msg`Apps`), requireAuth: true}}
       />
       <Stack.Screen
         name="TileApp"
-        getComponent={() => TileAppScreen}
+        getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
         options={{title: title(msg`App`)}}
       />
       <Stack.Screen
@@ -287,6 +295,27 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           NEWS_V2_ENABLED ? NewsOutletsScreen : NotFoundScreen
         }
         options={{title: title(msg`Outlets`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Supplements"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? SupplementsScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Your supplements`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="SupplementNew"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? NewsSupplementNewScreen : NotFoundScreen
+        }
+        options={{title: title(msg`New supplement`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="Supplement"
+        getComponent={() =>
+          SUPPLEMENTS_ENABLED ? SupplementScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Supplement`), requireAuth: true}}
       />
       <Stack.Screen
         name="OutletDirectory"
