@@ -5,7 +5,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Link} from '#/components/Link'
 import * as ProfileCard from '#/components/ProfileCard'
 import {Text} from '#/components/Typography'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 
 /** Publisher logo and name, then the topic. Neutral until publishers can theme it. */
@@ -21,7 +21,7 @@ export function Kicker({
   moderationOpts?: ModerationOpts
 }) {
   const t = useTheme()
-  const publisher = findPublisherByDid(author.did)
+  const publisher = usePublisherRegistry().findByDid(author.did)
   const name = publisher?.name ?? author.displayName ?? author.handle
   const identity = (
     <>

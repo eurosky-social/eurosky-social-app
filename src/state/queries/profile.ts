@@ -19,8 +19,10 @@ import {
   keepPreviousData,
   type QueryClient,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
+  type UseQueryResult,
 } from '@tanstack/react-query'
 
 import {uploadBlob} from '#/lib/api'
@@ -242,6 +244,43 @@ export function useProfilesQuery({
     },
     placeholderData: maintainData ? keepPreviousData : undefined,
   })
+}
+
+/** How many accounts one `getProfiles` call takes. */
+export const PROFILES_BATCH_SIZE = 25
+
+/**
+ * `useProfilesQuery` for more accounts than one call takes: one query per
+ * batch, each sharing that hook's cache, so a list can load them as it shows
+ * them.
+ */
+export function useProfilesBatchQueries({batches}: {batches: string[][]}) {
+  const client = useAppviewClient()
+  return useQueries({
+    queries: batches.map(handles => ({
+      staleTime: STALE.MINUTES.FIVE,
+      queryKey: profilesQueryKey(handles),
+      queryFn: async () =>
+        await client.call(app.bsky.actor.getProfiles, {
+          actors: handles as AtIdentifierString[],
+        }),
+    })),
+    combine: combineProfileBatches,
+  })
+}
+
+/** Module-level, so the combined result keeps its identity between renders. */
+function combineProfileBatches(
+  results: UseQueryResult<app.bsky.actor.getProfiles.$OutputBody>[],
+) {
+  return {
+    profiles: results.flatMap(result => result.data?.profiles ?? []),
+    isPending: results.some(result => result.isPending),
+    isError: results.some(result => result.isError),
+    refetch: () => {
+      for (const result of results) if (result.isError) void result.refetch()
+    },
+  }
 }
 
 export function usePrefetchProfileQuery() {

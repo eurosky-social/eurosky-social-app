@@ -1,5 +1,6 @@
 import {type PostArticle} from '#/features/articles/articles'
-import {findPublisherByDid, PUBLISHERS} from '#/features/publishers/publishers'
+import {PUBLISHERS} from '#/features/publishers/publishers'
+import {getPublisherRegistry} from '#/features/publishers/registry'
 import {cardCanFeature, cardKind, cardTopic} from './model'
 import {rankStories, storyScore} from './ranking'
 
@@ -41,7 +42,7 @@ function newestFirst(articles: readonly PostArticle[]) {
   return [...articles].sort((x, y) => postedAt(y) - postedAt(x))
 }
 
-/** Hashtags that only repeat a publisher's name are not topics. */
+/** Hashtags that only repeat a publisher's name are not topics. Discover reads the bundled set. */
 const PUBLISHER_TAGS = new Set(
   PUBLISHERS.flatMap(publisher => [
     publisher.id.toLowerCase(),
@@ -137,7 +138,7 @@ export function buildDiscoverSections(
       .sort(([, x], [, y]) => total(y) - total(x) || y.length - x.length)
       .slice(0, MAX_PUBLISHER_SECTIONS)
     for (const [publisherDid, list] of publisherGroups) {
-      const publisher = findPublisherByDid(publisherDid)
+      const publisher = getPublisherRegistry().findByDid(publisherDid)
       sections.push({
         id: `publisher-${publisherDid}`,
         kind: 'publisher',

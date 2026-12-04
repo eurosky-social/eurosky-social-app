@@ -80,6 +80,7 @@ import {
   prefetchLiveEvents,
   Provider as LiveEventsProvider,
 } from '#/features/liveEvents/context'
+import {PublisherRegistrySync} from '#/features/publishers/source'
 import * as Geo from '#/geolocation'
 import {Splash} from '#/Splash'
 import {Provider as HideBottomBarBorderProvider} from './lib/hooks/useHideBottomBarBorder'
@@ -171,6 +172,7 @@ function InnerApp() {
                                                           <IntentDialogProvider>
                                                             <TranslateOnDeviceProvider>
                                                               <HotkeysProvider>
+                                                                <PublisherRegistrySync />
                                                                 <KeyboardShortcuts />
                                                                 <Shell />
                                                               </HotkeysProvider>

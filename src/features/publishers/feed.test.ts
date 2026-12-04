@@ -1,7 +1,11 @@
 import {type Client} from '@atproto/lex'
 
 import {app} from '#/lexicons'
-import {PublisherFeedAPI} from './feed'
+import {
+  FIRST_PAGE_WAIT_MS,
+  MAX_SOURCES_PER_PAGE,
+  PublisherFeedAPI,
+} from './feed'
 
 function item(
   actor: string,
@@ -69,9 +73,9 @@ it('round-robins across publishers and continues the same turn on pagination', a
     expect.objectContaining({
       filter: 'posts_no_replies',
       includePins: false,
-      limit: 30,
+      limit: 10,
     }),
-    {signal: undefined},
+    {signal: expect.any(AbortSignal)},
   )
 })
 
@@ -121,7 +125,7 @@ it('only requests videos for Shorts and excludes GIFs and ordinary posts', async
   expect(call).toHaveBeenCalledWith(
     app.bsky.feed.getAuthorFeed,
     expect.objectContaining({filter: 'posts_with_video'}),
-    {signal: undefined},
+    {signal: expect.any(AbortSignal)},
   )
 })
 
@@ -150,12 +154,219 @@ it('keeps successful sources, retries a failing source on the next page, and sur
   ).rejects.toThrow('offline')
 })
 
-it('forwards cancellation and resets queues on refresh', async () => {
-  const {client, call} = clientFor({a: [item('a', 0), item('a', 1)]})
+it('resets queues on refresh', async () => {
+  const {client} = clientFor({a: [item('a', 0), item('a', 1)]})
   const api = new PublisherFeedAPI({client, dids: ['a']})
-  const signal = new AbortController().signal
-  const first = await api.fetch({cursor: undefined, limit: 1, signal})
+  const first = await api.fetch({cursor: undefined, limit: 1})
   const refreshed = await api.fetch({cursor: undefined, limit: 1})
   expect(refreshed.feed).toEqual(first.feed)
-  expect(call.mock.calls[0][2]).toEqual({signal})
+})
+
+/** A client whose answers the test releases one source at a time. */
+function deferredClient() {
+  const pending = new Map<
+    string,
+    {
+      resolve: (
+        feed: app.bsky.feed.defs.FeedViewPost[],
+        cursor?: string,
+      ) => void
+      reject: (error: Error) => void
+      signal?: AbortSignal
+      limit: number
+    }
+  >()
+  const call = jest.fn(
+    (
+      _method: unknown,
+      params: {actor: string; limit: number},
+      options?: {signal?: AbortSignal},
+    ) =>
+      new Promise<{feed: app.bsky.feed.defs.FeedViewPost[]; cursor?: string}>(
+        (resolve, reject) => {
+          pending.set(params.actor, {
+            resolve: (feed, cursor) => resolve({feed, cursor}),
+            reject,
+            signal: options?.signal,
+            limit: params.limit,
+          })
+          options?.signal?.addEventListener('abort', () =>
+            reject(new Error('aborted')),
+          )
+        },
+      ),
+  )
+  return {client: {call} as unknown as Client, call, pending}
+}
+const posts = (did: string, count = 5) =>
+  Array.from({length: count}, (_, index) => item(did, index))
+const authors = (feed: app.bsky.feed.defs.FeedViewPost[]) =>
+  feed.map(post => post.post.author.did)
+
+it('forwards cancellation to every request and leaves the sources retryable', async () => {
+  const {client, call, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b']})
+  const controller = new AbortController()
+  const first = api.fetch({
+    cursor: undefined,
+    limit: 4,
+    signal: controller.signal,
+  })
+  controller.abort(new Error('cancelled'))
+  await expect(first).rejects.toThrow('cancelled')
+  expect(pending.get('a')?.signal?.aborted).toBe(true)
+  expect(pending.get('b')?.signal?.aborted).toBe(true)
+  const retry = api.fetch({cursor: '1', limit: 4})
+  expect(call).toHaveBeenCalledTimes(4)
+  pending.get('a')?.resolve(posts('a', 1))
+  pending.get('b')?.resolve(posts('b', 1))
+  expect(authors((await retry).feed)).toEqual(['a', 'b'])
+})
+
+it('returns the first page once most sources fill it, and lets the rest join the rotation', async () => {
+  const {client, call, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b', 'c']})
+  const first = api.fetch({cursor: undefined, limit: 4})
+  expect(call).toHaveBeenCalledTimes(3)
+  expect(pending.get('a')?.limit).toBe(10)
+  /* One source could fill the page, but it is not two thirds of them. */
+  pending.get('b')?.resolve(posts('b'))
+  let done = false
+  void first.then(() => (done = true))
+  await new Promise(resolve => setImmediate(resolve))
+  expect(done).toBe(false)
+  pending.get('a')?.resolve(posts('a'))
+  const page = await first
+  expect(authors(page.feed)).toEqual(['a', 'b', 'a', 'b'])
+  expect(page.cursor).toBeDefined()
+
+  /* The next page waits for the late sources instead of asking again. */
+  const second = api.fetch({cursor: page.cursor, limit: 8})
+  pending.get('c')?.resolve(posts('c'))
+  const next = await second
+  expect(call).toHaveBeenCalledTimes(3)
+  expect(authors(next.feed)).toEqual(['c', 'a', 'b', 'c', 'a', 'b', 'c', 'a'])
+  expect(
+    new Set([...page.feed, ...next.feed].map(post => post.post.uri)).size,
+  ).toBe(12)
+})
+
+it('does not hold a later page for a top-up the queues can do without', async () => {
+  const {client, call, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b']})
+  const first = api.fetch({cursor: undefined, limit: 4})
+  pending.get('a')?.resolve(posts('a', 3), 'more')
+  pending.get('b')?.resolve(posts('b', 9))
+  expect(authors((await first).feed)).toEqual(['a', 'b', 'a', 'b'])
+  /* `a` is nearly dry and is topped up, but `b` alone fills this page. */
+  const second = await api.fetch({cursor: '1', limit: 4})
+  expect(authors(second.feed)).toEqual(['a', 'b', 'b', 'b'])
+  expect(call).toHaveBeenCalledTimes(3)
+  expect(pending.get('a')?.limit).toBe(30)
+  pending.get('a')?.resolve(posts('a', 6).slice(3))
+  const third = await api.fetch({cursor: second.cursor, limit: 4})
+  expect(authors(third.feed)).toEqual(['a', 'b', 'a', 'b'])
+})
+
+it('leaves requests an earlier page started alone when a later page is cancelled', async () => {
+  const {client, call, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b', 'c']})
+  const first = api.fetch({cursor: undefined, limit: 2})
+  pending.get('a')?.resolve(posts('a', 2))
+  pending.get('b')?.resolve(posts('b', 2))
+  const page = await first
+  const controller = new AbortController()
+  const second = api.fetch({
+    cursor: page.cursor,
+    limit: 4,
+    signal: controller.signal,
+  })
+  controller.abort(new Error('cancelled'))
+  await expect(second).rejects.toThrow('cancelled')
+  expect(pending.get('c')?.signal?.aborted).toBe(false)
+  const again = api.fetch({cursor: page.cursor, limit: 4})
+  pending.get('c')?.resolve(posts('c', 2))
+  expect(authors((await again).feed)).toEqual(['c', 'a', 'b', 'c'])
+  expect(call).toHaveBeenCalledTimes(3)
+})
+
+it('retries a source that fails after the first page went out', async () => {
+  const {client, call, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b']})
+  const first = api.fetch({cursor: undefined, limit: 2})
+  pending.get('a')?.resolve(posts('a', 4))
+  const page = await first
+  expect(authors(page.feed)).toEqual(['a', 'a'])
+  const second = api.fetch({cursor: page.cursor, limit: 2})
+  pending.get('b')?.reject(new Error('offline'))
+  expect(authors((await second).feed)).toEqual(['a', 'a'])
+  const third = api.fetch({cursor: '2', limit: 2})
+  expect(call).toHaveBeenCalledTimes(3)
+  pending.get('b')?.resolve(posts('b', 1))
+  expect(authors((await third).feed)).toEqual(['b'])
+})
+
+it('stops waiting for slow sources and shows what has arrived', async () => {
+  jest.useFakeTimers()
+  try {
+    const {client, pending} = deferredClient()
+    const api = new PublisherFeedAPI({client, dids: ['a', 'b', 'c']})
+    const first = api.fetch({cursor: undefined, limit: 30})
+    pending.get('b')?.resolve(posts('b', 2))
+    await jest.advanceTimersByTimeAsync(FIRST_PAGE_WAIT_MS)
+    const page = await first
+    expect(authors(page.feed)).toEqual(['b', 'b'])
+    expect(page.cursor).toBeDefined()
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+it('drops answers to requests a refresh has replaced', async () => {
+  const {client, pending} = deferredClient()
+  const api = new PublisherFeedAPI({client, dids: ['a', 'b']})
+  const first = api.fetch({cursor: undefined, limit: 2})
+  pending.get('a')?.resolve(posts('a', 4))
+  await first
+  const stale = pending.get('b')
+  const refresh = api.fetch({cursor: undefined, limit: 4})
+  expect(stale?.signal?.aborted).toBe(true)
+  stale?.resolve(posts('b', 4))
+  pending.get('a')?.resolve(posts('a', 2))
+  pending.get('b')?.resolve(posts('b', 2))
+  expect(authors((await refresh).feed)).toEqual(['a', 'b', 'a', 'b'])
+})
+
+it('caps the sources asked per page and brings the rest in on the next', async () => {
+  const dids = Array.from(
+    {length: MAX_SOURCES_PER_PAGE + 5},
+    (_, index) => `s${index}`,
+  )
+  const {client, call} = clientFor(
+    Object.fromEntries(dids.map(did => [did, posts(did, 3)])),
+  )
+  const api = new PublisherFeedAPI({client, dids})
+  const first = await api.fetch({cursor: undefined, limit: 30})
+  expect(call).toHaveBeenCalledTimes(MAX_SOURCES_PER_PAGE)
+  expect(new Set(authors(first.feed)).size).toBe(MAX_SOURCES_PER_PAGE)
+  const second = await api.fetch({cursor: first.cursor, limit: 30})
+  const asked = call.mock.calls
+    .slice(MAX_SOURCES_PER_PAGE)
+    .map(([, params]) => params.actor)
+  expect(asked.slice(0, 5)).toEqual(dids.slice(MAX_SOURCES_PER_PAGE))
+  expect(asked.length).toBeLessThanOrEqual(MAX_SOURCES_PER_PAGE)
+  expect(new Set(authors(second.feed))).toEqual(new Set(dids))
+})
+
+it('asks a lone source for a whole page', async () => {
+  const {client, call} = clientFor({a: posts('a', 3)})
+  await new PublisherFeedAPI({client, dids: ['a']}).fetch({
+    cursor: undefined,
+    limit: 30,
+  })
+  expect(call).toHaveBeenCalledWith(
+    app.bsky.feed.getAuthorFeed,
+    expect.objectContaining({limit: 30}),
+    expect.anything(),
+  )
 })

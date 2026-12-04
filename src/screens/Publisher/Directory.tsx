@@ -1,32 +1,89 @@
+import {useState} from 'react'
 import {View} from 'react-native'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {useInfiniteScroll} from '#/lib/hooks/useInfiniteScroll'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {sanitizeHandle} from '#/lib/strings/handles'
+import {codeToLanguageName} from '#/locale/helpers'
 import {useMaybeProfileShadow} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
-import {useProfileQuery} from '#/state/queries/profile'
+import {
+  PROFILES_BATCH_SIZE,
+  useProfilesBatchQueries,
+} from '#/state/queries/profile'
 import {formatCount} from '#/view/com/util/numeric/format'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
+import {Loader} from '#/components/Loader'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {RichText} from '#/components/RichText'
+import * as Select from '#/components/Select'
 import {Text} from '#/components/Typography'
 import {usePageGeometry} from '#/features/product/layout/usePageGeometry'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
-import {PUBLISHERS} from '#/features/publishers/publishers'
+import {publisherProfileBatches} from '#/features/publishers/profiles'
+import {
+  type Publisher,
+  usePublisherRegistry,
+} from '#/features/publishers/registry'
+import {type app} from '#/lexicons'
 import {PublisherGrid} from './Grid'
 
-/** Account cards use real profile data; story queries start only after selection. */
+/** Cards shown at first and added each time the end of the list comes near. */
+const PAGE_SIZE = 24
+const ALL = 'all'
+
+/**
+ * Account cards use real profile data; story queries start only after
+ * selection. The registry can hold hundreds of publishers, so the list grows a
+ * page at a time and reads only the profile batches of the cards it shows.
+ */
 export function PublisherDirectoryScreen() {
-  const {t: l} = useLingui()
+  const {t: l, i18n} = useLingui()
   const {wide} = usePageGeometry()
   useSetTitle(l`Publishers`)
+  const registry = usePublisherRegistry()
+  const [language, setLanguage] = useState(ALL)
+  const [count, setCount] = useState(PAGE_SIZE)
+  const languages = [
+    ...new Set(
+      registry.publishers.flatMap(publisher => publisher.language ?? []),
+    ),
+  ]
+    .map(code => ({value: code, label: codeToLanguageName(code, i18n.locale)}))
+    .sort((x, y) => x.label.localeCompare(y.label, i18n.locale))
+  const matching =
+    language === ALL
+      ? registry.publishers
+      : registry.publishers.filter(publisher => publisher.language === language)
+  /* Nothing is shown, read or paged until the registry has settled. */
+  const shown = registry.pending ? [] : matching.slice(0, count)
+  const batches = publisherProfileBatches(registry)
+  const shownBatches = [
+    ...new Set(
+      shown.map(publisher =>
+        Math.floor(
+          registry.publishers.indexOf(publisher) / PROFILES_BATCH_SIZE,
+        ),
+      ),
+    ),
+  ].map(index => batches[index])
+  const {profiles} = useProfilesBatchQueries({batches: shownBatches})
+  const {sentinel, ...scroll} = useInfiniteScroll({
+    hasNextPage: shown.length < matching.length && !registry.pending,
+    isFetchingNextPage: false,
+    isError: false,
+    fetchNextPage: () => {
+      setCount(count + PAGE_SIZE)
+      return Promise.resolve()
+    },
+  })
   return (
     <Layout.Screen testID="publisherDirectoryScreen">
       <Layout.Header.Outer>
@@ -36,23 +93,69 @@ export function PublisherDirectoryScreen() {
             <Trans>Publishers</Trans>
           </Layout.Header.TitleText>
         </Layout.Header.Content>
+        {languages.length > 1 && (
+          <Select.Root
+            value={language}
+            onValueChange={value => {
+              setLanguage(value)
+              setCount(PAGE_SIZE)
+            }}>
+            <Select.Trigger label={l`Filter by language`}>
+              <Select.ValueText />
+              <Select.Icon />
+            </Select.Trigger>
+            <Select.Content
+              label={l`Language`}
+              renderItem={({label, value}) => (
+                <Select.Item value={value} label={label}>
+                  <Select.ItemIndicator />
+                  <Select.ItemText>{label}</Select.ItemText>
+                </Select.Item>
+              )}
+              items={[{value: ALL, label: l`All languages`}, ...languages]}
+            />
+          </Select.Root>
+        )}
       </Layout.Header.Outer>
-      <Layout.Content webPageScroll contentContainerStyle={[a.pb_4xl]}>
-        <PublisherGrid wide={wide}>
-          {PUBLISHERS.map(publisher => (
-            <PublisherCard key={publisher.id} publisher={publisher} />
-          ))}
-        </PublisherGrid>
+      <Layout.Content
+        webPageScroll
+        testID="publisherDirectoryScroll"
+        {...scroll}
+        contentContainerStyle={[a.pb_4xl]}>
+        {registry.pending ? (
+          <View style={[a.p_lg, a.align_center]}>
+            <Loader size="lg" />
+          </View>
+        ) : (
+          <PublisherGrid wide={wide}>
+            {shown.map(publisher => (
+              <PublisherCard
+                key={publisher.id}
+                publisher={publisher}
+                profile={profiles.find(
+                  profile => profile.did === publisher.did,
+                )}
+              />
+            ))}
+          </PublisherGrid>
+        )}
+        {sentinel}
       </Layout.Content>
     </Layout.Screen>
   )
 }
 
-function PublisherCard({publisher}: {publisher: (typeof PUBLISHERS)[number]}) {
+function PublisherCard({
+  publisher,
+  profile: unshadowedProfile,
+}: {
+  publisher: Publisher
+  /** Undefined until its batch has loaded. */
+  profile?: app.bsky.actor.defs.ProfileViewDetailed
+}) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
-  const {data} = useProfileQuery({did: publisher.did})
-  const profile = useMaybeProfileShadow(data)
+  const profile = useMaybeProfileShadow(unshadowedProfile)
   const opts = useModerationOpts()
   const moderation =
     profile && opts ? moderateProfile(profile, opts) : undefined

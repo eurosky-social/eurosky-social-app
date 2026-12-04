@@ -1,3 +1,4 @@
+import {useCallback} from 'react'
 import {type $Typed} from '@atproto/lex'
 import {AtUri, toDatetimeString} from '@atproto/syntax'
 import {
@@ -16,6 +17,7 @@ import {useAppviewClient} from '#/state/session'
 import {PRODUCT} from '#/config/product'
 import {assertBookmarkingEnabled} from '#/features/product/bookmarking'
 import {selectBookmarksForProduct} from '#/features/publishers/bookmarks'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -24,6 +26,7 @@ export const createBookmarksQueryKey = () => [bookmarksQueryKeyRoot]
 
 export function useBookmarksQuery() {
   const client = useAppviewClient()
+  const registry = usePublisherRegistry()
 
   return useInfiniteQuery<
     app.bsky.bookmark.getBookmarks.$OutputBody,
@@ -34,7 +37,12 @@ export function useBookmarksQuery() {
   >({
     queryKey: createBookmarksQueryKey(),
     enabled: PRODUCT.capabilities.bookmarking,
-    select: selectBookmarksForProduct,
+    /* Selected again when the registry changes what counts as a publisher. */
+    select: useCallback(
+      (data: InfiniteData<app.bsky.bookmark.getBookmarks.$OutputBody>) =>
+        selectBookmarksForProduct(data, PRODUCT, registry),
+      [registry],
+    ),
     async queryFn({pageParam}) {
       assertBookmarkingEnabled()
       return await client.call(app.bsky.bookmark.getBookmarks, {

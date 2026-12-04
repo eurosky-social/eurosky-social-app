@@ -65,6 +65,7 @@ import {ArticleContent} from '#/features/articles/Article'
 import {articleModeration} from '#/features/articles/moderation'
 import {useActorStatus} from '#/features/liveNow'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {publisherThreadArticle} from '#/features/publishers/threadArticle'
 import {type app} from '#/lexicons'
 
@@ -208,8 +209,11 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation
   const moderationOpts = useModerationOpts()
+  const registry = usePublisherRegistry()
   const articleCandidate =
-    !inReader && moderationOpts ? publisherThreadArticle(item) : undefined
+    !inReader && moderationOpts
+      ? publisherThreadArticle(item, undefined, registry)
+      : undefined
   const articleModui = articleCandidate
     ? articleModeration(articleCandidate, moderationOpts, 'contentView')
     : undefined

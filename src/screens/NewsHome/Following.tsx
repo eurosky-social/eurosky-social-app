@@ -4,7 +4,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {useProfileShadows} from '#/state/cache/profile-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
-import {useProfilesQuery} from '#/state/queries/profile'
+import {useProfilesBatchQueries} from '#/state/queries/profile'
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Layout from '#/components/Layout'
@@ -12,18 +12,28 @@ import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import * as ProfileCard from '#/components/ProfileCard'
 import {Text} from '#/components/Typography'
+import {discoverPublisherDids} from '#/features/publishers/discover'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
 import {followedPublisherDids} from '#/features/publishers/following'
-import {findPublisherByDid, PUBLISHERS} from '#/features/publishers/publishers'
+import {publisherProfileBatches} from '#/features/publishers/profiles'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {NewsStories} from './Stories'
 
-const PUBLISHER_DIDS = PUBLISHERS.map(publisher => publisher.did)
+/**
+ * Every registry publisher's follow state, a batch of profiles at a time, so
+ * following any of them works. Waits for the registry and for every batch:
+ * the selection is the feed's identity, and must not grow as answers arrive.
+ */
 export function FollowingNews({header}: {header: React.ReactNode}) {
   const {t: l} = useLingui()
   const opts = useModerationOpts()
-  const query = useProfilesQuery({handles: PUBLISHER_DIDS})
-  const profiles = useProfileShadows(query.data?.profiles ?? [])
-  const followed = followedPublisherDids(profiles)
+  const registry = usePublisherRegistry()
+  const query = useProfilesBatchQueries({
+    batches: registry.pending ? [] : publisherProfileBatches(registry),
+  })
+  const profiles = useProfileShadows(query.profiles)
+  const isPending = registry.pending || query.isPending
+  const followed = isPending ? [] : followedPublisherDids(profiles, registry)
   if (followed.length)
     return (
       <NewsStories
@@ -32,11 +42,12 @@ export function FollowingNews({header}: {header: React.ReactNode}) {
         header={header}
       />
     )
+  const featured = discoverPublisherDids(registry)
   const suggestions = opts
     ? profiles
         .filter(
           profile =>
-            !!findPublisherByDid(profile.did) &&
+            featured.includes(profile.did) &&
             !profile.viewer?.blocking &&
             !profile.viewer?.blockedBy &&
             !profile.viewer?.blockingByList &&
@@ -48,7 +59,7 @@ export function FollowingNews({header}: {header: React.ReactNode}) {
     <Layout.Content webPageScroll contentContainerStyle={[a.pb_4xl]}>
       {header}
       <View testID="followingPublishersEmpty" style={[a.p_lg, a.gap_lg]}>
-        {query.isPending || !opts ? (
+        {isPending || !opts ? (
           <Loader size="lg" />
         ) : query.isError ? (
           <>

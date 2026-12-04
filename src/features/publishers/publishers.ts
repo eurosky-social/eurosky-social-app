@@ -1,4 +1,10 @@
-/** Temporary operator-owned account list. No RSS, outlet IDs, or aggregator configuration. */
+/**
+ * The bundled accounts: the registry when the news API cannot be read (signed
+ * out, refused, offline, not configured) and the featured set Discover reads.
+ * IDs are the news API's outlet slugs, so a link works on either registry.
+ * Expected to go once the news service has public endpoints; read publishers
+ * through `./registry`, not from here.
+ */
 export const PUBLISHERS = [
   {
     id: 'wired',
@@ -73,14 +79,14 @@ export const PUBLISHERS = [
     did: 'did:plc:bak7f4b3jsiqlpyo6o4ejaji',
   },
   {
-    id: 'der-spiegel',
+    id: 'spiegel',
     name: 'DER SPIEGEL',
     domain: 'spiegel.de',
     did: 'did:plc:6xofcnvvojjnmggqx43zghwh',
   },
   {
-    id: 'die-zeit',
-    name: 'DIE ZEIT',
+    id: 'zeit-de',
+    name: 'ZEIT',
     domain: 'zeit.de',
     did: 'did:plc:42pjb4dy3p3ubiekmwpkthen',
   },
@@ -91,11 +97,3 @@ export const PUBLISHERS = [
     did: 'did:plc:qqxqxgdu5z3he2piqfbfaku4',
   },
 ] as const
-
-export function findPublisherByDid(did?: string) {
-  return PUBLISHERS.find(publisher => publisher.did === did)
-}
-
-export function findPublisher(id?: string) {
-  return PUBLISHERS.find(publisher => publisher.id === id)
-}

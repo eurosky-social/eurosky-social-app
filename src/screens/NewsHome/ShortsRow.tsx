@@ -15,7 +15,7 @@ import {type PostArticle} from '#/features/articles/articles'
 import {articleModeration} from '#/features/articles/moderation'
 import {articlesFromPublisherFeed} from '#/features/publishers/articles'
 import {publisherFeedDescriptor} from '#/features/publishers/feedDescriptor'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 
 /** Share the Shorts query, but mount only thumbnails in the article feed. */
 export function HomeShortsRow({
@@ -79,11 +79,12 @@ function ShortCard({article}: {article: PostArticle}) {
   const opts = useModerationOpts()
   const post = usePostShadow(article.item.post)
   const {gtMobile} = useBreakpoints()
+  const registry = usePublisherRegistry()
   if (post === POST_TOMBSTONE || !opts || article.media?.type !== 'video')
     return null
   const moderation = articleModeration(article, opts)
   if (moderation.filter) return null
-  const publisher = findPublisherByDid(post.author.did)
+  const publisher = registry.findByDid(post.author.did)
   return (
     <View
       style={[

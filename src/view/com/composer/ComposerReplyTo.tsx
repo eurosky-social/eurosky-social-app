@@ -19,13 +19,14 @@ import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
 import {PRODUCT} from '#/config/product'
 import {articleFromPost, type PostArticle} from '#/features/articles/articles'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {parseEmbed} from '#/types/bsky/post'
 
 export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
-  if (PRODUCT.id === 'news' && findPublisherByDid(replyTo.author.did))
+  const registry = usePublisherRegistry()
+  if (PRODUCT.id === 'news' && registry.findByDid(replyTo.author.did))
     return <PublisherReplyTo replyTo={replyTo} />
   return <ComposerReplyToInner replyTo={replyTo} />
 }

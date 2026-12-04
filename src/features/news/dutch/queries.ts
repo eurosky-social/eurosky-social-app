@@ -302,11 +302,7 @@ export function useDutchOutletsQuery({
     enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
     async queryFn() {
       try {
-        const data = await fetchDutchApi<DutchOutletsResponse>(
-          pdsClient!,
-          buildDutchApiUrl('/api/outlets'),
-        )
-        return data.outlets
+        return await fetchDutchOutlets(pdsClient!)
       } catch (error) {
         logger.error('dutchOutlets: failed to load', {safeMessage: error})
         throw error
@@ -321,6 +317,18 @@ export function useDutchOutletsQuery({
     isError: query.isError,
     refetch: query.refetch,
   }
+}
+
+/**
+ * One read of `/api/outlets`, for a caller with a query of its own: the
+ * publisher registry keeps and persists what it needs of the answer.
+ */
+export async function fetchDutchOutlets(client: Client) {
+  const data = await fetchDutchApi<DutchOutletsResponse>(
+    client,
+    buildDutchApiUrl('/api/outlets'),
+  )
+  return data.outlets
 }
 
 /**

@@ -1,13 +1,17 @@
 import {i18n} from '@lingui/core'
 import {I18nProvider} from '@lingui/react'
-import {fireEvent, render} from '@testing-library/react-native'
+import {act, fireEvent, render} from '@testing-library/react-native'
 
 import {
   type FeedPostSlice,
   type FeedPostSliceItem,
 } from '#/state/queries/post-feed'
-import {useProfileQuery} from '#/state/queries/profile'
+import {useProfileQuery, useProfilesBatchQueries} from '#/state/queries/profile'
 import {PUBLISHERS} from '#/features/publishers/publishers'
+import {
+  createPublisherRegistry,
+  setPublisherRegistry,
+} from '#/features/publishers/registry'
 import {PublisherDirectoryScreen} from './Directory'
 import {PublisherScreen} from './index'
 
@@ -29,7 +33,17 @@ jest.mock('#/state/preferences/moderation-opts', () => ({
   useModerationOpts: () => mockModerationOpts,
 }))
 jest.mock('#/state/queries/profile', () => ({
+  PROFILES_BATCH_SIZE: 25,
   useProfileQuery: jest.fn(() => mockProfile),
+  useProfilesBatchQueries: jest.fn(({batches}: {batches: string[][]}) => ({
+    profiles: batches.flat().map(did => ({did, handle: 'publisher.test'})),
+  })),
+}))
+jest.mock('#/components/Select', () => ({
+  Root: (props: {onValueChange: (value: string) => void}) => {
+    mockSelect(props)
+    return null
+  },
 }))
 jest.mock('#/state/queries/post-feed', () => ({
   usePostFeedQuery: (...args: unknown[]) => {
@@ -139,6 +153,7 @@ jest.mock('#/features/news/dutch/queries', () => {
 
 const mockProfileLinks = jest.fn()
 const mockFollowButton = jest.fn()
+const mockSelect = jest.fn<void, [{onValueChange: (value: string) => void}]>()
 const mockFeedQuery = jest.fn()
 const mockFrontPage = jest.fn()
 const mockNavigate = jest.fn()
@@ -251,12 +266,14 @@ it('shows padded publisher identities, avatars and follows without loading stori
     })
     expect(screen.getByText(publisher.name)).toBeTruthy()
   }
-  for (const publisher of PUBLISHERS)
-    expect(useProfileQuery).toHaveBeenCalledWith({did: publisher.did})
+  expect(useProfilesBatchQueries).toHaveBeenLastCalledWith({
+    batches: [PUBLISHERS.map(publisher => publisher.did)],
+  })
+  expect(useProfileQuery).not.toHaveBeenCalled()
+  expect(mockSelect).not.toHaveBeenCalled()
   expect(screen.getAllByTestId('publisherAvatar')).toHaveLength(
     PUBLISHERS.length,
   )
-  expect(mockFollowButton).toHaveBeenCalledTimes(PUBLISHERS.length)
   expect(mockFollowButton).toHaveBeenCalledWith(
     expect.objectContaining({profile: expect.objectContaining({did})}),
   )
@@ -269,6 +286,65 @@ it('shows padded publisher identities, avatars and follows without loading stori
   ).toContainEqual({paddingHorizontal: 16})
   expect(mockFeedQuery).not.toHaveBeenCalled()
   expect(mockFrontPage).not.toHaveBeenCalled()
+})
+describe("with the API's outlets", () => {
+  const outlets = Array.from({length: 60}, (_, index) => ({
+    id: `outlet-${index}`,
+    name: `Outlet ${index}`,
+    domain: `outlet-${index}.test`,
+    did: `did:plc:outlet${index}`,
+    language: index % 2 ? 'fr' : 'de',
+  }))
+  const lastBatches = () =>
+    jest.mocked(useProfilesBatchQueries).mock.lastCall?.[0].batches
+  const directory = () =>
+    render(
+      <I18nProvider i18n={i18n}>
+        <PublisherDirectoryScreen />
+      </I18nProvider>,
+    )
+  beforeEach(() => setPublisherRegistry(createPublisherRegistry(outlets)))
+  afterEach(() => act(() => setPublisherRegistry(createPublisherRegistry())))
+
+  it('shows one page and reads only its profile batch, then more near the end', () => {
+    const screen = directory()
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(24)
+    expect(lastBatches()).toEqual([
+      outlets.slice(0, 25).map(outlet => outlet.did),
+    ])
+    fireEvent.scroll(screen.getByTestId('publisherDirectoryScroll'), {
+      nativeEvent: {
+        contentOffset: {y: 1400},
+        contentSize: {height: 2000},
+        layoutMeasurement: {height: 800},
+      },
+    })
+    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
+    expect(lastBatches()).toHaveLength(2)
+  })
+  it('filters by language and starts again from the first page', () => {
+    const screen = directory()
+    act(() => mockSelect.mock.lastCall?.[0].onValueChange('fr'))
+    const cards = screen.getAllByTestId('publisherCard')
+    expect(cards).toHaveLength(24)
+    expect(screen.getByText('Outlet 1')).toBeTruthy()
+    expect(screen.queryByText('Outlet 0')).toBeNull()
+    /* 24 French outlets are every other one of the first 48: two batches. */
+    expect(lastBatches()).toHaveLength(2)
+  })
+  it('waits for the registry rather than listing the bundled publishers', () => {
+    setPublisherRegistry(createPublisherRegistry(undefined, true))
+    const screen = directory()
+    expect(screen.queryByTestId('publisherCard')).toBeNull()
+  })
+  it('opens an outlet that is not bundled, and waits before calling one unknown', () => {
+    expect(renderPublisher('outlet-7').getByText('Outlet 7')).toBeTruthy()
+    expect(useProfileQuery).toHaveBeenCalledWith({did: outlets[7].did})
+    act(() => setPublisherRegistry(createPublisherRegistry(undefined, true)))
+    expect(
+      renderPublisher('outlet-7').queryByText('Publisher not found.'),
+    ).toBeNull()
+  })
 })
 it('waits for moderation before showing directory avatars or follow actions', () => {
   mockModerationOpts = undefined

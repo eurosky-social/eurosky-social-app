@@ -4,7 +4,7 @@ import {Link} from '#/components/Link'
 import * as ProfileCard from '#/components/ProfileCard'
 import {Text} from '#/components/Typography'
 import {type app} from '#/lexicons'
-import {findPublisherByDid} from './publishers'
+import {usePublisherRegistry} from './registry'
 
 /** Moderated source badge, separate from the article and its conversation link. */
 export function PublisherByline({
@@ -12,7 +12,7 @@ export function PublisherByline({
 }: {
   profile: app.bsky.actor.defs.ProfileViewBasic
 }) {
-  const publisher = findPublisherByDid(profile.did)
+  const publisher = usePublisherRegistry().findByDid(profile.did)
   const opts = useModerationOpts()
   const t = useTheme()
   if (!publisher || !opts) return null

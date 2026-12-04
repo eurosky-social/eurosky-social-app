@@ -3,7 +3,7 @@ import {AtUri} from '@atproto/syntax'
 import {AuthorFeedAPI} from '#/lib/api/feed/author'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {findPublisherByDid} from './publishers'
+import {findPublisherByDid} from './registry'
 
 /** Check the thread root, not the immediate parent: nested reader replies also count. */
 export function isPublisherReply(

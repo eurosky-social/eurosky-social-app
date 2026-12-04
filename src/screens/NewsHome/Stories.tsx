@@ -38,6 +38,10 @@ export function NewsStories({
     publisherFeedDescriptor('articles', publisherDids),
   )
   const {sentinel, ...scroll} = useInfiniteScroll(feed)
+  /*
+   * Not tied to registry updates: a feed's sources are in the registry it was
+   * asked from, and rebuilding the stories would re-render every card.
+   */
   const articles = articlesFromPublisherFeed(
     feed.data?.pages.flatMap(page => page.slices) ?? [],
   ).filter(article => !articleModeration(article, opts).filter)
@@ -55,9 +59,18 @@ export function NewsStories({
     !!feed.hasNextPage &&
     !feed.isFetchingNextPage
   const {fetchNextPage} = feed
+  /*
+   * The next page is usually in the feed's queues already and arrives at
+   * once. So ask for it in the next frame, or the first stories would wait to
+   * be painted with it; and watch the page count, as it can arrive before
+   * this ever renders as fetching.
+   */
+  const pageCount = feed.data?.pages.length ?? 0
   useEffect(() => {
-    if (wantsWindow) void fetchNextPage()
-  }, [wantsWindow, fetchNextPage])
+    if (!wantsWindow) return
+    const frame = requestAnimationFrame(() => void fetchNextPage())
+    return () => cancelAnimationFrame(frame)
+  }, [wantsWindow, fetchNextPage, pageCount])
   return (
     <Layout.Content
       webPageScroll

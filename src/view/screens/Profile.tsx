@@ -53,7 +53,7 @@ import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {ProfileStarterPacks} from '#/components/StarterPack/ProfileStarterPacks'
 import {PRODUCT} from '#/config/product'
 import {ComposeFAB as FAB} from '#/features/product/ComposeFAB'
-import {findPublisherByDid} from '#/features/publishers/publishers'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 import {navigate} from '#/Navigation'
 
@@ -103,8 +103,9 @@ function ProfileScreenInner({route, navigation}: Props) {
     refetch: refetchDid,
     isPending: isDidPending,
   } = useResolveDidQuery(name)
+  const registry = usePublisherRegistry()
   const publisher =
-    PRODUCT.id === 'news' ? findPublisherByDid(resolvedDid ?? name) : undefined
+    PRODUCT.id === 'news' ? registry.findByDid(resolvedDid ?? name) : undefined
   useEffect(() => {
     if (publisher) navigation.replace('Publisher', {publisher: publisher.id})
   }, [navigation, publisher])
@@ -115,7 +116,11 @@ function ProfileScreenInner({route, navigation}: Props) {
     isPlaceholderData: isPlaceholderProfile,
     isPending: isProfilePending,
   } = useProfileQuery({
-    did: publisher ? undefined : resolvedDid,
+    /* Held while the registry may still name this account a publisher. */
+    did:
+      publisher || (PRODUCT.id === 'news' && registry.pending)
+        ? undefined
+        : resolvedDid,
   })
 
   const onPressTryAgain = useCallback(() => {
