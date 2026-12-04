@@ -742,7 +742,7 @@ let AppsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
     <MenuItem
       icon={<AppsIcon style={[t.atoms.text]} width={iconWidth} />}
       label={l({
-        message: 'Apps',
+        message: 'Minis',
         context: 'link to the screen of installed tiles',
       })}
       onPress={onPress}
