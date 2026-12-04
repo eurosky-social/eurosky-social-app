@@ -78,14 +78,7 @@ export function AppsScreen(
   const {t: l} = useLingui()
   const {hasSession} = useSession()
   const curation = useTilesCuration()
-  const posts = useCataloguePostsQuery()
-  /*
-   * Search and Trending both come from the app view's post search, which
-   * Bluesky's public app view refuses to run for someone who is not signed
-   * in. Signed out, they are only shown once that search has answered, so
-   * that a visitor is not offered a field and a list that can only fail.
-   */
-  const hasPosts = !!TILE_POSTS_DOMAIN && (hasSession || posts.isSuccess)
+  useCataloguePostsQuery()
   const columns = useTileColumns()
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<string | undefined>()
@@ -94,7 +87,7 @@ export function AppsScreen(
   // What is searched for trails what is typed, so not every key is a request.
   const settled = useDebouncedValue(query, 300)
   const searching =
-    hasPosts &&
+    !!TILE_POSTS_DOMAIN &&
     query.trim().length >= MIN_SEARCH_LENGTH &&
     settled.trim().length >= MIN_SEARCH_LENGTH
   const categories = curation?.categories ?? []
@@ -119,7 +112,7 @@ export function AppsScreen(
         <Layout.Header.Slot />
       </Layout.Header.Outer>
       <Layout.Content keyboardShouldPersistTaps="handled">
-        {hasPosts ? (
+        {TILE_POSTS_DOMAIN ? (
           <View style={[a.px_lg, a.pt_lg]}>
             <SearchInput
               testID="tileSearchInput"
@@ -168,7 +161,7 @@ export function AppsScreen(
                   </View>
                 ) : (
                   <>
-                    {hasPosts ? (
+                    {TILE_POSTS_DOMAIN ? (
                       <>
                         <SectionTitleText>
                           <Trans context="heading: minis that are popular right now">

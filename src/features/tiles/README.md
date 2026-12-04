@@ -254,7 +254,8 @@ and so does the Apps tab.
   could not be checked at all (offline, a rate limit, an app view or a PDS
   that is down) is an error with a button to try again, and is not
   remembered as an empty list; a tile that is really gone (its record
-  deleted, its account removed) just drops out. Where some of a list could
+  deleted, its account removed from its PDS or from the directory) just
+  drops out. Where some of a list could
   be checked and some not, what could be is shown.
 - **A tile's own page** (`/<author handle or DID>/app/<rkey>`, the `TileApp`
   route) runs the tile with no post around it, laid out like one all the same:
@@ -304,11 +305,8 @@ otherwise ends on the home page (OAuth returns to the site root):
   does. Where no tab can be opened, it is the same-tab flow, which returns
   too.
 
-The Minis tab (`/apps`) can be browsed signed out too, by its address: the
-signed-out navigation has no entry for it. It shows the categories, and no
-installed tiles; Install asks to sign in. The search and Trending are there
-only where the app view searches posts for a visitor who is not signed in:
-Bluesky's public one does not, Eurosky's does.
+The Minis tab itself (`/apps`) is for signed-in accounts: a visitor who is
+not signed in gets the sign-in view there.
 
 On native a signed-out visitor never gets this far: the apps show their
 sign-in screens for every page.
