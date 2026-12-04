@@ -22,6 +22,7 @@ import {
 } from './curation'
 import {parseTileUri} from './detect'
 import {tileRecordQueryOptions} from './installs'
+import {TileRepoGoneError} from './pds'
 import {fetchIsTrustedTileAuthor, fetchTileAuthorVerdict} from './permissions'
 import {getTileCard} from './record'
 import {NotATileError} from './resolve'
@@ -387,11 +388,18 @@ function keep<T>(
 
 /**
  * Whether a failed read of a tile's record says that the tile is not there
- * (deleted, not a tile, its account gone from its PDS), rather than that
- * nobody could be asked (offline, a timeout, a rate limit, a server error).
+ * (deleted, not a tile, its account gone from its PDS or from the
+ * directory), rather than that nobody could be asked (offline, a timeout, a
+ * rate limit, a server error).
  */
 function isTileGone(e: unknown): boolean {
-  if (e instanceof NotATileError || isRecordNotFoundError(e)) return true
+  if (
+    e instanceof NotATileError ||
+    e instanceof TileRepoGoneError ||
+    isRecordNotFoundError(e)
+  ) {
+    return true
+  }
   const status = getErrorStatus(e)
   return (
     status !== undefined &&

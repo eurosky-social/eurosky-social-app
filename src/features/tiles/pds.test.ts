@@ -1,8 +1,18 @@
-import {forgetTilePds, resolveTilePds, resolveTileRepo} from './pds'
+import {
+  forgetTilePds,
+  resolveTilePds,
+  resolveTileRepo,
+  TileRepoGoneError,
+} from './pds'
 
 const mockEndpoint = jest.fn()
 const mockResolveDidAndPds = jest.fn()
+class MockDidNotFoundError extends Error {}
 jest.mock('#/state/session/identity-resolver', () => ({
+  // Read when it is used: this runs before the class above exists.
+  get DidNotFoundError() {
+    return MockDidNotFoundError
+  },
   resolveDidServiceEndpoint: (args: {did: string}) => mockEndpoint(args.did),
 }))
 jest.mock('#/state/session/resolve-pds', () => ({
@@ -53,9 +63,20 @@ describe('resolveTilePds', () => {
     )
   })
 
-  it('fails for a DID whose document names no PDS', async () => {
+  it('says the repo is gone for a DID whose document names no PDS', async () => {
     mockEndpoint.mockResolvedValueOnce(undefined)
-    await expect(resolveTilePds(ALICE)).rejects.toThrow('No PDS')
+    await expect(resolveTilePds(ALICE)).rejects.toThrow(TileRepoGoneError)
+  })
+
+  it('says the repo is gone for a DID the directory no longer has', async () => {
+    mockEndpoint.mockRejectedValueOnce(new MockDidNotFoundError())
+    await expect(resolveTilePds(ALICE)).rejects.toThrow(TileRepoGoneError)
+  })
+
+  it('passes on a directory that could not be asked as it is', async () => {
+    const offline = new Error('offline')
+    mockEndpoint.mockRejectedValueOnce(offline)
+    await expect(resolveTilePds(ALICE)).rejects.toBe(offline)
   })
 })
 

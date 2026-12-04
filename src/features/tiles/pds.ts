@@ -1,4 +1,7 @@
-import {resolveDidServiceEndpoint} from '#/state/session/identity-resolver'
+import {
+  DidNotFoundError,
+  resolveDidServiceEndpoint,
+} from '#/state/session/identity-resolver'
 import {resolveDidAndPds} from '#/state/session/resolve-pds'
 
 /**
@@ -21,6 +24,19 @@ const REMEMBERED_MS = 5 * 60e3
 const TIMEOUT_MS = 8e3
 const MAX_REMEMBERED = 500
 
+/**
+ * Thrown when a DID has no repo to read: its DID document is not there (it
+ * was never registered, or has been tombstoned), or names no PDS. That is
+ * an answer, unlike a directory that could not be reached: a tile of such
+ * an account is gone, not waiting for the network.
+ */
+export class TileRepoGoneError extends Error {
+  constructor(did: string) {
+    super(`No PDS for ${did}`)
+    this.name = 'TileRepoGoneError'
+  }
+}
+
 const known = new Map<string, {pds: Promise<string>; at: number}>()
 
 async function readPds(did: string): Promise<string> {
@@ -33,8 +49,11 @@ async function readPds(did: string): Promise<string> {
       type: 'AtprotoPersonalDataServer',
       signal: controller.signal,
     })
-    if (!pds) throw new Error(`No PDS in the DID document of ${did}`)
+    if (!pds) throw new TileRepoGoneError(did)
     return pds
+  } catch (e) {
+    if (e instanceof DidNotFoundError) throw new TileRepoGoneError(did)
+    throw e
   } finally {
     clearTimeout(timer)
   }

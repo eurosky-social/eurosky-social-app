@@ -37,6 +37,12 @@ jest.mock('./permissions', () => {
   }
 })
 class MockNotATileError extends Error {}
+class MockTileRepoGoneError extends Error {}
+jest.mock('./pds', () => ({
+  get TileRepoGoneError() {
+    return MockTileRepoGoneError
+  },
+}))
 jest.mock('./resolve', () => ({
   // Read when it is used: this runs before the class above exists.
   get NotATileError() {
@@ -50,6 +56,8 @@ jest.mock('./resolve', () => ({
 const mockUnlisted = new Set<string>()
 const mockGone = new Set<string>()
 const mockDown = new Set<string>()
+/* Tiles whose author's DID no longer resolves. */
+const mockNoRepo = new Set<string>()
 const mockRecordsRead: string[] = []
 jest.mock('./installs', () => ({
   tileRecordQueryOptions: (uri: string) => ({
@@ -58,6 +66,9 @@ jest.mock('./installs', () => ({
       mockRecordsRead.push(uri)
       if (mockGone.has(uri)) {
         return Promise.reject(new MockNotATileError(uri))
+      }
+      if (mockNoRepo.has(uri)) {
+        return Promise.reject(new MockTileRepoGoneError(uri))
       }
       return mockDown.has(uri)
         ? Promise.reject(new Error('offline'))
@@ -79,6 +90,7 @@ beforeEach(() => {
   mockUnlisted.clear()
   mockGone.clear()
   mockDown.clear()
+  mockNoRepo.clear()
   mockRecordsRead.length = 0
 })
 
@@ -410,6 +422,13 @@ describe('fetchTileCategory', () => {
     await expect(
       fetchTileCategory(queryClient(), {} as Client, [DOOM, PONG], HIDDEN),
     ).rejects.toThrow('offline')
+  })
+
+  it('is empty, and no error, when the only tile left is by an account that no longer resolves', async () => {
+    mockNoRepo.add(DOOM)
+    expect(
+      await fetchTileCategory(queryClient(), {} as Client, [DOOM], HIDDEN),
+    ).toEqual([])
   })
 
   it('is empty, and no error, when its tiles are gone', async () => {
