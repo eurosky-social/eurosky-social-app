@@ -132,15 +132,24 @@ it is read from `APP_PASSWORD`.
 
 `curation.mjs` is not part of the CDN either: it writes the Minis tab's
 curation (the categories, each a list of tiles picked by hand, and what is
-kept out of Trending) as the `social.mu.tiles.curation` record of the same
-admin account. See the header of the script and "The categories" in
-`src/features/tiles/README.md`.
+kept out of Trending and of every category) as the
+`social.mu.tiles.curation` record of the same admin account. See the header
+of the script and "The categories" in `src/features/tiles/README.md`.
 
 ```sh
 node services/tiles/curation.mjs status
 node services/tiles/curation.mjs check my-curation.json
 node services/tiles/curation.mjs put my-curation.json
 ```
+
+`check` and `put` hold a file to the limits of the lexicon
+(`lexicons/social/mu/tiles/curation.json`), which no PDS applies to the
+record, and refuse one with no category in it. Where there is a record
+already, `put` shows it beside what is to be written and asks before writing
+over it; with no terminal to ask in (a script, with `APP_PASSWORD`), it
+writes over a record only when given `--yes`. The write names the record it
+saw (`swapRecord`), so a record that changed in the meantime is refused
+rather than written over.
 
 With no file, `put` writes the curation the app is built with
 (`src/features/tiles/curation.default.json`). Until there is a record, every

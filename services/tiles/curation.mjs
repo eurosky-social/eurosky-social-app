@@ -9,6 +9,7 @@
  *   node services/tiles/curation.mjs status
  *   node services/tiles/curation.mjs put
  *   node services/tiles/curation.mjs put my-curation.json
+ *   node services/tiles/curation.mjs put my-curation.json --yes
  *   node services/tiles/curation.mjs check my-curation.json
  *
  * `status` prints what the record holds now. `put` writes a file as the
@@ -17,6 +18,12 @@
  * file the way `put` would and says what is wrong with it, writing nothing.
  * With no record at all, every client goes by the curation it was built
  * with, so the first `put` changes nothing until the file is edited.
+ *
+ * A record that is already there is not written over without a word: `put`
+ * shows it beside what is to be written and asks, in the terminal, whether
+ * to go on. A run with no terminal to ask in must say so itself, with
+ * `--yes`. The write names the record it saw (`swapRecord`), so one that
+ * somebody else changed in the meantime is refused, not written over.
  *
  * A file is `{categories: [{id, name, tiles}], hidden: {tiles, text,
  * categories}}`. A tile is `{uri, note}`: the at-URI of its ing.dasl.masl
@@ -40,13 +47,18 @@ const DEFAULT_FILE = fileURLToPath(
   new URL('../../src/features/tiles/curation.default.json', import.meta.url),
 )
 
-const [command, file] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const flags = args.filter(arg => arg.startsWith('--'))
+const [command, file] = args.filter(arg => !arg.startsWith('--'))
+const yes = flags.includes('--yes')
 if (
   !['status', 'put', 'check'].includes(command) ||
-  (command === 'check' && !file)
+  (command === 'check' && !file) ||
+  flags.some(flag => flag !== '--yes') ||
+  (yes && command !== 'put')
 ) {
   console.error(
-    'usage: node services/tiles/curation.mjs status | put [file.json] | check file.json',
+    'usage: node services/tiles/curation.mjs status | put [file.json] [--yes] | check file.json',
   )
   process.exit(2)
 }
@@ -54,14 +66,26 @@ if (
 const TILE_URI =
   /^at:\/\/did:[a-z]+:[A-Za-z0-9._:%-]+\/ing\.dasl\.masl\/[A-Za-z0-9._~:-]+$/
 
+const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
+
 /**
  * A file's curation as the record it becomes, and what is wrong with it.
  * The checks are the ones the app applies when it reads the record
- * (`parseTilesCuration`), which drops what fails them without a word: here
- * each is said out loud, so that a typo does not quietly empty a category.
+ * (`parseTilesCuration`), which drops what fails them without a word, and
+ * the limits of the lexicon, which no PDS applies (the record is written
+ * with `validate: false`): here each is said out loud, so that a typo does
+ * not quietly empty a category.
  */
 function toRecord(value) {
   const problems = []
+  /** Holds a string to a lexicon's `maxGraphemes` and `maxLength` (in UTF-8). */
+  const within = (text, where, {maxGraphemes, maxLength}) => {
+    if (maxGraphemes && [...graphemes.segment(text)].length > maxGraphemes) {
+      problems.push(`${where}: more than ${maxGraphemes} characters`)
+    } else if (Buffer.byteLength(text, 'utf8') > maxLength) {
+      problems.push(`${where}: more than ${maxLength} bytes`)
+    }
+  }
   const tile = (entry, where) => {
     const uri = typeof entry === 'string' ? entry : entry?.uri
     if (typeof uri !== 'string' || !TILE_URI.test(uri)) {
@@ -71,13 +95,20 @@ function toRecord(value) {
       return undefined
     }
     const note = typeof entry === 'object' ? entry.note : undefined
-    return typeof note === 'string' && note ? {uri, note} : {uri}
+    if (note !== undefined && typeof note !== 'string') {
+      problems.push(`${where}.note: not text`)
+      return {uri}
+    }
+    if (!note) return {uri}
+    within(note, `${where}.note`, {maxGraphemes: 120, maxLength: 1200})
+    return {uri, note}
   }
-  const tiles = (list, where) => {
+  const tiles = (list, where, max) => {
     if (list !== undefined && !Array.isArray(list)) {
       problems.push(`${where}: not a list`)
       return []
     }
+    if ((list ?? []).length > max) problems.push(`${where}: more than ${max}`)
     const seen = new Set()
     return (list ?? [])
       .map((entry, i) => tile(entry, `${where}[${i}]`))
@@ -91,7 +122,7 @@ function toRecord(value) {
         return true
       })
   }
-  const words = (list, where) => {
+  const words = (list, where, maxLength) => {
     if (list === undefined) return []
     if (
       !Array.isArray(list) ||
@@ -100,12 +131,18 @@ function toRecord(value) {
       problems.push(`${where}: not a list of words`)
       return []
     }
-    return list.map(w => w.trim())
+    if (list.length > 50) problems.push(`${where}: more than 50`)
+    return list.map((w, i) => {
+      within(w.trim(), `${where}[${i}]`, {maxLength})
+      return w.trim()
+    })
   }
   if (!Array.isArray(value?.categories)) {
     problems.push('categories: missing, or not a list')
     return {problems}
   }
+  // The app takes a record with no usable category for a broken one.
+  if (value.categories.length === 0) problems.push('categories: empty')
   if (value.categories.length > 12) problems.push('categories: more than 12')
   const ids = new Set()
   const categories = value.categories.map((category, i) => {
@@ -121,12 +158,25 @@ function toRecord(value) {
     ids.add(id)
     if (typeof category?.name !== 'string' || !category.name.trim()) {
       problems.push(`${where}.name: missing`)
+    } else {
+      within(category.name.trim(), `${where}.name`, {
+        maxGraphemes: 40,
+        maxLength: 400,
+      })
     }
-    const listed = tiles(category?.tiles, `${where}.tiles`)
+    const listed = tiles(category?.tiles, `${where}.tiles`, 100)
     if (listed.length === 0) problems.push(`${where}.tiles: empty`)
-    if (listed.length > 100) problems.push(`${where}.tiles: more than 100`)
     return {id, name: String(category?.name ?? '').trim(), tiles: listed}
   })
+  if (
+    value.hidden !== undefined &&
+    (value.hidden === null ||
+      typeof value.hidden !== 'object' ||
+      Array.isArray(value.hidden))
+  ) {
+    problems.push('hidden: not an object')
+    return {problems}
+  }
   const hidden = value.hidden ?? {}
   return {
     problems,
@@ -134,9 +184,9 @@ function toRecord(value) {
       $type: COLLECTION,
       categories,
       hidden: {
-        tiles: tiles(hidden.tiles, 'hidden.tiles'),
-        text: words(hidden.text, 'hidden.text'),
-        categories: words(hidden.categories, 'hidden.categories'),
+        tiles: tiles(hidden.tiles, 'hidden.tiles', 500),
+        text: words(hidden.text, 'hidden.text', 200),
+        categories: words(hidden.categories, 'hidden.categories', 64),
       },
       updatedAt: new Date().toISOString(),
     },
@@ -186,10 +236,10 @@ if (command === 'check') {
 }
 
 /**
- * Asks for a line in the terminal without showing what is typed or pasted.
- * Undefined when there is no terminal to ask in.
+ * Asks for a line in the terminal. With `hidden`, without showing what is
+ * typed or pasted. Undefined when there is no terminal to ask in.
  */
-function askHidden(question) {
+function ask(question, {hidden = false} = {}) {
   const {stdin, stderr} = process
   if (!stdin.isTTY || !stderr.isTTY) return Promise.resolve(undefined)
   return new Promise((resolve, reject) => {
@@ -199,6 +249,9 @@ function askHidden(question) {
       stdin.pause()
       stdin.off('data', onData)
       stderr.write('\n')
+    }
+    const show = text => {
+      if (!hidden) stderr.write(text)
     }
     const onData = chunk => {
       for (const ch of chunk.toString('utf8')) {
@@ -210,8 +263,13 @@ function askHidden(question) {
           done()
           return reject(new Error('cancelled'))
         }
-        if (ch === '\u007f' || ch === '\b') typed = typed.slice(0, -1)
-        else if (ch >= ' ') typed += ch
+        if (ch === '\u007f' || ch === '\b') {
+          if (typed) show('\b \b')
+          typed = typed.slice(0, -1)
+        } else if (ch >= ' ') {
+          typed += ch
+          show(ch)
+        }
       }
     }
     stderr.write(question)
@@ -283,12 +341,13 @@ const {pds, handle} = await resolveAccount(did)
 // What the account is called when it is named to whoever runs this.
 const name = actor.startsWith('did:') ? (handle ?? actor) : actor
 
+/** The record as it is now, with its CID; null when there is none. */
 async function current() {
   try {
     const r = await json(
       `${pds}/xrpc/com.atproto.repo.getRecord?repo=${did}&collection=${COLLECTION}&rkey=${RKEY}`,
     )
-    return r.value
+    return {value: r.value, cid: r.cid}
   } catch (e) {
     if (e.body?.error === 'RecordNotFound') return null
     throw e
@@ -297,17 +356,39 @@ async function current() {
 
 console.log(`${name} (${did}) on ${pds}`)
 if (command === 'status') {
-  console.log(describe(await current()))
+  console.log(describe((await current())?.value))
   process.exit(0)
 }
 
 const record = readFile(file ?? DEFAULT_FILE)
-console.log(`now: ${describe(await current())}`)
+const live = await current()
+console.log(`now: ${describe(live?.value)}`)
 console.log(`to write, from ${file ?? DEFAULT_FILE}: ${describe(record)}`)
+if (live && !yes) {
+  // Every open app goes by the record: writing over it is asked about.
+  let answer
+  try {
+    answer = await ask(
+      `Write over the curation of ${live.value?.updatedAt ?? 'unknown date'}? Type "yes" to go on: `,
+    )
+  } catch {
+    answer = ''
+  }
+  if (answer === undefined) {
+    console.error(
+      'There is a curation record already, and no terminal to ask in: pass --yes to write over it. Nothing was written.',
+    )
+    process.exit(2)
+  }
+  if (answer.trim().toLowerCase() !== 'yes') {
+    console.error('Not confirmed: nothing was written.')
+    process.exit(1)
+  }
+}
 let password = process.env.APP_PASSWORD
 if (!password) {
   try {
-    password = (await askHidden(`App password for ${name}: `))?.trim()
+    password = (await ask(`App password for ${name}: `, {hidden: true}))?.trim()
   } catch {
     console.error('Cancelled: nothing was written.')
     process.exit(130)
@@ -327,19 +408,34 @@ const session = await json(`${pds}/xrpc/com.atproto.server.createSession`, {
 if (session.did !== did) {
   throw new Error(`signed in as ${session.did}, expected ${did}`)
 }
-await json(`${pds}/xrpc/com.atproto.repo.putRecord`, {
-  method: 'POST',
-  headers: {
-    'content-type': 'application/json',
-    authorization: `Bearer ${session.accessJwt}`,
-  },
-  // The schema is not published anywhere a PDS could check it against.
-  body: JSON.stringify({
-    repo: did,
-    collection: COLLECTION,
-    rkey: RKEY,
-    record,
-    validate: false,
-  }),
-})
+try {
+  await json(`${pds}/xrpc/com.atproto.repo.putRecord`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${session.accessJwt}`,
+    },
+    body: JSON.stringify({
+      repo: did,
+      collection: COLLECTION,
+      rkey: RKEY,
+      record,
+      // The schema is not published anywhere a PDS could check it against.
+      validate: false,
+      /*
+       * Only over the record that was shown above, or, when there was
+       * none, only if there is still none (null).
+       */
+      swapRecord: live?.cid ?? null,
+    }),
+  })
+} catch (e) {
+  if (e.body?.error === 'InvalidSwap') {
+    console.error(
+      'The record changed while this ran, so nothing was written. Run status, and try again.',
+    )
+    process.exit(1)
+  }
+  throw e
+}
 console.log('Written. Open apps go by it within five minutes.')

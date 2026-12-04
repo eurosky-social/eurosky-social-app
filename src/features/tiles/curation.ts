@@ -1,16 +1,17 @@
 import {type AtIdentifierString, type AtUriString} from '@atproto/syntax'
 import {queryOptions, useQuery} from '@tanstack/react-query'
+import {countGraphemes} from 'unicode-segmenter/grapheme'
 
 import {createServiceClient} from '#/lib/lexClient'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
-import {resolveDidAndPds} from '#/state/session/resolve-pds'
 import {com} from '#/lexicons'
 import {TILES_AVAILABLE} from './availability'
 import DEFAULT_TILES_CURATION from './curation.default.json'
 import {canonicalTileUri, parseTileUri} from './detect'
 import {tileIcon} from './manifest'
+import {resolveTileRepo} from './pds'
 import {TILES_POLICY_REPO} from './policy'
 import {type TileRecord} from './resolve'
 
@@ -58,17 +59,39 @@ export type TilesCuration = {
   hidden: TilesHidden
 }
 
+/*
+ * The limits of the lexicon. The record is written with no PDS checking it
+ * against its schema, so they are applied here, to whatever is read.
+ */
 const MAX_CATEGORIES = 12
 const MAX_TILES_PER_CATEGORY = 100
 const MAX_HIDDEN = 500
+const MAX_HIDDEN_WORDS = 50
+const MAX_NAME_GRAPHEMES = 40
+const MAX_NAME_BYTES = 400
+const MAX_HIDDEN_TEXT_BYTES = 200
+const MAX_HIDDEN_CATEGORY_BYTES = 64
 
-function strings(value: unknown, max: number): string[] {
+/** A string's length in UTF-8, which is what a lexicon's `maxLength` counts. */
+function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** The strings of a list, trimmed; one that is empty or too long is dropped. */
+function strings(value: unknown, max: number, maxBytes: number): string[] {
   if (!Array.isArray(value)) return []
   return value
     .filter((item): item is string => typeof item === 'string')
     .map(item => item.trim())
-    .filter(Boolean)
+    .filter(item => item && utf8Length(item) <= maxBytes)
     .slice(0, max)
+}
+
+/** A category's name as its record gives it; undefined for none, or one too long. */
+function categoryName(value: unknown): string | undefined {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (!name || utf8Length(name) > MAX_NAME_BYTES) return undefined
+  return countGraphemes(name) <= MAX_NAME_GRAPHEMES ? name : undefined
 }
 
 /**
@@ -98,9 +121,11 @@ function tileUris(value: unknown, max: number): AtUriString[] {
 }
 
 /**
- * The curation a record holds. Undefined for a value that is not one, which
- * leaves the build's own in place; a category with nothing usable in it is
- * left out rather than shown empty.
+ * The curation a record holds. Undefined for a value that is not one, or
+ * that has not one usable category in it (a record gone wrong, which must
+ * not empty the tab), which leaves the build's own in place. A category
+ * with nothing usable in it is left out rather than shown empty, and one
+ * whose name is missing or too long goes by its id.
  */
 export function parseTilesCuration(value: unknown): TilesCuration | undefined {
   if (!value || typeof value !== 'object') return undefined
@@ -127,11 +152,12 @@ export function parseTilesCuration(value: unknown): TilesCuration | undefined {
     seen.add(id)
     parsed.push({
       id,
-      name: typeof name === 'string' && name.trim() ? name.trim() : id,
+      name: categoryName(name) ?? id,
       tiles: uris,
     })
     if (parsed.length >= MAX_CATEGORIES) break
   }
+  if (parsed.length === 0) return undefined
   const h = (hidden && typeof hidden === 'object' ? hidden : {}) as {
     tiles?: unknown
     text?: unknown
@@ -141,8 +167,14 @@ export function parseTilesCuration(value: unknown): TilesCuration | undefined {
     categories: parsed,
     hidden: {
       tiles: tileUris(h.tiles, MAX_HIDDEN),
-      text: strings(h.text, 50).map(text => text.toLowerCase()),
-      categories: strings(h.categories, 50).map(c => c.toLowerCase()),
+      text: strings(h.text, MAX_HIDDEN_WORDS, MAX_HIDDEN_TEXT_BYTES).map(text =>
+        text.toLowerCase(),
+      ),
+      categories: strings(
+        h.categories,
+        MAX_HIDDEN_WORDS,
+        MAX_HIDDEN_CATEGORY_BYTES,
+      ).map(c => c.toLowerCase()),
     },
   }
 }
@@ -185,7 +217,7 @@ export function tileIsListable(
 /** The curation in the admin repo; the build's own when there is none. */
 async function readTilesCuration(): Promise<TilesCuration> {
   if (!TILES_POLICY_REPO) return BUILT_IN_TILES_CURATION
-  const {did, pds} = await resolveDidAndPds(TILES_POLICY_REPO)
+  const {did, pds} = await resolveTileRepo(TILES_POLICY_REPO)
   const client = createServiceClient(pds)
   try {
     const record = await client.call(com.atproto.repo.getRecord, {

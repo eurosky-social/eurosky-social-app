@@ -12,7 +12,7 @@ jest.mock('#/state/queries/util', () => ({
 }))
 jest.mock('#/lib/lexClient', () => ({createServiceClient: () => ({})}))
 jest.mock('#/lib/xrpc-error', () => ({isRecordNotFoundError: () => false}))
-jest.mock('#/state/session/resolve-pds', () => ({}))
+jest.mock('./pds', () => ({}))
 jest.mock('#/lexicons', () => ({com: {atproto: {repo: {}}}}))
 jest.mock('./policy', () => ({TILES_POLICY_REPO: 'did:plc:admin'}))
 
@@ -78,6 +78,48 @@ describe('parseTilesCuration', () => {
   it('is no curation at all without a list of categories', () => {
     expect(parseTilesCuration(undefined)).toBeUndefined()
     expect(parseTilesCuration({hidden: {}})).toBeUndefined()
+  })
+
+  it("is no curation at all without one usable category, so that the build's own stands", () => {
+    expect(parseTilesCuration({categories: []})).toBeUndefined()
+    expect(
+      parseTilesCuration({
+        categories: [
+          {id: 'Games', name: 'Games', tiles: [PONG]},
+          {id: 'tools', name: 'Tools', tiles: ['at://typo']},
+        ],
+        hidden: {text: ['pets']},
+      }),
+    ).toBeUndefined()
+  })
+
+  it('holds a record to the limits of the lexicon', () => {
+    const curation = parseTilesCuration({
+      categories: [
+        {id: 'games', name: 'G'.repeat(41), tiles: [PONG]},
+        // 40 characters, each of several bytes and code points.
+        {id: 'people', name: '👩‍👩‍👧‍👦'.repeat(16), tiles: [PONG]},
+        {id: 'tools', name: '  Tools ', tiles: [DOOM]},
+        ...Array.from({length: 12}, (_, i) => ({
+          id: `more-${i}`,
+          name: 'More',
+          tiles: [PONG],
+        })),
+      ],
+      hidden: {
+        text: ['pets', 'x'.repeat(201), 'ö'.repeat(101)],
+        categories: ['news', 'c'.repeat(65)],
+      },
+    })
+    // A name that is too long gives way to the id.
+    expect(curation?.categories.slice(0, 3).map(c => c.name)).toEqual([
+      'games',
+      '👩‍👩‍👧‍👦'.repeat(16),
+      'Tools',
+    ])
+    expect(curation?.categories.length).toBe(12)
+    expect(curation?.hidden.text).toEqual(['pets'])
+    expect(curation?.hidden.categories).toEqual(['news'])
   })
 
   it('reads the curation the build carries', () => {
