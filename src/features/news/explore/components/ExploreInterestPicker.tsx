@@ -1,6 +1,8 @@
 import {useState} from 'react'
+import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
+import {web} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {Earth_Stroke2_Corner2_Rounded as WorldIcon} from '#/components/icons/Globe'
@@ -12,7 +14,7 @@ import {InterestEditDialog} from '#/features/newsFeed/components/interests/Inter
 import {type NewsInterest} from '#/features/newsFeed/state/prefs'
 import {useDutchOutletsQuery} from '../../dutch/queries'
 import {feedOutletsForInterest} from '../interests'
-import {useInterestTitle, useShortInterestTitle} from '../useInterestTitle'
+import {shortInterestTitle, useInterestTitleParts} from '../useInterestTitle'
 import {PickerButton, PickerItem} from './ExploreLocationPicker'
 import {InterestLogos} from './InterestLogos'
 
@@ -34,13 +36,33 @@ export function ExploreInterestPicker({
   onSelect: (interestId: string) => void
 }) {
   const {t: l} = useLingui()
-  const titleOf = useInterestTitle()
-  const shortTitleOf = useShortInterestTitle()
+  const partsOf = useInterestTitleParts()
   const editControl = Dialog.useDialogControl()
   /* The dialog stays mounted, so it can open as soon as one is picked. */
   const [editing, setEditing] = useState<NewsInterest | undefined>()
   const {outlets} = useDutchOutletsQuery()
   const current = interests.find(interest => interest.id === selectedId)
+
+  function titlesOf(interest: NewsInterest) {
+    const parts = partsOf(interest)
+    const {shown, more} = shortInterestTitle(parts)
+    return {
+      title: parts.join(' · '),
+      shown,
+      suffix:
+        more > 0
+          ? l({
+              message: plural(more, {one: '+# more', other: '+# more'}),
+              comment:
+                'After the first places or topics of a news interest, how many more it has, e.g. “Technology · Science +6 more”',
+            })
+          : undefined,
+    }
+  }
+  const currentTitles = current ? titlesOf(current) : undefined
+  const triggerLabel = currentTitles
+    ? l`Choose an interest, now ${currentTitles.title}`
+    : l`Choose an interest`
 
   function logosOf(interest: NewsInterest) {
     return (
@@ -58,41 +80,47 @@ export function ExploreInterestPicker({
   return (
     <>
       <Menu.Root>
-        <Menu.Trigger label={l`Choose an interest`}>
+        <Menu.Trigger label={triggerLabel}>
           {({props}) => (
             <PickerButton
               props={props}
               testID="exploreInterestPickerBtn"
-              label={l`Choose an interest`}
+              label={triggerLabel}
               icon={
                 current && current.countries.length > 0 ? PinIcon : WorldIcon
               }
               leading={current ? logosOf(current) : undefined}
-              text={current ? shortTitleOf(current) : ''}
+              text={currentTitles?.shown ?? ''}
+              suffix={currentTitles?.suffix}
             />
           )}
         </Menu.Trigger>
-        <Menu.Outer>
+        {/* Never wider than a phone's screen, so the pencils stay on it. */}
+        <Menu.Outer style={web({maxWidth: 'min(400px, calc(100vw - 10px))'})}>
           <Menu.Group>
-            {interests.map(interest => (
-              <PickerItem
-                key={interest.id}
-                name={shortTitleOf(interest)}
-                label={titleOf(interest)}
-                selected={interest.id === selectedId}
-                onPress={() => onSelect(interest.id)}
-                leading={logosOf(interest)}
-                trailing={
-                  <EditButton
-                    title={titleOf(interest)}
-                    onEdit={() => {
-                      setEditing(interest)
-                      editControl.open()
-                    }}
-                  />
-                }
-              />
-            ))}
+            {interests.map(interest => {
+              const titles = titlesOf(interest)
+              return (
+                <PickerItem
+                  key={interest.id}
+                  name={titles.shown}
+                  suffix={titles.suffix}
+                  label={titles.title}
+                  selected={interest.id === selectedId}
+                  onPress={() => onSelect(interest.id)}
+                  leading={logosOf(interest)}
+                  trailing={
+                    <EditButton
+                      title={titles.title}
+                      onEdit={() => {
+                        setEditing(interest)
+                        editControl.open()
+                      }}
+                    />
+                  }
+                />
+              )
+            })}
           </Menu.Group>
         </Menu.Outer>
       </Menu.Root>

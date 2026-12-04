@@ -30,9 +30,9 @@ remain separate, unchanged surfaces.
 shortcut. With news v2 that is an aggregator outlet, looked up by DID through
 `/api/outlets/{did}` and opened by its slug, or a publisher registered in
 `news/publishers.ts` (by handle, e.g. while signed out); other accounts get
-none. Without
-news v2 it stays limited to the original publisher registry. News v2's domain-matched post chips and outlet directory still link
-into these routes. Handles resolve to the canonical publication slug/ID.
+none. Without news v2 it stays limited to the original publisher registry.
+News v2's domain-matched post chips and outlet directory still link into these
+routes. Handles resolve to the canonical publication slug/ID.
 
 ## Publication page
 

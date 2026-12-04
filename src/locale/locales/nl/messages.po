@@ -18112,3 +18112,10 @@ msgstr "Archief"
 msgctxt "Create a supplement"
 msgid "New"
 msgstr "Nieuw"
+
+#. After the first places or topics of a news interest, how many more it has, e.g. “Technology · Science +6 more”
+msgid "{more, plural, one {+# more} other {+# more}}"
+msgstr "{more, plural, one {+# meer} other {+# meer}}"
+
+msgid "Choose an interest, now {0}"
+msgstr "Kies een interesse, nu {0}"

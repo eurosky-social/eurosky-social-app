@@ -1,4 +1,3 @@
-import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
 import {type NewsInterest} from '#/features/newsFeed/state/prefs'
@@ -18,23 +17,25 @@ export function useInterestTitle(): (interest: NewsInterest) => string {
 const SHORT_TITLE_PARTS = 2
 
 /**
- * An interest's title cut to its first few places or topics and how many more
- * there are (e.g. “Technology · Science +6 more”), for a pill that has to stay
- * compact.
+ * An interest's title cut to its first few places or topics, and how many
+ * more there are, for a pill that has to stay compact. The count is kept
+ * apart so it can be shown in full while the names truncate.
  */
-export function useShortInterestTitle(): (interest: NewsInterest) => string {
-  const partsOf = useInterestTitleParts()
-  return interest => {
-    const parts = partsOf(interest)
-    const shown = parts.slice(0, SHORT_TITLE_PARTS).join(' · ')
-    const more = parts.length - SHORT_TITLE_PARTS
-    if (more <= 0) return shown
-    return `${shown} ${plural(more, {one: '+# more', other: '+# more'})}`
+export function shortInterestTitle(parts: string[]): {
+  shown: string
+  more: number
+} {
+  return {
+    shown: parts.slice(0, SHORT_TITLE_PARTS).join(' · '),
+    more: Math.max(0, parts.length - SHORT_TITLE_PARTS),
   }
 }
 
-/** The places, else the topics, an interest's title is made of. */
-function useInterestTitleParts(): (interest: NewsInterest) => string[] {
+/**
+ * The places, else the topics, an interest's title is made of: the title is
+ * them joined with “ · ”.
+ */
+export function useInterestTitleParts(): (interest: NewsInterest) => string[] {
   const {t: l, i18n} = useLingui()
   const themeName = useThemeName()
   const subLocationNames = new Map(
