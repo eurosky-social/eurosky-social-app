@@ -20,9 +20,14 @@ import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useTileAuthor} from '../author'
-import {MIN_SEARCH_LENGTH, TILE_POSTS_DOMAIN} from '../catalogue'
+import {
+  MIN_SEARCH_LENGTH,
+  TILE_POSTS_DOMAIN,
+  useCataloguePostsQuery,
+} from '../catalogue'
 import {
   CategoryTiles,
+  tileColumnWidth,
   TileSearchResults,
   TrendingTiles,
   useTileColumns,
@@ -44,6 +49,8 @@ import {byRecentUse, tilesOpenedAt} from '../recent'
 const ICON_SIZE = 48
 /** How many rows of a category are shown before the whole of it is asked for. */
 const CATEGORY_ROWS = 2
+/** The height of the row of chips: a small button and the padding above it. */
+const CHIPS_HEIGHT = 33 + a.pt_md.paddingTop
 
 /**
  * The Minis tab.
@@ -60,6 +67,10 @@ const CATEGORY_ROWS = 2
  * are picked by hand, and what Trending leaves out) and `../catalogue.ts`
  * (the search, and how Trending is ordered). A tile in a list opens its
  * info sheet, not the tile: one sheet for the whole tab, opened here.
+ *
+ * Only what goes by the curation waits for it: the installed tiles and a
+ * search are shown without it, and the tile posts Trending is worked out
+ * from are asked for as the tab opens (`useCataloguePostsQuery`).
  */
 export function AppsScreen(
   _props: NativeStackScreenProps<CommonNavigatorParams, 'Apps'>,
@@ -67,6 +78,14 @@ export function AppsScreen(
   const {t: l} = useLingui()
   const {hasSession} = useSession()
   const curation = useTilesCuration()
+  const posts = useCataloguePostsQuery()
+  /*
+   * Search and Trending both come from the app view's post search, which
+   * Bluesky's public app view refuses to run for someone who is not signed
+   * in. Signed out, they are only shown once that search has answered, so
+   * that a visitor is not offered a field and a list that can only fail.
+   */
+  const hasPosts = !!TILE_POSTS_DOMAIN && (hasSession || posts.isSuccess)
   const columns = useTileColumns()
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<string | undefined>()
@@ -75,7 +94,7 @@ export function AppsScreen(
   // What is searched for trails what is typed, so not every key is a request.
   const settled = useDebouncedValue(query, 300)
   const searching =
-    !!TILE_POSTS_DOMAIN &&
+    hasPosts &&
     query.trim().length >= MIN_SEARCH_LENGTH &&
     settled.trim().length >= MIN_SEARCH_LENGTH
   const categories = curation?.categories ?? []
@@ -100,7 +119,7 @@ export function AppsScreen(
         <Layout.Header.Slot />
       </Layout.Header.Outer>
       <Layout.Content keyboardShouldPersistTaps="handled">
-        {TILE_POSTS_DOMAIN ? (
+        {hasPosts ? (
           <View style={[a.px_lg, a.pt_lg]}>
             <SearchInput
               testID="tileSearchInput"
@@ -113,25 +132,20 @@ export function AppsScreen(
           </View>
         ) : null}
         {searching ? (
-          <TileSearchResults
-            query={settled}
-            hidden={curation?.hidden}
-            onPreview={onPreview}
-          />
-        ) : !curation ? (
-          <View style={[a.p_2xl, a.align_center]}>
-            <Loader size="lg" />
-          </View>
+          <TileSearchResults query={settled} onPreview={onPreview} />
         ) : (
           <>
-            {categories.length > 0 && (
+            {!curation ? (
+              // Room for the chips, so that what is under them does not jump.
+              <View style={{height: CHIPS_HEIGHT}} />
+            ) : categories.length > 0 ? (
               <CategoryChips
                 categories={categories}
                 chosen={category?.id}
                 onChoose={setChosen}
               />
-            )}
-            {category ? (
+            ) : null}
+            {curation && category ? (
               <CategoryTiles
                 key={category.id}
                 category={category}
@@ -148,34 +162,42 @@ export function AppsScreen(
                     <InstalledTiles onPreview={onPreview} />
                   </>
                 ) : null}
-                {TILE_POSTS_DOMAIN ? (
+                {!curation ? (
+                  <View style={[a.p_2xl, a.align_center]}>
+                    <Loader size="lg" />
+                  </View>
+                ) : (
                   <>
-                    <SectionTitleText>
-                      <Trans context="heading: minis that are popular right now">
-                        Trending
-                      </Trans>
-                    </SectionTitleText>
-                    <TrendingTiles
-                      hidden={curation.hidden}
-                      onPreview={onPreview}
-                    />
+                    {hasPosts ? (
+                      <>
+                        <SectionTitleText>
+                          <Trans context="heading: minis that are popular right now">
+                            Trending
+                          </Trans>
+                        </SectionTitleText>
+                        <TrendingTiles
+                          hidden={curation.hidden}
+                          onPreview={onPreview}
+                        />
+                      </>
+                    ) : null}
+                    {categories.map(c => (
+                      <CategoryTiles
+                        key={c.id}
+                        category={c}
+                        hidden={curation.hidden}
+                        heading={
+                          <SectionTitleText>
+                            <CategoryName category={c} />
+                          </SectionTitleText>
+                        }
+                        first={columns * CATEGORY_ROWS}
+                        onPreview={onPreview}
+                        onShowAll={() => setChosen(c.id)}
+                      />
+                    ))}
                   </>
-                ) : null}
-                {categories.map(c => (
-                  <CategoryTiles
-                    key={c.id}
-                    category={c}
-                    hidden={curation.hidden}
-                    heading={
-                      <SectionTitleText>
-                        <CategoryName category={c} />
-                      </SectionTitleText>
-                    }
-                    first={columns * CATEGORY_ROWS}
-                    onPreview={onPreview}
-                    onShowAll={() => setChosen(c.id)}
-                  />
-                ))}
+                )}
               </>
             )}
           </>
@@ -199,21 +221,29 @@ function SectionTitleText({children}: {children: React.ReactNode}) {
  * A category's name. The ones the app knows by their id are translated;
  * any other goes by the name its curation record gives it, in English.
  */
-function CategoryName({category}: {category: TileCategory}) {
-  switch (category.id) {
-    case 'games':
-      return <Trans context="category of minis">Games</Trans>
-    case 'entertainment':
-      return <Trans context="category of minis">Entertainment</Trans>
-    case 'music-art':
-      return <Trans context="category of minis">Music and art</Trans>
-    case 'tools':
-      return <Trans context="category of minis">Tools</Trans>
-    case 'learn':
-      return <Trans context="category of minis">Learn</Trans>
-    default:
-      return <>{category.name}</>
+function useCategoryName(): (category: TileCategory) => string {
+  const {t: l} = useLingui()
+  return category => {
+    switch (category.id) {
+      case 'games':
+        return l({message: 'Games', context: 'category of minis'})
+      case 'entertainment':
+        return l({message: 'Entertainment', context: 'category of minis'})
+      case 'music-art':
+        return l({message: 'Music and art', context: 'category of minis'})
+      case 'tools':
+        return l({message: 'Tools', context: 'category of minis'})
+      case 'learn':
+        return l({message: 'Learn', context: 'category of minis'})
+      default:
+        return category.name
+    }
   }
+}
+
+function CategoryName({category}: {category: TileCategory}) {
+  const categoryName = useCategoryName()
+  return <>{categoryName(category)}</>
 }
 
 /**
@@ -230,6 +260,7 @@ function CategoryChips({
   onChoose: (id: string | undefined) => void
 }) {
   const {t: l} = useLingui()
+  const categoryName = useCategoryName()
   return (
     <ScrollView
       horizontal
@@ -245,19 +276,20 @@ function CategoryChips({
           <Trans context="filter: every category of minis">All</Trans>
         </ButtonText>
       </Button>
-      {categories.map(category => (
-        <Button
-          key={category.id}
-          testID={`tileCategoryChip-${category.id}`}
-          label={l`Show the minis in ${category.name}`}
-          size="small"
-          color={chosen === category.id ? 'primary' : 'secondary'}
-          onPress={() => onChoose(category.id)}>
-          <ButtonText>
-            <CategoryName category={category} />
-          </ButtonText>
-        </Button>
-      ))}
+      {categories.map(category => {
+        const name = categoryName(category)
+        return (
+          <Button
+            key={category.id}
+            testID={`tileCategoryChip-${category.id}`}
+            label={l`Show the minis in ${name}`}
+            size="small"
+            color={chosen === category.id ? 'primary' : 'secondary'}
+            onPress={() => onChoose(category.id)}>
+            <ButtonText>{name}</ButtonText>
+          </Button>
+        )
+      })}
     </ScrollView>
   )
 }
@@ -337,7 +369,7 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
           <InstalledTile
             key={install.tile.uri}
             install={install}
-            width={`${100 / columns}%`}
+            width={tileColumnWidth(columns)}
             onPreview={onPreview}
           />
         ))}

@@ -1,7 +1,13 @@
 import {type Client} from '@atproto/lex'
 import {type AtUriString} from '@atproto/syntax'
-import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query'
+import {
+  type QueryClient,
+  queryOptions,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
+import {getErrorStatus, isRecordNotFoundError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
@@ -16,8 +22,9 @@ import {
 } from './curation'
 import {parseTileUri} from './detect'
 import {tileRecordQueryOptions} from './installs'
-import {fetchIsTrustedTileAuthor} from './permissions'
+import {fetchIsTrustedTileAuthor, fetchTileAuthorVerdict} from './permissions'
 import {getTileCard} from './record'
+import {NotATileError} from './resolve'
 
 /**
  * The tiles there are to find, beyond the ones an account has installed:
@@ -154,8 +161,12 @@ export function tilesFromPosts(
 /** How far back a post counts towards what is trending, and how many tiles are shown. */
 const TRENDING_DAYS = 7
 export const TRENDING_LENGTH = 12
-/** How many of the best-placed tiles are looked at to find that many that may be listed. */
-const TRENDING_CANDIDATES = 40
+/**
+ * How many of the best-placed tiles are looked at, at most, to find that
+ * many that may be listed. They are looked at in order and only until
+ * enough have passed, so this is what a week with little to list costs.
+ */
+const TRENDING_CANDIDATES = 60
 
 /**
  * The tiles of the last week in the order Trending shows them: by how they
@@ -194,8 +205,14 @@ type TilePostsQuery = {q: string; sort: 'top' | 'latest'; pages: number}
  */
 type DomainForm = 'param' | 'operator'
 
-/** The form that last answered with tile posts, tried first from then on. */
-let knownDomainForm: DomainForm | undefined
+/**
+ * The form that last answered with tile posts, tried first from then on.
+ * Kept per app view client: what one app view takes says nothing of the
+ * next.
+ */
+const knownDomainForms = new WeakMap<Client, DomainForm>()
+
+const hasTile = (posts: PostView[]) => posts.some(post => getTileCard(post))
 
 async function searchTilePosts(
   client: Client,
@@ -225,6 +242,11 @@ async function searchTilePosts(
     posts.push(...data.posts)
     cursor = data.cursor
     if (!cursor || data.posts.length === 0) break
+    /*
+     * A first page with no tile in it is an answer to another question (the
+     * host was not understood): there is nothing to read a second one for.
+     */
+    if (page === 0 && !hasTile(data.posts)) break
   }
   return posts
 }
@@ -237,30 +259,41 @@ async function searchTilePosts(
  * `domain` parameter with any words, `*` included. Eurosky's ignores the
  * parameter when the words are `*` and answers with posts of every kind,
  * but honours `domain:<host>` among the words. So the form that worked last
- * is asked first, and when its answer has posts but not one of them carries
- * a tile, the other form is asked. Without that, moving to another app view
+ * is asked first, and the other form is asked when its answer has posts but
+ * not one of them carries a tile, or has no posts at all where that says
+ * little: when every tile post was asked for, or while it is not known
+ * which form this app view takes. Without that, moving to another app view
  * would empty Trending and the search with no error to show for it.
  */
 async function fetchTilePosts(
   client: Client,
   params: TilePostsQuery,
 ): Promise<PostView[]> {
-  const first: DomainForm = knownDomainForm ?? 'param'
+  const known = knownDomainForms.get(client)
+  const first: DomainForm = known ?? 'param'
   const second: DomainForm = first === 'param' ? 'operator' : 'param'
-  const hasTile = (posts: PostView[]) => posts.some(post => getTileCard(post))
   const posts = await searchTilePosts(client, params, first)
-  if (posts.length === 0 || hasTile(posts)) {
-    if (posts.length > 0) knownDomainForm = first
+  if (hasTile(posts)) {
+    knownDomainForms.set(client, first)
     return posts
   }
+  // A search for words that finds nothing, asked the way that is known to work.
+  if (posts.length === 0 && known && params.q !== '*') return posts
+  let others: PostView[]
   try {
-    const others = await searchTilePosts(client, params, second)
-    if (hasTile(others)) {
-      knownDomainForm = second
-      return others
-    }
-  } catch {
-    // The first answer stands: it had no tiles in it, and nor has this.
+    others = await searchTilePosts(client, params, second)
+  } catch (e) {
+    /*
+     * An empty first answer stands. One with posts of other kinds was not
+     * an answer about tiles, and now there is none: that is a failure, not
+     * "no tiles", and must not be remembered as an empty list.
+     */
+    if (posts.length === 0) return posts
+    throw e
+  }
+  if (hasTile(others)) {
+    knownDomainForms.set(client, second)
+    return others
   }
   return []
 }
@@ -300,75 +333,189 @@ function uniquePosts(posts: PostView[]): PostView[] {
   return posts.filter(post => !seen.has(post.uri) && !!seen.add(post.uri))
 }
 
-/** Runs a check on each of some things, a few at a time, and keeps those that pass. */
-async function keep<T>(
+/**
+ * Runs a check on each of some things, in order and a few at a time, and
+ * keeps those that pass. With `enough`, no more checks are started than
+ * could still be needed to have that many. As one check ends the next
+ * begins, so a slow one holds up nothing but itself.
+ *
+ * A check that throws could not tell (nobody could be asked): its thing is
+ * left out, and when nothing at all is kept the failure is thrown on. A list
+ * that could not be checked is then an error to try again, and not an empty
+ * list remembered for minutes.
+ */
+function keep<T>(
   items: T[],
   passes: (item: T) => Promise<boolean>,
-  atOnce: number = 8,
+  {atOnce = 8, enough = Infinity}: {atOnce?: number; enough?: number} = {},
 ): Promise<T[]> {
-  const kept: T[] = []
-  for (let i = 0; i < items.length; i += atOnce) {
-    const batch = items.slice(i, i + atOnce)
-    const verdicts = await Promise.all(
-      batch.map(item => passes(item).catch(() => false)),
-    )
-    batch.forEach((item, at) => {
-      if (verdicts[at]) kept.push(item)
-    })
-  }
-  return kept
+  const verdicts: boolean[] = []
+  const failures: Error[] = []
+  let next = 0
+  let running = 0
+  let passed = 0
+  return new Promise((resolve, reject) => {
+    const check = async (at: number) => {
+      try {
+        verdicts[at] = await passes(items[at])
+      } catch (e) {
+        verdicts[at] = false
+        failures.push(e instanceof Error ? e : new Error(String(e)))
+      }
+      if (verdicts[at]) passed++
+      running--
+      pump()
+    }
+    const pump = () => {
+      while (
+        running < atOnce &&
+        next < items.length &&
+        passed + running < enough
+      ) {
+        running++
+        void check(next++)
+      }
+      if (running > 0) return
+      // What was checked is the head of the list, so the order is the list's.
+      const kept = items.filter((_, at) => verdicts[at])
+      if (kept.length === 0 && failures.length > 0) reject(failures[0])
+      else resolve(kept)
+    }
+    pump()
+  })
 }
 
-/** Whether a tile's record can be read, and may be listed (`tileIsListable`). */
+/**
+ * Whether a failed read of a tile's record says that the tile is not there
+ * (deleted, not a tile, its account gone from its PDS), rather than that
+ * nobody could be asked (offline, a timeout, a rate limit, a server error).
+ */
+function isTileGone(e: unknown): boolean {
+  if (e instanceof NotATileError || isRecordNotFoundError(e)) return true
+  const status = getErrorStatus(e)
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  )
+}
+
+/**
+ * Whether a tile may sit in a list: it is by a verified author, as only
+ * those run, its record can be read, and it is listable (`tileIsListable`).
+ * Throws when either could not be found out.
+ */
 async function fetchIsListable(
   queryClient: QueryClient,
+  client: Client,
   uri: string,
   hidden: TilesHidden,
 ): Promise<boolean> {
-  const record = await queryClient.fetchQuery(tileRecordQueryOptions(uri))
+  const did = parseTileUri(uri)?.repo
+  if (!did) return false
+  if (!(await fetchTileAuthorVerdict(queryClient, client, did))) return false
+  let record
+  try {
+    record = await queryClient.fetchQuery(tileRecordQueryOptions(uri))
+  } catch (e) {
+    if (isTileGone(e)) return false
+    throw e
+  }
   return tileIsListable(record, hidden)
 }
 
 /**
  * The tile posts there are to go by: the best-faring and the latest, a few
- * hundred at most. Trending and search are both worked out from these.
- * Trending is the best-placed tiles that may be listed: their records are
- * read to find that out, which the cards then show from the cache.
+ * hundred at most. Trending and the search are both worked out from these.
+ * Whoever posted them: which tiles are by verified authors is found out by
+ * what uses them, for the tiles it needs.
  */
-export async function fetchTileCatalogue(
-  queryClient: QueryClient,
-  client: Client,
-  hidden: TilesHidden,
-): Promise<{tiles: CatalogueTile[]; trending: CatalogueTile[]}> {
+export async function fetchCataloguePosts(client: Client): Promise<PostView[]> {
   const [top, latest] = await Promise.all([
     fetchTilePosts(client, {q: '*', sort: 'top', pages: 2}),
     fetchTilePosts(client, {q: '*', sort: 'latest', pages: 1}),
   ])
-  const posts = await trustedTilePosts(
-    queryClient,
-    client,
-    uniquePosts([...top, ...latest]),
-  )
-  const candidates = trendingTiles(posts).slice(0, TRENDING_CANDIDATES)
-  const trending = await keep(candidates, tile =>
-    fetchIsListable(queryClient, tile.uri, hidden),
-  )
-  return {
-    tiles: tilesFromPosts(posts),
-    trending: trending.slice(0, TRENDING_LENGTH),
-  }
+  return uniquePosts([...top, ...latest])
 }
 
-export function useTileCatalogueQuery(hidden: TilesHidden | undefined) {
+function cataloguePostsQueryOptions(client: Client) {
+  return queryOptions({
+    queryKey: createQueryKey('tile-posts', {domain: TILE_POSTS_DOMAIN}),
+    queryFn: () => fetchCataloguePosts(client),
+    staleTime: STALE.MINUTES.FIVE,
+  })
+}
+
+/**
+ * Asks for the tile posts ahead of what needs them. The Minis tab does, as
+ * it opens: Trending cannot start before the curation is read, and the
+ * posts, which take longest, need not wait for that.
+ */
+export function useCataloguePostsQuery() {
+  const client = useAppviewClient()
+  return useQuery({
+    ...cataloguePostsQueryOptions(client),
+    enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN,
+  })
+}
+
+/**
+ * The trending tiles: the best-placed of the week (`trendingTiles`) that may
+ * be listed. They are checked in that order, a few at a time, and only
+ * until there are enough: each check reads the tile's record, which its
+ * card then shows from the cache.
+ */
+export async function fetchTrendingTiles(
+  queryClient: QueryClient,
+  client: Client,
+  hidden: TilesHidden,
+): Promise<CatalogueTile[]> {
+  const posts = await queryClient.fetchQuery(cataloguePostsQueryOptions(client))
+  const candidates = trendingTiles(posts).slice(0, TRENDING_CANDIDATES)
+  const trending = await keep(
+    candidates,
+    tile => fetchIsListable(queryClient, client, tile.uri, hidden),
+    {enough: TRENDING_LENGTH},
+  )
+  return trending.slice(0, TRENDING_LENGTH)
+}
+
+export function useTrendingTilesQuery(hidden: TilesHidden) {
   const queryClient = useQueryClient()
   const client = useAppviewClient()
   return useQuery({
-    queryKey: createQueryKey('tile-catalogue', {
+    queryKey: createQueryKey('tile-trending', {
       domain: TILE_POSTS_DOMAIN,
-      hidden: hidden ? hiddenKey(hidden) : '',
+      hidden: hiddenKey(hidden),
     }),
-    queryFn: () => fetchTileCatalogue(queryClient, client, hidden!),
-    enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN && !!hidden,
+    queryFn: () => fetchTrendingTiles(queryClient, client, hidden),
+    enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN,
+    staleTime: STALE.MINUTES.FIVE,
+  })
+}
+
+/**
+ * Every tile by a verified author among the tile posts: what a search is
+ * matched against. Nothing is left out for being unlisted, and no record is
+ * read.
+ */
+export async function fetchTileCatalogue(
+  queryClient: QueryClient,
+  client: Client,
+): Promise<CatalogueTile[]> {
+  const posts = await queryClient.fetchQuery(cataloguePostsQueryOptions(client))
+  return tilesFromPosts(await trustedTilePosts(queryClient, client, posts))
+}
+
+function useTileCatalogueQuery({enabled}: {enabled: boolean}) {
+  const queryClient = useQueryClient()
+  const client = useAppviewClient()
+  return useQuery({
+    queryKey: createQueryKey('tile-catalogue', {domain: TILE_POSTS_DOMAIN}),
+    queryFn: () => fetchTileCatalogue(queryClient, client),
+    enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN && enabled,
     staleTime: STALE.MINUTES.FIVE,
   })
 }
@@ -379,26 +526,31 @@ export function useTileCatalogueQuery(hidden: TilesHidden | undefined) {
  * still be read, and listable. A tile that has been deleted, or whose
  * author is no longer verified, drops out here without the curation having
  * to be touched.
+ *
+ * With `first`, the tiles are checked in order only until there is one more
+ * than that: what the first rows show, and whether there is more to ask
+ * for. The whole category is checked when it is opened.
  */
 export async function fetchTileCategory(
   queryClient: QueryClient,
   client: Client,
   tiles: string[],
   hidden: TilesHidden,
+  first?: number,
 ): Promise<string[]> {
-  return keep(tiles, async uri => {
-    const did = parseTileUri(uri)?.repo
-    if (!did) return false
-    if (!(await fetchIsTrustedTileAuthor(queryClient, client, did))) {
-      return false
-    }
-    return fetchIsListable(queryClient, uri, hidden)
-  })
+  const enough = first === undefined ? Infinity : first + 1
+  const kept = await keep(
+    tiles,
+    uri => fetchIsListable(queryClient, client, uri, hidden),
+    {enough},
+  )
+  return kept.slice(0, enough)
 }
 
 export function useTileCategoryQuery(
   category: TileCategory,
   hidden: TilesHidden,
+  first?: number,
 ) {
   const queryClient = useQueryClient()
   const client = useAppviewClient()
@@ -407,9 +559,10 @@ export function useTileCategoryQuery(
       id: category.id,
       tiles: category.tiles.join(' '),
       hidden: hiddenKey(hidden),
+      first: first ?? 0,
     }),
     queryFn: () =>
-      fetchTileCategory(queryClient, client, category.tiles, hidden),
+      fetchTileCategory(queryClient, client, category.tiles, hidden, first),
     enabled: TILES_AVAILABLE,
     staleTime: STALE.MINUTES.FIVE,
   })
@@ -419,42 +572,45 @@ export function useTileCategoryQuery(
  * Tiles matching a search. First those of the catalogue that match by name,
  * description or what was said of them; then whatever the app view's own
  * search of tile posts adds, which reaches posts the catalogue did not hold.
+ *
+ * The two are asked for side by side and neither waits for the other, nor
+ * for Trending or the curation: a search needs neither. What one has found
+ * is shown while the other is still out, and stands if the other fails.
  */
-export function useTileSearchQuery(
-  query: string,
-  hidden: TilesHidden | undefined,
-) {
+export function useTileSearchQuery(query: string): {
+  data: CatalogueTile[] | undefined
+  isLoading: boolean
+  isError: boolean
+} {
   const q = query.trim()
   const queryClient = useQueryClient()
   const client = useAppviewClient()
-  const catalogue = useTileCatalogueQuery(hidden)
-  const tiles = catalogue.data?.tiles
-  return useQuery({
-    queryKey: createQueryKey('tile-search', {
-      q,
-      domain: TILE_POSTS_DOMAIN,
-      known: tiles?.length ?? -1,
-    }),
+  const enabled =
+    TILES_AVAILABLE && !!TILE_POSTS_DOMAIN && q.length >= MIN_SEARCH_LENGTH
+  const catalogue = useTileCatalogueQuery({enabled})
+  const more = useQuery({
+    queryKey: createQueryKey('tile-search', {q, domain: TILE_POSTS_DOMAIN}),
     queryFn: async () => {
-      const known = searchCatalogue(tiles ?? [], q)
-      let more: CatalogueTile[] = []
-      try {
-        const posts = await fetchTilePosts(client, {q, sort: 'top', pages: 1})
-        more = tilesFromPosts(
-          await trustedTilePosts(queryClient, client, posts),
-        )
-      } catch {
-        // The catalogue's own matches stand without it.
-      }
-      const have = new Set(known.map(tile => tile.uri))
-      return [...known, ...more.filter(tile => !have.has(tile.uri))]
+      const posts = await fetchTilePosts(client, {q, sort: 'top', pages: 1})
+      return tilesFromPosts(await trustedTilePosts(queryClient, client, posts))
     },
-    enabled:
-      TILES_AVAILABLE &&
-      !!TILE_POSTS_DOMAIN &&
-      q.length >= MIN_SEARCH_LENGTH &&
-      !!hidden &&
-      !catalogue.isLoading,
+    enabled,
     staleTime: STALE.MINUTES.FIVE,
   })
+  if (!enabled) return {data: undefined, isLoading: false, isError: false}
+  const known = catalogue.data ? searchCatalogue(catalogue.data, q) : []
+  const have = new Set(known.map(tile => tile.uri))
+  const found = [
+    ...known,
+    ...(more.data ?? []).filter(tile => !have.has(tile.uri)),
+  ]
+  // Both have answered, or failed: what there is, is all there will be.
+  const settled =
+    (!!catalogue.data || catalogue.isError) && (!!more.data || more.isError)
+  const isError = catalogue.isError && more.isError
+  return {
+    data: !isError && (settled || found.length > 0) ? found : undefined,
+    isLoading: !settled && found.length === 0,
+    isError,
+  }
 }

@@ -4,9 +4,11 @@ import {type app} from '#/lexicons'
 import {
   fetchTileCatalogue,
   fetchTileCategory,
+  fetchTrendingTiles,
   postHeat,
   searchCatalogue,
   tilesFromPosts,
+  TRENDING_LENGTH,
   trendingTiles,
 } from './catalogue'
 
@@ -17,22 +19,50 @@ jest.mock('#/state/queries/util', () => ({
 jest.mock('#/state/session', () => ({}))
 // The suite runs as iOS; read the catalogue as a build with tiles does.
 jest.mock('./availability', () => ({TILES_AVAILABLE: true}))
-/* Who is verified: everyone but the authors named here. */
+/*
+ * Who is verified: everyone but the authors named here. An author named as
+ * unreachable is one whose verification cannot be read.
+ */
 const mockUntrusted = new Set<string>()
-jest.mock('./permissions', () => ({
-  fetchIsTrustedTileAuthor: (_q: unknown, _c: unknown, did: string) =>
-    Promise.resolve(!mockUntrusted.has(did)),
+const mockUnreachable = new Set<string>()
+jest.mock('./permissions', () => {
+  const verdict = (_q: unknown, _c: unknown, did: string) =>
+    mockUnreachable.has(did)
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve(!mockUntrusted.has(did))
+  return {
+    fetchTileAuthorVerdict: verdict,
+    fetchIsTrustedTileAuthor: (...args: [unknown, unknown, string]) =>
+      verdict(...args).catch(() => false),
+  }
+})
+class MockNotATileError extends Error {}
+jest.mock('./resolve', () => ({
+  // Read when it is used: this runs before the class above exists.
+  get NotATileError() {
+    return MockNotATileError
+  },
 }))
-/* A tile's record is its address, and may be listed unless named here. */
+/*
+ * A tile's record is its address, and may be listed unless named here. One
+ * that is gone is not a tile any more; one that is down cannot be asked for.
+ */
 const mockUnlisted = new Set<string>()
 const mockGone = new Set<string>()
+const mockDown = new Set<string>()
+const mockRecordsRead: string[] = []
 jest.mock('./installs', () => ({
   tileRecordQueryOptions: (uri: string) => ({
     queryKey: ['tile-record', uri],
-    queryFn: () =>
-      mockGone.has(uri)
-        ? Promise.reject(new Error('gone'))
-        : Promise.resolve({ref: {uri}}),
+    queryFn: () => {
+      mockRecordsRead.push(uri)
+      if (mockGone.has(uri)) {
+        return Promise.reject(new MockNotATileError(uri))
+      }
+      return mockDown.has(uri)
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({ref: {uri}})
+    },
   }),
 }))
 jest.mock('./curation', () => ({
@@ -45,8 +75,11 @@ const HIDDEN = {tiles: [], text: [], categories: []}
 
 beforeEach(() => {
   mockUntrusted.clear()
+  mockUnreachable.clear()
   mockUnlisted.clear()
   mockGone.clear()
+  mockDown.clear()
+  mockRecordsRead.length = 0
 })
 
 type PostView = app.bsky.feed.defs.PostView
@@ -201,20 +234,31 @@ describe('trendingTiles', () => {
   })
 })
 
-/* An app view that answers a search for tile posts with these. */
+/*
+ * An app view that answers a search for tile posts with these. One that
+ * does not honour the `domain` parameter answers it with posts of other
+ * kinds, or, when `silent`, with none at all.
+ */
 function appView(
   posts: PostView[],
-  {honoursParam = true}: {honoursParam?: boolean} = {},
+  {
+    honoursParam = true,
+    silent = false,
+    cursor,
+  }: {honoursParam?: boolean; silent?: boolean; cursor?: string} = {},
 ) {
-  const junk = [post(undefined, {title: 'Not a tile'})]
-  const calls: {q: string; domain?: string}[] = []
+  const junk = silent ? [] : [post(undefined, {title: 'Not a tile'})]
+  const calls: {q: string; domain?: string; cursor?: string}[] = []
   return {
     calls,
-    call: (_method: unknown, params: {q: string; domain?: string}) => {
-      calls.push({q: params.q, domain: params.domain})
+    call: (
+      _method: unknown,
+      params: {q: string; domain?: string; cursor?: string},
+    ) => {
+      calls.push({q: params.q, domain: params.domain, cursor: params.cursor})
       const byOperator = params.q.includes('domain:tiles.mu.social')
       const found = byOperator || (params.domain && honoursParam)
-      return Promise.resolve({posts: found ? posts : junk})
+      return Promise.resolve({posts: found ? posts : junk, cursor})
     },
   }
 }
@@ -223,65 +267,162 @@ function recent(tile: string, likes: number) {
   return post(tile, {likes, at: new Date().toISOString()})
 }
 
-describe('fetchTileCatalogue', () => {
-  const queryClient = () =>
-    new QueryClient({defaultOptions: {queries: {retry: false}}})
-  type Client = Parameters<typeof fetchTileCatalogue>[1]
+const queryClient = () =>
+  new QueryClient({defaultOptions: {queries: {retry: false}}})
 
-  it('leaves out of Trending what may not be listed, and keeps it for search', async () => {
+describe('fetchTrendingTiles', () => {
+  type Client = Parameters<typeof fetchTrendingTiles>[1]
+  const trending = async (client: unknown, qc = queryClient()) =>
+    (await fetchTrendingTiles(qc, client as Client, HIDDEN)).map(t => t.uri)
+
+  it('leaves out what may not be listed', async () => {
     mockUnlisted.add(DOOM)
     const client = appView([recent(DOOM, 50), recent(PONG, 5)])
-    const {tiles, trending} = await fetchTileCatalogue(
-      queryClient(),
-      client as unknown as Client,
-      HIDDEN,
-    )
-    expect(trending.map(t => t.uri)).toEqual([PONG])
-    expect(tiles.map(t => t.uri)).toEqual([DOOM, PONG])
+    expect(await trending(client)).toEqual([PONG])
   })
 
-  it('leaves out a tile whose record cannot be read, and one by an unverified author', async () => {
+  it('leaves out a tile whose record is gone, and one by an unverified author', async () => {
     mockGone.add(DOOM)
     mockUntrusted.add('did:plc:author1')
     const client = appView([recent(DOOM, 50), recent(PONG, 5)])
-    const {tiles, trending} = await fetchTileCatalogue(
-      queryClient(),
-      client as unknown as Client,
-      HIDDEN,
+    expect(await trending(client)).toEqual([])
+    // The record of a tile nobody may run is not read at all.
+    expect(mockRecordsRead).toEqual([DOOM])
+  })
+
+  it('stops reading records once there are enough to show', async () => {
+    const tiles = Array.from(
+      {length: 40},
+      (_, i) => `at://did:plc:author${i}/ing.dasl.masl/tile`,
     )
-    expect(trending).toEqual([])
-    expect(tiles.map(t => t.uri)).toEqual([DOOM])
+    const client = appView(tiles.map((tile, i) => recent(tile, 100 - i)))
+    expect(await trending(client)).toEqual(tiles.slice(0, TRENDING_LENGTH))
+    expect(mockRecordsRead.length).toBe(TRENDING_LENGTH)
+  })
+
+  it('is an error, not an empty list, when nothing could be checked', async () => {
+    mockDown.add(DOOM)
+    mockUnreachable.add('did:plc:author1')
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    await expect(trending(client)).rejects.toThrow('offline')
+  })
+
+  it('lists what could be checked when some of it could not', async () => {
+    mockDown.add(DOOM)
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    expect(await trending(client)).toEqual([PONG])
   })
 
   it('asks by the domain: operator when the domain parameter is ignored', async () => {
-    const client = appView([recent(PONG, 5)], {honoursParam: false})
-    const {trending} = await fetchTileCatalogue(
+    const client = appView([recent(PONG, 5)], {
+      honoursParam: false,
+      cursor: 'more',
+    })
+    expect(await trending(client)).toEqual([PONG])
+    expect(client.calls.some(c => c.q === 'domain:tiles.mu.social')).toBe(true)
+    // An answer with no tile in it is not read past its first page.
+    expect(client.calls.filter(c => c.domain && c.cursor)).toEqual([])
+  })
+
+  it('asks the other way when the first answer is empty', async () => {
+    const client = appView([recent(PONG, 5)], {
+      honoursParam: false,
+      silent: true,
+    })
+    expect(await trending(client)).toEqual([PONG])
+  })
+
+  it('remembers what one app view takes for that app view only', async () => {
+    const eurosky = appView([recent(PONG, 5)], {honoursParam: false})
+    await trending(eurosky)
+    eurosky.calls.length = 0
+    await trending(eurosky)
+    // The form that worked is asked first from then on, and alone.
+    expect(eurosky.calls.every(c => !c.domain)).toBe(true)
+
+    const bluesky = appView([recent(DOOM, 5)])
+    expect(await trending(bluesky)).toEqual([DOOM])
+    expect(bluesky.calls.every(c => c.domain)).toBe(true)
+  })
+
+  it('is an error when the posts cannot be searched', async () => {
+    const client = {call: () => Promise.reject(new Error('offline'))}
+    await expect(trending(client)).rejects.toThrow('offline')
+  })
+})
+
+describe('fetchTileCatalogue', () => {
+  type Client = Parameters<typeof fetchTileCatalogue>[1]
+
+  it('holds every tile by a verified author, listable or not, and reads no record', async () => {
+    mockUnlisted.add(DOOM)
+    mockUntrusted.add('did:plc:author1')
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    const tiles = await fetchTileCatalogue(
       queryClient(),
       client as unknown as Client,
-      HIDDEN,
     )
-    expect(trending.map(t => t.uri)).toEqual([PONG])
-    expect(client.calls.some(c => c.q === 'domain:tiles.mu.social')).toBe(true)
+    expect(tiles.map(t => t.uri)).toEqual([DOOM])
+    expect(mockRecordsRead).toEqual([])
   })
 })
 
 describe('fetchTileCategory', () => {
   type Client = Parameters<typeof fetchTileCategory>[1]
+  const GONE = 'at://did:plc:author3/ing.dasl.masl/gone'
+  const BARE = 'at://did:plc:author4/ing.dasl.masl/bare'
+  const BAD = 'at://did:plc:author5/ing.dasl.masl/bad'
 
   it('keeps the order, less what cannot be shown', async () => {
-    const GONE = 'at://did:plc:author3/ing.dasl.masl/gone'
-    const BARE = 'at://did:plc:author4/ing.dasl.masl/bare'
-    const BAD = 'at://did:plc:author5/ing.dasl.masl/bad'
     mockGone.add(GONE)
     mockUnlisted.add(BARE)
     mockUntrusted.add('did:plc:author5')
     const tiles = await fetchTileCategory(
-      new QueryClient({defaultOptions: {queries: {retry: false}}}),
+      queryClient(),
       {} as Client,
       [DOOM, GONE, BARE, BAD, PONG],
       HIDDEN,
     )
     expect(tiles).toEqual([DOOM, PONG])
+  })
+
+  it('checks only as many as the first rows need, and one more', async () => {
+    const tiles = Array.from(
+      {length: 20},
+      (_, i) => `at://did:plc:author${i}/ing.dasl.masl/tile`,
+    )
+    mockGone.add(tiles[1])
+    const first = await fetchTileCategory(
+      queryClient(),
+      {} as Client,
+      tiles,
+      HIDDEN,
+      4,
+    )
+    expect(first).toEqual([tiles[0], tiles[2], tiles[3], tiles[4], tiles[5]])
+    // The five wanted, and one more for the one that was gone.
+    expect(mockRecordsRead.length).toBe(6)
+  })
+
+  it('is an error, not an empty category, when no tile could be checked', async () => {
+    mockDown.add(DOOM)
+    mockDown.add(PONG)
+    await expect(
+      fetchTileCategory(queryClient(), {} as Client, [DOOM, PONG], HIDDEN),
+    ).rejects.toThrow('offline')
+  })
+
+  it('is empty, and no error, when its tiles are gone', async () => {
+    mockGone.add(DOOM)
+    mockUntrusted.add('did:plc:author1')
+    expect(
+      await fetchTileCategory(
+        queryClient(),
+        {} as Client,
+        [DOOM, PONG],
+        HIDDEN,
+      ),
+    ).toEqual([])
   })
 })
 

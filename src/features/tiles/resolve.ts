@@ -2,12 +2,12 @@ import {type AtIdentifierString} from '@atproto/syntax'
 
 import {createServiceClient} from '#/lib/lexClient'
 import {type ComposerImage} from '#/state/gallery'
-import {resolveDidAndPds} from '#/state/session/resolve-pds'
 import {com} from '#/lexicons'
 import {TILES_AVAILABLE, TilesUnavailableError} from './availability'
 import {TILE_COLLECTION} from './constants'
 import {canonicalTileUri, parseTileUri} from './detect'
 import {type TileManifest, tileScreenshotUrl} from './manifest'
+import {resolveTileRepo} from './pds'
 import {type TileRef} from './record'
 import {makeTileThumb} from './thumb'
 
@@ -29,8 +29,8 @@ export class NotATileError extends Error {
  * Reads a tile record from its author's PDS. The repo in the URI may be a
  * handle (one typed into the composer, or in the address of a tile's page);
  * a PDS only serves `getRecord` for repos it hosts, so the author's DID and
- * PDS are resolved first and the read goes to an unauthenticated client
- * pointed there.
+ * PDS are resolved first (`pds.ts`, which remembers a DID's PDS for a while)
+ * and the read goes to an unauthenticated client pointed there.
  *
  * The pointer handed back names the repo by the DID that was resolved, the
  * one resolution there is: everything after this (the check on the author,
@@ -41,7 +41,7 @@ export async function fetchTileRecord(uri: string): Promise<TileRecord> {
   if (!TILES_AVAILABLE) throw new TilesUnavailableError()
   const parsed = parseTileUri(uri)
   if (!parsed) throw new NotATileError(uri)
-  const {did, pds} = await resolveDidAndPds(parsed.repo)
+  const {did, pds} = await resolveTileRepo(parsed.repo)
   const client = createServiceClient(pds)
   const record = await client.call(com.atproto.repo.getRecord, {
     repo: did as AtIdentifierString,

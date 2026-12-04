@@ -17,9 +17,9 @@ import {type TileAuthor, useTileAuthor} from '../author'
 import {
   type CatalogueTile,
   TRENDING_LENGTH,
-  useTileCatalogueQuery,
   useTileCategoryQuery,
   useTileSearchQuery,
+  useTrendingTilesQuery,
 } from '../catalogue'
 import {type TileCategory, type TilesHidden} from '../curation'
 import {useTileRecordQuery} from '../installs'
@@ -73,6 +73,25 @@ function MessageText({children}: {children: React.ReactNode}) {
       ]}>
       {children}
     </Text>
+  )
+}
+
+/** A list that could not be put together, with the way to ask for it again. */
+function LoadError({message, onRetry}: {message: string; onRetry: () => void}) {
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.p_2xl, a.align_center, a.gap_md]}>
+      <Text style={[a.text_md, a.leading_snug, a.text_center]}>{message}</Text>
+      <Button
+        label={l`Try again`}
+        size="small"
+        color="secondary"
+        onPress={onRetry}>
+        <ButtonText>
+          <Trans>Try again</Trans>
+        </ButtonText>
+      </Button>
+    </View>
   )
 }
 
@@ -153,6 +172,15 @@ function InstallState({uri, name}: {uri: string; name: string}) {
 export function useTileColumns(): number {
   const {gtMobile} = useBreakpoints()
   return gtMobile ? 3 : 2
+}
+
+/**
+ * The width of one of so many columns. Rounded down to a hundredth of a
+ * percent: three widths of a third each, as a float, can come to more than
+ * the row on native, where the last card then wraps onto a line of its own.
+ */
+export function tileColumnWidth(columns: number): `${number}%` {
+  return `${Math.floor(10000 / columns) / 100}%`
 }
 
 /**
@@ -282,7 +310,7 @@ function TileGrid({
             key={tile.uri}
             uri={tile.uri}
             known={tile.known}
-            width={`${100 / columns}%`}
+            width={tileColumnWidth(columns)}
             onPreview={onPreview}
           />
         ))}
@@ -313,14 +341,12 @@ function TileGrid({
  */
 export function TileSearchResults({
   query,
-  hidden,
   onPreview,
 }: {
   query: string
-  hidden: TilesHidden | undefined
   onPreview: (uri: string) => void
 }) {
-  const {data, isLoading, isError} = useTileSearchQuery(query, hidden)
+  const {data, isLoading, isError} = useTileSearchQuery(query)
   if (isLoading || (!data && !isError)) {
     return (
       <View style={[a.p_2xl, a.align_center]}>
@@ -418,15 +444,26 @@ export function TrendingTiles({
   hidden: TilesHidden
   onPreview: (uri: string) => void
 }) {
-  const {data, isLoading} = useTileCatalogueQuery(hidden)
-  if (isLoading) {
+  const {t: l} = useLingui()
+  const {data, isLoading, isError, isFetching, refetch} =
+    useTrendingTilesQuery(hidden)
+  // Trying again shows the wait, not the error it is trying to get past.
+  if (isLoading || (isError && isFetching)) {
     return (
       <View style={[a.p_2xl, a.align_center]}>
         <Loader size="lg" />
       </View>
     )
   }
-  if (!data || data.trending.length === 0) {
+  if (isError || !data) {
+    return (
+      <LoadError
+        message={l`The trending minis could not be loaded.`}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+  if (data.length === 0) {
     return (
       <MessageText>
         <Trans>Nothing is trending right now.</Trans>
@@ -436,7 +473,7 @@ export function TrendingTiles({
   return (
     <View testID="tileTrending">
       <TileGrid
-        tiles={data.trending.map(tile => ({uri: tile.uri, known: tile}))}
+        tiles={data.map(tile => ({uri: tile.uri, known: tile}))}
         first={TRENDING_LENGTH / 2}
         onPreview={onPreview}
       />
@@ -448,7 +485,8 @@ export function TrendingTiles({
  * The tiles of a category, as cards, in the order the curation has them.
  * With `first`, only so many, and a button that asks for the whole
  * category. Nothing at all, heading included, for a category none of whose
- * tiles can be shown.
+ * tiles can be shown; one that could not be checked says so, and offers to
+ * try again.
  */
 export function CategoryTiles({
   category,
@@ -466,8 +504,13 @@ export function CategoryTiles({
   onPreview: (uri: string) => void
   onShowAll?: () => void
 }) {
-  const {data, isLoading} = useTileCategoryQuery(category, hidden)
-  if (isLoading) {
+  const {t: l} = useLingui()
+  const {data, isLoading, isError, isFetching, refetch} = useTileCategoryQuery(
+    category,
+    hidden,
+    first,
+  )
+  if (isLoading || (isError && isFetching)) {
     return (
       <>
         {heading}
@@ -477,7 +520,18 @@ export function CategoryTiles({
       </>
     )
   }
-  if (!data || data.length === 0) {
+  if (isError || !data) {
+    return (
+      <>
+        {heading}
+        <LoadError
+          message={l`These minis could not be loaded.`}
+          onRetry={() => void refetch()}
+        />
+      </>
+    )
+  }
+  if (data.length === 0) {
     return first === undefined ? (
       <MessageText>
         <Trans>There is nothing here right now.</Trans>
