@@ -49,6 +49,7 @@ running tile instead of following the link.
 | `record.ts` | `TileRef` / `TileExternal`, reading the pointer off a post record |
 | `manifest.ts` | manifest helpers: resource CIDs, blob URLs, the screenshot |
 | `resolve.ts` | reads the tile record from the author's PDS (handle or any DID), and hands back a pointer by DID |
+| `pds.ts` | the PDS of a DID, from its DID document, remembered for a few minutes: the lists read dozens of records at once |
 | `play.ts` | the checks before a play, and what a tile embed does around its tile (`useTilePlay`), shared by web and native |
 | `icon.ts` | SVG icons: fetched and shown as an image from a `data:` URI |
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
@@ -211,15 +212,18 @@ and so does the Apps tab.
   `domain` parameter with any words, `*` included. Eurosky's ignores the
   parameter when the words are `*` and answers with posts of every kind,
   but honours `domain:<host>` among the words. `fetchTilePosts` asks the
-  form that worked last and, when the answer has posts but no tile among
-  them, the other one, so that moving to another app view does not empty
-  the tab without an error.
+  form that worked last for that app view and, when the first page of the
+  answer has posts but no tile among them, the other one; an empty answer
+  is also asked the other way when every tile post was asked for, or while
+  it is not known which form the app view takes. So moving to another app
+  view does not empty the tab without an error.
 - **Trending** is narrower than search on purpose. It is the dozen tiles
   doing best right now among those that may be listed (`tileIsListable`):
   a tile needs an icon of its own, and must not be one the curation hides,
   by its address, by words in its name or description, or by a category in
   its manifest (articles and test pieces, in the curation the build
-  carries). A tile's place is the sum over its posts of the last seven days
+  carries). The best-placed are checked in order, and only until there are
+  a dozen. A tile's place is the sum over its posts of the last seven days
   of the square root of each post's likes, reposts, quotes and replies,
   halved for every three days since the post (`postHeat`). The root lets a
   tile that several people posted to some notice pass one that a single
@@ -230,12 +234,28 @@ and so does the Apps tab.
   repo, the one that holds the tiles policy, so they change without a
   release (`services/tiles/curation.mjs` checks a file and writes it). With
   no record, or none that can be read, the tab goes by
-  `curation.default.json`. A category's tiles are still checked each time
+  `curation.default.json`; so it does by a record with no usable category
+  in it, which is taken for one gone wrong and not for an empty tab. What is
+  read is held to the lexicon's limits, as no PDS checks the record against
+  its schema. A category's tiles are still checked each time
   (`fetchTileCategory`): by a verified author, with a record that can be
   read, and listable, so a tile that is deleted or whose author loses the
-  verification drops out by itself. The app translates the category ids it
+  verification drops out by itself. Under "All" only as many are checked as
+  the first rows show, and one more, which says whether there is a rest to
+  ask for; the whole category is checked when it is opened. The app
+  translates the category ids it
   knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
   by the name its record gives it.
+- **What loads when.** Nothing on the tab waits for more than it needs.
+  The installed tiles and a search do not wait for the curation; the tile
+  posts are asked for as the tab opens, and Trending is worked out from
+  them once the curation is read. A search shows what the posts already
+  held and what the app view's search adds as each arrives. A list that
+  could not be checked at all (offline, a rate limit, an app view or a PDS
+  that is down) is an error with a button to try again, and is not
+  remembered as an empty list; a tile that is really gone (its record
+  deleted, its account removed) just drops out. Where some of a list could
+  be checked and some not, what could be is shown.
 - **A tile's own page** (`/<author handle or DID>/app/<rkey>`, the `TileApp`
   route) runs the tile with no post around it, laid out like one all the same:
   its author above it, and under it `TileActions` and the tile's
@@ -283,6 +303,12 @@ otherwise ends on the home page (OAuth returns to the site root):
   onboarding, and the first tab learns of the session the way any second tab
   does. Where no tab can be opened, it is the same-tab flow, which returns
   too.
+
+The Minis tab (`/apps`) can be browsed signed out too, by its address: the
+signed-out navigation has no entry for it. It shows the categories, and no
+installed tiles; Install asks to sign in. The search and Trending are there
+only where the app view searches posts for a visitor who is not signed in:
+Bluesky's public one does not, Eurosky's does.
 
 On native a signed-out visitor never gets this far: the apps show their
 sign-in screens for every page.
@@ -489,7 +515,7 @@ never starts would say they do not).
   leaves once the bars and the author line are counted (`tileLimits`),
   whatever the manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
   every layout, not a measurement of the post.
-- A running tile has a Close App button at the right of the card's footer, which
+- A running tile has a Close mini button at the right of the card's footer, which
   brings the card back.
 - A running tile is also put away when its screen is left for another one in
   the app (another tab, such as Home to Notifications, or a screen opened over

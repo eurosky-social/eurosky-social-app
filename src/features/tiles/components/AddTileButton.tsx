@@ -1,8 +1,6 @@
 import {useCallback, useState} from 'react'
 import {Keyboard, View} from 'react-native'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a, platform, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -31,7 +29,7 @@ export function AddTileButton({
   /** Attaches the tile; resolves to whether it was. */
   onAttach: (uri: string) => Promise<boolean>
 }) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const t = useTheme()
   const control = Dialog.useDialogControl()
 
@@ -45,20 +43,16 @@ export function AddTileButton({
       <Button
         testID="addTileBtn"
         onPress={onPress}
-        label={_(
-          msg({
-            message: 'Add a tile',
-            comment:
-              'Accessibility label for the button in the post composer that opens the dialog to attach a tile (an interactive web page) to the post.',
-          }),
-        )}
-        accessibilityHint={_(
-          msg({
-            message: 'Opens a dialog to paste the address of a tile',
-            comment:
-              'Accessibility hint announced after the add-tile button label, describing what activating it will do.',
-          }),
-        )}
+        label={l({
+          message: 'Add a mini',
+          comment:
+            'Accessibility label for the button in the post composer that opens the dialog to attach a mini (an interactive web page) to the post.',
+        })}
+        accessibilityHint={l({
+          message: 'Opens a dialog to paste the address of a mini',
+          comment:
+            'Accessibility hint announced after the add-mini button label, describing what activating it will do.',
+        })}
         style={a.p_sm}
         variant="ghost"
         shape="round"
@@ -93,7 +87,7 @@ function DialogInner({
   onAttach: (uri: string) => Promise<boolean>
 }) {
   const control = Dialog.useDialogContext()
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
   const [input, setInput] = useState('')
@@ -144,9 +138,7 @@ function DialogInner({
           <Trans>
             Not sure what this is? Then there is nothing you need to do here.
           </Trans>{' '}
-          <InlineLinkText
-            label={_(msg`Learn what minis are`)}
-            to={ABOUT_TILES_URL}>
+          <InlineLinkText label={l`Learn what minis are`} to={ABOUT_TILES_URL}>
             <Trans>Learn what minis are.</Trans>
           </InlineLinkText>
         </Text>
@@ -162,7 +154,7 @@ function DialogInner({
               value={input}
               onChangeText={onChange}
               onSubmitEditing={onSubmit}
-              label={_(msg`Mini address`)}
+              label={l`Mini address`}
               placeholder="at://name.example/ing.dasl.masl/…"
               accessibilityLabelledBy="add-tile-input-label"
               autoCapitalize="none"
@@ -195,7 +187,7 @@ function DialogInner({
             color="secondary"
             size={platform({native: 'large', web: 'small'})}
             onPress={() => control.close()}
-            label={_(msg`Cancel`)}>
+            label={l`Cancel`}>
             <ButtonText>
               <Trans>Cancel</Trans>
             </ButtonText>
@@ -207,7 +199,7 @@ function DialogInner({
             size={platform({native: 'large', web: 'small'})}
             disabled={busy || !input.trim()}
             onPress={onSubmit}
-            label={_(msg`Add mini`)}>
+            label={l`Add mini`}>
             <ButtonText>
               <Trans>Add mini</Trans>
             </ButtonText>

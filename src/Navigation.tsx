@@ -253,7 +253,8 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Apps"
         // EUROSKY: no tiles in this build (features/tiles/availability.ts).
         getComponent={() => (TILES_AVAILABLE ? AppsScreen : NotFoundScreen)}
-        options={{title: title(msg`Minis`), requireAuth: true}}
+        // No `requireAuth`: on the web the tab can be browsed signed out.
+        options={{title: title(msg`Minis`)}}
       />
       <Stack.Screen
         name="TileApp"
