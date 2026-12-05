@@ -80,9 +80,18 @@ function env(name: string): string | undefined {
   return Deno.env.get(name) || undefined
 }
 
+/**
+ * Which running copy of the script answered, and how many requests it has
+ * seen. Counts are kept per copy (see "Limits"), so this is how to tell how
+ * far they can be trusted.
+ */
+const COPY = Math.random().toString(36).slice(2, 8)
+let served = 0
+
 function baseHeaders(): Record<string, string> {
   const cacheSeconds = Number(env('CACHE_SECONDS') || '900')
   return {
+    'X-Copy': `${COPY}.${++served}`,
     'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN') || '*',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Accept, Content-Type',
