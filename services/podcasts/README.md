@@ -92,11 +92,12 @@ What to know:
   503 and nothing is remembered. The one exception is a feed Podcast Index
   ties to an Apple id while Apple's lookup is down: it is served, since
   nobody can make the index say so. An answer is otherwise kept in memory
-  for a day, or an hour when it is no.
+  for a day, and a no is also cached at the edge for a day.
 - **Apple's search and lookup have no key** and allow about 20 questions a
   minute from one address. Feeds are cached at the edge and answers are
-  remembered, but many new shows opened at once will see 503s. That limit
-  is the thing to watch.
+  remembered, and the service stops itself at 15 questions a minute (see
+  "Limits"), so many new shows opened at once will see 503s for up to a
+  minute. That limit is the thing to watch.
 - **Apple's address can be a different file.** Freak Show's `m4a` feed moves
   to its `mp3` one, which has no chapter marks.
 - **It rests on Apple's review.** A show Apple lists is shown, whatever it
@@ -105,6 +106,30 @@ What to know:
   Apple's and one is hand-checked. A feed copying Today in Focus was sent to
   the Guardian's, and a made-up one was refused.
 - `REQUIRE_APPLE_LISTING=false` turns it off, for local testing.
+
+## Limits
+
+Three limits, each for a different thing. The two in the script count in
+memory, so each running copy of the service has its own count: they bound a
+copy, not the whole service. Exact counts would need a shared store.
+
+| Limit | Where | Over it |
+| --- | --- | --- |
+| 20 requests a second from one address, burst 40 | pull zone setting | Bunny slows or refuses the address |
+| 15 questions to Apple a minute | script (`APPLE_PER_MINUTE`) | 503 `Listing could not be checked`, `Retry-After: 60` |
+| 30 searches a minute from one address, 120 in all | script (`SEARCHES_PER_ADDRESS`, `SEARCHES_PER_MINUTE`) | 429 `Too many searches`, `Retry-After: 60` |
+
+- The Apple budget is there so that nobody can spend Apple's allowance by
+  asking for made-up feeds. A show already checked costs no question, and a
+  feed Podcast Index ties to an Apple id is served even with the budget
+  spent.
+- Only searches that reach the script are counted. One the edge has cached
+  (15 minutes) costs nothing and counts for nothing.
+- A 429 is sent with `no-store`, so one listener's refusal is never cached
+  as the answer to a search.
+- Opening the player reads about ten feeds at once, and an office or a
+  mobile network can share one address, which is why the flood limit is
+  loose.
 
 ## Production
 
@@ -121,6 +146,7 @@ since 5 December 2026. Two settings on it matter:
   cached. With it off, the zone follows the script's `Cache-Control`.
 - **Vary Cache by URL Query String is on** (the default). Every feed is a
   different `?url=`, so without it one feed would be served for all.
+- **Requests limit** per address is set on the pull zone (see "Limits").
 
 After changing the script's secrets, purge the zone's cache: search answers
 are cached for 15 minutes.

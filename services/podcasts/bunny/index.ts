@@ -39,6 +39,10 @@
  * address of a listed show gets a 409 with `canonical`, Apple's address, which
  * the app opens instead.
  *
+ * Limits: Apple is asked at most 15 times a minute and searches are counted
+ * per listener address (see "Limits" below). The flood limit, in requests a
+ * second from one address, is a setting on the pull zone, not in here.
+ *
  * Config (Bunny dashboard -> script -> Env Configuration), all optional:
  *   REQUIRE_APPLE_LISTING  'false' serves any podcast feed (default on).
  *   ALLOWED_FEEDS          feed addresses, comma separated, of shows Apple
@@ -121,6 +125,58 @@ function trimFeed(xml: string, max: number): string {
     }
   }
   return xml
+}
+
+/*
+ * Limits.
+ *
+ * Three things here are not ours to spend freely: Apple answers about 20
+ * questions a minute from one address, Podcast Index is asked with our key,
+ * and anyone can ask through this service. So Apple is asked at most
+ * APPLE_PER_MINUTE times a minute, leaving room under its limit, and a search
+ * that has to go to the directory is counted, per listener address and
+ * overall. Counts are kept in memory, so each running copy of the service
+ * has its own: the numbers bound a copy, not the whole service. The flood
+ * limit, in requests a second from one address, is set on the pull zone.
+ */
+const MINUTE = 60 * 1000
+const APPLE_PER_MINUTE = 15
+const SEARCHES_PER_ADDRESS = 30
+const SEARCHES_PER_MINUTE = 120
+const MAX_COUNTED = 10000
+const RETRY_AFTER = '60'
+const counters = new Map<string, {start: number; count: number}>()
+
+/** Count one more for `key` in its minute. False once `max` is reached. */
+function allow(key: string, max: number, now = Date.now()): boolean {
+  let counter = counters.get(key)
+  if (!counter || now - counter.start >= MINUTE) {
+    if (counters.size >= MAX_COUNTED) {
+      for (const [name, old] of counters) {
+        if (now - old.start >= MINUTE) counters.delete(name)
+      }
+    }
+    // Still full of live counts: many addresses at once. Only theirs go.
+    if (counters.size >= MAX_COUNTED) {
+      for (const name of counters.keys()) {
+        if (name.startsWith('search:')) counters.delete(name)
+      }
+    }
+    counter = {start: now, count: 0}
+    counters.set(key, counter)
+  }
+  if (counter.count >= max) return false
+  counter.count++
+  return true
+}
+
+/** Whether one more search may go to the directory for this address. */
+function allowSearch(address: string, now = Date.now()): boolean {
+  // The address first, so that one busy address does not use up the rest.
+  if (address && !allow(`search:${address}`, SEARCHES_PER_ADDRESS, now)) {
+    return false
+  }
+  return allow('search', SEARCHES_PER_MINUTE, now)
 }
 
 /** One list shape for every directory: what the app draws. */
@@ -277,8 +333,8 @@ async function searchDirectory(
  * named in ALLOWED_FEEDS.
  */
 
-const LISTED_FOR = 24 * 60 * 60 * 1000
-const UNLISTED_FOR = 60 * 60 * 1000
+/** How long an answer is kept, here and (for a no) at the edge. */
+const REMEMBERED_FOR = 24 * 60 * 60 * 1000
 const MAX_REMEMBERED = 5000
 type Listing =
   {status: 'listed' | 'unlisted' | 'unknown'} | {status: 'moved'; url: string}
@@ -415,6 +471,8 @@ async function askPodcastIndex(
 }
 
 async function askAppleJson(url: URL): Promise<Record<string, unknown>[]> {
+  // Over budget counts as Apple not answering: see checkListing.
+  if (!allow('apple', APPLE_PER_MINUTE)) throw new Error('Apple budget spent')
   const res = await fetch(url.toString(), {
     headers: {Accept: 'application/json'},
   })
@@ -461,8 +519,7 @@ function remember(feedUrl: string, listing: Listing): Listing {
   if (listings.size >= MAX_REMEMBERED) listings.clear()
   listings.set(feedUrl, {
     listing,
-    until:
-      Date.now() + (listing.status === 'unlisted' ? UNLISTED_FOR : LISTED_FOR),
+    until: Date.now() + REMEMBERED_FOR,
   })
   return listing
 }
@@ -608,6 +665,7 @@ function json(
   status: number,
   error: string,
   headers: Record<string, string>,
+  extra: Record<string, string> = {},
 ): Response {
   return new Response(JSON.stringify({error}), {
     status,
@@ -616,8 +674,21 @@ function json(
       ...headers,
       'Content-Type': 'application/json',
       'Cache-Control': 'public, max-age=30',
+      ...extra,
     },
   })
+}
+
+/**
+ * The listener's address, as Bunny passes it on. Without one the search is
+ * still counted overall.
+ */
+function clientAddress(req: Request): string {
+  const real = req.headers.get('x-real-ip')
+  if (real) return real.trim()
+  // Bunny writes "its own address, the listener's": the last is the one.
+  const forwarded = req.headers.get('x-forwarded-for')
+  return forwarded ? (forwarded.split(',').pop() ?? '').trim() : ''
 }
 
 BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
@@ -636,6 +707,13 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
   if (search !== null) {
     const term = search.trim().slice(0, 100)
     if (term.length < 2) return json(400, 'Search too short', headers)
+    if (!allowSearch(clientAddress(req))) {
+      // Never cached: it is this listener's answer, not the search's.
+      return json(429, 'Too many searches', headers, {
+        'Cache-Control': 'no-store',
+        'Retry-After': RETRY_AFTER,
+      })
+    }
     try {
       return new Response(JSON.stringify(await searchDirectory(term)), {
         status: 200,
@@ -683,10 +761,16 @@ BunnySDK.net.http.serve(async (req: Request): Promise<Response> => {
       )
     }
     if (listing.status === 'unlisted') {
-      return json(403, 'Show not listed', headers)
+      // Kept at the edge as long as it is kept here, so that asking for
+      // the same address again costs no fetch and no question to Apple.
+      return json(403, 'Show not listed', headers, {
+        'Cache-Control': `public, max-age=3600, s-maxage=${REMEMBERED_FOR / 1000}`,
+      })
     }
     if (listing.status === 'unknown') {
-      return json(503, 'Listing could not be checked', headers)
+      return json(503, 'Listing could not be checked', headers, {
+        'Retry-After': RETRY_AFTER,
+      })
     }
 
     return new Response(trimFeed(text, maxItems), {

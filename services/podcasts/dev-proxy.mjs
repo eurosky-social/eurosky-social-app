@@ -81,6 +81,58 @@ export function trimFeed(xml, max = MAX_ITEMS) {
   return xml
 }
 
+/*
+ * Limits.
+ *
+ * Three things here are not ours to spend freely: Apple answers about 20
+ * questions a minute from one address, Podcast Index is asked with our key,
+ * and anyone can ask through this service. So Apple is asked at most
+ * APPLE_PER_MINUTE times a minute, leaving room under its limit, and a search
+ * that has to go to the directory is counted, per listener address and
+ * overall. Counts are kept in memory, so each running copy of the service
+ * has its own: the numbers bound a copy, not the whole service. The flood
+ * limit, in requests a second from one address, is set on the pull zone.
+ */
+const MINUTE = 60 * 1000
+const APPLE_PER_MINUTE = 15
+const SEARCHES_PER_ADDRESS = 30
+const SEARCHES_PER_MINUTE = 120
+const MAX_COUNTED = 10000
+const RETRY_AFTER = '60'
+const counters = new Map()
+
+/** Count one more for `key` in its minute. False once `max` is reached. */
+export function allow(key, max, now = Date.now()) {
+  let counter = counters.get(key)
+  if (!counter || now - counter.start >= MINUTE) {
+    if (counters.size >= MAX_COUNTED) {
+      for (const [name, old] of counters) {
+        if (now - old.start >= MINUTE) counters.delete(name)
+      }
+    }
+    // Still full of live counts: many addresses at once. Only theirs go.
+    if (counters.size >= MAX_COUNTED) {
+      for (const name of counters.keys()) {
+        if (name.startsWith('search:')) counters.delete(name)
+      }
+    }
+    counter = {start: now, count: 0}
+    counters.set(key, counter)
+  }
+  if (counter.count >= max) return false
+  counter.count++
+  return true
+}
+
+/** Whether one more search may go to the directory for this address. */
+export function allowSearch(address, now = Date.now()) {
+  // The address first, so that one busy address does not use up the rest.
+  if (address && !allow(`search:${address}`, SEARCHES_PER_ADDRESS, now)) {
+    return false
+  }
+  return allow('search', SEARCHES_PER_MINUTE, now)
+}
+
 /** One list shape for every directory: what the app draws. */
 function collectShows(rows, read) {
   const seen = new Set()
@@ -227,8 +279,8 @@ export async function searchDirectory(term, env = process.env) {
  * named in ALLOWED_FEEDS.
  */
 
-const LISTED_FOR = 24 * 60 * 60 * 1000
-const UNLISTED_FOR = 60 * 60 * 1000
+/** How long an answer is kept, here and (for a no) at the edge. */
+const REMEMBERED_FOR = 24 * 60 * 60 * 1000
 const MAX_REMEMBERED = 5000
 const listings = new Map()
 
@@ -354,6 +406,8 @@ async function askPodcastIndex(feedUrl, key, secret) {
 }
 
 async function askAppleJson(url) {
+  // Over budget counts as Apple not answering: see checkListing.
+  if (!allow('apple', APPLE_PER_MINUTE)) throw new Error('Apple budget spent')
   const res = await fetch(url, {headers: {Accept: 'application/json'}})
   if (!res.ok) throw new Error(`Apple answered ${res.status}`)
   const body = await res.json()
@@ -395,8 +449,7 @@ function remember(feedUrl, listing) {
   if (listings.size >= MAX_REMEMBERED) listings.clear()
   listings.set(feedUrl, {
     listing,
-    until:
-      Date.now() + (listing.status === 'unlisted' ? UNLISTED_FOR : LISTED_FOR),
+    until: Date.now() + REMEMBERED_FOR,
   })
   return listing
 }
@@ -531,8 +584,8 @@ async function fetchFeed(target) {
   return null
 }
 
-function send(res, status, body, type = 'application/json') {
-  res.writeHead(status, {...CORS, 'Content-Type': type})
+function send(res, status, body, type = 'application/json', extra = {}) {
+  res.writeHead(status, {...CORS, 'Content-Type': type, ...extra})
   res.end(type === 'application/json' ? JSON.stringify(body) : body)
 }
 
@@ -550,6 +603,11 @@ const server = http.createServer(async (req, res) => {
   if (search !== null) {
     const term = search.trim().slice(0, 100)
     if (term.length < 2) return send(res, 400, {error: 'Search too short'})
+    if (!allowSearch(req.socket.remoteAddress || '')) {
+      return send(res, 429, {error: 'Too many searches'}, undefined, {
+        'Retry-After': RETRY_AFTER,
+      })
+    }
     try {
       return send(res, 200, await searchDirectory(term))
     } catch (err) {
@@ -592,7 +650,15 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, {error: 'Show not listed'})
     }
     if (listing.status === 'unknown') {
-      return send(res, 503, {error: 'Listing could not be checked'})
+      return send(
+        res,
+        503,
+        {error: 'Listing could not be checked'},
+        undefined,
+        {
+          'Retry-After': RETRY_AFTER,
+        },
+      )
     }
     send(res, 200, trimFeed(text), 'application/xml; charset=utf-8')
   } catch (err) {
