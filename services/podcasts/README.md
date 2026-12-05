@@ -94,9 +94,9 @@ What to know:
 ## Production
 
 `bunny/index.ts` is the production equivalent (Bunny Edge Scripting), set up
-like the sibling services: create a standalone Edge Script on its own hostname,
-paste the file, and point `EXPO_PUBLIC_PODCAST_PROXY_URL` at it in the web
-build. It has not been deployed yet.
+like the sibling services: a standalone Edge Script on its own hostname,
+`podcasts.mu.social`, with the file pasted in. `EXPO_PUBLIC_PODCAST_PROXY_URL`
+points at it for every environment (`.github/environments/common.env`).
 
 The newsroom proxy (`services/rss`) only fetches from a list of publisher
 hosts. This one cannot: a listener may add any show. Both versions here apply
