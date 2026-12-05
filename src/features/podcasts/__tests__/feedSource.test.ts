@@ -120,3 +120,27 @@ describe('fetchFeedText', () => {
     ).rejects.toThrow('Feed answered 503')
   })
 })
+
+describe('pacing', () => {
+  it('sends a first burst at once and the rest at a steady pace', async () => {
+    const feeds = Array.from(
+      {length: 45},
+      (_, i) => `https://many.example.eu/feed-${i}`,
+    )
+    proxy(
+      Object.fromEntries(
+        feeds.map(feed => [feed, {status: 200, body: '<rss/>'}]),
+      ),
+    )
+    const started = Date.now()
+    const all = Promise.all(feeds.map(feed => fetchFeedText(feed)))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    // The burst is 20, less whatever the tests above have used.
+    expect(asked.length).toBeGreaterThanOrEqual(10)
+    expect(asked.length).toBeLessThanOrEqual(22)
+    await all
+    expect(asked).toEqual(feeds)
+    // At least 23 waited their turn at 10 a second.
+    expect(Date.now() - started).toBeGreaterThanOrEqual(2000)
+  }, 15000)
+})

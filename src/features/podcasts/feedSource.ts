@@ -18,7 +18,42 @@ export class ShowNotListedError extends Error {
   }
 }
 
+/*
+ * The proxy refuses an address that sends more than 20 requests a second
+ * (see "Limits" in services/podcasts/README.md), and the Podcasts screen
+ * asks for every followed show at once. So feeds are asked for at a pace:
+ * the first BURST go straight out, which covers most libraries, and the rest
+ * follow at PER_SECOND, half of what the proxy allows.
+ */
+const BURST = 20
+const PER_SECOND = 10
+let allowance = BURST
+let counted = Date.now()
+let lastTurn: Promise<void> = Promise.resolve()
+
+/** Resolves when the next request to the proxy may go out. */
+function takeTurn(): Promise<void> {
+  lastTurn = lastTurn.then(async () => {
+    const now = Date.now()
+    allowance = Math.min(
+      BURST,
+      allowance + ((now - counted) / 1000) * PER_SECOND,
+    )
+    counted = now
+    if (allowance >= 1) {
+      allowance -= 1
+      return
+    }
+    const wait = ((1 - allowance) / PER_SECOND) * 1000
+    await new Promise<void>(resolve => setTimeout(resolve, wait))
+    allowance = 0
+    counted = Date.now()
+  })
+  return lastTurn
+}
+
 async function ask(feedUrl: string): Promise<Response> {
+  await takeTurn()
   return fetch(`${PODCAST_PROXY_URL}?url=${encodeURIComponent(feedUrl)}`, {
     headers: {
       Accept: 'application/rss+xml, application/xml, text/xml, */*;q=0.8',

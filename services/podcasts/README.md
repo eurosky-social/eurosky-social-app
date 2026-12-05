@@ -132,6 +132,10 @@ Three limits, each for a different thing.
   (15 minutes) costs nothing and counts for nothing.
 - A 429 is sent with `no-store`, so one listener's refusal is never cached
   as the answer to a search.
+- The app paces itself under the flood limit: it sends its first 20 feed
+  requests at once and the rest at 10 a second
+  (`src/features/podcasts/feedSource.ts`), so a long list of followed shows
+  loads in turn instead of being refused.
 - Opening the player reads about ten feeds at once, and an office or a
   mobile network can share one address, which is why the flood limit is
   loose.
