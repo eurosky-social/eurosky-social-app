@@ -23,12 +23,19 @@ export const PODCAST_PROXY_URL =
   (__DEV__ && IS_WEB ? DEV_PROXY_URL : '')
 
 /**
- * Comments on episodes, linked to a second of them (see `moments/`). Needs
+ * Comments on episodes, linked to a second of them (see `moments/`). Off
+ * unless the build sets `EXPO_PUBLIC_ENABLE_PODCAST_COMMENTS=true`, on top of
  * the player and the comments-on-video feature they share code with
  * (`EXPO_PUBLIC_ENABLE_MEDIA_TIME`).
+ *
+ * A switch of their own, because a comment is a public post that links to
+ * the episode's page on mu.social: the player can go out to an environment
+ * before that page is live, and comments should not.
  */
 export const PODCAST_MOMENTS_ENABLED =
-  PODCASTS_ENABLED && process.env.EXPO_PUBLIC_ENABLE_MEDIA_TIME === 'true'
+  PODCASTS_ENABLED &&
+  process.env.EXPO_PUBLIC_ENABLE_MEDIA_TIME === 'true' &&
+  process.env.EXPO_PUBLIC_ENABLE_PODCAST_COMMENTS === 'true'
 
 /** Wrap a feed address in the proxy when one is configured. */
 export function buildFeedFetchUrl(feedUrl: string): string {

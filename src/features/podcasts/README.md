@@ -78,7 +78,10 @@ sites.
 An episode has a page of its own (`/podcasts/episode?feed=<url>&id=<id>`,
 opened from the comment icon on an episode row and in both players, and from
 an episode's menu). With `PODCAST_MOMENTS_ENABLED` it carries comments, each
-linked to a second of the episode or to the episode as a whole.
+linked to a second of the episode or to the episode as a whole. That takes
+three switches: `EXPO_PUBLIC_ENABLE_PODCASTS`, `EXPO_PUBLIC_ENABLE_MEDIA_TIME`
+and `EXPO_PUBLIC_ENABLE_PODCAST_COMMENTS`. The last is its own switch so the
+player can go out to an environment without comments.
 
 It works the way the newsroom gathers an article's discussion
 (`#/features/news`, "Article anchoring"): nothing stands for the episode in
