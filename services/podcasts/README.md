@@ -98,6 +98,18 @@ like the sibling services: a standalone Edge Script on its own hostname,
 `podcasts.mu.social`, with the file pasted in. `EXPO_PUBLIC_PODCAST_PROXY_URL`
 points at it for every environment (`.github/environments/common.env`).
 
+It is the Edge Script `mu-podcasts` (pull zone `mu-podcasts-61972`), live
+since 5 December 2026. Two settings on it matter:
+
+- **Smart Cache is off** on the pull zone. With it on, Bunny caches only
+  files it takes for static ones, and feeds and search answers were never
+  cached. With it off, the zone follows the script's `Cache-Control`.
+- **Vary Cache by URL Query String is on** (the default). Every feed is a
+  different `?url=`, so without it one feed would be served for all.
+
+After changing the script's secrets, purge the zone's cache: search answers
+are cached for 15 minutes.
+
 The newsroom proxy (`services/rss`) only fetches from a list of publisher
 hosts. This one cannot: a listener may add any show. Both versions here apply
 the same rules instead:
