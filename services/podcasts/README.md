@@ -26,8 +26,9 @@ app elsewhere:
 EXPO_PUBLIC_PODCAST_PROXY_URL=http://localhost:8789
 ```
 
-The app appends `?url=<feed>` itself. Native builds can read feeds directly, so
-the proxy is optional there; when the variable is set, native uses it too.
+The app appends `?url=<feed>` itself. Every platform reads feeds through the
+proxy, native too: without the variable the player is off, since reading a
+feed directly would get round the Apple listing rule below.
 
 ## Search key
 
@@ -47,52 +48,63 @@ Podcast Index under its results.
 ## Apple listing
 
 The player shows only podcasts that Apple Podcasts lists. Apple reviews what
-it lists, so this is a light guard against junk: a feed is read on a
-listener's word (a pasted address, a link in someone's post), and without it
-anyone could have the app show a feed they made up.
+it lists, and a feed is read on a listener's word (a pasted address, a link
+in someone's post), so without this anyone could have the app show a feed
+they made up.
 
-It is enforced here, where every feed passes on the web:
+The rule is strict: **a feed is fetched for a listener only from an address
+that Apple gives for a show.** It is enforced here, and the app reads every
+feed through here, on every platform.
 
-- **A feed** is served only if its show is listed; otherwise the answer is
-  403 `{"error": "Show not listed"}`, which the app explains to the listener.
-- **Search** leaves out unlisted shows. Most results carry an Apple id. For
-  the first three without one, Apple is asked (question 2 below); the rest
-  without one are left out.
+| The feed is | Answer | What the app does |
+| --- | --- | --- |
+| at the address Apple gives for a show | 200, the feed | shows it |
+| a listed show, at another address | 409 `{"error": "Show moved", "canonical": "<Apple's address>"}` | reads Apple's address instead, once |
+| not a show Apple lists | 403 `{"error": "Show not listed"}` | says so |
+| not checkable just now | 503 `{"error": "Listing could not be checked"}` | says it could not be reached |
 
-A show counts as listed when either of two questions says yes:
+The second row covers two cases with one answer. Publishers serve one show at
+several addresses, and a made-up feed can copy a listed show's title and
+author. Either way the listener ends up at Apple's address, so a copy only
+ever sends people to the real show.
 
-1. Podcast Index, asked by the feed's address, knows an Apple id for it
-   (needs the search key);
-2. Apple's own search, asked by the show's title, lists a show with this
-   feed address, or with this title and author. Titles are compared by
+How Apple's address is found:
+
+1. Podcast Index, asked by the feed's address, gives the show's Apple id
+   (needs the search key), and Apple's lookup gives that id's address.
+2. Otherwise Apple's search, asked by the show's title: a result with this
+   very address, or with the same title and author. Titles are compared by
    their letters and digits in any script, and with the same author one
    title may begin with the other ("Show - Publisher" for "Show").
 
-The second exists because publishers serve one show at several addresses and
-each directory knows only one. Asked by address alone, two of the nine shows
-on the starter shelf were turned away (Brussels Playbook, Affaires sensibles);
-with both questions all nine pass, with or without the search key. In a
-search test of 23 well-known European shows the rule cost nothing: 20 were
-found with it and 20 without.
+Search follows the same rule: results with an Apple id are kept, the first
+three without one are put to Apple and shown at Apple's address, and the
+rest are left out.
 
 What to know:
 
-- It is a filter, not proof. A feed that copies a listed show's title and
-  author passes the second question.
-- An answer is kept in memory for a day when it is yes and an hour when it is
-  no. When no directory says yes and one could not be asked, the feed is
-  refused with a 503 and nothing is kept. It used to be served, but Apple's
-  search stops answering after about 20 questions a minute and anyone can
-  ask them through this service, so that let an attacker switch the check
-  off. Shows already known to be listed keep working while remembered.
-- Apple's search has no key and allows about 20 questions a minute from one
-  address. It is asked only when Podcast Index says no, and feeds are cached
-  at the edge, so that should be ample; watch it if many unknown feeds are
-  opened at once.
-- A native build with no proxy configured reads feeds directly and is not
-  covered. Set `EXPO_PUBLIC_PODCAST_PROXY_URL` in native builds for the rule
-  to hold there.
-- `REQUIRE_APPLE_LISTING=false` turns it off.
+- **Apple gives no address for a few shows it lists.** Where Podcast Index
+  has the Apple id for the feed, that is taken as Apple's word. The rest
+  have to be named by hand: `HAND_CHECKED_FEEDS` in the script (one so far,
+  Affaires sensibles) and `ALLOWED_FEEDS`, a comma-separated list, in the
+  environment.
+- **Nothing is served on doubt.** When Apple cannot be asked, the answer is
+  503 and nothing is remembered. The one exception is a feed Podcast Index
+  ties to an Apple id while Apple's lookup is down: it is served, since
+  nobody can make the index say so. An answer is otherwise kept in memory
+  for a day, or an hour when it is no.
+- **Apple's search and lookup have no key** and allow about 20 questions a
+  minute from one address. Feeds are cached at the edge and answers are
+  remembered, but many new shows opened at once will see 503s. That limit
+  is the thing to watch.
+- **Apple's address can be a different file.** Freak Show's `m4a` feed moves
+  to its `mp3` one, which has no chapter marks.
+- **It rests on Apple's review.** A show Apple lists is shown, whatever it
+  is.
+- On the starter shelf (10 addresses tried) 7 were Apple's own, 2 moved to
+  Apple's and one is hand-checked. A feed copying Today in Focus was sent to
+  the Guardian's, and a made-up one was refused.
+- `REQUIRE_APPLE_LISTING=false` turns it off, for local testing.
 
 ## Production
 

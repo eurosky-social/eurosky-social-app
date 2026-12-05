@@ -6,14 +6,10 @@ import {PODCAST_PROXY_URL} from './config'
 import {normalizeFeedUrl} from './parse'
 
 /**
- * Search for shows by name.
- *
- * With the feed proxy configured (always, on web) the search goes through it,
- * so the directory sees the proxy and the words searched for, not the
- * listener. The proxy asks Podcast Index when it holds a key for it, and
- * fyyd.de otherwise. Podcast Index signs every request with a secret, so it
- * can only be reached through the proxy: a native build with no proxy
- * configured asks fyyd directly.
+ * Search for shows by name. The search goes through the feed proxy, so the
+ * directory sees the proxy and the words searched for, not the listener.
+ * The proxy asks Podcast Index when it holds a key for it, and fyyd.de
+ * otherwise, and leaves out shows that Apple Podcasts does not list.
  */
 
 /** Which directory answered. Podcast Index asks to be credited. */
@@ -33,8 +29,6 @@ export type DirectoryShow = {
   language?: string
 }
 
-const FYYD_URL = 'https://api.fyyd.de/0.2/search/podcast'
-const SEARCH_COUNT = 25
 /** Shortest search sent. One letter matches half the directory. */
 export const MIN_SEARCH_LENGTH = 2
 
@@ -55,39 +49,16 @@ export function usePodcastSearchQuery({term}: {term: string}) {
 }
 
 async function searchPodcasts(term: string): Promise<DirectoryResults> {
-  if (PODCAST_PROXY_URL) {
-    const res = await fetch(
-      `${PODCAST_PROXY_URL}?search=${encodeURIComponent(term)}`,
-      {headers: {Accept: 'application/json'}},
-    )
-    if (!res.ok) throw new Error(`Search answered ${res.status}`)
-    const body = (await res.json()) as {shows?: unknown; source?: unknown}
-    return {
-      shows: readShows(body.shows),
-      source: body.source === 'podcastindex' ? 'podcastindex' : 'fyyd',
-    }
-  }
-
-  const url = `${FYYD_URL}?term=${encodeURIComponent(term)}&count=${SEARCH_COUNT}`
-  const res = await fetch(url, {headers: {Accept: 'application/json'}})
-  if (!res.ok) throw new Error(`Directory answered ${res.status}`)
-  const body = (await res.json()) as {data?: unknown}
-  return {shows: readDirectoryRows(body.data), source: 'fyyd'}
-}
-
-/** fyyd's own rows, as the proxy would have returned them. */
-export function readDirectoryRows(rows: unknown): DirectoryShow[] {
-  if (!Array.isArray(rows)) return []
-  return readShows(
-    rows.map((row: Record<string, unknown> | null) => ({
-      feedUrl: row?.xmlURL,
-      title: row?.title,
-      author: row?.author,
-      // The show's own cover: the directory's thumbnails refuse outside pages.
-      imageUrl: row?.imgURL,
-      language: row?.language,
-    })),
+  const res = await fetch(
+    `${PODCAST_PROXY_URL}?search=${encodeURIComponent(term)}`,
+    {headers: {Accept: 'application/json'}},
   )
+  if (!res.ok) throw new Error(`Search answered ${res.status}`)
+  const body = (await res.json()) as {shows?: unknown; source?: unknown}
+  return {
+    shows: readShows(body.shows),
+    source: body.source === 'podcastindex' ? 'podcastindex' : 'fyyd',
+  }
 }
 
 /**

@@ -26,7 +26,7 @@ export const CATALOGUE: CatalogueShow[] = [
     language: 'en',
   },
   {
-    feedUrl: 'https://feeds.megaphone.fm/euconfidential',
+    feedUrl: 'https://feeds.megaphone.fm/ASD6061651607',
     imageUrl:
       'https://megaphone-images.spotifycdn.com/podcasts/457b396e-5e02-11ef-9ea9-13174c9e6348/image/51c7306a884c9c73a7da2290ebca2b8d.jpg?ixlib=rails-4.3.1&max-w=600&max-h=600&fit=crop&auto=format,compress',
     title: 'Brussels Playbook Podcast',
@@ -67,7 +67,7 @@ export const CATALOGUE: CatalogueShow[] = [
     language: 'de',
   },
   {
-    feedUrl: 'https://feeds.metaebene.me/freakshow/m4a',
+    feedUrl: 'https://feeds.metaebene.me/freakshow/mp3',
     imageUrl:
       'https://media.metaebene.me/media/freakshow/freakshow-logo-1.0.jpg',
     title: 'Freak Show',

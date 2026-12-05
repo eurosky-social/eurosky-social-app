@@ -182,6 +182,22 @@ export function unfollow(feedUrl: string) {
 }
 
 /**
+ * A followed show is now read from another address (the one Apple lists it
+ * at): the follow moves to it, unless that address is followed already.
+ */
+export function moveSubscription(from: string, to: string) {
+  const current = getSubscriptions()
+  const existing = current.find(s => s.feedUrl === from)
+  if (!existing) return
+  write(
+    'subscriptions',
+    current.some(s => s.feedUrl === to)
+      ? current.filter(s => s !== existing)
+      : current.map(s => (s === existing ? {...existing, feedUrl: to} : s)),
+  )
+}
+
+/**
  * Keep a followed show's card in step with its feed, which is where a new
  * cover or a renamed show is first seen. Does nothing for other shows.
  */

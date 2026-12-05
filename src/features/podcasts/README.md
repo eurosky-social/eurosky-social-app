@@ -36,22 +36,25 @@ pasting the contents of an OPML export from another app.
 
 ## Which shows are shown
 
-Only podcasts that Apple Podcasts lists, as a light guard against junk feeds.
-The feed proxy enforces it (`services/podcasts/README.md`, "Apple listing"):
-it serves no feed of an unlisted show, and search leaves such shows out. The
-app's part is to say so (`ShowNotListedError` in `queries.ts`) on a show's
-or an episode's page. A show followed before it lost its listing keeps its
-card, which then opens to that message.
+Only podcasts that Apple Podcasts lists, read from the address Apple gives
+for them. The feed proxy enforces it (`services/podcasts/README.md`, "Apple
+listing"), and every feed is read through the proxy on every platform
+(`feedSource.ts`); without `EXPO_PUBLIC_PODCAST_PROXY_URL` the player is off.
 
-A native build that reads feeds directly, with no proxy configured, is not
-covered.
+- A show Apple does not list: the show's or the episode's page says so
+  (`ShowNotListedError`).
+- A listed show opened at another of its addresses, or a feed that copies a
+  listed show's name: the proxy names Apple's address and the app reads that
+  instead. A follow under the old address moves with it
+  (`moveSubscription`), and the episode's comments are those of Apple's
+  address.
 
 ## Search
 
 The search box on the home screen asks a podcast directory for shows by name
-(`directory.ts`). With the feed proxy configured, which is always the case on
-web, the search goes through it (`?search=`), so the directory sees the proxy
-and the words searched for, not the listener.
+(`directory.ts`). The search goes through the feed proxy (`?search=`) on every
+platform, so the directory sees the proxy and the words searched for, not the
+listener.
 
 The proxy asks [Podcast Index](https://podcastindex.org) (about 4.7 million
 feeds, run from the United States) when it holds a key and secret for it, and
@@ -59,9 +62,7 @@ feeds, run from the United States) when it holds a key and secret for it, and
 it does not. Podcast Index was chosen for breadth: in a test of 36 well-known
 shows in 20 European languages fyyd found 15, and Podcast Index then found
 all 17 of the fyyd misses it was asked for. Podcast Index signs each request
-with the secret, so it can never be asked from the app itself; a native build
-with no proxy configured asks fyyd directly. For the same search on every
-platform, set `EXPO_PUBLIC_PODCAST_PROXY_URL` in native builds too.
+with the secret, so it can never be asked from the app itself.
 
 Results from Podcast Index carry a one-line credit with a link, which its
 terms ask for. Its terms also forbid keeping results beyond their cache
@@ -251,10 +252,8 @@ where it was left, and its audio is not requested until play is pressed.
 
 ## Where requests go
 
-- **Feeds.** On web they are read through the feed proxy, so the publisher
-  sees the proxy. On native they are read directly unless
-  `EXPO_PUBLIC_PODCAST_PROXY_URL` is set, in which case native goes through
-  the proxy too.
+- **Feeds.** Always through the feed proxy, on every platform, so the
+  publisher sees the proxy and not the listener.
 - **Audio and covers.** Always straight from the publisher, as in every podcast
   app. The publisher (and any measurement prefix it puts in front of its
   audio, such as Podtrac) sees the listener's IP address and user agent.

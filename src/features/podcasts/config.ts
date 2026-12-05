@@ -1,26 +1,27 @@
 import {IS_WEB} from '#/env'
 import {type PodcastSettings} from './types'
 
-/**
- * Build-level switch for the podcast player. Off unless the build sets
- * `EXPO_PUBLIC_ENABLE_PODCASTS=true`.
- */
-export const PODCASTS_ENABLED =
-  process.env.EXPO_PUBLIC_ENABLE_PODCASTS === 'true'
-
 /** Default origin of the local dev proxy (`node services/podcasts/dev-proxy.mjs`). */
 const DEV_PROXY_URL = 'http://localhost:8789'
 
 /**
- * Most podcast feeds send no CORS headers, so a web build cannot read them
- * directly. Point EXPO_PUBLIC_PODCAST_PROXY_URL at the feed passthrough (see
- * services/podcasts/). Native can read feeds directly, so the proxy is optional
- * there; with it set, native goes through it too and publishers see the proxy
- * rather than the listener when a feed is read. Audio never goes through it.
+ * The feed proxy (see services/podcasts/), from
+ * EXPO_PUBLIC_PODCAST_PROXY_URL. Every feed and every search goes through
+ * it, on every platform. On the web that is the only way to read a feed at
+ * all; everywhere, it is where the rule is kept that only shows Apple
+ * Podcasts lists are shown, and reading a feed directly would get round it.
+ * Audio and covers never go through it.
  */
 export const PODCAST_PROXY_URL =
   process.env.EXPO_PUBLIC_PODCAST_PROXY_URL ||
   (__DEV__ && IS_WEB ? DEV_PROXY_URL : '')
+
+/**
+ * Build-level switch for the podcast player. Off unless the build sets
+ * `EXPO_PUBLIC_ENABLE_PODCASTS=true`, and off without the feed proxy.
+ */
+export const PODCASTS_ENABLED =
+  process.env.EXPO_PUBLIC_ENABLE_PODCASTS === 'true' && !!PODCAST_PROXY_URL
 
 /**
  * Comments on episodes, linked to a second of them (see `moments/`). Off
@@ -36,13 +37,6 @@ export const PODCAST_MOMENTS_ENABLED =
   PODCASTS_ENABLED &&
   process.env.EXPO_PUBLIC_ENABLE_MEDIA_TIME === 'true' &&
   process.env.EXPO_PUBLIC_ENABLE_PODCAST_COMMENTS === 'true'
-
-/** Wrap a feed address in the proxy when one is configured. */
-export function buildFeedFetchUrl(feedUrl: string): string {
-  return PODCAST_PROXY_URL
-    ? `${PODCAST_PROXY_URL}?url=${encodeURIComponent(feedUrl)}`
-    : feedUrl
-}
 
 export const DEFAULT_SETTINGS: PodcastSettings = {
   playbackRate: 1,

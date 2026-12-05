@@ -2,38 +2,19 @@ import {useQueries, useQuery} from '@tanstack/react-query'
 
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
-import {buildFeedFetchUrl, PODCAST_PROXY_URL} from './config'
-import {refreshSubscription} from './library'
+import {fetchFeedText} from './feedSource'
+import {moveSubscription, refreshSubscription} from './library'
 import {parsePodcastFeed} from './parse'
 import {type PodcastFeed, type PodcastTrack} from './types'
 
 export const createPodcastFeedQueryKey = (args: {feedUrl: string}) =>
   createQueryKey('podcastFeed', args)
 
-/**
- * The show is a podcast, but not one Apple Podcasts lists, and the player
- * shows only those: a light guard against feeds made up to be shown here.
- */
-export class ShowNotListedError extends Error {
-  constructor() {
-    super('Show not listed')
-    this.name = 'ShowNotListedError'
-  }
-}
-
-async function fetchPodcastFeed(feedUrl: string): Promise<PodcastFeed> {
-  const res = await fetch(buildFeedFetchUrl(feedUrl), {
-    headers: {
-      Accept: 'application/rss+xml, application/xml, text/xml, */*;q=0.8',
-    },
-  })
-  // The proxy only serves shows that Apple Podcasts lists (see its README).
-  if (res.status === 403 && PODCAST_PROXY_URL) {
-    const body = (await res.json().catch(() => null)) as {error?: string} | null
-    if (body?.error === 'Show not listed') throw new ShowNotListedError()
-  }
-  if (!res.ok) throw new Error(`Feed answered ${res.status}`)
-  const feed = parsePodcastFeed(await res.text(), feedUrl)
+async function fetchPodcastFeed(asked: string): Promise<PodcastFeed> {
+  const {xml, feedUrl} = await fetchFeedText(asked)
+  const feed = parsePodcastFeed(xml, feedUrl)
+  // Apple lists the show at another address: a follow goes with it.
+  if (feedUrl !== asked) moveSubscription(asked, feedUrl)
   // A followed show's card follows its feed: a new cover, a new name.
   refreshSubscription(feed.show)
   return feed
@@ -119,3 +100,5 @@ export function toTrack(
     showImageUrl: feed.show.imageUrl,
   }
 }
+
+export {ShowNotListedError} from './feedSource'
