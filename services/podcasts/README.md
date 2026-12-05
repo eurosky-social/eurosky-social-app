@@ -95,8 +95,8 @@ What to know:
   for a day, and a no is also cached at the edge for a day.
 - **Apple's search and lookup have no key** and allow about 20 questions a
   minute from one address. Feeds are cached at the edge and answers are
-  remembered, and the service stops itself at 15 questions a minute (see
-  "Limits"), so many new shows opened at once will see 503s for up to a
+  remembered, and the service holds itself to about 20 questions a minute
+  (see "Limits"), so many new shows opened at once will see 503s for up to a
   minute. That limit is the thing to watch.
 - **Apple's address can be a different file.** Freak Show's `m4a` feed moves
   to its `mp3` one, which has no chapter marks.
@@ -109,16 +109,21 @@ What to know:
 
 ## Limits
 
-Three limits, each for a different thing. The two in the script count in
-memory, so each running copy of the service has its own count: they bound a
-copy, not the whole service. Exact counts would need a shared store.
+Three limits, each for a different thing.
 
 | Limit | Where | Over it |
 | --- | --- | --- |
-| 20 requests a second from one address, burst 40 | pull zone setting | Bunny slows or refuses the address |
-| 15 questions to Apple a minute | script (`APPLE_PER_MINUTE`) | 503 `Listing could not be checked`, `Retry-After: 60` |
-| 30 searches a minute from one address, 120 in all | script (`SEARCHES_PER_ADDRESS`, `SEARCHES_PER_MINUTE`) | 429 `Too many searches`, `Retry-After: 60` |
+| 20 requests a second from one address, burst 40 | pull zone, Network limits | Bunny slows or refuses the address |
+| about 20 questions to Apple a minute | script (`APPLE_PER_MINUTE`, 2 a copy) | 503 `Listing could not be checked`, `Retry-After: 60` |
+| about 100 searches a minute from one address | script (`SEARCHES_PER_ADDRESS`, 10 a copy; `SEARCHES_PER_MINUTE`, 120 a copy in all) | 429 `Too many searches`, `Retry-After: 60` |
 
+- **The two in the script are rough.** They count in memory, and Bunny runs
+  about ten copies of the script at one location, each with its own count,
+  with every request going to any of them (measured 5 December 2026: 40
+  requests were answered by 10 copies). So the numbers in the script are a
+  tenth of what is meant, and the real ceiling moves with the number of
+  copies. The `X-Copy` response header names the copy and how many requests
+  it has answered. Exact limits need a shared store (Bunny Database).
 - The Apple budget is there so that nobody can spend Apple's allowance by
   asking for made-up feeds. A show already checked costs no question, and a
   feed Podcast Index ties to an Apple id is served even with the budget

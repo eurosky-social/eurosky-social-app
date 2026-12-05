@@ -86,16 +86,21 @@ export function trimFeed(xml, max = MAX_ITEMS) {
  *
  * Three things here are not ours to spend freely: Apple answers about 20
  * questions a minute from one address, Podcast Index is asked with our key,
- * and anyone can ask through this service. So Apple is asked at most
- * APPLE_PER_MINUTE times a minute, leaving room under its limit, and a search
- * that has to go to the directory is counted, per listener address and
- * overall. Counts are kept in memory, so each running copy of the service
- * has its own: the numbers bound a copy, not the whole service. The flood
- * limit, in requests a second from one address, is set on the pull zone.
+ * and anyone can ask through this service. So questions to Apple are
+ * counted, and so are searches that have to go to the directory, per
+ * listener address and overall.
+ *
+ * Counts are kept in memory, and Bunny runs about ten copies of the script
+ * at one location (measured 5 December 2026 with the X-Copy header), each
+ * with its own count and each request going to any of them. The numbers
+ * below are therefore a tenth of what is meant: 2 questions to Apple a copy
+ * is about 20 a minute, and 10 searches from an address a copy is about
+ * 100. They are rough, and exact ones need a shared store. The flood limit,
+ * in requests a second from one address, is set on the pull zone.
  */
 const MINUTE = 60 * 1000
-const APPLE_PER_MINUTE = 15
-const SEARCHES_PER_ADDRESS = 30
+const APPLE_PER_MINUTE = 2
+const SEARCHES_PER_ADDRESS = 10
 const SEARCHES_PER_MINUTE = 120
 const MAX_COUNTED = 10000
 const RETRY_AFTER = '60'
