@@ -13,6 +13,7 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {getEmbedCreator} from '#/lib/at-card'
 import {makeProfileLink} from '#/lib/routes/links'
+import {countLines} from '#/lib/strings/helpers'
 import {getChatInviteCodeFromUrl} from '#/lib/strings/url-helpers'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {unstableCacheProfileView} from '#/state/queries/profile'
@@ -63,6 +64,8 @@ import {VideoEmbed} from './VideoEmbed'
 const FrontpageLinkChip = NEWS_V2_ENABLED
   ? AggregatorFrontpageLinkChip
   : LegacyFrontpageLinkChip
+
+const QUOTE_MAX_LINES = 20
 
 export {PostEmbedViewContext} from './types'
 
@@ -403,6 +406,7 @@ export function QuoteEmbed({
       ? new RichTextAPI({text: text, facets: facets})
       : undefined
   }, [quote.record])
+  const limitLines = countLines(richText?.text) >= QUOTE_MAX_LINES
 
   const onBeforePress = useCallback(() => {
     unstableCacheProfileView(queryClient, quote.author)
@@ -441,8 +445,9 @@ export function QuoteEmbed({
         <RichText
           value={richText}
           style={a.text_md}
-          numberOfLines={20}
+          numberOfLines={limitLines ? QUOTE_MAX_LINES : undefined}
           disableLinks
+          enableCode
           suffixOffset={POST_NUMBER_INLINE_OFFSET}
           suffix={
             showPostNumber ? (
