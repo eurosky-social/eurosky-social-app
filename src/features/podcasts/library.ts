@@ -182,6 +182,22 @@ export function unfollow(feedUrl: string) {
 }
 
 /**
+ * A followed show is now read from another address (the one Apple lists it
+ * at): the follow moves to it, unless that address is followed already.
+ */
+export function moveSubscription(from: string, to: string) {
+  const current = getSubscriptions()
+  const existing = current.find(s => s.feedUrl === from)
+  if (!existing) return
+  write(
+    'subscriptions',
+    current.some(s => s.feedUrl === to)
+      ? current.filter(s => s !== existing)
+      : current.map(s => (s === existing ? {...existing, feedUrl: to} : s)),
+  )
+}
+
+/**
  * Keep a followed show's card in step with its feed, which is where a new
  * cover or a renamed show is first seen. Does nothing for other shows.
  */
@@ -280,6 +296,19 @@ function setProgress(episodeId: string, entry: EpisodeProgress) {
     next = Object.fromEntries(keep.map(id => [id, next[id]]))
   }
   write('progress', next)
+}
+
+/**
+ * Set where an episode starts from next, as when a comment's time is tapped.
+ * Unlike `saveProgress` it clears "played": the listener asked for that
+ * second, finished episode or not.
+ */
+export function setResumePosition(episodeId: string, seconds: number) {
+  setProgress(episodeId, {
+    position: Math.max(0, Math.floor(seconds)),
+    duration: getProgress(episodeId)?.duration,
+    updatedAt: Date.now(),
+  })
 }
 
 /** Where to start an episode from: where it was left, unless it was finished. */

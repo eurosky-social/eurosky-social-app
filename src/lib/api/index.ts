@@ -78,7 +78,16 @@ interface PostOpts {
    * that video. Adds the `network.eurosky.mediaTime` field and a short time
    * link at the end of the text, so other apps show the moment too.
    */
-  mediaTime?: {videoPostUri: string; seconds: number}
+  mediaTime?: {
+    videoPostUri: string
+    seconds: number
+    /**
+     * Where the time link points when the post is not a reply to a video: a
+     * post about a podcast episode links to the episode at that second, and
+     * `videoPostUri` is then the episode's address.
+     */
+    linkUri?: string
+  }
 }
 
 export async function post(queryClient: QueryClient, opts: PostOpts) {

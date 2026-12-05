@@ -11,6 +11,7 @@ import {
   saveProgress,
   setCurrentTrack,
   setQueue,
+  setResumePosition,
   updateSettings,
 } from '../library'
 import {type PodcastTrack} from '../types'
@@ -78,6 +79,16 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener)
   }
+}
+
+/** The player as it is now, for code outside React. */
+export function getPlayerState(): PlayerState {
+  return state
+}
+
+/** Hear every change to the player, for code outside React. */
+export function subscribePlayer(listener: () => void) {
+  return subscribe(listener)
 }
 
 export function usePlayer(): PlayerState {
@@ -166,6 +177,23 @@ export function playTrack(track: PodcastTrack) {
   }
   settling = true
   getEngine().load(track, loadOptions(position, true))
+}
+
+/** Play an episode from a given second, whatever was saved for it. */
+export function playTrackAt(track: PodcastTrack, seconds: number) {
+  if (state.track?.id === track.id && !state.unloaded) {
+    seekTo(seconds)
+    getEngine().play()
+    return
+  }
+  // Saved first: loading reads the starting position from the library.
+  persist()
+  setResumePosition(track.id, seconds)
+  playTrack(track)
+}
+
+export function pausePlayback() {
+  if (state.track && !state.unloaded && state.isPlaying) getEngine().pause()
 }
 
 export function togglePlayback() {

@@ -263,4 +263,14 @@ only for the author.
 Chapters and highlighted comments, also in the design, need records of their
 own and aren't built.
 
+## Podcast episodes
+
+The podcast player uses the grouping, the strip, the playback register and
+the composer's time control for comments on episodes. An episode has no
+post, so its address stands in wherever a video post's address is used as a
+key, and the comment is a post of its own with the episode's link rather
+than a reply. See "Comments on episodes" in `#/features/podcasts/README.md`.
+The changes here for it are marked in `composer.ts`, `record.ts`,
+`useJumpToMediaTime.ts` and `components/ComposerMediaTime.tsx`.
+
 Tests: `pnpm test src/features/mediaTime src/lib/api/__tests__/post.test.ts`.

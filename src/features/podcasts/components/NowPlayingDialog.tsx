@@ -15,6 +15,7 @@ import {Text} from '#/components/Typography'
 import {PLAYBACK_RATES, SLEEP_TIMER_OPTIONS} from '../config'
 import {formatRate, wholeMinutes} from '../format'
 import {usePodcastQueue, usePodcastSettings} from '../library'
+import {EpisodeCommentsButton} from '../moments/EpisodeCommentsButton'
 import {
   closePlayer,
   playTrack,
@@ -109,6 +110,10 @@ function Inner() {
               }>
               <ButtonText emoji>{track.showTitle}</ButtonText>
             </Button>
+            <EpisodeCommentsButton
+              track={track}
+              wrapNavigate={go => control.close(go)}
+            />
           </View>
         </View>
 

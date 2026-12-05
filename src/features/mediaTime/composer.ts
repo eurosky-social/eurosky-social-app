@@ -1,5 +1,7 @@
 import {useState} from 'react'
 
+import {PODCAST_MOMENTS_ENABLED} from '#/features/podcasts/config'
+import {isPodcastEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {MEDIA_TIME_ENABLED} from './config'
 import {
   getMediaTimeLinkGraphemes,
@@ -51,14 +53,26 @@ export function useComposerMediaTime(initialSeconds: number | undefined) {
 export function resolveComposerMediaTime({
   explicit,
   replyTo,
+  externalUri,
   getWatchedSeconds,
 }: {
   explicit: number | undefined
+  /** The link card the composer opens with, if any. */
+  externalUri?: string
   replyTo:
     {uri: string; embed?: Parameters<typeof getOwnVideoEmbed>[0]} | undefined
   getWatchedSeconds: (postUri: string) => number | undefined
 }): number | undefined {
-  if (!MEDIA_TIME_ENABLED || !replyTo) return undefined
+  if (!MEDIA_TIME_ENABLED) return undefined
+  /*
+   * A comment on a podcast episode is a post of its own with the episode's
+   * link, not a reply: the caller says which second, having the player.
+   */
+  if (!replyTo) {
+    return PODCAST_MOMENTS_ENABLED && isPodcastEpisodeUrl(externalUri)
+      ? explicit
+      : undefined
+  }
   const video = getOwnVideoEmbed(replyTo.embed)
   if (!video || video.presentation === 'gif') return undefined
   return explicit ?? getWatchedSeconds(replyTo.uri)

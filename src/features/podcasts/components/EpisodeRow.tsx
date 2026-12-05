@@ -1,8 +1,11 @@
 import {Pressable, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 
+import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
+import {Bubble_Stroke2_Corner2_Rounded as BubbleIcon} from '#/components/icons/Bubble'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {CircleCheck_Stroke2_Corner0_Rounded as CircleCheckIcon} from '#/components/icons/CircleCheck'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons/DotGrid'
@@ -13,8 +16,10 @@ import {TimesLarge_Stroke2_Corner0_Rounded as TimesIcon} from '#/components/icon
 import * as Menu from '#/components/Menu'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
+import {PODCAST_MOMENTS_ENABLED} from '../config'
 import {fraction, wholeMinutes} from '../format'
 import {markPlayed, removeRecent, useEpisodeProgress} from '../library'
+import {EpisodeCommentsButton} from '../moments/EpisodeCommentsButton'
 import {
   enqueue,
   playTrack,
@@ -33,6 +38,7 @@ export function EpisodeRow({
   showName = false,
   showArtwork = false,
   inHistory = false,
+  countComments = true,
 }: {
   track: PodcastTrack
   /** Name the show, for lists that mix shows. */
@@ -40,9 +46,12 @@ export function EpisodeRow({
   showArtwork?: boolean
   /** The row sits in the listening history, so its menu can take it out. */
   inHistory?: boolean
+  /** Look up the number of comments; see `EpisodeCommentsButton`. */
+  countComments?: boolean
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
+  const navigation = useNavigation<NavigationProp>()
   const progress = useEpisodeProgress(track.id)
   const isCurrent = usePlayerSelector(s => s.track?.id === track.id)
   const isPlaying = usePlayerSelector(
@@ -154,6 +163,8 @@ export function EpisodeRow({
         )}
       </Pressable>
 
+      <EpisodeCommentsButton track={track} count={countComments} />
+
       <Menu.Root>
         <Menu.Trigger label={l`More options for ${track.title}`}>
           {({props}) => (
@@ -170,6 +181,27 @@ export function EpisodeRow({
         </Menu.Trigger>
         <Menu.Outer>
           <Menu.Group>
+            <Menu.Item
+              label={
+                PODCAST_MOMENTS_ENABLED
+                  ? l`Open episode and comments`
+                  : l`Open episode`
+              }
+              onPress={() =>
+                navigation.navigate('PodcastEpisode', {
+                  feed: track.feedUrl,
+                  id: track.id,
+                })
+              }>
+              <Menu.ItemText>
+                {PODCAST_MOMENTS_ENABLED ? (
+                  <Trans>Episode and comments</Trans>
+                ) : (
+                  <Trans>Episode page</Trans>
+                )}
+              </Menu.ItemText>
+              <Menu.ItemIcon icon={BubbleIcon} />
+            </Menu.Item>
             {!isCurrent && (
               <Menu.Item
                 label={l`Add to queue`}

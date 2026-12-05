@@ -16,7 +16,14 @@ import {formatMediaTime} from '../record'
  * Shown in the composer when a reply is linked to a second of the video:
  * the time, buttons to move it, and a way to unlink the reply.
  */
-export function ComposerMediaTime({state}: {state: ComposerMediaTimeState}) {
+export function ComposerMediaTime({
+  state,
+  medium = 'video',
+}: {
+  state: ComposerMediaTimeState
+  /** What the time is a second of: a video post, or a podcast episode. */
+  medium?: 'video' | 'episode'
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
 
@@ -29,11 +36,19 @@ export function ComposerMediaTime({state}: {state: ComposerMediaTimeState}) {
         testID="composerMediaTime"
         style={[a.flex_row, a.align_center, a.gap_sm, a.mx_lg, a.mb_md]}>
         <Text style={[a.flex_1, a.text_sm, t.atoms.text_contrast_medium]}>
-          <Trans>This reply is about the whole video.</Trans>
+          {medium === 'episode' ? (
+            <Trans>This post is about the whole episode.</Trans>
+          ) : (
+            <Trans>This reply is about the whole video.</Trans>
+          )}
         </Text>
         <Button
           testID="composerMediaTimeReattach"
-          label={l`Link the reply to ${time} again`}
+          label={
+            medium === 'episode'
+              ? l`Link the post to ${time} again`
+              : l`Link the reply to ${time} again`
+          }
           size="small"
           color="secondary"
           onPress={state.reattach}>
@@ -63,7 +78,11 @@ export function ComposerMediaTime({state}: {state: ComposerMediaTimeState}) {
       <Text
         style={[a.flex_1, a.text_sm, a.font_semi_bold]}
         accessibilityLiveRegion="polite">
-        <Trans>Linked to {time} in the video</Trans>
+        {medium === 'episode' ? (
+          <Trans>Linked to {time} in the episode</Trans>
+        ) : (
+          <Trans>Linked to {time} in the video</Trans>
+        )}
       </Text>
       <Button
         testID="composerMediaTimeEarlier"
@@ -92,7 +111,11 @@ export function ComposerMediaTime({state}: {state: ComposerMediaTimeState}) {
       </Button>
       <Button
         testID="composerMediaTimeRemove"
-        label={l`Make this a reply to the whole video`}
+        label={
+          medium === 'episode'
+            ? l`Make this a post about the whole episode`
+            : l`Make this a reply to the whole video`
+        }
         size="small"
         color="secondary"
         shape="round"

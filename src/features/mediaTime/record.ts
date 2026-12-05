@@ -2,6 +2,8 @@ import {type UriString} from '@atproto/syntax'
 import {type Facet, RichText} from '@bsky/sdk/richtext'
 
 import {postUriToRelativePath, toShareUrl} from '#/lib/strings/url-helpers'
+import {PODCAST_MOMENTS_ENABLED} from '#/features/podcasts/config'
+import {parseEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {app, network} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -105,9 +107,18 @@ export function getMediaTimeLinkGraphemes(seconds: number): number {
  */
 export function appendMediaTimeLink(
   richtext: {text: string; facets?: Facet[]},
-  {videoPostUri, seconds}: {videoPostUri: string; seconds: number},
+  {
+    videoPostUri,
+    seconds,
+    linkUri,
+  }: {
+    videoPostUri: string
+    seconds: number
+    /** Where the link points, when it is not at a post (a podcast episode). */
+    linkUri?: string
+  },
 ): {text: string; facets: Facet[] | undefined} {
-  const uri = getMediaTimeLinkUri(videoPostUri, seconds)
+  const uri = linkUri ?? getMediaTimeLinkUri(videoPostUri, seconds)
   if (!uri) {
     return {text: richtext.text, facets: richtext.facets}
   }
@@ -144,6 +155,16 @@ export function parseMediaTimeLink(
     return undefined
   }
   if (url.protocol !== 'https:') return undefined
+  /*
+   * A time in a podcast episode. There is no post behind it: the episode's
+   * address stands in for one, which is also what its player reports under.
+   */
+  const episode = PODCAST_MOMENTS_ENABLED ? parseEpisodeUrl(uri) : undefined
+  if (episode) {
+    return episode.seconds === undefined
+      ? undefined
+      : {videoPostUri: episode.url, seconds: episode.seconds}
+  }
   const match = POST_PATH_RE.exec(url.pathname)
   if (!match) return undefined
   const seconds = parseMediaTimeParam(url.searchParams.get('t'))

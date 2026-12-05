@@ -25,6 +25,9 @@ import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
 import {type Gif} from '#/features/gifPicker/types'
+import {PODCASTS_ENABLED} from '#/features/podcasts/config'
+import {describeEpisodeLink} from '#/features/podcasts/moments/episodeCard'
+import {isPodcastEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {app, chat, com} from '#/lexicons'
 import {createGIFDescription} from '../gif-alt-text'
 
@@ -111,6 +114,21 @@ export async function resolveLink(
 ): Promise<ResolvedLink> {
   if (isShortLink(uri)) {
     uri = await resolveShortLink(uri)
+  }
+  /*
+   * Eurosky: a podcast episode's link. Its card is made from the show's feed
+   * and keeps the address as given, to the letter: an episode's comments are
+   * found by that address.
+   */
+  if (PODCASTS_ENABLED && isPodcastEpisodeUrl(uri)) {
+    const card = await describeEpisodeLink(uri)
+    return {
+      type: 'external',
+      uri,
+      title: card.title,
+      description: card.description,
+      thumb: card.image ? await imageToThumb(card.image) : undefined,
+    }
   }
   if (isBskyPostUrl(uri)) {
     uri = convertBskyAppUrlIfNeeded(uri)

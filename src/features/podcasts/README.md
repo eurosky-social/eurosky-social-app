@@ -27,17 +27,34 @@ JavaScript is bundled.
 | Video picture                       | `player/VideoSurface.tsx`, `.web.tsx`               |
 | Cover sizes                         | `cover.ts`                                          |
 | Feed proxy for web                  | `services/podcasts/`                                |
+| An episode (`/podcasts/episode`)    | `PodcastEpisodeScreen.tsx`                          |
+| Comments on episodes                | `moments/`                                          |
 
 A show is identified by its feed address and nothing else. The listener finds
 one by searching, from the starter shelf, by pasting a feed address, or by
 pasting the contents of an OPML export from another app.
 
+## Which shows are shown
+
+Only podcasts that Apple Podcasts lists, read from the address Apple gives
+for them. The feed proxy enforces it (`services/podcasts/README.md`, "Apple
+listing"), and every feed is read through the proxy on every platform
+(`feedSource.ts`); without `EXPO_PUBLIC_PODCAST_PROXY_URL` the player is off.
+
+- A show Apple does not list: the show's or the episode's page says so
+  (`ShowNotListedError`).
+- A listed show opened at another of its addresses, or a feed that copies a
+  listed show's name: the proxy names Apple's address and the app reads that
+  instead. A follow under the old address moves with it
+  (`moveSubscription`), and the episode's comments are those of Apple's
+  address.
+
 ## Search
 
 The search box on the home screen asks a podcast directory for shows by name
-(`directory.ts`). With the feed proxy configured, which is always the case on
-web, the search goes through it (`?search=`), so the directory sees the proxy
-and the words searched for, not the listener.
+(`directory.ts`). The search goes through the feed proxy (`?search=`) on every
+platform, so the directory sees the proxy and the words searched for, not the
+listener.
 
 The proxy asks [Podcast Index](https://podcastindex.org) (about 4.7 million
 feeds, run from the United States) when it holds a key and secret for it, and
@@ -45,9 +62,7 @@ feeds, run from the United States) when it holds a key and secret for it, and
 it does not. Podcast Index was chosen for breadth: in a test of 36 well-known
 shows in 20 European languages fyyd found 15, and Podcast Index then found
 all 17 of the fyyd misses it was asked for. Podcast Index signs each request
-with the secret, so it can never be asked from the app itself; a native build
-with no proxy configured asks fyyd directly. For the same search on every
-platform, set `EXPO_PUBLIC_PODCAST_PROXY_URL` in native builds too.
+with the secret, so it can never be asked from the app itself.
 
 Results from Podcast Index carry a one-line credit with a link, which its
 terms ask for. Its terms also forbid keeping results beyond their cache
@@ -58,6 +73,96 @@ terms for its API at all, which is a reason not to depend on it.
 
 Results show each show's own cover: fyyd's thumbnails refuse to load on other
 sites.
+
+## Comments on episodes
+
+An episode has a page of its own (`/podcasts/episode?feed=<url>&id=<id>`,
+opened from the comment icon on an episode row and in both players, and from
+an episode's menu). With `PODCAST_MOMENTS_ENABLED` it carries comments, each
+linked to a second of the episode or to the episode as a whole. That takes
+three switches: `EXPO_PUBLIC_ENABLE_PODCASTS`, `EXPO_PUBLIC_ENABLE_MEDIA_TIME`
+and `EXPO_PUBLIC_ENABLE_PODCAST_COMMENTS`. The last is its own switch so the
+player can go out to an environment without comments.
+
+It works the way the newsroom gathers an article's discussion
+(`#/features/news`, "Article anchoring"): nothing stands for the episode in
+the network. There is no account that posts on mu's behalf and no service.
+
+- **A comment** is an ordinary post from the listener's own account. It
+  carries a link card to the episode, the field `network.eurosky.mediaTime`
+  with the second, and a visible `▶ 12:41` link, as a comment on a video
+  does. It is public and shows in the writer's followers' feeds, unlike the
+  library, which is private.
+- **An episode's comments** are every post in the network that links to the
+  episode, found by searching for its address (`app.bsky.feed.searchPosts`
+  with `url`, in `moments/useEpisodeComments.ts`). Eurosky's and Bluesky's
+  AppViews both answer it, signed in or not.
+- **The address is the key** (`moments/episodeLink.ts`). The search matches
+  a link's path and query to the letter and ignores what follows a `#`
+  (checked against both AppViews on 1 December 2026). So:
+  - an episode has exactly one address, always on `https://mu.social`
+    whichever build writes it (`EXPO_PUBLIC_PODCAST_LINK_ORIGIN` changes it);
+  - the time link puts the second after a `#` (`…#t=761`), so a post that
+    kept only that link is still found;
+  - the search refuses a question much over 500 characters, so an address
+    is kept under 480. An episode whose id is very long (some feeds use the
+    media file's whole address) is named by a short key worked out from the
+    id instead, and its page finds it by working out the same key for each
+    episode in the feed. A show whose feed address alone is too long has no
+    comments;
+  - `__tests__/episodeLink.test.ts` pins the address and the key. Changing how it is
+    built loses every comment made so far.
+- **The card** is made from the show's feed (`moments/episodeCard.ts`, a
+  marked branch in `#/lib/api/resolve.ts`), because the address is a page of
+  this app with nothing of its own to say about each episode.
+
+On the page (`moments/EpisodeComments.tsx`): a strip of where people
+commented, "at 12:41 · Add a comment…", then the comments linked to a second
+in the order of the episode, with a heading where three or more pile up into
+a moment, then the comments on the whole episode. Tapping a time plays from
+there. The comment icon's count is the number of posts found.
+
+Shared with the comments on video posts (`#/features/mediaTime`):
+
+- the grouping into moments (`groupIntoMoments`) and the strip
+  (`MomentStrip`), done in the app from the posts found;
+- the playback register: `moments/bridge.ts` reports the podcast player
+  under the episode's address, where a video player reports under its post.
+  That is what gives the composer the second being listened to and lets a
+  time link jump the player;
+- the composer's time control and `post()`, which take an episode's link in
+  place of a video post to reply to. The changes there are small and marked:
+  `composer.ts`, `record.ts` (`parseMediaTimeLink`, `appendMediaTimeLink`),
+  `useJumpToMediaTime.ts`, `components/ComposerMediaTime.tsx`, and the three
+  spots in `#/view/com/composer/Composer.tsx`.
+
+Known limits:
+
+- **The search is the only index.** A new comment takes a few seconds to be
+  found (the app shows its own straight away), an episode shows its newest
+  300 comments at most, and a list asks once per row for its count, four at
+  a time, kept for five minutes. A show's page asks only for its first ten
+  rows; the rest show the icon without a number. An endpoint on Eurosky's AppView that groups posts by episode
+  would lift all three.
+- **It depends on that search staying as it is.** If an AppView stopped
+  matching links exactly, or stopped ignoring the `#`, comments would go
+  unfound.
+- **The links point at `mu.social/podcasts/episode`**, so that page has to
+  be live there before comments are written anywhere, test builds included.
+  Until then a comment's card leads to a page that is not there.
+- A comment whose writer removed both the card and the time is just a post.
+- A comment on the whole episode shows after the search finds it, not at
+  once.
+- A show followed under two feed addresses has two addresses per episode,
+  and so two sets of comments.
+- Shows that splice in different adverts per listener do not have the same
+  second for everyone, so comments can sit a little off.
+- An episode that has dropped out of the feed's newest 150 cannot be opened,
+  though its comments still exist.
+- Moments here are simpler than on a video: no page per moment, no replies
+  shown under a comment (the comment's own thread has them), no insights.
+- Anyone can write a post with an episode's link, so the page applies the
+  reader's moderation settings, as feeds do, and nothing more.
 
 ## Video podcasts
 
@@ -147,10 +252,8 @@ where it was left, and its audio is not requested until play is pressed.
 
 ## Where requests go
 
-- **Feeds.** On web they are read through the feed proxy, so the publisher
-  sees the proxy. On native they are read directly unless
-  `EXPO_PUBLIC_PODCAST_PROXY_URL` is set, in which case native goes through
-  the proxy too.
+- **Feeds.** Always through the feed proxy, on every platform, so the
+  publisher sees the proxy and not the listener.
 - **Audio and covers.** Always straight from the publisher, as in every podcast
   app. The publisher (and any measurement prefix it puts in front of its
   audio, such as Podtrac) sees the listener's IP address and user agent.

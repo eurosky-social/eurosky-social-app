@@ -1,6 +1,7 @@
 import {AtUri} from '@atproto/syntax'
 
 import {IS_WEB} from '#/env'
+import {parseEpisodeUrl} from '#/features/podcasts/moments/episodeLink'
 import {navigate} from '#/Navigation'
 import {seekIfVisible} from './playback'
 
@@ -16,6 +17,19 @@ import {seekIfVisible} from './playback'
 export function useJumpToMediaTime() {
   return (videoPostUri: string, seconds: number) => {
     if (seekIfVisible(videoPostUri, seconds)) return
+    // A podcast episode: its page plays it from there.
+    const episode = parseEpisodeUrl(videoPostUri)
+    if (episode) {
+      void navigate({
+        name: 'PodcastEpisode',
+        params: {
+          feed: episode.feedUrl,
+          id: episode.episodeId,
+          t: String(seconds),
+        },
+      })
+      return
+    }
     let urip: AtUri
     try {
       urip = new AtUri(videoPostUri)

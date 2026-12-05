@@ -22,6 +22,7 @@ export const router = new Router<AllNavigatableRoutes>({
   NewsSettings: '/news/settings',
   Podcasts: '/podcasts',
   PodcastShow: '/podcasts/show',
+  PodcastEpisode: '/podcasts/episode',
   /*
    * The `/newsroom` paths are the news hub's old addresses, kept so shared
    * links still open. The old explore and article paths are matched before

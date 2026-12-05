@@ -21,10 +21,13 @@ import {EpisodeRow} from './components/EpisodeRow'
 import {follow, unfollow, useIsFollowing} from './library'
 import {normalizeFeedUrl, NotAPodcastFeedError} from './parse'
 import {MINI_PLAYER_ROOM} from './PodcastsScreen'
-import {toTrack, usePodcastFeedQuery} from './queries'
+import {ShowNotListedError, toTrack, usePodcastFeedQuery} from './queries'
 import {type PodcastFeed} from './types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'PodcastShow'>
+
+/** Rows from the top that look up their number of comments. */
+const COUNTED_ROWS = 10
 
 /** Episodes drawn at first, and added by each press of "Show more". */
 const PAGE = 30
@@ -77,7 +80,12 @@ function PodcastShow({feedUrl}: {feedUrl: string}) {
         ) : error || !data ? (
           <View style={[a.align_center, a.gap_md]}>
             <MessageText>
-              {error instanceof NotAPodcastFeedError ? (
+              {error instanceof ShowNotListedError ? (
+                <Trans>
+                  mu shows podcasts that are listed on Apple Podcasts, and this
+                  one is not, or could not be matched to its listing.
+                </Trans>
+              ) : error instanceof NotAPodcastFeedError ? (
                 <Trans>
                   This address answers, but not with a podcast feed. Look for a
                   link named RSS on the show’s website.
@@ -109,8 +117,12 @@ function PodcastShow({feedUrl}: {feedUrl: string}) {
               </MessageText>
             ) : (
               <View style={[a.border_t, t.atoms.border_contrast_low]}>
-                {data.episodes.slice(0, shown).map(episode => (
-                  <EpisodeRow key={episode.id} track={toTrack(episode, data)} />
+                {data.episodes.slice(0, shown).map((episode, i) => (
+                  <EpisodeRow
+                    key={episode.id}
+                    track={toTrack(episode, data)}
+                    countComments={i < COUNTED_ROWS}
+                  />
                 ))}
               </View>
             )}

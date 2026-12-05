@@ -86,7 +86,8 @@ export interface ComposerOpts {
   /**
    * Eurosky: second of the replied-to post's video that the reply is about.
    * When left out, it is filled in from the player if the video was watched
-   * just before replying.
+   * just before replying. With `externalUri` set to a podcast episode's
+   * link, the second of that episode the new post is about.
    */
   mediaTime?: number
 }
@@ -159,6 +160,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       const mediaTime = resolveComposerMediaTime({
         explicit: opts.mediaTime,
         replyTo: opts.replyTo,
+        externalUri: opts.externalUri,
         getWatchedSeconds: getCommentableMediaTime,
       })
       /*
