@@ -237,8 +237,11 @@ const listings = new Map()
  * above can vouch for them. Checked by hand; ALLOWED_FEEDS adds to these.
  */
 const HAND_CHECKED_FEEDS = [
-  // Affaires sensibles, France Inter (Apple id 912451024).
+  // Affaires sensibles, France Inter (Apple id 912451024), at the three
+  // addresses Radio France serves it from.
   'https://radiofrance-podcast.net/podcast09/rss_13940.xml',
+  'https://radiofrance-podcast.net/podcast09/podcast_0b91efaf-26e6-11e4-907f-782bcb6744eb.xml',
+  'https://radiofrance-podcast.net/podcast09/35099478-7c72-4f9e-a6de-1b928400e9e5/rss_13940.xml',
 ]
 
 function tidyText(value) {
