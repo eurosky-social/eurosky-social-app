@@ -374,28 +374,45 @@ async function keepListed(rows, env) {
 }
 
 /**
- * Whether Apple Podcasts lists the show behind a feed. Remembered for a day
- * when it does and an hour when it does not. When a directory cannot be
- * asked, the answer is yes and is not remembered: an outage elsewhere should
- * not empty everyone's library.
+ * Whether Apple Podcasts lists the show behind a feed: 'listed', 'unlisted',
+ * or 'unknown' when no directory said yes and one of them could not be
+ * asked. Yes is remembered for a day and no for an hour; unknown is not
+ * remembered, and the caller refuses it.
+ *
+ * Unknown used to count as yes, so that an outage elsewhere would not stop
+ * shows opening. But Apple's search stops answering after about 20
+ * questions a minute, and anyone can ask those questions through this
+ * service, so that made the check something an attacker could switch off.
+ * A show already known to be listed is unaffected while it is remembered.
  */
-export async function isAppleListed(feedUrl, xml, env) {
-  if (env.REQUIRE_APPLE_LISTING === 'false') return true
-  const now = Date.now()
+export async function checkListing(feedUrl, xml, env) {
+  if (env.REQUIRE_APPLE_LISTING === 'false') return 'listed'
   const known = listings.get(feedUrl)
-  if (known && known.until > now) return known.listed
-
-  let listed = false
-  try {
-    const key = env.PODCAST_INDEX_KEY
-    const secret = env.PODCAST_INDEX_SECRET
-    if (key && secret) listed = await askPodcastIndex(feedUrl, key, secret)
-    if (!listed) listed = await askApple(feedUrl, showIdentity(xml))
-  } catch {
-    return true
+  if (known && known.until > Date.now()) {
+    return known.listed ? 'listed' : 'unlisted'
   }
+
+  const key = env.PODCAST_INDEX_KEY
+  const secret = env.PODCAST_INDEX_SECRET
+  let unanswered = false
+  let listed = false
+  if (key && secret) {
+    try {
+      listed = await askPodcastIndex(feedUrl, key, secret)
+    } catch {
+      unanswered = true
+    }
+  }
+  if (!listed) {
+    try {
+      listed = await askApple(feedUrl, showIdentity(xml))
+    } catch {
+      unanswered = true
+    }
+  }
+  if (!listed && unanswered) return 'unknown'
   remember(feedUrl, listed)
-  return listed
+  return listed ? 'listed' : 'unlisted'
 }
 
 async function fetchFeed(target) {
@@ -469,8 +486,12 @@ const server = http.createServer(async (req, res) => {
     if (text.length > MAX_BYTES)
       return send(res, 413, {error: 'Feed too large'})
     if (!looksLikeFeed(text)) return send(res, 415, {error: 'Not a feed'})
-    if (!(await isAppleListed(target.toString(), text, process.env))) {
+    const listing = await checkListing(target.toString(), text, process.env)
+    if (listing === 'unlisted') {
       return send(res, 403, {error: 'Show not listed'})
+    }
+    if (listing === 'unknown') {
+      return send(res, 503, {error: 'Listing could not be checked'})
     }
     send(res, 200, trimFeed(text), 'application/xml; charset=utf-8')
   } catch (err) {

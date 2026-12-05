@@ -80,8 +80,11 @@ What to know:
 - It is a filter, not proof. A feed that copies a listed show's title and
   author passes the second question.
 - An answer is kept in memory for a day when it is yes and an hour when it is
-  no. When a directory cannot be asked, the feed is served and nothing is
-  kept, so an outage elsewhere does not empty everyone's library.
+  no. When no directory says yes and one could not be asked, the feed is
+  refused with a 503 and nothing is kept. It used to be served, but Apple's
+  search stops answering after about 20 questions a minute and anyone can
+  ask them through this service, so that let an attacker switch the check
+  off. Shows already known to be listed keep working while remembered.
 - Apple's search has no key and allows about 20 questions a minute from one
   address. It is asked only when Podcast Index says no, and feeds are cached
   at the edge, so that should be ample; watch it if many unknown feeds are
