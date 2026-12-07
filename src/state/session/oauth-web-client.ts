@@ -44,6 +44,7 @@ import {
   createEuroskyOAuthRuntime,
   createOAuthSessionStore,
   createOAuthStateStore,
+  createPersistentMetadataCache,
 } from './oauthBrowserBackend'
 import {createOAuthRemoteKey} from './oauthRemoteKey'
 
@@ -216,6 +217,13 @@ function createConfidentialClient(): WebOAuthClient {
     runtimeImplementation: createEuroskyOAuthRuntime(),
     stateStore: createOAuthStateStore(),
     sessionStore: createOAuthSessionStore(),
+    authorizationServerMetadataCache: createPersistentMetadataCache<
+      MetadataCacheValue<'authorizationServerMetadataCache'>
+    >('authorization-server'),
+    protectedResourceMetadataCache:
+      createPersistentMetadataCache<
+        MetadataCacheValue<'protectedResourceMetadataCache'>
+      >('protected-resource'),
   })
 
   client.addEventListener('deleted', ({detail: {cause}}) => {
@@ -434,3 +442,13 @@ export function consumePendingHandleStepUp(): boolean {
   } catch {}
   return false
 }
+
+type MetadataCacheValue<
+  K extends
+    'authorizationServerMetadataCache' | 'protectedResourceMetadataCache',
+> =
+  NonNullable<OAuthClientOptions[K]> extends {
+    set: (key: string, value: infer V) => unknown
+  }
+    ? V
+    : never
