@@ -11,8 +11,8 @@ import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
-import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import {type app} from '#/lexicons'
+import {useOpenTileLink} from '../../actions'
 import {useTileAuthor} from '../../author'
 import {measureTileInset, type TileInset} from '../../inset'
 import {useTilePlay} from '../../play'
@@ -67,7 +67,7 @@ export function TileEmbed({
   autoplay?: boolean
 }) {
   const {t: l} = useLingui()
-  const {linkWarningDialogControl} = useGlobalDialogsControlContext()
+  const openTileLink = useOpenTileLink()
   const author = useTileAuthor(tile)
   const [width, setWidth] = useState(0)
   const [sizing, setSizing] = useState<TileSizing | undefined>()
@@ -143,15 +143,11 @@ export function TileEmbed({
               }}
               onLink={(href, activated) => {
                 /*
-                 * A link out of the tile is ours to open, or not. The tile
-                 * chose the address, so the user sees it first, in the
-                 * dialog mu shows for any link it does not vouch for, and
-                 * opens it from there. A request nobody tapped for is
+                 * A link out of the tile is ours to open, or not
+                 * (`useOpenTileLink`). A request nobody tapped for is
                  * dropped.
                  */
-                if (activated) {
-                  linkWarningDialogControl.open({displayText: '', href})
-                }
+                if (activated) openTileLink(href)
               }}
               onError={fail}
             />

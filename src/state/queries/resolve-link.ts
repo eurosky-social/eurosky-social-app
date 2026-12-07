@@ -20,7 +20,8 @@ export function resolveLinkQueryOptions(clients: LinkResolvers, url: string) {
   return queryOptions({
     staleTime: STALE.HOURS.ONE,
     queryKey: RQKEY_LINK(url),
-    queryFn: () => resolveLink(clients, url),
+    // EUROSKY: the client lets a link to a tile's page be checked.
+    queryFn: ({client}) => resolveLink(clients, url, client),
   })
 }
 

@@ -77,6 +77,12 @@ export interface ComposerOpts {
   // Seed an external link-card embed without putting the URL in the text input,
   // so the composer opens to a blank message with just the card attached.
   externalUri?: string
+  /**
+   * EUROSKY: the at-URI of a tile to open with, from a compose intent's
+   * `at-uri`. Unlike `externalUri` it has passed no check: the composer
+   * attaches it through the same ones as a pasted tile.
+   */
+  tileUri?: string
   imageUris?: {uri: string; width: number; height: number; altText?: string}[]
   videoUri?: {uri: string; width: number; height: number}
   openGallery?: boolean

@@ -1,5 +1,11 @@
 import {router} from '#/routes'
-import {makeTileAppLink, tileCardLink, tileUriFromAppRoute} from './links'
+import {
+  composeIntentFromLink,
+  makeTileAppLink,
+  tileCardLink,
+  tileUriFromAppLink,
+  tileUriFromAppRoute,
+} from './links'
 
 describe('tileCardLink', () => {
   const POST = 'https://mu.social/profile/robin.berjon.com/post/3n3krkaqt4s2y'
@@ -74,5 +80,85 @@ describe('the TileApp route', () => {
     )
     expect(router.matchPath('/settings/app-passwords')[0]).toBe('AppPasswords')
     expect(router.matchPath('/starter-pack/app/abc')[0]).toBe('StarterPack')
+  })
+})
+
+describe('tileUriFromAppLink', () => {
+  it('names the tile a link to its page is for, by handle or by DID', () => {
+    expect(
+      tileUriFromAppLink('https://mu.social/mu.social/app/3n3mp4jg26k2v'),
+    ).toBe('at://mu.social/ing.dasl.masl/3n3mp4jg26k2v')
+    expect(
+      tileUriFromAppLink('https://mu.social/did:plc:a/app/3n3mp4jg26k2v/'),
+    ).toBe('at://did:plc:a/ing.dasl.masl/3n3mp4jg26k2v')
+    expect(
+      tileUriFromAppLink('https://mu.social/did%3Aplc%3Aa/app/3n3?ref=x#top'),
+    ).toBe('at://did:plc:a/ing.dasl.masl/3n3')
+  })
+
+  it('reads back the link a tile is shared by', () => {
+    const path = makeTileAppLink(
+      {did: 'did:plc:a', handle: 'robin.berjon.com'},
+      'muni-apps-announce',
+    )
+    expect(tileUriFromAppLink(`https://mu.social${path}`)).toBe(
+      'at://robin.berjon.com/ing.dasl.masl/muni-apps-announce',
+    )
+  })
+
+  it('is undefined for any other link', () => {
+    for (const url of [
+      'https://example.com/mu.social/app/3n3mp4jg26k2v',
+      'https://mu.social.example.com/mu.social/app/3n3mp4jg26k2v',
+      'http://mu.social/mu.social/app/3n3mp4jg26k2v',
+      'https://mu.social/profile/mu.social/post/3n3mp4jg26k2v',
+      'https://mu.social/mu.social/app/3n3mp4jg26k2v/more',
+      'https://mu.social/mu.social/app/',
+      'https://mu.social/mu.social/app/bad%20key',
+      'https://mu.social/%E0%A4%A/app/3n3',
+      'at://mu.social/ing.dasl.masl/3n3mp4jg26k2v',
+      'not a link',
+    ]) {
+      expect(tileUriFromAppLink(url)).toBeUndefined()
+    }
+  })
+})
+
+describe('composeIntentFromLink', () => {
+  it('reads the words and the at-URI of a link to our compose intent', () => {
+    expect(
+      composeIntentFromLink(
+        'https://mu.social/intent/compose?text=Where%20next%3F%20%23mucat&at-uri=at%3A%2F%2Fdid%3Aplc%3Aa%2Fing.dasl.masl%2F3n3',
+      ),
+    ).toEqual({
+      text: 'Where next? #mucat',
+      atUri: 'at://did:plc:a/ing.dasl.masl/3n3',
+    })
+    expect(composeIntentFromLink('https://mu.social/intent/compose/')).toEqual({
+      text: null,
+      atUri: null,
+    })
+  })
+
+  it('passes on nothing else the link carries', () => {
+    expect(
+      composeIntentFromLink(
+        'https://mu.social/intent/compose?text=Hi&imageUris=file%3A%2F%2F%2Fx.jpg%7C1%7C1&videoUri=file%3A%2F%2F%2Fx.mp4%7C1%7C1',
+      ),
+    ).toEqual({text: 'Hi', atUri: null})
+  })
+
+  it('is undefined for any other link', () => {
+    for (const url of [
+      'https://example.com/intent/compose?text=Hi',
+      'https://mu.social.example.com/intent/compose?text=Hi',
+      'http://mu.social/intent/compose?text=Hi',
+      'https://mu.social/intent/verify-email?code=1',
+      'https://mu.social/intent/compose/more',
+      'https://mu.social/profile/mu.social',
+      'not a link',
+    ]) {
+      expect(composeIntentFromLink(url)).toBeUndefined()
+    }
   })
 })
