@@ -1,5 +1,6 @@
 import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
+import {type QueryClient} from '@tanstack/react-query'
 
 import {IMAGE_SIZE_CONFIG_2K_1MB} from '#/lib/constants'
 import {getLinkMeta, type LinkMeta} from '#/lib/link-meta/link-meta'
@@ -25,7 +26,11 @@ import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
 import {type Gif} from '#/features/gifPicker/types'
+import {fetchIsTrustedTile} from '#/features/tiles/author'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {isTileUri} from '#/features/tiles/detect'
+import {tileUriFromAppLink} from '#/features/tiles/links'
+import {fetchTilesPaused} from '#/features/tiles/policy'
 import {type TileRef} from '#/features/tiles/record'
 import {resolveTile} from '#/features/tiles/resolve'
 import {app, chat, com} from '#/lexicons'
@@ -117,10 +122,37 @@ export type LinkResolvers = {
 export async function resolveLink(
   {appviewClient, chatClient}: LinkResolvers,
   uri: string,
+  /** EUROSKY: lets a link to a tile's page be checked, see below. */
+  queryClient?: QueryClient,
 ): Promise<ResolvedLink> {
   // EUROSKY: tiles are at-URIs, which nothing below would know what to do with.
   if (isTileUri(uri)) {
     return resolveTileLink(uri)
+  }
+  /*
+   * EUROSKY: a link to a tile's own page (the one "Copy link" hands out) is
+   * the tile too, so a post that links to it carries the tile and not a card
+   * about a page. Only when the tile would play, though: someone who wrote a
+   * link gets a link card whatever happens, so a tile that is paused, or by
+   * an unverified author, or not there at all stays the ordinary link it
+   * also is.
+   */
+  const pageTile =
+    TILES_AVAILABLE && queryClient ? tileUriFromAppLink(uri) : undefined
+  if (pageTile && queryClient) {
+    try {
+      if (!(await fetchTilesPaused(queryClient))) {
+        const resolved = await resolveTileLink(pageTile)
+        if (
+          resolved.tile &&
+          (await fetchIsTrustedTile(queryClient, appviewClient, resolved.tile))
+        ) {
+          return resolved
+        }
+      }
+    } catch {
+      // Not a tile after all: an ordinary link.
+    }
   }
   if (isShortLink(uri)) {
     uri = await resolveShortLink(uri)

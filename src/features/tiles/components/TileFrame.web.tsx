@@ -8,8 +8,8 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
-import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import {Text} from '#/components/Typography'
+import {useOpenTileLink} from '../actions'
 
 /**
  * A loaded tile, running in the page: the one place the web build puts a
@@ -53,16 +53,16 @@ export function TileFrame({
   /** The running tile asks for a height, in CSS pixels. */
   onAsk: (height: number) => void
 }) {
-  const {linkWarningDialogControl} = useGlobalDialogsControlContext()
+  const openTileLink = useOpenTileLink()
   /*
    * The latest of what the frame's callbacks use sits in refs, so that the
    * effect that mounts the frame (and would reload the tile if it reran)
    * depends on the tile alone.
    */
-  const openLinkDialogRef = useRef(linkWarningDialogControl.open)
+  const openTileLinkRef = useRef(openTileLink)
   const onAskRef = useRef(onAsk)
   useEffect(() => {
-    openLinkDialogRef.current = linkWarningDialogControl.open
+    openTileLinkRef.current = openTileLink
     onAskRef.current = onAsk
   })
   const hostRef = useRef<HTMLDivElement>(null)
@@ -101,15 +101,13 @@ export function TileFrame({
     /*
      * A tile opens no window and navigates nothing but itself. A link out of
      * it is a request (https://dasl.ing/tp-link.html), and ours to open or
-     * not: the tile chose the address, so the user sees it first, in the
-     * dialog mu shows for any link it does not vouch for, and opens it from
-     * there. A request nobody clicked for is refused. The tile is not told
-     * what the user decided.
+     * not (`useOpenTileLink`). A request nobody clicked for is refused.
+     * The tile is not told what the user decided.
      */
     const links = tileLinks(tile, {
       open: (url, {activated}) => {
         if (!activated) return false
-        openLinkDialogRef.current({displayText: '', href: url.href})
+        openTileLinkRef.current(url.href)
       },
     })
     // `frame`: the runtime could not put the tile in its frame, in two tries.

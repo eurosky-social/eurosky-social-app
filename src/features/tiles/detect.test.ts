@@ -1,4 +1,11 @@
-import {findTileUris, isTileUri, parseTileUri, tileUriFromInput} from './detect'
+import {
+  findTileUris,
+  isTileUri,
+  parseTileUri,
+  takeTileUri,
+  tileUriFromInput,
+  withoutTileUri,
+} from './detect'
 
 const DID = 'did:plc:izttpdp3l6vss5crelt5kcux'
 const URI = `at://${DID}/ing.dasl.masl/3mcjwwoqjqs2v`
@@ -66,5 +73,67 @@ describe('findTileUris', () => {
     expect(
       findTileUris(`at://${DID}/app.bsky.feed.post/3mcjwwoqjqs2v`),
     ).toEqual([])
+  })
+})
+
+describe('takeTileUri', () => {
+  it('takes the tile out of the end of a sentence', () => {
+    expect(takeTileUri(`Where would you send it? #mucat ${URI}`)).toEqual({
+      uri: URI,
+      text: 'Where would you send it? #mucat',
+    })
+  })
+
+  it('closes the gap the address leaves, and keeps the punctuation', () => {
+    expect(takeTileUri(`Play ${URI} with me`)).toEqual({
+      uri: URI,
+      text: 'Play with me',
+    })
+    expect(takeTileUri(`Play ${URI}. Then tell me.`)?.text).toBe(
+      'Play. Then tell me.',
+    )
+  })
+
+  it('keeps the lines around an address on a line of its own', () => {
+    expect(takeTileUri(`First line\n${URI}\nLast line`)?.text).toBe(
+      'First line\n\nLast line',
+    )
+    expect(takeTileUri(`  ${URI}  \nNext line`)?.text).toBe('\nNext line')
+  })
+
+  it('leaves nothing when the text is only the address', () => {
+    expect(takeTileUri(` ${URI} `)).toEqual({uri: URI, text: ''})
+  })
+
+  it('leaves the rest of the text as it was', () => {
+    expect(takeTileUri(`  Two spaces in.\n${URI} \n`)?.text).toBe(
+      '  Two spaces in.\n\n',
+    )
+  })
+
+  it('takes the first tile only', () => {
+    const other = `at://${DID}/ing.dasl.masl/3other`
+    expect(takeTileUri(`${URI} and ${other}`)).toEqual({
+      uri: URI,
+      text: `and ${other}`,
+    })
+  })
+
+  it('is undefined for text that names no tile', () => {
+    expect(takeTileUri('No tile here https://mu.social')).toBeUndefined()
+    expect(
+      takeTileUri(`at://${DID}/app.bsky.feed.post/3mcjwwoqjqs2v`),
+    ).toBeUndefined()
+  })
+})
+
+describe('withoutTileUri', () => {
+  it('takes out the address it is given, not the first one', () => {
+    const other = `at://${DID}/ing.dasl.masl/3other`
+    expect(withoutTileUri(`${URI} and ${other}!`, other)).toBe(`${URI} and!`)
+  })
+
+  it('returns the text untouched when the address is not in it', () => {
+    expect(withoutTileUri('Nothing to see', URI)).toBe('Nothing to see')
   })
 })

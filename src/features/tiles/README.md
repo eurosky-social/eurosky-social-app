@@ -63,7 +63,7 @@ running tile instead of following the link.
 | `availability.ts` | whether this build has tiles at all: off on native unless `EXPO_PUBLIC_ENABLE_TILES_NATIVE=true` |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
 | `author.ts` | the author of a tile (the repo in its URI), the trust check, and the hook the card footer uses |
-| `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path and the toolbar button |
+| `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path, the toolbar button and a composer opened with a tile |
 | `mothership(.web).ts` | the page's one `TileMothership`, with a mu loader that resolves the PDS itself |
 | `sizing.ts` | the rendered height for a manifest's `sizing` and a card width, shared by web and native |
 | `host.ts` | the URL of the hosted page the native player loads (`@dasl/tile-host`) |
@@ -86,6 +86,9 @@ running tile instead of following the link.
 Touchpoints in upstream code, each marked `EUROSKY`:
 
 - `lib/api/resolve.ts`: a tile at-URI resolves to an external card with `tile` set.
+  So does a link to a tile's own page (`tileUriFromAppLink`, the link "Copy
+  link" hands out), when the tile would play: one that is paused, by an
+  unverified author or not there stays the ordinary link card.
 - `lib/api/index.ts`: the rkey is minted before the embed resolves; a tile card
   gets the post URL and the pointer; a tile by an unverified author is refused.
 - `components/Post/Embed/index.tsx`: the `link` case checks the post record for a
@@ -94,7 +97,14 @@ Touchpoints in upstream code, each marked `EUROSKY`:
   (the post is shown on its own, as a thread's anchor, rather than in a feed).
 - `view/com/composer/text-input/TextInput.web.tsx` and `TextInput.tsx`: a tile
   at-URI pasted (web) or appearing in the text (native) attaches it, since facet
-  detection never sees at-URIs; a paste that is only the URI stays out of the text.
+  detection never sees at-URIs; a pasted URI stays out of the text, whatever
+  was pasted with it (`takeTileUri`), because the card says what it would
+  and no client shows an at-URI as a link.
+- `lib/hooks/useIntentHandler.ts` and `view/com/composer/Composer.tsx`: a
+  compose intent can name a tile, as its `at-uri` or as an at-URI in its
+  `text` (which is what a tile's own share button sends, and which comes out
+  of the text). The composer attaches it once, through `attach.ts`, in place
+  of a link card the text suggested.
 - `app.config.js`: the host page's domain in `WKAppBoundDomains` (below).
 - `view/com/composer/Composer.tsx`: a pasted tile is resolved and its author
   checked before it is attached (`attach.ts`); a tile by an unverified author
