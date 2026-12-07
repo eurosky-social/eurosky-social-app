@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Прочитати Політику конфіденційності"
+
+msgid "Read the Terms of Service"
+msgstr "Прочитати Умови використання"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Це включає записи того, як ви пересуваєтеся застосунком. Текст, те, що ви вводите, зображення та відео в них приховано."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Ви можете змінити це будь-коли в розділі Налаштування → Конфіденційність та безпека."
+
+msgid "Link usage data to your account?"
+msgstr "Пов’язати дані про використання з вашим обліковим записом?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Ми збираємо анонімну статистику використання, щоб покращувати застосунок. З вашого дозволу ми пов’яжемо її з вашим обліковим записом, щоб бачити, як люди користуються застосунком з часом."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Подробиці — в наших <0>Умовах використання</0> та <1>Політиці конфіденційності</1>."
+
+msgid "Link to my account"
+msgstr "Пов’язати з моїм обліковим записом"
+
+msgid "Keep anonymous"
+msgstr "Зберегти анонімність"
+
+msgid "Link usage data to my account"
+msgstr "Пов’язати дані про використання з моїм обліковим записом"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Ми збираємо анонімну статистику використання, щоб покращувати застосунок. Увімкніть цей параметр, щоб пов’язати її з вашим обліковим записом, — так ми побачимо, як люди користуються застосунком з часом. Цей вибір зберігається на цьому пристрої й діє лише для цього облікового запису."

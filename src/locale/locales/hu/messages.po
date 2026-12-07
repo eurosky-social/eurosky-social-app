@@ -17328,3 +17328,36 @@ msgstr "A felhasználóneved és jelszavad meg lesz osztva a(z) <0>{host}</0> t�
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Saját hitelesítések"
+
+msgid "Read the Privacy Policy"
+msgstr "Adatvédelmi irányelvek elolvasása"
+
+msgid "Read the Terms of Service"
+msgstr "Felhasználási feltételek elolvasása"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Ez felvételeket is tartalmaz arról, hogyan mozogsz az alkalmazásban. A szöveg, a beírt tartalom, a képek és a videók rejtve maradnak bennük."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Ezt bármikor módosíthatod itt: Beállítások → Adatvédelem és biztonság."
+
+msgid "Link usage data to your account?"
+msgstr "Összekapcsolod a használati adatokat a fiókoddal?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Névtelen használati statisztikákat gyűjtünk, hogy jobbá tegyük az alkalmazást. Az engedélyeddel összekapcsoljuk őket a fiókoddal, hogy lássuk, hogyan használják az emberek az alkalmazást az idő során."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "A részletek a <0>Felhasználási feltételekben</0> és az <1>Adatvédelmi irányelvekben</1> találhatók."
+
+msgid "Link to my account"
+msgstr "Összekapcsolás a fiókommal"
+
+msgid "Keep anonymous"
+msgstr "Névtelen maradok"
+
+msgid "Link usage data to my account"
+msgstr "Használati adatok összekapcsolása a fiókommal"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Névtelen használati statisztikákat gyűjtünk, hogy jobbá tegyük az alkalmazást. Kapcsold be, hogy összekapcsoljuk őket a fiókoddal, és lássuk, hogyan használják az emberek az alkalmazást az idő során. Ez a választás ezen az eszközön tárolódik, és csak erre a fiókra vonatkozik."

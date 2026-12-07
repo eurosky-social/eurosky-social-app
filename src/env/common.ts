@@ -176,6 +176,37 @@ export const PLAUSIBLE_DEBUG: boolean =
   process.env.EXPO_PUBLIC_PLAUSIBLE_DEBUG === 'true'
 
 /**
+ * PostHog project token (the public `phc_...` key). When unset, the PostHog
+ * sink is disabled entirely. Like Plausible, which it is meant to replace,
+ * PostHog only receives the allowlisted goals plus pageviews on web.
+ */
+export const POSTHOG_KEY: string | undefined =
+  process.env.EXPO_PUBLIC_POSTHOG_KEY || undefined
+
+/**
+ * PostHog API host: our self-hosted instance by default.
+ */
+export const POSTHOG_HOST: string =
+  process.env.EXPO_PUBLIC_POSTHOG_HOST ||
+  'https://posthog-mu-u79755.vm.elestio.app'
+
+/**
+ * When `true`, the PostHog sink prints each event it would send to the console
+ * and skips the network entirely. Defaults to off.
+ */
+export const POSTHOG_DEBUG: boolean =
+  process.env.EXPO_PUBLIC_POSTHOG_DEBUG === 'true'
+
+/**
+ * When `true`, web sessions of accounts that opted in to identified analytics
+ * are recorded with PostHog session replay, with text, inputs and media
+ * hidden. Anonymous users are never recorded. Session replay must also be
+ * enabled in the PostHog project settings. Native ignores this for now.
+ */
+export const POSTHOG_SESSION_REPLAY: boolean =
+  process.env.EXPO_PUBLIC_POSTHOG_SESSION_REPLAY === 'true'
+
+/**
  * Sentry DSN for telemetry
  */
 export const SENTRY_DSN: string | undefined = process.env.EXPO_PUBLIC_SENTRY_DSN

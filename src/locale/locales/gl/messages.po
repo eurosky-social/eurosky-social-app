@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Ler a Política de privacidade"
+
+msgid "Read the Terms of Service"
+msgstr "Ler as Condicións de servizo"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Isto inclúe gravacións de como te moves pola aplicación. O texto, o que escribes, as imaxes e os vídeos ocúltanse nelas."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Podes cambialo cando queiras en Axustes → Privacidade e seguranza."
+
+msgid "Link usage data to your account?"
+msgstr "Vincular os datos de uso á túa conta?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Recompilamos estatísticas de uso anónimas para mellorar a aplicación. Co teu permiso, vincularémolas á túa conta para ver como a usa a xente co tempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Tes os detalles nas nosas <0>Condicións de servizo</0> e na <1>Política de privacidade</1>."
+
+msgid "Link to my account"
+msgstr "Vincular á miña conta"
+
+msgid "Keep anonymous"
+msgstr "Seguir en anónimo"
+
+msgid "Link usage data to my account"
+msgstr "Vincular os datos de uso á miña conta"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Recompilamos estatísticas de uso anónimas para mellorar a aplicación. Activa isto para vinculalas á túa conta e así ver como a usa a xente co tempo. Esta opción gárdase neste dispositivo e só se aplica a esta conta."

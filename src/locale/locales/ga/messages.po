@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Léigh an Polasaí Príobháideachta"
+
+msgid "Read the Terms of Service"
+msgstr "Léigh na Téarmaí Seirbhíse"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Áirítear leis seo taifeadtaí ar an gcaoi a mbogann tú tríd an aip. Tá téacs, an méid a chlóscríobhann tú, íomhánna agus físeáin folaithe iontu."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Is féidir leat é seo a athrú am ar bith in Socruithe → Príobháideacht agus slándáil."
+
+msgid "Link usage data to your account?"
+msgstr "Sonraí úsáide a nascadh le do chuntas?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Bailímid staitisticí úsáide gan ainm chun an aip a fheabhsú. Le do chead, nascfaimid iad le do chuntas ionas go bhfeicfimid conas a úsáideann daoine an aip le himeacht ama."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Tá na sonraí inár <0>dTéarmaí Seirbhíse</0> agus inár <1>bPolasaí Príobháideachta</1>."
+
+msgid "Link to my account"
+msgstr "Nasc le mo chuntas"
+
+msgid "Keep anonymous"
+msgstr "Fan gan ainm"
+
+msgid "Link usage data to my account"
+msgstr "Nasc sonraí úsáide le mo chuntas"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Bailímid staitisticí úsáide gan ainm chun an aip a fheabhsú. Cas air é seo chun iad a nascadh le do chuntas ionas go bhfeicfimid conas a úsáideann daoine an aip le himeacht ama. Stóráiltear an rogha seo ar an ngléas seo agus ní bhaineann sí ach leis an gcuntas seo."

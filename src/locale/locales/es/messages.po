@@ -17326,3 +17326,36 @@ msgstr "Tu nombre de usuario y contraseña se compartirán con <0>{host}</0>. Si
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Tus verificaciones"
+
+msgid "Read the Privacy Policy"
+msgstr "Leer la Política de privacidad"
+
+msgid "Read the Terms of Service"
+msgstr "Leer los Términos de servicio"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Esto incluye grabaciones de cómo te mueves por la aplicación. El texto, lo que escribes, las imágenes y los vídeos se ocultan en ellas."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Puedes cambiarlo cuando quieras en Ajustes → Privacidad y seguridad."
+
+msgid "Link usage data to your account?"
+msgstr "¿Vincular los datos de uso a tu cuenta?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Recopilamos estadísticas de uso anónimas para mejorar la aplicación. Con tu permiso, las vincularemos a tu cuenta para ver cómo la usa la gente con el tiempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Tienes los detalles en nuestros <0>Términos de servicio</0> y en nuestra <1>Política de privacidad</1>."
+
+msgid "Link to my account"
+msgstr "Vincular a mi cuenta"
+
+msgid "Keep anonymous"
+msgstr "Seguir en anónimo"
+
+msgid "Link usage data to my account"
+msgstr "Vincular los datos de uso a mi cuenta"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Recopilamos estadísticas de uso anónimas para mejorar la aplicación. Activa esta opción para vincularlas a tu cuenta y así ver cómo la usa la gente con el tiempo. Esta opción se guarda en este dispositivo y solo se aplica a esta cuenta."

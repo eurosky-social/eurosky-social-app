@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "អានគោលការណ៍ឯកជនភាព"
+
+msgid "Read the Terms of Service"
+msgstr "អានលក្ខខណ្ឌនៃសេវាកម្ម"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "នេះរួមបញ្ចូលការថតពីរបៀបដែលអ្នកផ្លាស់ទីក្នុងកម្មវិធី។ អត្ថបទ អ្វីដែលអ្នកវាយ រូបភាព និងវីដេអូ ត្រូវបានលាក់ពីការថតទាំងនោះ។"
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "អ្នកអាចផ្លាស់ប្ដូរវាបានគ្រប់ពេលនៅក្នុង ការកំណត់ → ភាពឯកជន និងសុវត្ថិភាព។"
+
+msgid "Link usage data to your account?"
+msgstr "ភ្ជាប់ទិន្នន័យការប្រើប្រាស់ទៅគណនីរបស់អ្នកឬ?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "យើងប្រមូលស្ថិតិការប្រើប្រាស់អនាមិក ដើម្បីកែលម្អកម្មវិធី។ ដោយមានការអនុញ្ញាតពីអ្នក យើងនឹងភ្ជាប់វាទៅគណនីរបស់អ្នក ដើម្បីឱ្យយើងអាចមើលឃើញពីរបៀបដែលមនុស្សប្រើកម្មវិធីតាមពេលវេលា។"
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "ព័ត៌មានលម្អិតមាននៅក្នុង<0>លក្ខខណ្ឌនៃសេវាកម្ម</0> និង<1>គោលការណ៍ឯកជនភាព</1>របស់យើង។"
+
+msgid "Link to my account"
+msgstr "ភ្ជាប់ទៅគណនីរបស់ខ្ញុំ"
+
+msgid "Keep anonymous"
+msgstr "រក្សាភាពអនាមិក"
+
+msgid "Link usage data to my account"
+msgstr "ភ្ជាប់ទិន្នន័យការប្រើប្រាស់ទៅគណនីរបស់ខ្ញុំ"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "យើងប្រមូលស្ថិតិការប្រើប្រាស់អនាមិក ដើម្បីកែលម្អកម្មវិធី។ បើកវាដើម្បីភ្ជាប់វាទៅគណនីរបស់អ្នក ដើម្បីឱ្យយើងអាចមើលឃើញពីរបៀបដែលមនុស្សប្រើកម្មវិធីតាមពេលវេលា។ ជម្រើសនេះត្រូវបានរក្សាទុកនៅលើឧបករណ៍នេះ ហើយអនុវត្តតែចំពោះគណនីនេះប៉ុណ្ណោះ។"

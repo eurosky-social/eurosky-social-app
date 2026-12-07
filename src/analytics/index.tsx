@@ -19,6 +19,8 @@ import {type Metrics, metrics} from '#/analytics/metrics'
 import * as refParams from '#/analytics/misc/refParams'
 import {plausible} from '#/analytics/plausible'
 import {PLAUSIBLE_GOALS} from '#/analytics/plausible/shared'
+import {posthog} from '#/analytics/posthog'
+import {POSTHOG_EVENTS} from '#/analytics/posthog/shared'
 import * as env from '#/env'
 import {useGeolocationServiceResponse} from '#/geolocation/service'
 import {device} from '#/storage'
@@ -102,6 +104,10 @@ const Context = createContext<AnalyticsContextType>({
     if ('__meta' in snapshot) {
       delete snapshot.__meta
     }
+    // PostHog runs beside Plausible until it replaces it.
+    if ((env.POSTHOG_KEY || env.POSTHOG_DEBUG) && POSTHOG_EVENTS.has(event)) {
+      posthog.track(event, payload, snapshot)
+    }
     if (env.PLAUSIBLE_DOMAIN) {
       if (PLAUSIBLE_GOALS.has(event)) {
         plausible.track(event, payload, snapshot)
@@ -135,6 +141,8 @@ Context.displayName = 'AnalyticsContext'
  * auto-captures pageviews); on native it is a no-op.
  */
 plausible.init()
+/** Initialize the PostHog sink. No-op when no key is configured. */
+posthog.init()
 
 /**
  * Ensures that deviceId is set and migrated from legacy storage. Handled on

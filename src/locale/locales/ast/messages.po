@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Lleer la Política de privacidá"
+
+msgid "Read the Terms of Service"
+msgstr "Lleer los Términos del serviciu"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Esto inclúi grabaciones de cómo te mueves pela aplicación. El testu, lo qu'escribes, les imáxenes y los vídeos anúbrense nelles."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Pues camudar esto en cualquier momentu en Configuración → Privacidá y seguranza."
+
+msgid "Link usage data to your account?"
+msgstr "¿Venceyar los datos d'usu a la to cuenta?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Recoyemos estadístiques d'usu anónimes p'ameyorar l'aplicación. Col to permisu, venceyarémosles a la to cuenta pa ver cómo la usa la xente col tiempu."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Tienes los detalles nos nuesos <0>Términos del serviciu</0> y na <1>Política de privacidá</1>."
+
+msgid "Link to my account"
+msgstr "Venceyar a la mio cuenta"
+
+msgid "Keep anonymous"
+msgstr "Siguir anónimu"
+
+msgid "Link usage data to my account"
+msgstr "Venceyar los datos d'usu a la mio cuenta"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Recoyemos estadístiques d'usu anónimes p'ameyorar l'aplicación. Activa esto pa venceyales a la to cuenta y que podamos ver cómo la usa la xente col tiempu. Esta opción guárdase nesti preséu y namás s'aplica a esta cuenta."

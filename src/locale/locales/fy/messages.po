@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Dyn ferifikaasjes"
+
+msgid "Read the Privacy Policy"
+msgstr "It privacybelied lêze"
+
+msgid "Read the Terms of Service"
+msgstr "De tsjinstbetingsten lêze"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Dit omfettet opnamen fan hoe't jo troch de app gean. Tekst, wat jo type, ôfbyldingen en fideo's wurde dêryn ferburgen."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Jo kinne dit altyd wizigje yn Ynstellingen → Privacy en befeiliging."
+
+msgid "Link usage data to your account?"
+msgstr "Gebrûksgegevens oan jo account keppelje?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Wy sammelje anonime gebrûksstatistiken om de app te ferbetterjen. Mei jo tastimming keppelje wy se oan jo account, sadat wy sjen kinne hoe't minsken de app yn de rin fan de tiid brûke."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Details stean yn ús <0>Tsjinstbetingsten</0> en <1>Privacybelied</1>."
+
+msgid "Link to my account"
+msgstr "Keppelje oan myn account"
+
+msgid "Keep anonymous"
+msgstr "Anonym bliuwe"
+
+msgid "Link usage data to my account"
+msgstr "Gebrûksgegevens oan myn account keppelje"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Wy sammelje anonime gebrûksstatistiken om de app te ferbetterjen. Skeakelje dit yn om se oan jo account te keppeljen, sadat wy sjen kinne hoe't minsken de app yn de rin fan de tiid brûke. Dizze kar wurdt op dit apparaat bewarre en jildt allinnich foar dizze account."

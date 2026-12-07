@@ -12,14 +12,17 @@ import {atoms as a, useTheme} from '#/alf'
 import * as Admonition from '#/components/Admonition'
 import {BellRinging_Stroke2_Corner0_Rounded as BellRingingIcon} from '#/components/icons/BellRinging'
 import {EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon} from '#/components/icons/EyeSlash'
+import {Growth_Stroke2_Corner0_Rounded as GrowthIcon} from '#/components/icons/Growth'
 import {Key_Stroke2_Corner2_Rounded as KeyIcon} from '#/components/icons/Key'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlassIcon} from '#/components/icons/MagnifyingGlass'
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {BRAND} from '#/config/brand'
+import {POSTHOG_DEBUG, POSTHOG_KEY} from '#/env'
 import {type app} from '#/lexicons'
 import {AlgoVisibilityOptOut} from './components/AlgoVisibilityOptOut'
+import {AnalyticsOptIn} from './components/AnalyticsOptIn'
 import {Email2FAToggle} from './components/Email2FAToggle'
 import {PwiOptOut} from './components/PwiOptOut'
 import {ItemTextWithSubtitle} from './NotificationSettings/components/ItemTextWithSubtitle'
@@ -138,6 +141,15 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
               </Admonition.Row>
             </Admonition.Outer>
           </SettingsList.Item>
+          {(POSTHOG_KEY || POSTHOG_DEBUG) && (
+            <>
+              <SettingsList.Divider />
+              <SettingsList.Item style={[a.align_start]}>
+                <SettingsList.ItemIcon icon={GrowthIcon} />
+                <AnalyticsOptIn />
+              </SettingsList.Item>
+            </>
+          )}
         </SettingsList.Container>
       </Layout.Content>
     </Layout.Screen>

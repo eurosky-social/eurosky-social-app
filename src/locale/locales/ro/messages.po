@@ -17326,3 +17326,36 @@ msgstr "Numele de utilizator și parola dvs. vor fi partajate cu <0>{host}</0>. 
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Verificările dvs."
+
+msgid "Read the Privacy Policy"
+msgstr "Citește Politica de Confidențialitate"
+
+msgid "Read the Terms of Service"
+msgstr "Citește Termenii de Serviciu"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Aceasta include înregistrări ale modului în care navighezi prin aplicație. Textul, ce tastezi, imaginile și videoclipurile sunt ascunse în ele."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Poți schimba asta oricând în Setări → Confidențialitate și securitate."
+
+msgid "Link usage data to your account?"
+msgstr "Asociezi datele de utilizare cu contul tău?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Colectăm statistici de utilizare anonime pentru a îmbunătăți aplicația. Cu permisiunea ta, le vom asocia cu contul tău ca să vedem cum folosesc oamenii aplicația în timp."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Detaliile se găsesc în <0>Termenii de Serviciu</0> și <1>Politica de Confidențialitate</1>."
+
+msgid "Link to my account"
+msgstr "Asociază cu contul meu"
+
+msgid "Keep anonymous"
+msgstr "Păstrează anonimatul"
+
+msgid "Link usage data to my account"
+msgstr "Asociază datele de utilizare cu contul meu"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Colectăm statistici de utilizare anonime pentru a îmbunătăți aplicația. Activează opțiunea pentru a le asocia cu contul tău, ca să vedem cum folosesc oamenii aplicația în timp. Această alegere este salvată pe acest dispozitiv și se aplică doar acestui cont."

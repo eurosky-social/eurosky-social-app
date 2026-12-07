@@ -17326,3 +17326,36 @@ msgstr "Il tuo nome utente e la tua password verranno condivisi con <0>{host}</0
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Le tue verifiche"
+
+msgid "Read the Privacy Policy"
+msgstr "Leggi l’Informativa sulla privacy"
+
+msgid "Read the Terms of Service"
+msgstr "Leggi i Termini di servizio"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Questo include registrazioni di come ti muovi nell’app. Il testo, ciò che digiti, le immagini e i video sono nascosti."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Puoi cambiare questa scelta in qualsiasi momento in Impostazioni → Privacy e sicurezza."
+
+msgid "Link usage data to your account?"
+msgstr "Collegare i dati di utilizzo al tuo account?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Raccogliamo statistiche di utilizzo anonime per migliorare l’app. Con il tuo consenso, le collegheremo al tuo account per capire come le persone usano l’app nel tempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Trovi i dettagli nei nostri <0>Termini di servizio</0> e nella nostra <1>Informativa sulla privacy</1>."
+
+msgid "Link to my account"
+msgstr "Collega al mio account"
+
+msgid "Keep anonymous"
+msgstr "Resta anonimo"
+
+msgid "Link usage data to my account"
+msgstr "Collega i dati di utilizzo al mio account"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Raccogliamo statistiche di utilizzo anonime per migliorare l’app. Attiva questa opzione per collegarle al tuo account e capire come le persone usano l’app nel tempo. Questa scelta è salvata su questo dispositivo e vale solo per questo account."

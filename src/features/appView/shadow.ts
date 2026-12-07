@@ -7,6 +7,7 @@ import {
 } from '#/lib/constants'
 import {plausible} from '#/analytics/plausible'
 import {APPVIEW_SHADOW_EVENTS} from '#/analytics/plausible/shared'
+import {posthog} from '#/analytics/posthog'
 import * as env from '#/env'
 
 export type AppViewShadowConfig = {
@@ -337,16 +338,18 @@ function emitResult(
 }
 
 function trackShadowResult(result: AppViewShadowResult) {
-  plausible.init()
-  plausible.track(
+  const event =
     result.outcome === 'success'
       ? APPVIEW_SHADOW_EVENTS.success
-      : APPVIEW_SHADOW_EVENTS.failure,
-    {
-      endpoint: result.nsid,
-      route: result.route,
-      statusCode: result.statusCode,
-      failureType: result.failureType,
-    },
-  )
+      : APPVIEW_SHADOW_EVENTS.failure
+  const payload = {
+    endpoint: result.nsid,
+    route: result.route,
+    statusCode: result.statusCode,
+    failureType: result.failureType,
+  }
+  plausible.init()
+  plausible.track(event, payload)
+  posthog.init()
+  posthog.track(event, payload)
 }

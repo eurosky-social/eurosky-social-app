@@ -17326,3 +17326,36 @@ msgstr "你的用户名和密码共享给 <0>{host}</0> 。如果你不认识此
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "你的认证"
+
+msgid "Read the Privacy Policy"
+msgstr "阅读隐私政策"
+
+msgid "Read the Terms of Service"
+msgstr "阅读服务条款"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "这包括你在应用中操作过程的录制。文字、你输入的内容、图片和视频在录制中都会被隐藏。"
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "你可以随时在设置 → 隐私与安全中更改此设置。"
+
+msgid "Link usage data to your account?"
+msgstr "将使用数据关联到你的账户？"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "我们会收集匿名的使用统计数据以改进应用。经你允许后，我们会将其关联到你的账户，以便了解人们长期以来如何使用应用。"
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "详情请参阅我们的<0>服务条款</0>和<1>隐私政策</1>。"
+
+msgid "Link to my account"
+msgstr "关联到我的账户"
+
+msgid "Keep anonymous"
+msgstr "保持匿名"
+
+msgid "Link usage data to my account"
+msgstr "将使用数据关联到我的账户"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "我们会收集匿名的使用统计数据以改进应用。开启此选项可将其关联到你的账户，以便我们了解人们长期以来如何使用应用。此选择保存在此设备上，仅适用于此账户。"

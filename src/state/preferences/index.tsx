@@ -1,4 +1,5 @@
 import {Provider as AltTextRequiredProvider} from './alt-text-required'
+import {Provider as AnalyticsOptInProvider} from './analytics-opt-in'
 import {Provider as AutoplayProvider} from './autoplay'
 import {Provider as DisableHapticsProvider} from './disable-haptics'
 import {Provider as ExternalEmbedsProvider} from './external-embeds-prefs'
@@ -17,6 +18,7 @@ export {
   useRequireAltTextEnabled,
   useSetRequireAltTextEnabled,
 } from './alt-text-required'
+export {useAnalyticsOptIn, useSetAnalyticsOptIn} from './analytics-opt-in'
 export {useAutoplayDisabled, useSetAutoplayDisabled} from './autoplay'
 export {useHapticsDisabled, useSetHapticsDisabled} from './disable-haptics'
 export {
@@ -52,7 +54,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
                           <PetCompanionProvider>
                             <TranslationProviderProvider>
                               <InterfaceStyleProvider>
-                                {children}
+                                <AnalyticsOptInProvider>
+                                  {children}
+                                </AnalyticsOptInProvider>
                               </InterfaceStyleProvider>
                             </TranslationProviderProvider>
                           </PetCompanionProvider>
