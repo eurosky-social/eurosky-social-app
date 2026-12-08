@@ -1,6 +1,7 @@
 import {createContext, useContext} from 'react'
 import {QueryClient, useQuery} from '@tanstack/react-query'
 
+import {useFlagPayload} from '#/analytics/posthog/useFlags'
 import {APP_CONFIG_URL, ENABLE_APP_CONFIG} from '#/env'
 
 const qc = new QueryClient()
@@ -49,8 +50,19 @@ const Context = createContext<AppConfigResponse>(DEFAULT_APP_CONFIG_RESPONSE)
 
 const enabled = ENABLE_APP_CONFIG
 
+/**
+ * The payload of the PostHog flag `app-config`, in the worker's response
+ * shape. Used unless a build opts back in to Bluesky's worker
+ * (EXPO_PUBLIC_ENABLE_APP_CONFIG=true).
+ */
+function useRemoteAppConfig(): AppConfigResponse | undefined {
+  const payload = useFlagPayload<AppConfigResponse>('app-config')
+  return payload?.liveNow ? payload : undefined
+}
+
 export function Provider({children}: React.PropsWithChildren<{}>) {
-  const {data} = useQuery<AppConfigResponse | null>(
+  const remote = useRemoteAppConfig()
+  const {data: workerData} = useQuery<AppConfigResponse | null>(
     {
       staleTime: Infinity,
       queryKey: appConfigQueryKey,
@@ -65,6 +77,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     },
     qc,
   )
+  const data = enabled ? workerData : remote
   return (
     <Context.Provider value={data ?? DEFAULT_APP_CONFIG_RESPONSE}>
       {children}

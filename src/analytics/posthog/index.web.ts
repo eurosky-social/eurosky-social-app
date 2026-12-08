@@ -2,7 +2,11 @@ import posthogJs from 'posthog-js'
 
 import {Logger} from '#/logger'
 import {buildProps} from '#/analytics/plausible/shared'
-import {logEventToConsole, type PostHogClient} from '#/analytics/posthog/shared'
+import {
+  logEventToConsole,
+  notifyFlagsLoaded,
+  type PostHogClient,
+} from '#/analytics/posthog/shared'
 import * as env from '#/env'
 
 const logger = Logger.create(Logger.Context.Metric)
@@ -59,11 +63,11 @@ export const posthog: PostHogClient = {
          */
         disable_session_recording: true,
         /*
-         * Replay needs the remote config, which also turns on feature flag
-         * requests, so it stays off when replay is not enabled for this
-         * build.
+         * Feature flags drive `ax.features`, `app-config` and `live-events`
+         * (see `#/analytics/features`). Loading them also fetches the remote
+         * config, so everything it could turn on is pinned off here.
          */
-        advanced_disable_flags: !env.POSTHOG_SESSION_REPLAY,
+        advanced_disable_flags: false,
         /*
          * The recorder is bundled instead (see `startRecording`): our
          * self-hosted PostHog does not serve the versioned script path.
@@ -80,6 +84,7 @@ export const posthog: PostHogClient = {
           blockSelector: 'img, video, picture, canvas',
         },
       })
+      posthogJs.onFeatureFlags(() => notifyFlagsLoaded())
       initialized = true
     } catch (e) {
       logger.warn('PostHog init failed', {
@@ -142,6 +147,24 @@ export const posthog: PostHogClient = {
       logger.warn('PostHog identify failed', {
         safeMessage: e instanceof Error ? e.message : String(e),
       })
+    }
+  },
+
+  getFlag(key) {
+    if (!initialized) return undefined
+    try {
+      return posthogJs.getFeatureFlag(key, {send_event: false})
+    } catch {
+      return undefined
+    }
+  },
+
+  getFlagPayload(key) {
+    if (!initialized) return undefined
+    try {
+      return posthogJs.getFeatureFlagPayload(key) ?? undefined
+    } catch {
+      return undefined
     }
   },
 }

@@ -1,9 +1,30 @@
-# Local feature policy
+# Feature policy
 
 `index.ts` is the checked-in feature configuration for all accounts. Shared
-components retain their `ax.features.enabled()` / `getValue()` interface, but
-there is no remote SDK, flag request, cached payload, account targeting or
-experiment/exposure tracking. Startup and session creation never await flags.
+components retain their `ax.features.enabled()` / `getValue()` interface.
+
+## PostHog flags
+
+When PostHog is on (`EXPO_PUBLIC_POSTHOG_KEY`), a PostHog feature flag with
+the same key overrides the checked-in entry. Keys swap `:` for `-`, since
+PostHog does not allow colons: `moderation_inbox:enable` is the flag
+`moderation_inbox-enable`.
+
+- Boolean features: the flag decides when it exists for the user. Off is off;
+  on or any variant is on. A missing or inactive flag falls back to `index.ts`.
+- Value features (`starter_packs:config` and so on): the flag's JSON payload,
+  when it is on and has one.
+- Flags load after startup (nothing is persisted before an account opts in), so
+  the first render uses `index.ts`; `useAnalytics()` consumers re-render when
+  flags arrive. Startup and session creation never await flags.
+- Reading a flag sends no `$feature_flag_called` event. Flags evaluate for the
+  anonymous cookieless user or, after the opt-in, for the account's DID.
+
+Two remote configs are flag payloads too, replacing Bluesky's workers unless
+a build opts back in (`EXPO_PUBLIC_ENABLE_LIVE_EVENTS` / `_APP_CONFIG=true`):
+
+- `live-events`: `{feeds: LiveEventFeed[]}` (`#/features/liveEvents/types`).
+- `app-config`: `{liveNow: {allow, exceptions}}` (`#/state/appConfig`).
 
 Policy:
 

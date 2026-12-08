@@ -272,14 +272,19 @@ export const APP_CONFIG_URL = IS_DEV
   : APP_CONFIG_PROD_URL
 
 /**
- * Service enable flags. Default true. Set to 'false' to disable.
+ * Geolocation is on unless set to 'false'.
  */
 export const ENABLE_GEOLOCATION =
   process.env.EXPO_PUBLIC_ENABLE_GEOLOCATION !== 'false'
+/**
+ * Bluesky's live-events and app-config workers, off unless set to 'true'.
+ * Without them, both configs come from PostHog flag payloads (`live-events`,
+ * `app-config`).
+ */
 export const ENABLE_LIVE_EVENTS =
-  process.env.EXPO_PUBLIC_ENABLE_LIVE_EVENTS !== 'false'
+  process.env.EXPO_PUBLIC_ENABLE_LIVE_EVENTS === 'true'
 export const ENABLE_APP_CONFIG =
-  process.env.EXPO_PUBLIC_ENABLE_APP_CONFIG !== 'false'
+  process.env.EXPO_PUBLIC_ENABLE_APP_CONFIG === 'true'
 /**
  * Shows the image CDN picker in network settings. While hidden, a stored
  * choice is ignored, so images always load from the build's default.
@@ -288,8 +293,9 @@ export const ENABLE_IMAGE_CDN_SETTINGS =
   process.env.EXPO_PUBLIC_ENABLE_IMAGE_CDN_SETTINGS !== 'false'
 /**
  * Gates the web product-analytics metrics client (the `ax.metric()` pipeline
- * that POSTs to `${METRICS_API_HOST}/t`). Native product analytics are always
+ * that POSTs to `${METRICS_API_HOST}/t`, Bluesky's events.bsky.app by
+ * default). Off unless set to 'true'. Native product analytics are always
  * disabled, regardless of this value. Plausible and feed feedback are
  * independent and unaffected.
  */
-export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS !== 'false'
+export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS === 'true'

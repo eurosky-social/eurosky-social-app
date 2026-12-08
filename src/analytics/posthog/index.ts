@@ -2,7 +2,11 @@ import {PostHog} from 'posthog-react-native'
 
 import {Logger} from '#/logger'
 import {buildProps} from '#/analytics/plausible/shared'
-import {logEventToConsole, type PostHogClient} from '#/analytics/posthog/shared'
+import {
+  logEventToConsole,
+  notifyFlagsLoaded,
+  type PostHogClient,
+} from '#/analytics/posthog/shared'
 import * as env from '#/env'
 
 const logger = Logger.create(Logger.Context.Metric)
@@ -29,8 +33,14 @@ export const posthog: PostHogClient = {
         enableSessionReplay: false,
         disableSurveys: true,
         disableRemoteConfig: true,
-        preloadFeatureFlags: false,
+        /*
+         * Feature flags drive `ax.features`, `app-config` and `live-events`
+         * (see `#/analytics/features`). Reading them sends no events.
+         */
+        preloadFeatureFlags: true,
+        sendFeatureFlagEvent: false,
       })
+      client.onFeatureFlags(() => notifyFlagsLoaded())
     } catch (e) {
       logger.warn('PostHog init failed', {
         safeMessage: e instanceof Error ? e.message : String(e),
@@ -66,6 +76,24 @@ export const posthog: PostHogClient = {
       logger.warn('PostHog identify failed', {
         safeMessage: e instanceof Error ? e.message : String(e),
       })
+    }
+  },
+
+  getFlag(key) {
+    if (!client) return undefined
+    try {
+      return client.getFeatureFlag(key, {sendEvent: false})
+    } catch {
+      return undefined
+    }
+  },
+
+  getFlagPayload(key) {
+    if (!client) return undefined
+    try {
+      return client.getFeatureFlagPayload(key) ?? undefined
+    } catch {
+      return undefined
     }
   },
 }

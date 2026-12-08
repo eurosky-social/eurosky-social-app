@@ -4,15 +4,15 @@ import {QueryClient, useQuery} from '@tanstack/react-query'
 
 import {useOnAppStateChange} from '#/lib/appState'
 import {useIsBskyTeam} from '#/lib/hooks/useIsBskyTeam'
-import {
-  convertBskyAppUrlIfNeeded,
-  isBskyCustomFeedUrl,
-  makeRecordUri,
-} from '#/lib/strings/url-helpers'
 import {usePreferencesQuery} from '#/state/queries/preferences'
+import {useFlagPayload} from '#/analytics/posthog/useFlags'
 import {ENABLE_LIVE_EVENTS, IS_DEV, LIVE_EVENTS_URL} from '#/env'
 import {useLiveEventPreferences} from '#/features/liveEvents/preferences'
-import {type LiveEventsWorkerResponse} from '#/features/liveEvents/types'
+import {
+  type LiveEventFeed,
+  type LiveEventsWorkerResponse,
+} from '#/features/liveEvents/types'
+import {getLiveEventFeedUri} from '#/features/liveEvents/utils'
 import {useDevMode} from '#/storage/hooks/dev-mode'
 
 const qc = new QueryClient()
@@ -35,6 +35,43 @@ async function fetchLiveEvents(): Promise<LiveEventsWorkerResponse | null> {
 
 const Context = createContext<LiveEventsWorkerResponse>(DEFAULT_LIVE_EVENTS)
 
+/**
+ * The payload of the PostHog flag `live-events`, in the worker's response
+ * shape. Used unless a build opts back in to Bluesky's worker
+ * (EXPO_PUBLIC_ENABLE_LIVE_EVENTS=true).
+ */
+function useRemoteLiveEvents(): LiveEventsWorkerResponse | undefined {
+  const payload = useFlagPayload<{feeds?: unknown}>('live-events')
+  if (!Array.isArray(payload?.feeds)) return undefined
+  return {feeds: payload.feeds.filter(isValidLiveEventFeed)}
+}
+
+function isValidLayout(layout: unknown): boolean {
+  if (!layout || typeof layout !== 'object') return false
+  const l = layout as Record<string, unknown>
+  return ['title', 'image', 'overlayColor', 'textColor'].every(
+    key => typeof l[key] === 'string',
+  )
+}
+
+/**
+ * The PostHog payload is edited by hand, unlike the worker's response, so a
+ * malformed event is dropped rather than crashing the screens that show it.
+ */
+function isValidLiveEventFeed(feed: unknown): feed is LiveEventFeed {
+  if (!feed || typeof feed !== 'object') return false
+  const f = feed as Record<string, unknown>
+  const layouts = f.layouts as Record<string, unknown> | undefined
+  return (
+    typeof f.id === 'string' &&
+    typeof f.title === 'string' &&
+    typeof f.url === 'string' &&
+    getLiveEventFeedUri(f.url) !== undefined &&
+    isValidLayout(layouts?.wide) &&
+    isValidLayout(layouts?.compact)
+  )
+}
+
 export function Provider({children}: React.PropsWithChildren<{}>) {
   const [isDevMode] = useDevMode()
   const isBskyTeam = useIsBskyTeam()
@@ -44,7 +81,8 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     [preferences?.moderationPrefs?.mutedWords],
   )
 
-  const {data, refetch} = useQuery(
+  const remote = useRemoteLiveEvents()
+  const {data: workerData, refetch} = useQuery(
     {
       // keep this, prefectching handles initial load
       staleTime: 1000 * 15,
@@ -59,8 +97,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   )
 
   useOnAppStateChange(state => {
-    if (state === 'active') void refetch()
+    if (ENABLE_LIVE_EVENTS && state === 'active') void refetch()
   })
+  const data = ENABLE_LIVE_EVENTS ? workerData : remote
 
   const ctx = useMemo(() => {
     if (!data) return DEFAULT_LIVE_EVENTS
@@ -126,13 +165,7 @@ export function useActiveLiveEventFeedUris() {
 
   return new Set(
     feeds
-      // insurance
-      .filter(f => isBskyCustomFeedUrl(f.url))
-      .map(f => {
-        const uri = convertBskyAppUrlIfNeeded(f.url)
-        const [_0, did, _1, rkey] = uri.split('/').filter(Boolean)
-        const urip = makeRecordUri(did, 'app.bsky.feed.generator', rkey)
-        return urip.toString()
-      }),
+      .map(f => getLiveEventFeedUri(f.url))
+      .filter((uri): uri is string => uri !== undefined),
   )
 }

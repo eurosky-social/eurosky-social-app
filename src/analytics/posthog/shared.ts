@@ -43,6 +43,36 @@ export interface PostHogClient {
    * same value.
    */
   setIdentity(did: string | undefined): void
+  /**
+   * A feature flag's value for this user: `true`/`false`, a variant name, or
+   * `undefined` when the flag does not exist, is inactive, or flags have not
+   * loaded yet (or PostHog is off). Never sends `$feature_flag_called`.
+   */
+  getFlag(key: string): boolean | string | undefined
+  /** The JSON payload of a flag's matched value, if any. */
+  getFlagPayload(key: string): unknown
+}
+
+let flagsVersion = 0
+const flagsListeners = new Set<() => void>()
+
+/** Called by the sinks whenever PostHog loads or reloads feature flags. */
+export function notifyFlagsLoaded() {
+  flagsVersion++
+  for (const listener of flagsListeners) listener()
+}
+
+/** Subscribe to flag loads, for `useSyncExternalStore`. */
+export function subscribeToFlags(listener: () => void) {
+  flagsListeners.add(listener)
+  return () => {
+    flagsListeners.delete(listener)
+  }
+}
+
+/** Increments on every flag load, for `useSyncExternalStore`. */
+export function getFlagsVersion() {
+  return flagsVersion
 }
 
 /**

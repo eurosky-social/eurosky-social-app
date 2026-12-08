@@ -21,6 +21,7 @@ import {plausible} from '#/analytics/plausible'
 import {PLAUSIBLE_GOALS} from '#/analytics/plausible/shared'
 import {posthog} from '#/analytics/posthog'
 import {POSTHOG_EVENTS} from '#/analytics/posthog/shared'
+import {useFlagsVersion} from '#/analytics/posthog/useFlags'
 import * as env from '#/env'
 import {useGeolocationServiceResponse} from '#/geolocation/service'
 import {device} from '#/storage'
@@ -151,8 +152,7 @@ posthog.init()
 export const setupDeviceId = getAndMigrateDeviceId()
 
 /**
- * Decorates the parent analytics context with additional metadata. Feature
- * settings are local and independent of account identity and analytics state.
+ * Decorates the parent analytics context with additional metadata.
  */
 export function AnalyticsContext({
   children,
@@ -170,6 +170,11 @@ export function AnalyticsContext({
   // Only IP based, never GPS.
   const geolocation = useGeolocationServiceResponse()
   const parentContext = useContext(Context)
+  /*
+   * `features` reads PostHog flags at call time; a new context value when they
+   * load makes every `useAnalytics()` consumer read them again.
+   */
+  const flagsVersion = useFlagsVersion()
   const childContext = useMemo(() => {
     const combinedMetadata = {
       ...parentContext.metadata,
@@ -195,7 +200,7 @@ export function AnalyticsContext({
       },
     }
     return context
-  }, [parentContext, metadata, deviceId, geolocation])
+  }, [parentContext, metadata, deviceId, geolocation, flagsVersion])
   return <Context.Provider value={childContext}>{children}</Context.Provider>
 }
 
