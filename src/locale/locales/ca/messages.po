@@ -17326,3 +17326,36 @@ msgstr "El vostre nom d'usuari i contrasenya es compartiran amb <0>{host}</0>. S
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Les teves verificacions"
+
+msgid "Read the Privacy Policy"
+msgstr "Llegeix la Política de privacitat"
+
+msgid "Read the Terms of Service"
+msgstr "Llegeix les Condicions del servei"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Això inclou enregistraments de com et mous per l'aplicació. El text, el que escrius, les imatges i els vídeos hi queden ocults."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Pots canviar-ho en qualsevol moment a Configuració → Privadesa i seguretat."
+
+msgid "Link usage data to your account?"
+msgstr "Vols vincular les dades d'ús al teu compte?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Recollim estadístiques d'ús anònimes per millorar l'aplicació. Amb el teu permís, les vincularem al teu compte per veure com la gent utilitza l'aplicació al llarg del temps."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Trobaràs els detalls a les nostres <0>Condicions del servei</0> i a la <1>Política de privacitat</1>."
+
+msgid "Link to my account"
+msgstr "Vincula-ho al meu compte"
+
+msgid "Keep anonymous"
+msgstr "Mantén-ho anònim"
+
+msgid "Link usage data to my account"
+msgstr "Vincula les dades d'ús al meu compte"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Recollim estadístiques d'ús anònimes per millorar l'aplicació. Activa-ho per vincular-les al teu compte i així veure com la gent utilitza l'aplicació al llarg del temps. Aquesta opció es desa en aquest dispositiu i només s'aplica a aquest compte."

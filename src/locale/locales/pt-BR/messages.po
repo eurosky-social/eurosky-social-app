@@ -17326,3 +17326,36 @@ msgstr "Seu nome de usuário e senha serão compartilhados com <0>{host}</0>. Se
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Suas verificações"
+
+msgid "Read the Privacy Policy"
+msgstr "Ler a Política de Privacidade"
+
+msgid "Read the Terms of Service"
+msgstr "Ler os Termos de Serviço"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Isso inclui gravações de como você navega pelo app. Textos, o que você digita, imagens e vídeos ficam ocultos nelas."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Você pode mudar isso a qualquer momento em Configurações → Privacidade e segurança."
+
+msgid "Link usage data to your account?"
+msgstr "Vincular os dados de uso à sua conta?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Coletamos estatísticas de uso anônimas para melhorar o app. Com a sua permissão, vamos vinculá-las à sua conta para entender como as pessoas usam o app ao longo do tempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Os detalhes estão nos nossos <0>Termos de Serviço</0> e na nossa <1>Política de Privacidade</1>."
+
+msgid "Link to my account"
+msgstr "Vincular à minha conta"
+
+msgid "Keep anonymous"
+msgstr "Continuar anônimo"
+
+msgid "Link usage data to my account"
+msgstr "Vincular os dados de uso à minha conta"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Coletamos estatísticas de uso anônimas para melhorar o app. Ative esta opção para vinculá-las à sua conta e entender como as pessoas usam o app ao longo do tempo. Essa escolha fica salva neste dispositivo e vale apenas para esta conta."

@@ -18,6 +18,10 @@ import {useProfileQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession} from '#/state/session'
 import {useOnboardingState} from '#/state/shell'
 import {
+  AnalyticsOptInPrompt,
+  enabled as isAnalyticsOptInPromptEnabled,
+} from '#/components/dialogs/nuxs/AnalyticsOptInPrompt'
+import {
   enabled as isGroupChatsAnnouncementEnabled,
   GroupChatsAnnouncement,
 } from '#/components/dialogs/nuxs/GroupChatsAnnouncement'
@@ -55,6 +59,10 @@ const queuedNuxs: {
   {
     id: Nux.InviteFriendsAnnouncement,
     enabled: isInviteFriendsAnnouncementEnabled,
+  },
+  {
+    id: Nux.AnalyticsOptInPrompt,
+    enabled: isAnalyticsOptInPromptEnabled,
   },
 ]
 
@@ -207,6 +215,7 @@ function Inner({
         <MuForYouFeedAnnouncement />
       )}
       {activeNux === Nux.GroupChatsAnnouncement && <GroupChatsAnnouncement />}
+      {activeNux === Nux.AnalyticsOptInPrompt && <AnalyticsOptInPrompt />}
       {/*
         Mounted unconditionally: it gates the announcement on `activeNux`
         internally, so it can keep the invite-friends dialog mounted across

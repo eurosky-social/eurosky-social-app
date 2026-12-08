@@ -18119,3 +18119,36 @@ msgstr "{more, plural, one {+# meer} other {+# meer}}"
 
 msgid "Choose an interest, now {0}"
 msgstr "Kies een interesse, nu {0}"
+
+msgid "Read the Privacy Policy"
+msgstr "Lees het privacybeleid"
+
+msgid "Read the Terms of Service"
+msgstr "Lees de servicevoorwaarden"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Dit omvat opnames van hoe je door de app navigeert. Tekst, wat je typt, afbeeldingen en video’s zijn daarin verborgen."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Je kunt dit altijd wijzigen via Instellingen → Privacy en beveiliging."
+
+msgid "Link usage data to your account?"
+msgstr "Gebruiksgegevens aan je account koppelen?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "We verzamelen anonieme gebruiksstatistieken om de app te verbeteren. Met je toestemming koppelen we ze aan je account, zodat we zien hoe mensen de app in de loop van de tijd gebruiken."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Meer details staan in onze <0>servicevoorwaarden</0> en ons <1>privacybeleid</1>."
+
+msgid "Link to my account"
+msgstr "Koppelen aan mijn account"
+
+msgid "Keep anonymous"
+msgstr "Anoniem blijven"
+
+msgid "Link usage data to my account"
+msgstr "Gebruiksgegevens aan mijn account koppelen"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "We verzamelen anonieme gebruiksstatistieken om de app te verbeteren. Zet dit aan om ze aan je account te koppelen, zodat we zien hoe mensen de app in de loop van de tijd gebruiken. Deze keuze wordt op dit apparaat opgeslagen en geldt alleen voor dit account."

@@ -17326,3 +17326,36 @@ msgstr "O seu nome de utilizador e palavra-passe serão partilhados com <0>{host
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "As suas verificações"
+
+msgid "Read the Privacy Policy"
+msgstr "Ler a Política de Privacidade"
+
+msgid "Read the Terms of Service"
+msgstr "Ler os Termos de Serviço"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Isto inclui gravações da forma como navega na aplicação. O texto, o que escreve, as imagens e os vídeos ficam ocultos nelas."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Pode alterar isto a qualquer momento em Definições → Privacidade e segurança."
+
+msgid "Link usage data to your account?"
+msgstr "Associar os dados de utilização à sua conta?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Recolhemos estatísticas de utilização anónimas para melhorar a aplicação. Com a sua autorização, vamos associá-las à sua conta para perceber como as pessoas utilizam a aplicação ao longo do tempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Os detalhes estão nos nossos <0>Termos de Serviço</0> e na nossa <1>Política de Privacidade</1>."
+
+msgid "Link to my account"
+msgstr "Associar à minha conta"
+
+msgid "Keep anonymous"
+msgstr "Manter anónimo"
+
+msgid "Link usage data to my account"
+msgstr "Associar os dados de utilização à minha conta"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Recolhemos estatísticas de utilização anónimas para melhorar a aplicação. Ative esta opção para as associar à sua conta e perceber como as pessoas utilizam a aplicação ao longo do tempo. Esta escolha fica guardada neste dispositivo e aplica-se apenas a esta conta."

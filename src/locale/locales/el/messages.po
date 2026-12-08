@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Διαβάστε την Πολιτική Απορρήτου"
+
+msgid "Read the Terms of Service"
+msgstr "Διαβάστε τους Όρους Χρήσης"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Αυτό περιλαμβάνει καταγραφές του τρόπου με τον οποίο κινείστε στην εφαρμογή. Το κείμενο, ό,τι πληκτρολογείτε, οι εικόνες και τα βίντεο αποκρύπτονται από αυτές."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Μπορείτε να το αλλάξετε οποιαδήποτε στιγμή στις Ρυθμίσεις → Απόρρητο και ασφάλεια."
+
+msgid "Link usage data to your account?"
+msgstr "Σύνδεση των δεδομένων χρήσης με τον λογαριασμό σας;"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Συλλέγουμε ανώνυμα στατιστικά χρήσης για να βελτιώσουμε την εφαρμογή. Με την άδειά σας, θα τα συνδέσουμε με τον λογαριασμό σας, ώστε να βλέπουμε πώς χρησιμοποιούν οι άνθρωποι την εφαρμογή με την πάροδο του χρόνου."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Λεπτομέρειες θα βρείτε στους <0>Όρους Χρήσης</0> και στην <1>Πολιτική Απορρήτου</1> μας."
+
+msgid "Link to my account"
+msgstr "Σύνδεση με τον λογαριασμό μου"
+
+msgid "Keep anonymous"
+msgstr "Να παραμείνει ανώνυμο"
+
+msgid "Link usage data to my account"
+msgstr "Σύνδεση των δεδομένων χρήσης με τον λογαριασμό μου"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Συλλέγουμε ανώνυμα στατιστικά χρήσης για να βελτιώσουμε την εφαρμογή. Ενεργοποιήστε το για να τα συνδέσουμε με τον λογαριασμό σας, ώστε να βλέπουμε πώς χρησιμοποιούν οι άνθρωποι την εφαρμογή με την πάροδο του χρόνου. Αυτή η επιλογή αποθηκεύεται σε αυτή τη συσκευή και ισχύει μόνο για αυτόν τον λογαριασμό."

@@ -96,6 +96,15 @@ const DENIED_PROP_KEYS: ReadonlySet<string> = new Set([
   'recId',
   'handle',
   'domain',
+  'convoId',
+  'uploadId',
+  'jobId',
+  /** Video playlist URL, which contains the author's DID. */
+  'playlist',
+  /** Free text that can echo user input. `errorClass` is kept. */
+  'errorMessage',
+  /** Combined with other props, close to identifying the account. */
+  'accountCreatedAt',
 ])
 
 /**

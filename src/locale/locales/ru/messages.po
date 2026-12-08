@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Ваши подтверждения"
+
+msgid "Read the Privacy Policy"
+msgstr "Прочитать Политику конфиденциальности"
+
+msgid "Read the Terms of Service"
+msgstr "Прочитать Условия использования"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Это включает записи того, как вы перемещаетесь по приложению. Текст, то, что вы вводите, изображения и видео в них скрыты."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Вы можете изменить это в любое время в разделе Настройки → Конфиденциальность и безопасность."
+
+msgid "Link usage data to your account?"
+msgstr "Связать данные об использовании с вашим аккаунтом?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Мы собираем анонимную статистику использования, чтобы улучшать приложение. С вашего разрешения мы свяжем её с вашим аккаунтом, чтобы видеть, как люди пользуются приложением со временем."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Подробности — в наших <0>Условиях использования</0> и <1>Политике конфиденциальности</1>."
+
+msgid "Link to my account"
+msgstr "Связать с моим аккаунтом"
+
+msgid "Keep anonymous"
+msgstr "Сохранить анонимность"
+
+msgid "Link usage data to my account"
+msgstr "Связать данные об использовании с моим аккаунтом"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Мы собираем анонимную статистику использования, чтобы улучшать приложение. Включите этот параметр, чтобы связать её с вашим аккаунтом, — так мы увидим, как люди пользуются приложением со временем. Этот выбор хранится на этом устройстве и действует только для этого аккаунта."

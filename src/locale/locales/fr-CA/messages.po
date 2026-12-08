@@ -17507,3 +17507,36 @@ msgstr "Archives"
 msgctxt "Create a supplement"
 msgid "New"
 msgstr "Nouveau"
+
+msgid "Read the Privacy Policy"
+msgstr "Lire la Politique de confidentialité"
+
+msgid "Read the Terms of Service"
+msgstr "Lire les Conditions générales"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Cela inclut des enregistrements de votre navigation dans l’application. Le texte, ce que vous saisissez, les images et les vidéos y sont masqués."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Vous pouvez modifier ce choix à tout moment dans Paramètres → Confidentialité et sécurité."
+
+msgid "Link usage data to your account?"
+msgstr "Associer les données d’utilisation à votre compte ?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Nous collectons des statistiques d’utilisation anonymes pour améliorer l’application. Avec votre accord, nous les associerons à votre compte pour comprendre comment les gens utilisent l’application au fil du temps."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Les détails figurent dans nos <0>Conditions générales</0> et notre <1>Politique de confidentialité</1>."
+
+msgid "Link to my account"
+msgstr "Associer à mon compte"
+
+msgid "Keep anonymous"
+msgstr "Rester anonyme"
+
+msgid "Link usage data to my account"
+msgstr "Associer les données d’utilisation à mon compte"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Nous collectons des statistiques d’utilisation anonymes pour améliorer l’application. Activez cette option pour les associer à votre compte et comprendre comment les gens utilisent l’application au fil du temps. Ce choix est enregistré sur cet appareil et ne s’applique qu’à ce compte."

@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Tu verificationes"
+
+msgid "Read the Privacy Policy"
+msgstr "Leger le Politica de privatessa"
+
+msgid "Read the Terms of Service"
+msgstr "Leger le Conditiones de servicio"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Isto include registrationes de como tu te move per le application. Le texto, lo que tu scribe, imagines e videos es celate in illos."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Tu pote cambiar isto a omne momento in Parametros → Privatessa e securitate."
+
+msgid "Link usage data to your account?"
+msgstr "Ligar le datos de uso a tu conto?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Nos collige statisticas de uso anonyme pro meliorar le application. Con tu permission, nos los ligara a tu conto pro vider como le gente usa le application con le tempore."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Le detalios es in nostre <0>Conditiones de servicio</0> e <1>Politica de privatessa</1>."
+
+msgid "Link to my account"
+msgstr "Ligar a mi conto"
+
+msgid "Keep anonymous"
+msgstr "Remaner anonyme"
+
+msgid "Link usage data to my account"
+msgstr "Ligar le datos de uso a mi conto"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Nos collige statisticas de uso anonyme pro meliorar le application. Activa isto pro ligar los a tu conto, de maniera que nos pote vider como le gente usa le application con le tempore. Iste selection es immagazinate in iste apparato e se applica solmente a iste conto."

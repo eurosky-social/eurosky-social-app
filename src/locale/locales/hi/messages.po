@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "गोपनीयता नीति पढ़ें"
+
+msgid "Read the Terms of Service"
+msgstr "सेवा की शर्तें पढ़ें"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "इसमें इस बात की रिकॉर्डिंग शामिल है कि आप ऐप में कैसे आगे बढ़ते हैं। टेक्स्ट, आप जो टाइप करते हैं, इमेज और वीडियो इनमें छिपे रहते हैं।"
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "आप इसे कभी भी सेटिंग → गोपनियता और सुरक्षा में बदल सकते हैं।"
+
+msgid "Link usage data to your account?"
+msgstr "उपयोग डेटा को अपने खाते से जोड़ें?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "ऐप को बेहतर बनाने के लिए हम गुमनाम उपयोग आँकड़े इकट्ठा करते हैं। आपकी अनुमति से, हम उन्हें आपके खाते से जोड़ देंगे ताकि हम देख सकें कि लोग समय के साथ ऐप का उपयोग कैसे करते हैं।"
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "विवरण हमारी <0>सेवा की शर्तों</0> और <1>गोपनीयता नीति</1> में हैं।"
+
+msgid "Link to my account"
+msgstr "मेरे खाते से जोड़ें"
+
+msgid "Keep anonymous"
+msgstr "गुमनाम रहें"
+
+msgid "Link usage data to my account"
+msgstr "उपयोग डेटा को मेरे खाते से जोड़ें"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "ऐप को बेहतर बनाने के लिए हम गुमनाम उपयोग आँकड़े इकट्ठा करते हैं। उन्हें अपने खाते से जोड़ने के लिए इसे चालू करें, ताकि हम देख सकें कि लोग समय के साथ ऐप का उपयोग कैसे करते हैं। यह विकल्प इस डिवाइस पर सहेजा जाता है और केवल इस खाते पर लागू होता है।"

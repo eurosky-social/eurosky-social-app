@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Verifikasi Anda"
+
+msgid "Read the Privacy Policy"
+msgstr "Baca Kebijakan Privasi"
+
+msgid "Read the Terms of Service"
+msgstr "Baca Ketentuan Layanan"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Ini mencakup rekaman cara Anda menjelajahi aplikasi. Teks, apa yang Anda ketik, gambar, dan video disembunyikan dari rekaman tersebut."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Anda dapat mengubahnya kapan saja di Pengaturan → Privasi dan keamanan."
+
+msgid "Link usage data to your account?"
+msgstr "Tautkan data penggunaan ke akun Anda?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Kami mengumpulkan statistik penggunaan anonim untuk meningkatkan aplikasi. Dengan izin Anda, kami akan menautkannya ke akun Anda agar kami dapat melihat cara orang menggunakan aplikasi dari waktu ke waktu."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Detailnya ada di <0>Ketentuan Layanan</0> dan <1>Kebijakan Privasi</1> kami."
+
+msgid "Link to my account"
+msgstr "Tautkan ke akun saya"
+
+msgid "Keep anonymous"
+msgstr "Tetap anonim"
+
+msgid "Link usage data to my account"
+msgstr "Tautkan data penggunaan ke akun saya"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Kami mengumpulkan statistik penggunaan anonim untuk meningkatkan aplikasi. Aktifkan ini untuk menautkannya ke akun Anda agar kami dapat melihat cara orang menggunakan aplikasi dari waktu ke waktu. Pilihan ini disimpan di perangkat ini dan hanya berlaku untuk akun ini."

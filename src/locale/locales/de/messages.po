@@ -17326,3 +17326,36 @@ msgstr "Dein Nutzername und dein Passwort werden an <0>{host}</0> übermittelt. 
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Deine Verifizierungen"
+
+msgid "Read the Privacy Policy"
+msgstr "Datenschutzerklärung lesen"
+
+msgid "Read the Terms of Service"
+msgstr "Nutzungsbedingungen lesen"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Dazu gehören Aufzeichnungen davon, wie du dich durch die App bewegst. Text, deine Eingaben, Bilder und Videos sind darin ausgeblendet."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Du kannst das jederzeit unter Einstellungen → Datenschutz und Sicherheit ändern."
+
+msgid "Link usage data to your account?"
+msgstr "Nutzungsdaten mit deinem Konto verknüpfen?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Wir erheben anonyme Nutzungsstatistiken, um die App zu verbessern. Mit deiner Erlaubnis verknüpfen wir sie mit deinem Konto, damit wir sehen, wie Menschen die App mit der Zeit nutzen."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Details findest du in unseren <0>Nutzungsbedingungen</0> und unserer <1>Datenschutzerklärung</1>."
+
+msgid "Link to my account"
+msgstr "Mit meinem Konto verknüpfen"
+
+msgid "Keep anonymous"
+msgstr "Anonym bleiben"
+
+msgid "Link usage data to my account"
+msgstr "Nutzungsdaten mit meinem Konto verknüpfen"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Wir erheben anonyme Nutzungsstatistiken, um die App zu verbessern. Schalte dies ein, um sie mit deinem Konto zu verknüpfen, damit wir sehen, wie Menschen die App mit der Zeit nutzen. Diese Einstellung wird auf diesem Gerät gespeichert und gilt nur für dieses Konto."

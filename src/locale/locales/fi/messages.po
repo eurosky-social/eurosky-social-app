@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Lue tietosuojakäytäntö"
+
+msgid "Read the Terms of Service"
+msgstr "Lue käyttöehdot"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Tähän sisältyy tallenteita siitä, miten liikut sovelluksessa. Teksti, kirjoittamasi sisältö, kuvat ja videot on piilotettu niistä."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Voit muuttaa tätä milloin tahansa kohdassa Asetukset → Yksityisyys ja turvallisuus."
+
+msgid "Link usage data to your account?"
+msgstr "Yhdistetäänkö käyttötiedot tiliisi?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Keräämme anonyymejä käyttötilastoja sovelluksen parantamiseksi. Luvallasi yhdistämme ne tiliisi, jotta näemme, miten ihmiset käyttävät sovellusta ajan mittaan."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Lisätietoja on <0>käyttöehdoissamme</0> ja <1>tietosuojakäytännössämme</1>."
+
+msgid "Link to my account"
+msgstr "Yhdistä tiliini"
+
+msgid "Keep anonymous"
+msgstr "Pysy anonyyminä"
+
+msgid "Link usage data to my account"
+msgstr "Yhdistä käyttötiedot tiliini"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Keräämme anonyymejä käyttötilastoja sovelluksen parantamiseksi. Ota tämä käyttöön, niin yhdistämme ne tiliisi ja näemme, miten ihmiset käyttävät sovellusta ajan mittaan. Valinta tallennetaan tälle laitteelle ja koskee vain tätä tiliä."

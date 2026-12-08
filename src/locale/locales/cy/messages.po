@@ -17326,3 +17326,36 @@ msgstr "Bydd eich enw defnyddiwr a'ch cyfrinair yn cael eu rhannu gyda <0>{host}
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Eich dilysiadau"
+
+msgid "Read the Privacy Policy"
+msgstr "Darllen y Polisi Preifatrwydd"
+
+msgid "Read the Terms of Service"
+msgstr "Darllen y Telerau Gwasanaeth"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Mae hyn yn cynnwys recordiadau o sut rydych chi'n symud drwy'r ap. Mae testun, yr hyn rydych chi'n ei deipio, delweddau a fideos wedi'u cuddio ohonyn nhw."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Gallwch newid hyn unrhyw bryd yn Gosodiadau → Preifatrwydd a diogelwch."
+
+msgid "Link usage data to your account?"
+msgstr "Cysylltu data defnydd â'ch cyfrif?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Rydyn ni'n casglu ystadegau defnydd dienw er mwyn gwella'r ap. Gyda'ch caniatâd, byddwn ni'n eu cysylltu â'ch cyfrif er mwyn gweld sut mae pobl yn defnyddio'r ap dros amser."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Mae'r manylion yn ein <0>Telerau Gwasanaeth</0> a'n <1>Polisi Preifatrwydd</1>."
+
+msgid "Link to my account"
+msgstr "Cysylltu â fy nghyfrif"
+
+msgid "Keep anonymous"
+msgstr "Aros yn ddienw"
+
+msgid "Link usage data to my account"
+msgstr "Cysylltu data defnydd â fy nghyfrif"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Rydyn ni'n casglu ystadegau defnydd dienw er mwyn gwella'r ap. Trowch hwn ymlaen i'w cysylltu â'ch cyfrif er mwyn i ni weld sut mae pobl yn defnyddio'r ap dros amser. Mae'r dewis hwn yn cael ei gadw ar y ddyfais hon a dim ond i'r cyfrif hwn y mae'n berthnasol."

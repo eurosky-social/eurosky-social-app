@@ -32,7 +32,8 @@ Build the exact bundle CI would, without deploying:
 
 1. Add `<name>.env` here (start from `dev.env`). Set `DEPLOY_URL`, and for
    non-production `ROBOTS_MODE=disallow-all`, its own
-   `EXPO_PUBLIC_OAUTH_BASE_URL` and `EXPO_PUBLIC_PLAUSIBLE_DOMAIN`.
+   `EXPO_PUBLIC_OAUTH_BASE_URL`, `EXPO_PUBLIC_PLAUSIBLE_DOMAIN` and
+   `EXPO_PUBLIC_POSTHOG_KEY`.
 2. Create the GitHub environment `<name>` with the three `BUNNY_*` secrets
    below. It then appears in the "Run workflow" environment picker.
 

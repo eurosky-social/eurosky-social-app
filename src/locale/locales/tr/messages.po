@@ -17326,3 +17326,36 @@ msgstr "Kullanıcı adınız ve parolanız <0>{host}</0> ile paylaşılacak. Bu 
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Doğrulamalarınız"
+
+msgid "Read the Privacy Policy"
+msgstr "Gizlilik Politikası'nı oku"
+
+msgid "Read the Terms of Service"
+msgstr "Hizmet Şartları'nı oku"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Buna, uygulamada nasıl gezindiğinizin kayıtları da dahildir. Metinler, yazdıklarınız, görseller ve videolar bu kayıtlarda gizlenir."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Bunu istediğiniz zaman Ayarlar → Gizlilik ve güvenlik bölümünden değiştirebilirsiniz."
+
+msgid "Link usage data to your account?"
+msgstr "Kullanım verileri hesabınızla ilişkilendirilsin mi?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Uygulamayı geliştirmek için anonim kullanım istatistikleri topluyoruz. İzin verirseniz, insanların uygulamayı zaman içinde nasıl kullandığını görebilmek için bunları hesabınızla ilişkilendireceğiz."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Ayrıntılar <0>Hizmet Şartları</0> ve <1>Gizlilik Politikası</1> sayfalarımızda yer alıyor."
+
+msgid "Link to my account"
+msgstr "Hesabımla ilişkilendir"
+
+msgid "Keep anonymous"
+msgstr "Anonim kal"
+
+msgid "Link usage data to my account"
+msgstr "Kullanım verilerini hesabımla ilişkilendir"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Uygulamayı geliştirmek için anonim kullanım istatistikleri topluyoruz. İnsanların uygulamayı zaman içinde nasıl kullandığını görebilmemiz için bunları hesabınızla ilişkilendirmek üzere bu seçeneği açın. Bu tercih bu cihazda saklanır ve yalnızca bu hesap için geçerlidir."

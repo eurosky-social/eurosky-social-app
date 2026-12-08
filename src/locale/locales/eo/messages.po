@@ -17326,3 +17326,36 @@ msgstr "Via uzantnomo kaj pasvorto estos kunigita kun <0>{host}</0>. Se vi ne re
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Viaj konfirmoj"
+
+msgid "Read the Privacy Policy"
+msgstr "Legi la regularon pri privateco"
+
+msgid "Read the Terms of Service"
+msgstr "Legi la uzokondiĉojn"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Tio inkluzivas registraĵojn de kiel vi moviĝas tra la apo. Teksto, kion vi tajpas, bildoj kaj videoj estas kaŝitaj en ili."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Vi povas ŝanĝi tion iam ajn en Agordoj → Privateco kaj sekureco."
+
+msgid "Link usage data to your account?"
+msgstr "Ĉu ligi uzodatumojn al via konto?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Ni kolektas anonimajn uzostatistikojn por plibonigi la apon. Kun via permeso, ni ligos ilin al via konto, por ke ni vidu kiel homoj uzas la apon laŭlonge de la tempo."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Detaloj troviĝas en niaj <0>Uzokondiĉoj</0> kaj <1>Regularo pri privateco</1>."
+
+msgid "Link to my account"
+msgstr "Ligi al mia konto"
+
+msgid "Keep anonymous"
+msgstr "Resti anonima"
+
+msgid "Link usage data to my account"
+msgstr "Ligi uzodatumojn al mia konto"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Ni kolektas anonimajn uzostatistikojn por plibonigi la apon. Ŝaltu ĉi tion por ligi ilin al via konto, por ke ni vidu kiel homoj uzas la apon laŭlonge de la tempo. Ĉi tiu elekto estas konservata en ĉi tiu aparato kaj validas nur por ĉi tiu konto."

@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "An dearbhadh a rinn thusa"
+
+msgid "Read the Privacy Policy"
+msgstr "Leugh am poileasaidh prìobhaideachd"
+
+msgid "Read the Terms of Service"
+msgstr "Leugh teirmichean na seirbheise"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Gabhaidh seo a-steach clàraidhean air mar a ghluaiseas tu tron aplacaid. Tha teacsa, na sgrìobhas tu, dealbhan is videothan falaichte annta."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "’S urrainn dhut seo atharrachadh uair sam bith ann an Roghainnean → Prìobhaideachd ⁊ tèarainteachd."
+
+msgid "Link usage data to your account?"
+msgstr "A bheil thu airson dàta cleachdaidh a cheangal ri do chunntas?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Bidh sinn a’ cruinneachadh stadastaireachd cleachdaidh gun ainm gus an aplacaid a leasachadh. Le do chead, ceanglaidh sinn i ri do chunntas ach am faic sinn mar a chleachdas daoine an aplacaid thar ùine."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Tha am mion-fhiosrachadh ann an <0>teirmichean na seirbheise</0> agus <1>am poileasaidh prìobhaideachd</1> againn."
+
+msgid "Link to my account"
+msgstr "Ceangail ri mo chunntas"
+
+msgid "Keep anonymous"
+msgstr "Fuirich gun ainm"
+
+msgid "Link usage data to my account"
+msgstr "Ceangail dàta cleachdaidh ri mo chunntas"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Bidh sinn a’ cruinneachadh stadastaireachd cleachdaidh gun ainm gus an aplacaid a leasachadh. Cuir seo air gus a ceangal ri do chunntas ach am faic sinn mar a chleachdas daoine an aplacaid thar ùine. Thèid an roghainn seo a stòradh air an uidheam seo agus cha bhi i an sàs ach airson a’ chunntais seo."

@@ -1,4 +1,5 @@
-import {Features, features} from './index'
+import {posthog} from '#/analytics/posthog'
+import {Features, features, toFlagKey} from './index'
 
 it('keeps ordinary functionality available without privileged targeting', () => {
   expect(features.enabled(Features.GroupChatsDisable)).toBe(false)
@@ -71,4 +72,43 @@ it('loads synchronously without fetching or exposing lifecycle and targeting API
   } finally {
     fetch.mockRestore()
   }
+})
+
+describe('PostHog flags', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('maps feature keys to PostHog flag keys', () => {
+    expect(toFlagKey(Features.ModerationInboxEnable)).toBe(
+      'moderation_inbox-enable',
+    )
+    expect(toFlagKey(Features.IsBskyTeam)).toBe('is_bsky_team')
+  })
+
+  it('lets an existing flag override the checked-in policy', () => {
+    const getFlag = jest.spyOn(posthog, 'getFlag')
+    getFlag.mockImplementation(key =>
+      key === 'moderation_inbox-enable' ? 'test-variant' : undefined,
+    )
+    expect(features.enabled(Features.ModerationInboxEnable)).toBe(true)
+    expect(features.enabled(Features.FollowSortEnable)).toBe(false)
+
+    getFlag.mockReturnValue(false)
+    expect(features.enabled(Features.ModerationInboxEnable)).toBe(false)
+  })
+
+  it('uses a flag payload as a value, and the checked-in one without it', () => {
+    jest
+      .spyOn(posthog, 'getFlagPayload')
+      .mockImplementation(key =>
+        key === 'starter_packs-config' ? {limit: 50} : undefined,
+      )
+    expect(features.getValue(Features.StarterPacksConfig, {limit: 1})).toEqual({
+      limit: 50,
+    })
+    expect(features.getValue(Features.TrendingExploreTopicsCountValue, 1)).toBe(
+      10,
+    )
+  })
 })

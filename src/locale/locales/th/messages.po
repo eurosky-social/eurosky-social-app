@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "อ่านนโยบายความเป็นส่วนตัว"
+
+msgid "Read the Terms of Service"
+msgstr "อ่านเงื่อนไขการให้บริการ"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "ซึ่งรวมถึงการบันทึกวิธีที่คุณใช้งานไปมาในแอป ข้อความ สิ่งที่คุณพิมพ์ รูปภาพ และวิดีโอจะถูกซ่อนไว้ในการบันทึก"
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "คุณเปลี่ยนการตั้งค่านี้ได้ทุกเมื่อใน การตั้งค่า → ความเป็นส่วนตัวและความปลอดภัย"
+
+msgid "Link usage data to your account?"
+msgstr "เชื่อมโยงข้อมูลการใช้งานกับบัญชีของคุณหรือไม่"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "เรารวบรวมสถิติการใช้งานแบบไม่ระบุตัวตนเพื่อปรับปรุงแอป หากคุณอนุญาต เราจะเชื่อมโยงสถิติเหล่านี้กับบัญชีของคุณเพื่อให้เห็นว่าผู้คนใช้แอปอย่างไรเมื่อเวลาผ่านไป"
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "ดูรายละเอียดได้ใน<0>เงื่อนไขการให้บริการ</0>และ<1>นโยบายความเป็นส่วนตัว</1>ของเรา"
+
+msgid "Link to my account"
+msgstr "เชื่อมโยงกับบัญชีของฉัน"
+
+msgid "Keep anonymous"
+msgstr "ไม่ระบุตัวตนต่อไป"
+
+msgid "Link usage data to my account"
+msgstr "เชื่อมโยงข้อมูลการใช้งานกับบัญชีของฉัน"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "เรารวบรวมสถิติการใช้งานแบบไม่ระบุตัวตนเพื่อปรับปรุงแอป เปิดตัวเลือกนี้เพื่อเชื่อมโยงสถิติเหล่านี้กับบัญชีของคุณ เพื่อให้เราเห็นว่าผู้คนใช้แอปอย่างไรเมื่อเวลาผ่านไป ตัวเลือกนี้จะจัดเก็บไว้ในอุปกรณ์นี้และมีผลกับบัญชีนี้เท่านั้น"

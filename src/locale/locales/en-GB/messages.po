@@ -17326,3 +17326,36 @@ msgstr "Your username and password will be shared with <0>{host}</0>. If you don
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Your verifications"
+
+msgid "Read the Privacy Policy"
+msgstr "Read the Privacy Policy"
+
+msgid "Read the Terms of Service"
+msgstr "Read the Terms of Service"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "You can change this anytime in Settings → Privacy and security."
+
+msgid "Link usage data to your account?"
+msgstr "Link usage data to your account?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+
+msgid "Link to my account"
+msgstr "Link to my account"
+
+msgid "Keep anonymous"
+msgstr "Keep anonymous"
+
+msgid "Link usage data to my account"
+msgstr "Link usage data to my account"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."

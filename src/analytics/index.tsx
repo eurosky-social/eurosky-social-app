@@ -19,6 +19,9 @@ import {type Metrics, metrics} from '#/analytics/metrics'
 import * as refParams from '#/analytics/misc/refParams'
 import {plausible} from '#/analytics/plausible'
 import {PLAUSIBLE_GOALS} from '#/analytics/plausible/shared'
+import {posthog} from '#/analytics/posthog'
+import {POSTHOG_EVENTS} from '#/analytics/posthog/shared'
+import {useFlagsVersion} from '#/analytics/posthog/useFlags'
 import * as env from '#/env'
 import {useGeolocationServiceResponse} from '#/geolocation/service'
 import {device} from '#/storage'
@@ -102,6 +105,10 @@ const Context = createContext<AnalyticsContextType>({
     if ('__meta' in snapshot) {
       delete snapshot.__meta
     }
+    // PostHog runs beside Plausible until it replaces it.
+    if ((env.POSTHOG_KEY || env.POSTHOG_DEBUG) && POSTHOG_EVENTS.has(event)) {
+      posthog.track(event, payload, snapshot)
+    }
     if (env.PLAUSIBLE_DOMAIN) {
       if (PLAUSIBLE_GOALS.has(event)) {
         plausible.track(event, payload, snapshot)
@@ -135,6 +142,8 @@ Context.displayName = 'AnalyticsContext'
  * auto-captures pageviews); on native it is a no-op.
  */
 plausible.init()
+/** Initialize the PostHog sink. No-op when no key is configured. */
+posthog.init()
 
 /**
  * Ensures that deviceId is set and migrated from legacy storage. Handled on
@@ -143,8 +152,7 @@ plausible.init()
 export const setupDeviceId = getAndMigrateDeviceId()
 
 /**
- * Decorates the parent analytics context with additional metadata. Feature
- * settings are local and independent of account identity and analytics state.
+ * Decorates the parent analytics context with additional metadata.
  */
 export function AnalyticsContext({
   children,
@@ -162,6 +170,11 @@ export function AnalyticsContext({
   // Only IP based, never GPS.
   const geolocation = useGeolocationServiceResponse()
   const parentContext = useContext(Context)
+  /*
+   * `features` reads PostHog flags at call time; a new context value when they
+   * load makes every `useAnalytics()` consumer read them again.
+   */
+  const flagsVersion = useFlagsVersion()
   const childContext = useMemo(() => {
     const combinedMetadata = {
       ...parentContext.metadata,
@@ -187,7 +200,7 @@ export function AnalyticsContext({
       },
     }
     return context
-  }, [parentContext, metadata, deviceId, geolocation])
+  }, [parentContext, metadata, deviceId, geolocation, flagsVersion])
   return <Context.Provider value={childContext}>{children}</Context.Provider>
 }
 

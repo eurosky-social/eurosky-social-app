@@ -147,6 +147,11 @@ const schema = z.object({
   pdsAddressHistory: z.array(z.string()).optional(),
   disableHaptics: z.boolean().optional(),
   disableAutoplay: z.boolean().optional(),
+  /**
+   * DIDs of the accounts on this device that opted in to identified product
+   * analytics (PostHog). Accounts not listed are only tracked anonymously.
+   */
+  analyticsOptInDids: z.array(z.string()).optional(),
   /** @deprecated migrated to `petCompanion` in normalizeData; kept so legacy
    * persisted data survives schema parsing long enough to migrate. */
   catCompanion: z
@@ -225,6 +230,7 @@ export const defaults: Schema = {
   pdsAddressHistory: [],
   disableHaptics: false,
   disableAutoplay: PlatformInfo.getIsReducedMotionEnabled(),
+  analyticsOptInDids: [],
   petCompanion: {enabled: false, species: 'cat', variant: 'orange'},
   hasCheckedForStarterPack: false,
   subtitlesEnabled: true,

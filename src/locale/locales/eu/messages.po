@@ -17326,3 +17326,36 @@ msgstr "Zure erabiltzaile-izena eta pasahitza <0>{host}</0>-ekin partekatuko dir
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Zure egiaztapenak"
+
+msgid "Read the Privacy Policy"
+msgstr "Irakurri Pribatutasun Politika"
+
+msgid "Read the Terms of Service"
+msgstr "Irakurri Zerbitzu-Baldintzak"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Honek aplikazioan zehar nola mugitzen zaren erakusten duten grabazioak barne hartzen ditu. Testua, idazten duzuna, irudiak eta bideoak ezkutatuta daude haietan."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Edozein unetan alda dezakezu hau hemen: Ezarpenak → Pribatutasuna eta segurtasuna."
+
+msgid "Link usage data to your account?"
+msgstr "Erabilera-datuak zure kontuarekin lotu?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Erabilera-estatistika anonimoak biltzen ditugu aplikazioa hobetzeko. Zure baimenarekin, zure kontuarekin lotuko ditugu, jendeak aplikazioa denboran zehar nola erabiltzen duen ikusteko."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Xehetasunak gure <0>Zerbitzu-Baldintzetan</0> eta <1>Pribatutasun Politikan</1> daude."
+
+msgid "Link to my account"
+msgstr "Lotu nire kontuarekin"
+
+msgid "Keep anonymous"
+msgstr "Anonimo jarraitu"
+
+msgid "Link usage data to my account"
+msgstr "Lotu erabilera-datuak nire kontuarekin"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Erabilera-estatistika anonimoak biltzen ditugu aplikazioa hobetzeko. Aktibatu hau zure kontuarekin lotzeko, jendeak aplikazioa denboran zehar nola erabiltzen duen ikus dezagun. Aukera hau gailu honetan gordetzen da eta kontu honi bakarrik aplikatzen zaio."

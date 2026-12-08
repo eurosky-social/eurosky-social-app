@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr ""
+
+msgid "Read the Privacy Policy"
+msgstr "Przeczytaj Politykę prywatności"
+
+msgid "Read the Terms of Service"
+msgstr "Przeczytaj Regulamin"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Obejmuje to nagrania tego, jak poruszasz się po aplikacji. Tekst, to, co wpisujesz, obrazy i filmy są na nich ukryte."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Możesz to zmienić w dowolnym momencie w Ustawienia → Prywatność i bezpieczeństwo."
+
+msgid "Link usage data to your account?"
+msgstr "Powiązać dane o użytkowaniu z Twoim kontem?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Zbieramy anonimowe statystyki użytkowania, aby ulepszać aplikację. Za Twoją zgodą powiążemy je z Twoim kontem, aby widzieć, jak ludzie korzystają z aplikacji w miarę upływu czasu."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Szczegóły znajdziesz w naszym <0>Regulaminie</0> i <1>Polityce prywatności</1>."
+
+msgid "Link to my account"
+msgstr "Powiąż z moim kontem"
+
+msgid "Keep anonymous"
+msgstr "Zachowaj anonimowość"
+
+msgid "Link usage data to my account"
+msgstr "Powiąż dane o użytkowaniu z moim kontem"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Zbieramy anonimowe statystyki użytkowania, aby ulepszać aplikację. Włącz tę opcję, aby powiązać je z Twoim kontem, dzięki czemu zobaczymy, jak ludzie korzystają z aplikacji w miarę upływu czasu. Ten wybór jest zapisywany na tym urządzeniu i dotyczy tylko tego konta."

@@ -17326,3 +17326,36 @@ msgstr "Ditt användarnamn och lösenord kommer att delas med <0>{host}</0>. Om 
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Dina verifieringar"
+
+msgid "Read the Privacy Policy"
+msgstr "Läs integritetspolicyn"
+
+msgid "Read the Terms of Service"
+msgstr "Läs användarvillkoren"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Det omfattar inspelningar av hur du rör dig i appen. Text, det du skriver, bilder och videor döljs i dem."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Du kan ändra detta när som helst under Inställningar → Integritet och säkerhet."
+
+msgid "Link usage data to your account?"
+msgstr "Koppla användningsdata till ditt konto?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Vi samlar in anonym användningsstatistik för att förbättra appen. Med ditt tillstånd kopplar vi den till ditt konto så att vi kan se hur människor använder appen över tid."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Mer information finns i våra <0>användarvillkor</0> och vår <1>integritetspolicy</1>."
+
+msgid "Link to my account"
+msgstr "Koppla till mitt konto"
+
+msgid "Keep anonymous"
+msgstr "Förbli anonym"
+
+msgid "Link usage data to my account"
+msgstr "Koppla användningsdata till mitt konto"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Vi samlar in anonym användningsstatistik för att förbättra appen. Slå på detta för att koppla den till ditt konto så att vi kan se hur människor använder appen över tid. Valet sparas på den här enheten och gäller bara för det här kontot."

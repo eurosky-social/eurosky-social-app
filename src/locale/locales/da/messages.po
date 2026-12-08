@@ -17326,3 +17326,36 @@ msgstr "Dit brugernavn og din adgangskode vil blive delt med <0>{host}</0>. Hvis
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Dine verifikationer"
+
+msgid "Read the Privacy Policy"
+msgstr "Læs privatlivspolitikken"
+
+msgid "Read the Terms of Service"
+msgstr "Læs tjenestevilkårene"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Det omfatter optagelser af, hvordan du bevæger dig rundt i appen. Tekst, det du skriver, billeder og videoer er skjult i dem."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Du kan ændre dette når som helst under Indstillinger → Privatliv og sikkerhed."
+
+msgid "Link usage data to your account?"
+msgstr "Knyt brugsdata til din konto?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Vi indsamler anonym brugsstatistik for at forbedre appen. Med din tilladelse knytter vi den til din konto, så vi kan se, hvordan folk bruger appen over tid."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Du kan læse mere i vores <0>tjenestevilkår</0> og <1>privatlivspolitik</1>."
+
+msgid "Link to my account"
+msgstr "Knyt til min konto"
+
+msgid "Keep anonymous"
+msgstr "Forbliv anonym"
+
+msgid "Link usage data to my account"
+msgstr "Knyt brugsdata til min konto"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Vi indsamler anonym brugsstatistik for at forbedre appen. Slå dette til for at knytte den til din konto, så vi kan se, hvordan folk bruger appen over tid. Valget gemmes på denne enhed og gælder kun for denne konto."

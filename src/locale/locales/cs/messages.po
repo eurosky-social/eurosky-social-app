@@ -17326,3 +17326,36 @@ msgstr "Vaše uživatelské jméno a heslo budou sdíleny s <0>{host}</0>. Pokud
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Vaše ověření"
+
+msgid "Read the Privacy Policy"
+msgstr "Přečíst Zásady ochrany osobních údajů"
+
+msgid "Read the Terms of Service"
+msgstr "Přečíst Podmínky služby"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Zahrnuje to záznamy toho, jak se v aplikaci pohybujete. Text, to, co píšete, obrázky a videa jsou v nich skryté."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Můžete to kdykoli změnit v Nastavení → Soukromí a zabezpečení."
+
+msgid "Link usage data to your account?"
+msgstr "Propojit údaje o používání s vaším účtem?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Shromažďujeme anonymní statistiky používání, abychom mohli aplikaci vylepšovat. S vaším svolením je propojíme s vaším účtem, abychom viděli, jak lidé aplikaci používají v průběhu času."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Podrobnosti najdete v našich <0>Podmínkách služby</0> a <1>Zásadách ochrany osobních údajů</1>."
+
+msgid "Link to my account"
+msgstr "Propojit s mým účtem"
+
+msgid "Keep anonymous"
+msgstr "Zůstat anonymní"
+
+msgid "Link usage data to my account"
+msgstr "Propojit údaje o používání s mým účtem"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Shromažďujeme anonymní statistiky používání, abychom mohli aplikaci vylepšovat. Zapněte tuto možnost, abychom je propojili s vaším účtem a viděli, jak lidé aplikaci používají v průběhu času. Tato volba se ukládá v tomto zařízení a platí jen pro tento účet."

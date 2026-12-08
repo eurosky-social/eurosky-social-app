@@ -17326,3 +17326,36 @@ msgstr ""
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Xác minh của bạn"
+
+msgid "Read the Privacy Policy"
+msgstr "Đọc Chính sách bảo mật"
+
+msgid "Read the Terms of Service"
+msgstr "Đọc Điều khoản dịch vụ"
+
+msgid "This includes recordings of how you move through the app. Text, what you type, images and videos are hidden from them."
+msgstr "Điều này bao gồm bản ghi về cách bạn di chuyển trong ứng dụng. Văn bản, nội dung bạn nhập, hình ảnh và video được ẩn khỏi bản ghi."
+
+msgid "You can change this anytime in Settings → Privacy and security."
+msgstr "Bạn có thể thay đổi điều này bất cứ lúc nào trong Cài đặt → Quyền riêng tư và bảo mật."
+
+msgid "Link usage data to your account?"
+msgstr "Liên kết dữ liệu sử dụng với tài khoản của bạn?"
+
+msgid "We collect anonymous usage statistics to improve the app. With your permission, we’ll link them to your account so we can see how people use the app over time."
+msgstr "Chúng tôi thu thập số liệu thống kê sử dụng ẩn danh để cải thiện ứng dụng. Nếu bạn cho phép, chúng tôi sẽ liên kết chúng với tài khoản của bạn để thấy được cách mọi người sử dụng ứng dụng theo thời gian."
+
+msgid "Details are in our <0>Terms of Service</0> and <1>Privacy Policy</1>."
+msgstr "Chi tiết có trong <0>Điều khoản dịch vụ</0> và <1>Chính sách bảo mật</1> của chúng tôi."
+
+msgid "Link to my account"
+msgstr "Liên kết với tài khoản của tôi"
+
+msgid "Keep anonymous"
+msgstr "Giữ ẩn danh"
+
+msgid "Link usage data to my account"
+msgstr "Liên kết dữ liệu sử dụng với tài khoản của tôi"
+
+msgid "We collect anonymous usage statistics to improve the app. Turn this on to link them to your account so we can see how people use the app over time. This choice is stored on this device and only applies to this account."
+msgstr "Chúng tôi thu thập số liệu thống kê sử dụng ẩn danh để cải thiện ứng dụng. Bật tùy chọn này để liên kết chúng với tài khoản của bạn, giúp chúng tôi thấy được cách mọi người sử dụng ứng dụng theo thời gian. Lựa chọn này được lưu trên thiết bị này và chỉ áp dụng cho tài khoản này."
