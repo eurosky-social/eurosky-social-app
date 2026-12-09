@@ -1,0 +1,28 @@
+{
+  "lexicon": 1,
+  "id": "social.eurosky.topic.getTopic",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "One topic, named by any spelling: a topic as typed, its key, or a hashtag (\"#PhotoOfTheDay\" finds \"Photo of the Day\"). Apps use it to turn a post's first hashtag into an existing topic, and for the topic page's header.",
+      "parameters": {
+        "type": "params",
+        "required": ["topic"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 1, "maxLength": 640 }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["topic"],
+          "properties": {
+            "topic": { "type": "ref", "ref": "social.eurosky.topic.defs#topicView" }
+          }
+        }
+      },
+      "errors": [{ "name": "TopicNotFound", "description": "Nobody has used this topic (or it is blocked)." }]
+    }
+  }
+}
