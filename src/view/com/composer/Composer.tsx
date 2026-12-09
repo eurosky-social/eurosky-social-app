@@ -69,7 +69,9 @@ import {createVideoTelemetry} from '#/lib/media/video/telemetry'
 import {mimeToExt} from '#/lib/media/video/util'
 import {useCallOnce} from '#/lib/once'
 import {type NavigationProp} from '#/lib/routes/types'
+import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
+import {sanitizeHandle} from '#/lib/strings/handles'
 import {colors} from '#/lib/styles'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
@@ -153,6 +155,9 @@ import {AddTileButton} from '#/features/tiles/components/AddTileButton'
 import {isTileUri, takeTileUri} from '#/features/tiles/detect'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
 import {TilesPausedError} from '#/features/tiles/policy'
+import {ComposerTopic} from '#/features/topics/components/ComposerTopic'
+import {TOPICS_ENABLED} from '#/features/topics/config'
+import {type TopicDraft} from '#/features/topics/draft'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -1216,6 +1221,8 @@ export const ComposePost = ({
             replyTo && mediaTime.value !== undefined
               ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
               : undefined,
+          topic:
+            TOPICS_ENABLED && !replyTo ? composerState.topic?.value : undefined,
         })
       ).uris[0]
 
@@ -1441,6 +1448,7 @@ export const ComposePost = ({
     linkQueries,
     currentAccount,
     mediaTime.value,
+    composerState.topic,
   ])
 
   const handleConfirmSkipEmpty = () => {
@@ -1671,6 +1679,11 @@ export const ComposePost = ({
                   isReply={index > 0 || !!replyTo}
                   isActive={post.id === activePost.id}
                   isEditMode={isEditMode}
+                  topic={
+                    TOPICS_ENABLED && index === 0 && !replyTo
+                      ? composerState.topic
+                      : undefined
+                  }
                   canRemovePost={thread.posts.length > 1}
                   canRemoveQuote={index > 0 || !initQuote}
                   onSelectVideo={selectVideo}
@@ -1768,6 +1781,7 @@ let ComposerPost = memo(function ComposerPost({
   isFirstPost,
   isLastPost,
   isPartOfThread,
+  topic,
   canRemovePost,
   canRemoveQuote,
   onClearVideo,
@@ -1785,6 +1799,11 @@ let ComposerPost = memo(function ComposerPost({
   isFirstPost: boolean
   isLastPost: boolean
   isPartOfThread: boolean
+  /**
+   * EUROSKY: the thread's topic, given to the first post of a new thread (not
+   * a reply, not an edit), which shows it above its text.
+   */
+  topic?: TopicDraft
   canRemovePost: boolean
   canRemoveQuote: boolean
   onClearVideo: (postId: string) => void
@@ -1799,6 +1818,10 @@ let ComposerPost = memo(function ComposerPost({
   const currentDid = currentAccount!.did
   const {t: l} = useLingui()
   const {data: currentProfile} = useProfileQuery({did: currentDid})
+  const authorName = sanitizeDisplayName(
+    currentProfile?.displayName ||
+      sanitizeHandle(currentProfile?.handle ?? currentAccount!.handle),
+  )
   const richtext = post.richtext
   const isTextOnly = !post.embed.link && !post.embed.quote && !post.embed.media
   const forceMinHeight = IS_WEB && isTextOnly && isActive
@@ -1868,6 +1891,42 @@ let ComposerPost = memo(function ComposerPost({
 
   useHideKeyboardOnBackground()
 
+  const textInput = (
+    <TextInput
+      ref={textInputRef}
+      // EUROSKY: the topic row above takes the top padding.
+      style={[topic ? a.pt_0 : a.pt_xs]}
+      richtext={richtext}
+      placeholder={selectTextInputPlaceholder}
+      autoFocus={isActive}
+      webForceMinHeight={forceMinHeight}
+      // To avoid overlap with the close button:
+      hasRightPadding={isPartOfThread}
+      isActive={isActive}
+      setRichText={rt => {
+        dispatchPost({type: 'update_richtext', richtext: rt})
+      }}
+      onFocus={() => {
+        dispatch({
+          type: 'focus_post',
+          postId: post.id,
+        })
+      }}
+      onPhotoPasted={isEditMode ? undefined : uri => void onPhotoPasted(uri)}
+      onNewLink={isEditMode ? undefined : onNewLink}
+      onError={onError}
+      onPressPublish={onPublish}
+      accessible={true}
+      accessibilityLabel={l`Write post`}
+      accessibilityHint={l`Compose posts up to ${plural(
+        MAX_GRAPHEME_LENGTH || 0,
+        {
+          other: '# characters',
+        },
+      )} in length`}
+    />
+  )
+
   return (
     <View
       // Keep focused inputs attached while active-state opacity changes.
@@ -1886,40 +1945,23 @@ let ComposerPost = memo(function ComposerPost({
           type={currentProfile?.associated?.labeler ? 'labeler' : 'user'}
           style={[a.mt_xs]}
         />
-        <TextInput
-          ref={textInputRef}
-          style={[a.pt_xs]}
-          richtext={richtext}
-          placeholder={selectTextInputPlaceholder}
-          autoFocus={isActive}
-          webForceMinHeight={forceMinHeight}
-          // To avoid overlap with the close button:
-          hasRightPadding={isPartOfThread}
-          isActive={isActive}
-          setRichText={rt => {
-            dispatchPost({type: 'update_richtext', richtext: rt})
-          }}
-          onFocus={() => {
-            dispatch({
-              type: 'focus_post',
-              postId: post.id,
-            })
-          }}
-          onPhotoPasted={
-            isEditMode ? undefined : uri => void onPhotoPasted(uri)
-          }
-          onNewLink={isEditMode ? undefined : onNewLink}
-          onError={onError}
-          onPressPublish={onPublish}
-          accessible={true}
-          accessibilityLabel={l`Write post`}
-          accessibilityHint={l`Compose posts up to ${plural(
-            MAX_GRAPHEME_LENGTH || 0,
-            {
-              other: '# characters',
-            },
-          )} in length`}
-        />
+        {topic ? (
+          // EUROSKY: "Name › topic" above the text, as on Threads.
+          <View style={[a.flex_1]}>
+            <ComposerTopic
+              authorName={authorName}
+              topic={topic}
+              onChange={value => dispatch({type: 'set_topic', value})}
+              onKnownSpelling={displayName =>
+                dispatch({type: 'apply_known_topic', displayName})
+              }
+              onDone={() => textInputRef?.current?.focus()}
+            />
+            <View style={[a.flex_row, a.flex_1]}>{textInput}</View>
+          </View>
+        ) : (
+          textInput
+        )}
       </View>
 
       {canRemovePost && isActive && (
