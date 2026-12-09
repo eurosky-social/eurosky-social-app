@@ -21,7 +21,7 @@ The topic is one more entry in the `tags` of the thread's first post:
 ```
 
 The contract (prefix, cleaning, the key that groups spellings) is the topics
-service's `docs/topic-tag.md` (eurosky-topics). `tag.ts` ports its
+service's `docs/topic-tag.md` (github.com/eurosky-social/topics). `tag.ts` ports its
 `src/topic.ts`, and `__tests__/tag.test.ts` uses the same examples: keep the
 two alike. Replies carry no topic. Other apps' entries in `tags` are left
 alone. Bluesky's app doesn't show `tags`, so the hashtag stays in the text for

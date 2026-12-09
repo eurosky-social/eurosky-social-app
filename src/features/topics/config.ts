@@ -9,7 +9,7 @@
 export const TOPICS_ENABLED = process.env.EXPO_PUBLIC_ENABLE_TOPICS === 'true'
 
 /**
- * The topics service (eurosky-topics): type-ahead for the composer, a topic's
+ * The topics service (github.com/eurosky-social/topics): type-ahead for the composer, a topic's
  * name and counts, and its posts. Asked without signing in: the answers are
  * public and the same for everyone.
  */

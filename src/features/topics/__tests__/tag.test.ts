@@ -15,7 +15,7 @@ import {
 } from '../tag'
 
 /*
- * The topics service's examples (eurosky-topics, test/topic.test.ts): the app
+ * The topics service's examples (github.com/eurosky-social/topics, test/topic.test.ts): the app
  * and the service have to agree on every one of them, or a topic chosen here
  * lands on another topic there.
  */

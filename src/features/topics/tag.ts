@@ -2,7 +2,7 @@ import {countGraphemes, splitGraphemes} from 'unicode-segmenter/grapheme'
 
 /*
  * The topic tag: one entry in a post's `tags`, "social.eurosky.topic:<topic>".
- * Port of the topics service's `src/topic.ts` (eurosky-topics,
+ * Port of the topics service's `src/topic.ts` (github.com/eurosky-social/topics,
  * docs/topic-tag.md). Keep the two alike: the service groups posts by the
  * same key, and its tests use the same examples.
  */
