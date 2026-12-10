@@ -16,6 +16,8 @@ import {useIntentDialogs} from '#/components/intents/IntentDialogs'
 import {getTrendingTopicFeedUri} from '#/components/TrendingTopics'
 import {useAnalytics} from '#/analytics'
 import {IS_IOS, IS_NATIVE} from '#/env'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {tileUriFromInput} from '#/features/tiles/detect'
 import {
   parseWidgetExploreClick,
   parseWidgetTopicClick,
@@ -168,7 +170,10 @@ export function useComposeIntent() {
       text: string | null
       imageUrisStr: string | null
       videoUri: string | null
-      /** A post to quote, from apps sharing a post into Bluesky. */
+      /**
+       * A post to quote, from apps sharing a post into Bluesky. EUROSKY: or
+       * a tile to attach.
+       */
       atUri?: string | null
     }) => {
       if (!hasSession) return
@@ -176,6 +181,9 @@ export function useComposeIntent() {
 
       // Anything that isn't a post at-uri is ignored
       const quoteUri = parsePostAtUri(atUri)
+      // EUROSKY: or a tile's, which the composer attaches after its checks.
+      const tileUri =
+        TILES_AVAILABLE && atUri ? tileUriFromInput(atUri) : undefined
 
       // Whenever a video URI is present, we don't support adding images right now.
       if (videoUri) {
@@ -184,6 +192,7 @@ export function useComposeIntent() {
           text: text ?? undefined,
           videoUri: {uri, width: Number(width), height: Number(height)},
           quoteUri,
+          tileUri,
           logContext: 'Deeplink',
         })
         return
@@ -211,6 +220,7 @@ export function useComposeIntent() {
           text: text ?? undefined,
           imageUris: IS_NATIVE ? imageUris : undefined,
           quoteUri,
+          tileUri,
           logContext: 'Deeplink',
         })
       }, 500)

@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -13,15 +13,13 @@ import {logger} from '#/logger'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {AppsPlus_Stroke2_Corner0_Rounded as InstallIcon} from '#/components/icons/Apps'
-import {PaperPlane_Stroke2_Corner0_Rounded as PostIcon} from '#/components/icons/PaperPlane'
-import {Trash_Stroke2_Corner0_Rounded as UninstallIcon} from '#/components/icons/Trash'
+import {Button, ButtonText} from '#/components/Button'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
-import {usePostTile, useTileInstallToggle} from '../actions'
+import {usePostTile} from '../actions'
 import {fetchIsTrustedTile, useTileAuthor} from '../author'
+import {TileActions} from '../components/TileActions'
 import {TileAuthorRow} from '../components/TileAuthor'
 import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
@@ -29,6 +27,7 @@ import {useIsScreenFocused} from '../focus'
 import {useTileRecordQuery} from '../installs'
 import {tileUriFromAppRoute} from '../links'
 import {useTilesPolicy} from '../policy'
+import {noteTileOpened} from '../recent'
 import {type TileRecord} from '../resolve'
 
 /** The author row's height: its 42px avatar and the padding around it. */
@@ -38,9 +37,10 @@ const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
  * A tile running by itself, at `/<author>/app/<rkey>`: where an installed
  * tile opens from the Apps tab. There is no post here, but the page is laid
  * out like one: the tile's author above it, where a post's would be, and
- * under it, where a post has its controls, two buttons, icons alone, to
- * write a post that embeds the tile and to install or uninstall it. The page can be
- * reached for any tile, installed or not.
+ * under it, where a post has its controls, the row of what can be done with
+ * it (install or uninstall, post, take its link: `TileActions`), then what
+ * the tile says of itself. The page can be reached for any tile, installed
+ * or not, and its address is the link that row hands out.
  *
  * The same rules decide whether the tile runs as in a post: not while tiles
  * are paused, and only if its author is one of our verified accounts, which
@@ -53,7 +53,7 @@ export function TileAppScreen({
   const {name, rkey} = route.params
   const uri = tileUriFromAppRoute(name, rkey)
   const {data: record, isLoading, isError} = useTileRecordQuery(uri)
-  const title = record?.manifest.name || record?.manifest.short_name || l`Tile`
+  const title = record?.manifest.name || record?.manifest.short_name || l`Mini`
   useSetTitle(record ? title : undefined)
 
   return (
@@ -74,7 +74,7 @@ export function TileAppScreen({
           <Notice>
             <NoticeText>
               <Trans>
-                This tile can't be found. Its author may have removed it.
+                This mini can't be found. Its author may have removed it.
               </Trans>
             </NoticeText>
           </Notice>
@@ -87,6 +87,7 @@ export function TileAppScreen({
 }
 
 function TileApp({record, title}: {record: TileRecord; title: string}) {
+  const t = useTheme()
   const {t: l} = useLingui()
   const appviewClient = useAppviewClient()
   const queryClient = useQueryClient()
@@ -94,8 +95,8 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
   const focused = useIsScreenFocused()
   const uri = record.ref.uri
   const author = useTileAuthor(record.ref)
-  const {installed, pending, toggle} = useTileInstallToggle(record.ref)
   const postTile = usePostTile()
+  const description = record.manifest.description
   const [error, setError] = useState(false)
   // Bumped by "Try again", so the runner mounts afresh.
   const [attempt, setAttempt] = useState(0)
@@ -112,6 +113,12 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
     staleTime: 0,
   })
   const trusted = trust.isFetchedAfterMount ? trust.data : undefined
+
+  // Opening a tile is what the Minis tab orders the installed ones by.
+  const running = policy.enabled && trusted === true
+  useEffect(() => {
+    if (running) noteTileOpened(uri)
+  }, [running, uri])
 
   const onError = (message: string) => {
     logger.warn('tiles: could not load tile', {safeMessage: message, uri})
@@ -131,9 +138,9 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
         <Notice>
           <NoticeText>
             {policy.message ? (
-              <Trans>Tiles are paused for now: {policy.message}</Trans>
+              <Trans>Minis are paused for now: {policy.message}</Trans>
             ) : (
-              <Trans>Tiles are paused for now.</Trans>
+              <Trans>Minis are paused for now.</Trans>
             )}
           </NoticeText>
         </Notice>
@@ -145,7 +152,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
         <Notice>
           <NoticeText>
             <Trans>
-              This tile can't be played here: its author isn't verified.
+              This mini can't be played here: its author isn't verified.
             </Trans>
           </NoticeText>
         </Notice>
@@ -166,7 +173,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
             </Button>
           }>
           <NoticeText>
-            <Trans>Could not load this tile.</Trans>
+            <Trans>Could not load this mini.</Trans>
           </NoticeText>
         </Notice>
       ) : !focused ? (
@@ -188,26 +195,27 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
       )}
 
       {/* Under the tile, where a post has its controls. */}
-      <View style={[a.flex_row, a.justify_end, a.gap_sm, a.px_lg, a.py_md]}>
-        <Button
-          label={l`Post ${title}`}
-          size="large"
-          shape="round"
-          color="secondary"
-          onPress={() => void postTile(uri)}>
-          <ButtonIcon icon={PostIcon} />
-        </Button>
-        <Button
-          testID="tileAppInstallBtn"
-          label={installed ? l`Uninstall ${title}` : l`Install ${title}`}
-          size="large"
-          shape="round"
-          color={installed ? 'negative_subtle' : 'primary'}
-          disabled={pending}
-          onPress={toggle}>
-          <ButtonIcon icon={installed ? UninstallIcon : InstallIcon} />
-        </Button>
-      </View>
+      <TileActions
+        uri={uri}
+        name={title}
+        handle={author?.profile.handle}
+        onPost={() => void postTile(uri)}
+        style={[a.px_lg, a.py_md]}
+      />
+      {typeof description === 'string' && description.trim() ? (
+        <Text
+          emoji
+          selectable
+          style={[
+            a.px_lg,
+            a.pb_lg,
+            a.text_md,
+            a.leading_snug,
+            t.atoms.text_contrast_high,
+          ]}>
+          {description.trim()}
+        </Text>
+      ) : null}
 
       {/* Someone who is not signed in is invited in, and asked nothing else. */}
       <TileInvite

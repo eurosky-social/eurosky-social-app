@@ -73,3 +73,34 @@ export function findTileUris(text: string): string[] {
   }
   return found
 }
+
+/**
+ * A piece of text without a tile at-URI that is in it, the gap closed: the
+ * spaces before the address go with it, and so do the ones after it when it
+ * began a line. The rest of the text is left exactly as it was.
+ */
+export function withoutTileUri(text: string, uri: string): string {
+  const at = text.indexOf(uri)
+  if (at === -1) return text
+  const before = text.slice(0, at).replace(/[ \t]+$/, '')
+  const after = text.slice(at + uri.length)
+  const startsLine = before === '' || before.endsWith('\n')
+  return before + (startsLine ? after.replace(/^[ \t]+/, '') : after)
+}
+
+/**
+ * The first tile at-URI in text on its way into a post (pasted, or handed to
+ * the composer by a compose intent, which is how a tile's own share button
+ * names the tile), and that text without it. Undefined when it names no tile.
+ *
+ * The address comes out of the text because the tile's card says what it
+ * would: no client shows an at-URI as a link, so left in, it is 60-odd
+ * characters of the post that nobody can read or tap.
+ */
+export function takeTileUri(
+  text: string,
+): {uri: string; text: string} | undefined {
+  const uri = findTileUris(text)[0]
+  if (!uri) return undefined
+  return {uri, text: withoutTileUri(text, uri)}
+}
