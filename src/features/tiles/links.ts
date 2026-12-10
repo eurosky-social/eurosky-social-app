@@ -1,5 +1,7 @@
 import {isInvalidHandle} from '#/lib/strings/handles'
+import {isBskyAppUrl} from '#/lib/strings/url-helpers'
 import {TILE_COLLECTION, TILES_BLOB_URL} from './constants'
+import {isTileUri} from './detect'
 
 /**
  * The address a tile's card links to: the post it sits in, by way of the
@@ -56,4 +58,46 @@ export function makeTileAppLink(
 /** The tile a `TileApp` route names: its author (handle or DID) and record key. */
 export function tileUriFromAppRoute(name: string, rkey: string): string {
   return `at://${name}/${TILE_COLLECTION}/${rkey}`
+}
+
+/**
+ * The tile a link to a tile's own page names (`makeTileAppLink` on one of
+ * our web hosts, the link "Copy link" hands out), as an at-URI by whatever
+ * the link names the author by. Undefined for any other link.
+ */
+export function tileUriFromAppLink(url: string): string | undefined {
+  if (!isBskyAppUrl(url)) return undefined
+  try {
+    const match = /^\/([^/]+)\/app\/([^/]+)\/?$/.exec(new URL(url).pathname)
+    if (!match) return undefined
+    const uri = tileUriFromAppRoute(
+      decodeURIComponent(match[1]),
+      decodeURIComponent(match[2]),
+    )
+    return isTileUri(uri) ? uri : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * What a link to our own compose intent (`/intent/compose` on one of our
+ * web hosts) asks the composer to open with, undefined for any other link.
+ * Only the words and the at-URI: the intent's file fields are for the app's
+ * own share extension, and no page gets to name files on the device.
+ */
+export function composeIntentFromLink(
+  url: string,
+): {text: string | null; atUri: string | null} | undefined {
+  if (!isBskyAppUrl(url)) return undefined
+  try {
+    const urlp = new URL(url)
+    if (!/^\/intent\/compose\/?$/.test(urlp.pathname)) return undefined
+    return {
+      text: urlp.searchParams.get('text'),
+      atUri: urlp.searchParams.get('at-uri'),
+    }
+  } catch {
+    return undefined
+  }
 }

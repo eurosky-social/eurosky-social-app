@@ -2,17 +2,19 @@ import {useCallback} from 'react'
 import {useLingui} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {useComposeIntent} from '#/lib/hooks/useIntentHandler'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {shareUrl} from '#/lib/sharing'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {useAppviewClient, useRequireAuth} from '#/state/session'
+import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import * as Toast from '#/components/Toast'
 import {fetchIsTrustedTile} from './author'
 import {TILES_AVAILABLE} from './availability'
 import {parseTileUri} from './detect'
 import {UntrustedTileInstallError, useTileInstall} from './installs'
-import {makeTileAppLink} from './links'
+import {composeIntentFromLink, makeTileAppLink} from './links'
 import {fetchTilesPaused} from './policy'
 import {type TileRef} from './record'
 
@@ -130,4 +132,35 @@ export function tileShareUrl(uri: string, handle?: string): string | undefined {
 export function shareTile(uri: string, handle?: string) {
   const url = tileShareUrl(uri, handle)
   if (url) void shareUrl(url)
+}
+
+/**
+ * Answers a tile's request to open a link (https://dasl.ing/tp-link.html),
+ * one the user tapped for: the caller drops any other.
+ *
+ * The tile chose the address, so the user sees it first, in the dialog mu
+ * shows for any link it does not vouch for, and opens it from there. A link
+ * to our own compose intent is the exception: it opens the composer here,
+ * which shows everything the tile asked for before anything is posted. Sent
+ * to a browser, as any other link is, it reaches the website, where the
+ * person may not be signed in (always so from the apps' in-app browser) and
+ * the intent is then dropped without a word.
+ */
+export function useOpenTileLink(): (href: string) => void {
+  const {linkWarningDialogControl} = useGlobalDialogsControlContext()
+  const composeIntent = useComposeIntent()
+  const requireAuth = useRequireAuth()
+  return useCallback(
+    (href: string) => {
+      const compose = composeIntentFromLink(href)
+      if (compose) {
+        requireAuth(() =>
+          composeIntent({...compose, imageUrisStr: null, videoUri: null}),
+        )
+        return
+      }
+      linkWarningDialogControl.open({displayText: '', href})
+    },
+    [linkWarningDialogControl, composeIntent, requireAuth],
+  )
 }
