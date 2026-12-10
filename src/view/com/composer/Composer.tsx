@@ -158,6 +158,7 @@ import {TilesPausedError} from '#/features/tiles/policy'
 import {ComposerTopic} from '#/features/topics/components/ComposerTopic'
 import {TOPICS_ENABLED} from '#/features/topics/config'
 import {type TopicDraft} from '#/features/topics/draft'
+import {useFeedTopicQuery} from '#/features/topics/queries'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -281,6 +282,7 @@ export const ComposePost = ({
   logContext,
   editPost: initEditPost,
   mediaTime: initMediaTime,
+  startedFromFeed,
   cancelRef,
 }: Props & {
   cancelRef?: React.RefObject<CancelRef | null>
@@ -410,6 +412,22 @@ export const ComposePost = ({
     },
     createComposerState,
   )
+
+  /*
+   * EUROSKY: a new thread started from a topic's feed starts with that topic
+   * once the topics service names it. A topic the writer chose first stays.
+   */
+  const {data: feedTopic} = useFeedTopicQuery(
+    !replyTo && !initEditPost ? startedFromFeed : undefined,
+  )
+  useEffect(() => {
+    if (feedTopic) {
+      composerDispatch({
+        type: 'apply_feed_topic',
+        displayName: feedTopic.displayName,
+      })
+    }
+  }, [feedTopic])
 
   const isEditMode = !!composerState.editPost
   const thread = composerState.thread

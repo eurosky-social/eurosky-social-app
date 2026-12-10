@@ -38,6 +38,7 @@ import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useProfilesQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
+import {useSelectedFeed} from '#/state/shell/selected-feed'
 import {useCloseAllActiveElements} from '#/state/util'
 import {LoadingPlaceholder} from '#/view/com/util/LoadingPlaceholder'
 import {PressableWithHover} from '#/view/com/util/PressableWithHover'
@@ -119,6 +120,7 @@ import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {feedUriOfDescriptor} from '#/features/topics/client'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -631,6 +633,7 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
   const {t: l} = useLingui()
   const [isFetchingHandle, setIsFetchingHandle] = useState(false)
   const fetchHandle = useFetchHandle()
+  const selectedFeed = useSelectedFeed()
 
   const getProfileHandle = async () => {
     const routes = getState()?.routes
@@ -664,8 +667,21 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
     return undefined
   }
 
+  // EUROSKY: from Home, the feed it shows; a topic's feed gives the new thread
+  // its topic.
+  const getHomeFeed = () => {
+    const routes = getState()?.routes
+    return routes?.[routes.length - 1]?.name === 'Home'
+      ? feedUriOfDescriptor(selectedFeed)
+      : undefined
+  }
+
   const onPressCompose = async () =>
-    openComposer({mention: await getProfileHandle(), logContext: 'Fab'})
+    openComposer({
+      mention: await getProfileHandle(),
+      startedFromFeed: getHomeFeed(),
+      logContext: 'Fab',
+    })
 
   const layout = getComposeButtonLayout({minimal, isNative: IS_NATIVE})
 

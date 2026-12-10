@@ -3,8 +3,11 @@ import {beforeEach, describe, expect, it, jest} from '@jest/globals'
 
 import {app, social} from '#/lexicons'
 import {
+  feedUriOfDescriptor,
   fetchTopicPostsPage,
   getTopic,
+  getTopicOfFeed,
+  isFeedGeneratorUri,
   searchQueryOf,
   searchTopics,
   type TopicView,
@@ -76,6 +79,57 @@ describe('the topics service', () => {
     const down = new TypeError('Network request failed')
     mockCall.mockRejectedValue(down)
     await expect(getTopic('Photo')).rejects.toBe(down)
+  })
+})
+
+const TOPIC_FEED =
+  'at://did:plc:5ciohp4bj4mx55rvr3zybnfw/app.bsky.feed.generator/t-25f3aeb51f1cc784'
+
+describe('the topic of a feed', () => {
+  it('is asked for by the feed', async () => {
+    mockCall.mockResolvedValue({topic: {...PHOTO, feed: TOPIC_FEED}})
+    await expect(getTopicOfFeed(TOPIC_FEED)).resolves.toEqual({
+      ...PHOTO,
+      feed: TOPIC_FEED,
+    })
+    expect(mockCall).toHaveBeenCalledWith(social.eurosky.topic.getTopic, {
+      feed: TOPIC_FEED,
+    })
+  })
+
+  it("is none for a feed that is no topic's", async () => {
+    mockCall.mockRejectedValue(topicNotFound())
+    await expect(
+      getTopicOfFeed('at://did:plc:other/app.bsky.feed.generator/whats-hot'),
+    ).resolves.toBeNull()
+  })
+
+  it('is never asked for timelines or lists', async () => {
+    for (const feed of [
+      'following',
+      'at://did:plc:other/app.bsky.graph.list/3kabc',
+      `${TOPIC_FEED}/more`,
+    ]) {
+      await expect(getTopicOfFeed(feed)).resolves.toBeNull()
+    }
+    expect(mockCall).not.toHaveBeenCalled()
+  })
+
+  it('knows a feed generator by its at-uri', () => {
+    expect(isFeedGeneratorUri(TOPIC_FEED)).toBe(true)
+    expect(isFeedGeneratorUri('at:///app.bsky.feed.generator/t-1')).toBe(false)
+    expect(isFeedGeneratorUri('at://did:plc:x/app.bsky.feed.generator/')).toBe(
+      false,
+    )
+  })
+
+  it('reads the custom feed a home feed shows', () => {
+    expect(feedUriOfDescriptor(`feedgen|${TOPIC_FEED}`)).toBe(TOPIC_FEED)
+    expect(feedUriOfDescriptor('following')).toBeUndefined()
+    expect(
+      feedUriOfDescriptor('list|at://did:plc:x/app.bsky.graph.list/3kabc'),
+    ).toBeUndefined()
+    expect(feedUriOfDescriptor(undefined)).toBeUndefined()
   })
 })
 

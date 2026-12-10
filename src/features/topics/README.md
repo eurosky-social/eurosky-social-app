@@ -31,7 +31,7 @@ its readers.
 
 The composer shows “Name › Add a topic” above the first post of a new thread
 (`components/ComposerTopic.tsx`); replies and edits don't get it. The topic is
-either:
+one of:
 
 - **taken from the first hashtag** of the first post, while the writer hasn't
   typed one. The hashtag stays in the text. When the service knows the topic
@@ -40,6 +40,13 @@ either:
 - **typed**, with suggestions from the service (`searchTopics`) and “Tag new
   topic” for one nobody has used. Spaces are allowed, 40 characters at most.
   Typing, picking or clearing the field stops the hashtag from changing it.
+- **the topic of the feed it was started from**: a new thread started from a
+  topic's published feed (the compose button of a home feed or of the feed's
+  own page; on desktop, the left column's button while Home shows the feed)
+  starts with that topic, as the writer's choice, so hashtags don't change it.
+  The composer gets the feed as `startedFromFeed` and asks the service
+  (`getTopic` with `feed`) which topic it is. Only feed generators are asked
+  about; a topic the writer chose before the answer comes stays.
 
 The decisions are in `draft.ts`; the composer's reducer keeps a `TopicDraft`
 and `post()` in `#/lib/api` writes the tag (`topicTagOf`) on the first post

@@ -12,6 +12,8 @@ import {useAppviewClient} from '#/state/session'
 import {
   fetchTopicPostsPage,
   getTopic,
+  getTopicOfFeed,
+  isFeedGeneratorUri,
   searchQueryOf,
   searchTopics,
   type TopicPostsPage,
@@ -22,6 +24,7 @@ import {topicKey} from './tag'
 const topicSuggestionsQueryKeyRoot = 'topic-suggestions'
 const topicQueryKeyRoot = 'topic'
 const topicPostsQueryKeyRoot = 'topic-posts'
+const feedTopicQueryKeyRoot = 'feed-topic'
 
 /**
  * Suggestions for the composer's topic field. While the service can't be
@@ -52,6 +55,21 @@ export function useTopicQuery(topic: string | undefined) {
     queryFn: () => getTopic(topic!),
     enabled: TOPICS_ENABLED && !!key,
     staleTime: STALE.MINUTES.ONE,
+    retry: false,
+  })
+}
+
+/**
+ * The topic whose feed `feed` is (an at-uri), or null for any other feed: a
+ * new thread started from that feed starts with its topic. Only feed
+ * generators are asked about; nothing is asked while `feed` is undefined.
+ */
+export function useFeedTopicQuery(feed: string | undefined) {
+  return useQuery({
+    queryKey: createQueryKey(feedTopicQueryKeyRoot, {feed: feed ?? ''}),
+    queryFn: () => getTopicOfFeed(feed!),
+    enabled: TOPICS_ENABLED && !!feed && isFeedGeneratorUri(feed),
+    staleTime: STALE.MINUTES.FIVE,
     retry: false,
   })
 }

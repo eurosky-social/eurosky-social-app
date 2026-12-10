@@ -1,6 +1,6 @@
 import {type RichText} from '@bsky/sdk/richtext'
 
-import {cleanTopic, topicKey} from './tag'
+import {cleanTopic, firstGraphemes, TOPIC_MAX_GRAPHEMES, topicKey} from './tag'
 
 /** The topic of a thread being written; it goes on the first post. */
 export type TopicDraft = {
@@ -65,6 +65,25 @@ export function withKnownSpelling(
   if (topicKey(draft.value) !== topicKey(displayName)) return draft
   if (draft.value === displayName) return draft
   return {...draft, value: displayName}
+}
+
+/**
+ * The topic once the topics service named the topic of the feed the thread
+ * was started from (a home feed, or a feed's own page): it starts with that
+ * topic, as the writer's choice, so hashtags no longer change it. A topic the
+ * writer already typed, picked or cleared is kept.
+ */
+export function withFeedTopic(
+  draft: TopicDraft,
+  displayName: string,
+): TopicDraft {
+  if (!draft.followsHashtag) return draft
+  const value = firstGraphemes(
+    cleanTopic(displayName),
+    TOPIC_MAX_GRAPHEMES,
+  ).trim()
+  if (!topicKey(value)) return draft
+  return chosenTopic(value)
 }
 
 /** The topic the writer typed, picked or cleared: hashtags no longer change it. */

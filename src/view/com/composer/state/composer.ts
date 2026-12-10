@@ -35,6 +35,7 @@ import {
   followFirstHashtag,
   NEW_TOPIC_DRAFT,
   type TopicDraft,
+  withFeedTopic,
   withKnownSpelling,
 } from '#/features/topics/draft'
 import {app} from '#/lexicons'
@@ -199,6 +200,8 @@ export type ComposerAction =
   | {type: 'set_topic'; value: string}
   /** EUROSKY: the topics service knows the hashtag's topic by this name. */
   | {type: 'apply_known_topic'; displayName: string}
+  /** EUROSKY: the feed the thread was started from is this topic's. */
+  | {type: 'apply_feed_topic'; displayName: string}
 
 /**
  * Threshold for picking between embed variants. <= this count uses the
@@ -429,6 +432,12 @@ export function composerReducer(
     case 'apply_known_topic': {
       if (!state.topic) return state
       const topic = withKnownSpelling(state.topic, action.displayName)
+      return topic === state.topic ? state : {...state, topic}
+    }
+    case 'apply_feed_topic': {
+      // Not a change of the writer's: closing still needs no confirmation.
+      if (!state.topic) return state
+      const topic = withFeedTopic(state.topic, action.displayName)
       return topic === state.topic ? state : {...state, topic}
     }
   }

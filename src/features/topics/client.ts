@@ -1,4 +1,5 @@
 import {type Client} from '@atproto/lex'
+import {type AtUriString} from '@atproto/syntax'
 
 import {createServiceClient} from '#/lib/lexClient'
 import {matchXrpcError} from '#/lib/xrpc-error'
@@ -56,6 +57,54 @@ export async function getTopic(topic: string): Promise<TopicView | null> {
   try {
     const res = await getTopicsClient().call(social.eurosky.topic.getTopic, {
       topic,
+    })
+    return res.topic
+  } catch (e) {
+    if (matchXrpcError(e, social.eurosky.topic.getTopic) === 'TopicNotFound') {
+      return null
+    }
+    throw e
+  }
+}
+
+/**
+ * Whether `uri` is a feed generator's at-uri
+ * (`at://<did>/app.bsky.feed.generator/<rkey>`), the kind of feed a topic is
+ * published as. Timelines and lists are never a topic's feed.
+ */
+export function isFeedGeneratorUri(uri: string): boolean {
+  if (!uri.startsWith('at://')) return false
+  const parts = uri.slice('at://'.length).split('/')
+  return (
+    parts.length === 3 &&
+    parts[0] !== '' &&
+    parts[1] === 'app.bsky.feed.generator' &&
+    parts[2] !== ''
+  )
+}
+
+/**
+ * The at-uri of the custom feed a home feed shows (`feedgen|<at-uri>`);
+ * undefined for the timeline, lists and the other kinds of home feed, none of
+ * which is a topic's feed.
+ */
+export function feedUriOfDescriptor(
+  feed: string | null | undefined,
+): string | undefined {
+  return feed?.startsWith('feedgen|')
+    ? feed.slice('feedgen|'.length)
+    : undefined
+}
+
+/**
+ * The topic whose published feed `feed` is, or null for any other feed. Only
+ * feed generators are asked about.
+ */
+export async function getTopicOfFeed(feed: string): Promise<TopicView | null> {
+  if (!isFeedGeneratorUri(feed)) return null
+  try {
+    const res = await getTopicsClient().call(social.eurosky.topic.getTopic, {
+      feed: feed as AtUriString,
     })
     return res.topic
   } catch (e) {

@@ -359,6 +359,39 @@ describe('the topic of a thread (EUROSKY)', () => {
     ).toBe(state)
   })
 
+  it("starts with the topic of the feed it was started from, as the writer's", () => {
+    let state = composerReducer(createState(), {
+      type: 'apply_feed_topic',
+      displayName: 'Formula 1',
+    })
+    expect(state.topic).toEqual({value: 'Formula 1', followsHashtag: false})
+    // Nothing the writer did: closing asks nothing.
+    expect(state.isDirty).toBe(false)
+    // Hashtags typed afterwards don't change it.
+    state = writeFirstPost(state, 'Lap 12 #Monza')
+    expect(state.topic?.value).toBe('Formula 1')
+    // An answer arriving after the first hashtag filled the topic still wins.
+    let hashtagFirst = writeFirstPost(createState(), 'Lap 12 #Monza')
+    hashtagFirst = composerReducer(hashtagFirst, {
+      type: 'apply_feed_topic',
+      displayName: 'Formula 1',
+    })
+    expect(hashtagFirst.topic?.value).toBe('Formula 1')
+  })
+
+  it("keeps a topic the writer chose before the feed's topic was named", () => {
+    const state = composerReducer(createState(), {
+      type: 'set_topic',
+      value: 'Night Trains',
+    })
+    expect(
+      composerReducer(state, {
+        type: 'apply_feed_topic',
+        displayName: 'Formula 1',
+      }),
+    ).toBe(state)
+  })
+
   it('follows the new first post when the first one is removed', () => {
     let state = writeFirstPost(createState(), 'Dawn #PhotoOfTheDay')
     state = composerReducer(state, {type: 'add_post'})

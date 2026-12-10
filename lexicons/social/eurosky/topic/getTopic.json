@@ -4,12 +4,17 @@
   "defs": {
     "main": {
       "type": "query",
-      "description": "One topic, named by any spelling: a topic as typed, its key, or a hashtag (\"#PhotoOfTheDay\" finds \"Photo of the Day\"). Apps use it to turn a post's first hashtag into an existing topic, and for the topic page's header.",
+      "description": "One topic, named either by any spelling or by its feed. A spelling is a topic as typed, its key, or a hashtag (\"#PhotoOfTheDay\" finds \"Photo of the Day\"); apps use it to turn a post's first hashtag into an existing topic, and for the topic page's header. A feed is the at-uri of a topic's published feed; apps use it to name the topic a post written from that feed is about. Give exactly one of topic and feed.",
       "parameters": {
         "type": "params",
-        "required": ["topic"],
         "properties": {
-          "topic": { "type": "string", "minLength": 1, "maxLength": 640 }
+          "topic": { "type": "string", "minLength": 1, "maxLength": 640 },
+          "feed": {
+            "type": "string",
+            "format": "at-uri",
+            "maxLength": 3000,
+            "description": "A topic feed of this service (an app.bsky.feed.generator record of its publisher)."
+          }
         }
       },
       "output": {
@@ -22,7 +27,12 @@
           }
         }
       },
-      "errors": [{ "name": "TopicNotFound", "description": "Nobody has used this topic (or it is blocked)." }]
+      "errors": [
+        {
+          "name": "TopicNotFound",
+          "description": "Nobody has used this topic (or it is blocked), or the feed is not a published topic feed of this service."
+        }
+      ]
     }
   }
 }
