@@ -28,6 +28,7 @@ export function useDutchExploreStories({
   scope,
   filters,
   languages,
+  pages = 1,
   enabled = true,
 }: {
   scope?: string
@@ -41,20 +42,28 @@ export function useDutchExploreStories({
    * only those articles shown.
    */
   languages?: string[]
+  /** Pages of `THREADS_LIMIT` threads per read (see `useDutchThreadsQueries`). */
+  pages?: number
   enabled?: boolean
 }): {
   stories: DutchExploreStory[]
   sections: ExploreSection[]
   isLoading: boolean
+  /** Another page would bring more stories. */
+  hasMore: boolean
+  /** A page past the first is loading. */
+  isFetchingMore: boolean
   /** The threads could not be read, as opposed to there being none. */
   isError: boolean
 } {
   const {
     threadLists,
     views,
+    hasMore,
+    isFetchingMore,
     isLoading: storiesLoading,
     error,
-  } = useDutchThreadsQueries({scope, filters, languages, enabled})
+  } = useDutchThreadsQueries({scope, filters, languages, pages, enabled})
   /* The sections are every theme: a page of several reads spans them all. */
   const {themes, isLoading: themesLoading} = useDutchThemesQuery({
     scope,
@@ -93,14 +102,16 @@ export function useDutchExploreStories({
     return entries
       .map(({thread, view}) => adaptThread(thread, sectionForTheme, view))
       .filter((story): story is DutchExploreStory => story !== undefined)
-      .slice(0, THREADS_LIMIT)
+      .slice(0, THREADS_LIMIT * pages)
     /* Keyed on the lists' contents: the queries hand back fresh arrays. */
-  }, [listsKey, viewsKey, sections]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [listsKey, viewsKey, sections, pages]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     stories,
     sections,
     isLoading: storiesLoading || themesLoading,
+    hasMore,
+    isFetchingMore,
     isError: !!error,
   }
 }
