@@ -27,11 +27,31 @@ export function isTrustedTileAuthor(
 }
 
 /**
- * Resolves the author's verification and answers `isTrustedTileAuthor`. The
- * answer may be the cached one, up to five minutes old, unless `fresh`, which
- * asks again whatever is cached. Either way the list of who may verify is the
- * app's shared one, which is reread once an hour. An author whose
- * verification cannot be read is not trusted.
+ * Resolves the author's verification and answers `isTrustedTileAuthor`, and
+ * throws when the verification cannot be read. For the lists of the Minis
+ * tab, which must tell "not verified" from "nobody could be asked": the
+ * first drops a tile from a list, the second is a list to try again.
+ *
+ * The answer may be the cached one, up to five minutes old, unless `fresh`,
+ * which asks again whatever is cached. Either way the list of who may verify
+ * is the app's shared one, which is reread once an hour.
+ */
+export async function fetchTileAuthorVerdict(
+  queryClient: QueryClient,
+  appviewClient: Client,
+  did: string,
+  {fresh = false}: {fresh?: boolean} = {},
+): Promise<boolean> {
+  const options = muVerificationQueryOptions(queryClient, appviewClient, did)
+  const verification = await queryClient.fetchQuery(
+    fresh ? {...options, staleTime: 0} : options,
+  )
+  return isTrustedTileAuthor(did, verification)
+}
+
+/**
+ * Whether a tile by this author may run (`fetchTileAuthorVerdict`), for the
+ * gates: an author whose verification cannot be read is not trusted.
  */
 export async function fetchIsTrustedTileAuthor(
   queryClient: QueryClient,
@@ -40,11 +60,9 @@ export async function fetchIsTrustedTileAuthor(
   {fresh = false}: {fresh?: boolean} = {},
 ): Promise<boolean> {
   try {
-    const options = muVerificationQueryOptions(queryClient, appviewClient, did)
-    const verification = await queryClient.fetchQuery(
-      fresh ? {...options, staleTime: 0} : options,
-    )
-    return isTrustedTileAuthor(did, verification)
+    return await fetchTileAuthorVerdict(queryClient, appviewClient, did, {
+      fresh,
+    })
   } catch {
     return false
   }
@@ -53,6 +71,6 @@ export async function fetchIsTrustedTileAuthor(
 /** Thrown by the post pipeline when the tile being attached has an unverified author. */
 export class UntrustedTileAuthorError extends Error {
   constructor() {
-    super('Only tiles published by verified accounts can be posted')
+    super('Only minis published by verified accounts can be posted')
   }
 }

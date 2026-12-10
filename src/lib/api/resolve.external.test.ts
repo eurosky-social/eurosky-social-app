@@ -35,6 +35,12 @@ jest.mock('#/lib/media/manip', () => ({
 jest.mock('#/state/gallery', () => ({
   createComposerImage: (...args: unknown[]) => mockCreateComposerImage(...args),
 }))
+/*
+ * EUROSKY: the checks on a link to a tile's page. The real modules pull the
+ * session state in, and no link here is such a page.
+ */
+jest.mock('#/features/tiles/author', () => ({fetchIsTrustedTile: jest.fn()}))
+jest.mock('#/features/tiles/policy', () => ({fetchTilesPaused: jest.fn()}))
 
 const {Sentry}: {Sentry: typeof import('#/logger/sentry/lib').Sentry} =
   jest.requireMock('#/logger/sentry/lib')

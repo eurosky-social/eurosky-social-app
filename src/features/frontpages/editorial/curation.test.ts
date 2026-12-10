@@ -517,6 +517,18 @@ describe('published records', () => {
       isAllowedSlotUri('at://did:plc:other/app.bsky.graph.list/x', DID),
     ).toBe(false)
   })
+
+  it('accepts well-formed supplement URIs', () => {
+    const own = `at://${DID}/social.mu.supplement/3lsupplement`
+    expect(referenceKind(own)).toBe('supplement')
+    expect(isAllowedSlotUri(own, DID)).toBe(true)
+    expect(
+      isAllowedSlotUri('at://did:plc:other/social.mu.supplement/x', DID),
+    ).toBe(true)
+    expect(isAllowedSlotUri('at://not-a-did/social.mu.supplement/x')).toBe(
+      false,
+    )
+  })
 })
 
 describe('earlier record shapes', () => {

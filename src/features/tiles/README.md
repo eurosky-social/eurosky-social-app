@@ -49,17 +49,21 @@ running tile instead of following the link.
 | `record.ts` | `TileRef` / `TileExternal`, reading the pointer off a post record |
 | `manifest.ts` | manifest helpers: resource CIDs, blob URLs, the screenshot |
 | `resolve.ts` | reads the tile record from the author's PDS (handle or any DID), and hands back a pointer by DID |
+| `pds.ts` | the PDS of a DID, from its DID document, remembered for a few minutes: the lists read dozens of records at once |
 | `play.ts` | the checks before a play, and what a tile embed does around its tile (`useTilePlay`), shared by web and native |
 | `icon.ts` | SVG icons: fetched and shown as an image from a `data:` URI |
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
-| `catalogue.ts` | the tiles that have been posted: search, and the trending tiles |
-| `components/TileCatalogue.tsx` | search results and the trending grid of the Apps tab |
+| `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
+| `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
+| `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
+| `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
+| `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
 | `availability.ts` | whether this build has tiles at all: off on native unless `EXPO_PUBLIC_ENABLE_TILES_NATIVE=true` |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
 | `author.ts` | the author of a tile (the repo in its URI), the trust check, and the hook the card footer uses |
-| `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path and the toolbar button |
+| `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path, the toolbar button and a composer opened with a tile |
 | `mothership(.web).ts` | the page's one `TileMothership`, with a mu loader that resolves the PDS itself |
 | `sizing.ts` | the rendered height for a manifest's `sizing` and a card width, shared by web and native |
 | `host.ts` | the URL of the hosted page the native player loads (`@dasl/tile-host`) |
@@ -74,14 +78,17 @@ running tile instead of following the link.
 | `links.ts` | the path of the page a tile runs on by itself |
 | `components/TileInstallButton.tsx` | the install button in a tile post's controls |
 | `components/TileIcon.tsx` | a tile's icon, from its manifest |
-| `components/TileInfoDialog.tsx` | the sheet about a tile: screenshot, description, author, open, post, install or uninstall |
+| `components/TileInfoDialog.tsx` | the sheet about a tile, which a tile in a list opens: screenshot, description, size, author, a button to open it, and `TileActions` |
 | `components/TileRunner/` | a tile running outside a post; web runs the loader, native the WebView |
-| `screens/AppsScreen.tsx` | the Apps tab: the installed tiles |
+| `screens/AppsScreen.tsx` | the Minis tab: search, the category chips, the installed tiles, Trending and the categories |
 | `screens/TileAppScreen.tsx` | the page a tile runs on by itself |
 
 Touchpoints in upstream code, each marked `EUROSKY`:
 
 - `lib/api/resolve.ts`: a tile at-URI resolves to an external card with `tile` set.
+  So does a link to a tile's own page (`tileUriFromAppLink`, the link "Copy
+  link" hands out), when the tile would play: one that is paused, by an
+  unverified author or not there stays the ordinary link card.
 - `lib/api/index.ts`: the rkey is minted before the embed resolves; a tile card
   gets the post URL and the pointer; a tile by an unverified author is refused.
 - `components/Post/Embed/index.tsx`: the `link` case checks the post record for a
@@ -90,7 +97,14 @@ Touchpoints in upstream code, each marked `EUROSKY`:
   (the post is shown on its own, as a thread's anchor, rather than in a feed).
 - `view/com/composer/text-input/TextInput.web.tsx` and `TextInput.tsx`: a tile
   at-URI pasted (web) or appearing in the text (native) attaches it, since facet
-  detection never sees at-URIs; a paste that is only the URI stays out of the text.
+  detection never sees at-URIs; a pasted URI stays out of the text, whatever
+  was pasted with it (`takeTileUri`), because the card says what it would
+  and no client shows an at-URI as a link.
+- `lib/hooks/useIntentHandler.ts` and `view/com/composer/Composer.tsx`: a
+  compose intent can name a tile, as its `at-uri` or as an at-URI in its
+  `text` (which is what a tile's own share button sends, and which comes out
+  of the text). The composer attaches it once, through `attach.ts`, in place
+  of a link card the text suggested.
 - `app.config.js`: the host page's domain in `WKAppBoundDomains` (below).
 - `view/com/composer/Composer.tsx`: a pasted tile is resolved and its author
   checked before it is attached (`attach.ts`); a tile by an unverified author
@@ -163,42 +177,102 @@ and so does the Apps tab.
   square would be, and the whole mark, filled, in the brand colour once the
   tile is installed, on every post of that tile. Pressing it again
   uninstalls.
-- **The Apps tab** (`/apps`, under News in the left nav and the drawer) lists
-  the installed tiles the way a phone lists its apps: a grid of icons, four
-  across (five where there is room), each with its name under it, the latest
-  first. The icon is the biggest one the manifest's `icons` declares
-  (`tileIcon`), or the author's avatar in the same shape when it declares
-  none or the one it declares cannot be shown; the name is its `short_name`,
-  or else its `name`. An SVG icon is fetched and shown as an image from a
+- **The Minis tab** (`/apps`, under News in the left nav and the drawer; the
+  route and the code still say Apps and tiles, the screen says Minis and
+  minis throughout). From the top: a search field; the categories as a row
+  of chips; the installed tiles; Trending; then the first two rows of each
+  category, with a button that leads to the rest. Choosing a chip shows
+  that category whole and nothing else.
+- **A tile in a list** is a card: its screenshot (or, when it has none, its
+  icon on the colour its manifest gives), then the icon, the name, the
+  author with the check, two lines of its description, and an Install
+  button or, once installed, the word. Two cards to a row on a phone and
+  three where there is room. A card opens the tile's info sheet
+  (`TileInfoDialog`), not the tile: the sheet has the screenshot, the whole
+  description, how much there is to download, the author, a button to open
+  the tile, and the row every tile gets (`TileActions`): install or
+  uninstall, post, and copy link. So a tap that only meant to look fetches
+  nothing, and an 18 MB tile says so first.
+- **The installed tiles** are a compact list, the same two or three to a
+  row: icon, name (the manifest's `short_name` when it has one) and the
+  author's handle. A row opens the tile on its own page; the info button at
+  its end opens the sheet. They are ordered by when each was last used on
+  this device, an install counting as a use (`recent.ts`, in device storage:
+  what someone opens is not put in their public repo). The icon is the
+  biggest one the manifest's `icons` declares (`tileIcon`), or the author's
+  avatar in the same shape when it declares none or the one it declares
+  cannot be shown. An SVG icon is fetched and shown as an image from a
   `data:` URI of its bytes (`icon.ts`): an image element only draws an SVG
   served as `image/svg+xml`, and blobs often are not; and an SVG drawn as an
-  image runs no script and loads nothing. The info button on
-  the icon's top right corner opens `TileInfoDialog`: the screenshot, the
-  whole description, the author with avatar, name and handle, and three
-  buttons, icons alone, to open the tile, to post it and to uninstall it. A
-  tile whose record is gone shows as unavailable and can still be
-  uninstalled from there.
-- **Search and trending.** Above the installed tiles the Apps tab has a
-  search field, and under them the tiles that are trending. Both are worked
-  out from posts and nothing else (`catalogue.ts`, shown by
-  `components/TileCatalogue.tsx`). A tile post's card links through the tiles
-  host, so the app view's post search, asked for the posts that link to that
-  host (`searchPosts` with `domain`), answers with the tile posts there are,
-  the best-faring and the latest, a few hundred at most. Each carries the
-  pointer to its tile, the name and description on its card, and its counts.
-  A tile is known because someone posted it. Trending is the tiles whose
-  posts of the last seven days gathered the most likes, reposts, quotes and
-  replies, a dozen of them. A search matches what is typed against each
-  tile's name, description and what its posts say, and adds what the app
-  view's own search of tile posts finds for the same words; its results take
-  the place of the rest of the tab, and each opens the tile on its own page.
-  Only tiles by verified authors are listed, as only those run. Posts made
-  before cards linked through the tiles host are not found this way, and a
-  build with no tiles host has neither search nor trending.
+  image runs no script and loads nothing. A tile whose record is gone shows
+  as unavailable and can still be uninstalled from its sheet.
+- **Search** finds every tile by a verified author that has been posted. It
+  is worked out from posts and nothing else (`catalogue.ts`). A tile post's
+  card links through the tiles host, so the app view's post search, asked
+  for the posts that link to that host, answers with the tile posts there
+  are, the best-faring and the latest, a few hundred at most. Each carries
+  the pointer to its tile, the name and description on its card, and its
+  counts. A search matches what is typed against each tile's name,
+  description and what its posts say, and adds what the app view's own
+  search of tile posts finds for the same words; its results take the place
+  of the rest of the tab. Posts made before cards linked through the tiles
+  host are not found this way, and a build with no tiles host has neither
+  search nor Trending.
+- **App views name the host differently.** Bluesky's takes the search's
+  `domain` parameter with any words, `*` included. Eurosky's ignores the
+  parameter when the words are `*` and answers with posts of every kind,
+  but honours `domain:<host>` among the words. `fetchTilePosts` asks the
+  form that worked last for that app view and, when the first page of the
+  answer has posts but no tile among them, the other one; an empty answer
+  is also asked the other way when every tile post was asked for, or while
+  it is not known which form the app view takes. So moving to another app
+  view does not empty the tab without an error.
+- **Trending** is narrower than search on purpose. It is the dozen tiles
+  doing best right now among those that may be listed (`tileIsListable`):
+  a tile needs an icon of its own, and must not be one the curation hides,
+  by its address, by words in its name or description, or by a category in
+  its manifest (articles and test pieces, in the curation the build
+  carries). The best-placed are checked in order, and only until there are
+  a dozen. A tile's place is the sum over its posts of the last seven days
+  of the square root of each post's likes, reposts, quotes and replies,
+  halved for every three days since the post (`postHeat`). The root lets a
+  tile that several people posted to some notice pass one that a single
+  post made popular; the halving lets this week's pass last week's.
+- **The categories** are lists picked by hand, since "worth keeping" is a
+  judgement: `curation.ts` reads them from a `social.mu.tiles.curation`
+  record (`lexicons/social/mu/tiles/curation.json`) in the brand's admin
+  repo, the one that holds the tiles policy, so they change without a
+  release (`services/tiles/curation.mjs` checks a file and writes it). With
+  no record, or none that can be read, the tab goes by
+  `curation.default.json`; so it does by a record with no usable category
+  in it, which is taken for one gone wrong and not for an empty tab. What is
+  read is held to the lexicon's limits, as no PDS checks the record against
+  its schema. A category's tiles are still checked each time
+  (`fetchTileCategory`): by a verified author, with a record that can be
+  read, and listable, so a tile that is deleted or whose author loses the
+  verification drops out by itself. Under "All" only as many are checked as
+  the first rows show, and one more, which says whether there is a rest to
+  ask for; the whole category is checked when it is opened. The app
+  translates the category ids it
+  knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
+  by the name its record gives it.
+- **What loads when.** Nothing on the tab waits for more than it needs.
+  The installed tiles and a search do not wait for the curation; the tile
+  posts are asked for as the tab opens, and Trending is worked out from
+  them once the curation is read. A search shows what the posts already
+  held and what the app view's search adds as each arrives. A list that
+  could not be checked at all (offline, a rate limit, an app view or a PDS
+  that is down) is an error with a button to try again, and is not
+  remembered as an empty list; a tile that is really gone (its record
+  deleted, its account removed from its PDS or from the directory) just
+  drops out. Where some of a list could
+  be checked and some not, what could be is shown.
 - **A tile's own page** (`/<author handle or DID>/app/<rkey>`, the `TileApp`
   route) runs the tile with no post around it, laid out like one all the same:
-  its author above it, and under it two buttons, icons alone: post, and
-  install or uninstall. The page works for any tile,
+  its author above it, and under it `TileActions` and the tile's
+  description. Its address is the link "Copy link" hands out, on the app's
+  public host, where the page plays for anyone, signed in or not. The page
+  works for any tile,
   installed or not, and applies the rules of a post's embed: nothing runs
   while tiles are paused, and the author's verification is asked afresh each
   time the page opens. The tile takes the column's width and the height its
@@ -240,6 +314,9 @@ otherwise ends on the home page (OAuth returns to the site root):
   onboarding, and the first tab learns of the session the way any second tab
   does. Where no tab can be opened, it is the same-tab flow, which returns
   too.
+
+The Minis tab itself (`/apps`) is for signed-in accounts: a visitor who is
+not signed in gets the sign-in view there.
 
 On native a signed-out visitor never gets this far: the apps show their
 sign-in screens for every page.
@@ -379,12 +456,12 @@ page a blob base URL is a change to that package.
 
 ## Native
 
-**Off in native builds.** `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (`availability.ts`)
+**A switch for native builds.** `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (`availability.ts`)
 is a build-time switch that every gate asks before the policy record: unless a
 build sets it to `true`, iOS and Android never fetch, play or install a tile,
 tile posts are plain link cards, the composer attaches none, and the Apps tab
-and the tile routes are gone (Not Found). No build sets it today. The web
-ignores it. Turn it on only once the native path below is safe. Of the
+and the tile routes are gone (Not Found). The `production`, `testflight` and
+`testflight-android` profiles in `eas.json` set it. The web ignores it. Of the
 problems that put the switch there, two are dealt with: the player takes
 messages from the host page only, so a tile can no longer forge them, and a
 tile that never loads or whose WebView process dies ends in a notice. Still
@@ -446,6 +523,12 @@ never starts would say they do not).
   leaves once the bars and the author line are counted (`tileLimits`),
   whatever the manifest or the running tile asks for. `TILE_POST_CHROME` is one figure for
   every layout, not a measurement of the post.
-- A running tile has a Close App button at the right of the card's footer, which
-  brings the card back. The mothership keeps a reference to every frame it
+- A running tile has a Close mini button at the right of the card's footer, which
+  brings the card back.
+- A running tile is also put away when its screen is left for another one in
+  the app (another tab, such as Home to Notifications, or a screen opened over
+  it): that screen stays mounted, and the tile would go on running in it,
+  sound included (`focus.ts`). In a post the card comes back; on a tile's own
+  page the tile starts again when the page is come back to. A browser tab or
+  window that loses focus, or the app going to the background, stops nothing. The mothership keeps a reference to every frame it
   has started, and the loader has no teardown API yet.

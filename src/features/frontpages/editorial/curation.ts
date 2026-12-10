@@ -92,7 +92,7 @@ export function defaultCuration(): Curation {
 
 export function referenceKind(
   uri: string,
-): 'article' | 'feed' | 'starterPack' | 'featured' | undefined {
+): 'article' | 'feed' | 'starterPack' | 'featured' | 'supplement' | undefined {
   if (/^at:\/\/did:[^/]+\/app\.bsky\.feed\.post\/[^/]+$/.test(uri))
     return 'article'
   if (FEATURED_URI.test(uri)) return 'featured'
@@ -100,10 +100,12 @@ export function referenceKind(
     return 'feed'
   if (/^at:\/\/did:[^/]+\/app\.bsky\.graph\.starterpack\/[^/]+$/.test(uri))
     return 'starterPack'
+  if (/^at:\/\/did:[^/]+\/social\.mu\.supplement\/[^/]+$/.test(uri))
+    return 'supplement'
 }
 
 /**
- * Posts, feeds and starter packs may belong to any account, so a page can
+ * Posts, feeds, starter packs and supplements may belong to any account, so a page can
  * feature a post found in a feed or a starter pack; the reference must be a
  * well-formed record URI. A featured-feeds card is the record's own; that it
  * exists is checked with the whole record. `did` is the page's repository,
@@ -120,7 +122,9 @@ export function isAllowedSlotUri(uri: string, _did?: string) {
       ? 'app.bsky.feed.post'
       : kind === 'feed'
         ? 'app.bsky.feed.generator'
-        : 'app.bsky.graph.starterpack'
+        : kind === 'starterPack'
+          ? 'app.bsky.graph.starterpack'
+          : 'social.mu.supplement'
   return isOwnPostUri(
     uri.replace(`/${collection}/`, '/app.bsky.feed.post/'),
     author,

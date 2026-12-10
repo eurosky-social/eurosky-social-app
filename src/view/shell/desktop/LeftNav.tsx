@@ -452,6 +452,9 @@ const NEWS_HUB_ROUTES = [
   'NewsFeed',
   'NewsSettings',
   'NewsOutlets',
+  'Supplements',
+  'SupplementNew',
+  'Supplement',
   'OutletDirectory',
   'Frontpage',
   'NewsArticle',
@@ -772,7 +775,7 @@ export function DesktopLeftNav({
           {TILES_AVAILABLE && (
             <NavItem
               label={l({
-                message: 'Apps',
+                message: 'Minis',
                 context: 'link to the screen of installed tiles',
               })}
               href="/apps"

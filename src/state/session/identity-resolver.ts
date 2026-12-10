@@ -198,6 +198,17 @@ async function resolveHandle(
   }
 }
 
+/**
+ * Thrown when the directory answers that a DID is not there (404) or has
+ * been tombstoned (410), as opposed to not answering at all.
+ */
+export class DidNotFoundError extends Error {
+  constructor(did: string) {
+    super(`No DID document for ${did}`)
+    this.name = 'DidNotFoundError'
+  }
+}
+
 async function resolveDidDocument(
   did: AtprotoDid,
   signal?: AbortSignal,
@@ -215,6 +226,9 @@ async function resolveDidDocument(
       signal,
     })
 
+    if (res.status === 404 || res.status === 410) {
+      throw new DidNotFoundError(did)
+    }
     if (!res.ok) {
       throw new Error(`Failed to resolve DID document for ${did}`)
     }

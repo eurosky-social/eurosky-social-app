@@ -3,9 +3,11 @@ import {Pressable, View} from 'react-native'
 import {Image} from 'expo-image'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query'
 import chunk from 'lodash.chunk'
 
+import {type NavigationProp} from '#/lib/routes/types'
 import {POST_TOMBSTONE, usePostShadow} from '#/state/cache/post-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {STALE} from '#/state/queries'
@@ -16,15 +18,22 @@ import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as TextField from '#/components/forms/TextField'
+import {CalendarDays_Stroke2_Corner0_Rounded as SupplementIcon} from '#/components/icons/CalendarDays'
 import {ChevronRight_Stroke2_Corner0_Rounded as ChevronIcon} from '#/components/icons/Chevron'
 import {Hashtag_Stroke2_Corner0_Rounded as FeedIcon} from '#/components/icons/Hashtag'
 import {ListSparkle_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/ListSparkle'
 import {Newspaper_Stroke2_Corner2_Rounded as PostIcon} from '#/components/icons/Newspaper'
-import {PlusSmall_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
+import {
+  PlusLarge_Stroke2_Corner0_Rounded as PlusLarge,
+  PlusSmall_Stroke2_Corner0_Rounded as Plus,
+} from '#/components/icons/Plus'
 import {StarterPack_Stroke2_Corner0_Rounded as StarterPackIcon} from '#/components/icons/StarterPack'
 import {Loader} from '#/components/Loader'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {Text} from '#/components/Typography'
+import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
+import {listSupplements} from '#/features/supplements/records'
+import {useReadClient} from '#/features/supplements/state'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {articleLinkKey} from './articleLinks'
@@ -39,6 +48,7 @@ import {
   pickerArticles,
   type ResourceItem,
   starterPackItem,
+  supplementItem,
 } from './items'
 import {articleModeration} from './moderation'
 import {resourceModeration} from './ResourceSlot'
@@ -50,7 +60,7 @@ import {StepHeading} from './StepHeading'
  * pencil already said which.
  */
 export type SlotStep =
-  'choose' | 'posts' | 'feeds' | 'starterPacks' | 'featured'
+  'choose' | 'posts' | 'feeds' | 'starterPacks' | 'featured' | 'supplements'
 
 /** Where the post step looks for posts. */
 type PostSource =
@@ -94,7 +104,11 @@ export function InsertSlotButton({
       }>
       <Button
         testID="insertFrontpageSlot"
-        label={l`Add existing post, feed or starter pack here`}
+        label={
+          SUPPLEMENTS_ENABLED
+            ? l`Add a post, feed, starter pack or supplement here`
+            : l`Add existing post, feed or starter pack here`
+        }
         color="secondary"
         size="small"
         shape="round"
@@ -211,6 +225,32 @@ function SlotDialogSteps({
         onSelect={select}
       />
     )
+  if (step === 'supplements')
+    return (
+      <Dialog.ScrollableInner
+        label={l`Add a supplement`}
+        style={web({maxWidth: 560})}>
+        <View testID="frontpageSlotPicker" style={[a.gap_md]}>
+          <StepHeading
+            title={l`Add a supplement`}
+            kind={l`Supplement`}
+            onBack={back}
+          />
+          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+            <Trans>
+              The supplement's card goes in the spot, opening its articles.
+            </Trans>
+          </Text>
+          <SupplementList
+            control={control}
+            did={did}
+            pinned={pinned}
+            onPick={select}
+          />
+        </View>
+        <Dialog.Close />
+      </Dialog.ScrollableInner>
+    )
   if (step === 'feeds' || step === 'starterPacks')
     return (
       <Dialog.ScrollableInner
@@ -254,7 +294,9 @@ function ChooseKind({
 }: {
   control: Dialog.DialogControlProps
   onSplit?: () => void
-  onChoose: (step: 'posts' | 'feeds' | 'starterPacks' | 'featured') => void
+  onChoose: (
+    step: 'posts' | 'feeds' | 'starterPacks' | 'featured' | 'supplements',
+  ) => void
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -287,6 +329,17 @@ function ChooseKind({
       title: l`Featured feeds`,
       description: l`Several feeds together in one card`,
     },
+    ...(SUPPLEMENTS_ENABLED
+      ? [
+          {
+            step: 'supplements' as const,
+            testID: 'chooseFrontpageSupplement',
+            icon: SupplementIcon,
+            title: l`Supplement`,
+            description: l`One of your supplements: coverage of a temporary theme`,
+          },
+        ]
+      : []),
   ]
   return (
     <Dialog.ScrollableInner
@@ -553,6 +606,83 @@ function ResourceList({
         </Button>
       )}
       <LoadMore query={query} />
+    </View>
+  )
+}
+
+/** The account's own supplements, all at once since an account has few, with **New supplement**. */
+function SupplementList({
+  control,
+  did,
+  pinned,
+  onPick,
+}: {
+  control: Dialog.DialogControlProps
+  did: DidString
+  /** Pinned on the page already, so not offered again. */
+  pinned: EditorialItem[]
+  onPick: (item: ResourceItem) => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const readClient = useReadClient()
+  const navigation = useNavigation<NavigationProp>()
+  const {currentAccount} = useSession()
+  const query = useQuery({
+    queryKey: createQueryKey('editorialSupplementPicker', {did}),
+    staleTime: STALE.MINUTES.ONE,
+    queryFn: async () =>
+      (await listSupplements(await readClient(did), did)).map(supplementItem),
+  })
+  return (
+    <View style={[a.gap_md]}>
+      {currentAccount?.did === did && (
+        <Button
+          testID="supplementNew"
+          label={l`New supplement`}
+          size="small"
+          color="secondary"
+          style={[a.self_start]}
+          onPress={() =>
+            control.close(() => navigation.navigate('SupplementNew'))
+          }>
+          <ButtonIcon icon={PlusLarge} />
+          <ButtonText>
+            <Trans>New supplement</Trans>
+          </ButtonText>
+        </Button>
+      )}
+      {query.isPending ? (
+        <Loader size="lg" />
+      ) : query.isError ? (
+        <LoadMore
+          query={{
+            isError: true,
+            isFetching: query.isFetching,
+            hasNextPage: false,
+            refetch: query.refetch,
+            fetchNextPage: () => {},
+          }}
+        />
+      ) : (
+        <View>
+          {query.data.map(item => (
+            <PickerRow
+              key={item.item.uri}
+              item={item}
+              pinned={false}
+              automatic={false}
+              included={pinned.some(value => value.item.uri === item.item.uri)}
+              onSelect={() => onPick(item)}
+            />
+          ))}
+          {!query.data.length && (
+            <Text style={[a.py_xl, t.atoms.text_contrast_medium]}>
+              <Trans>No supplements yet.</Trans>
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   )
 }
@@ -885,7 +1015,9 @@ function PickerRow({
     <ContentHider modui={modui}>
       <PickerRowBody
         title={item.title}
-        image={item.feed?.avatar}
+        image={
+          item.feed?.avatar ?? item.supplement?.supplement.items[0]?.imageUrl
+        }
         pinned={pinned}
         included={included}
         choosing={choosing}

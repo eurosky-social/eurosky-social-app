@@ -2,11 +2,13 @@ import {parseCid} from '@atproto/lex'
 
 import {
   tileBlobUrl,
+  tileColour,
   tileIcon,
   tileIconUrl,
   type TileManifest,
   tileResourceCid,
   tileScreenshotUrl,
+  tileTotalBytes,
 } from './manifest'
 
 const manifest = {
@@ -248,5 +250,43 @@ describe('tileIcon', () => {
       false,
     )
     expect(icon({src: '/svg.png'})?.svg).toBe(false)
+  })
+})
+
+describe('tileTotalBytes', () => {
+  it('adds up what the blob references say', () => {
+    expect(tileTotalBytes(parsedManifest)).toBe(327421)
+    expect(
+      tileTotalBytes({
+        resources: {
+          '/': {src: {$type: 'blob', size: 1000}},
+          '/a.js': {src: {$type: 'blob', size: 24}},
+          '/b.js': {src: {$type: 'blob', size: -5}},
+          '/c.js': {src: {$type: 'blob', size: 'big'}},
+        },
+      } as unknown as TileManifest),
+    ).toBe(1024)
+  })
+
+  it('is unknown for a manifest whose resources are bare links', () => {
+    expect(
+      tileTotalBytes({resources: {'/': {src: {$link: 'bafyroot'}}}}),
+    ).toBeUndefined()
+  })
+})
+
+describe('tileColour', () => {
+  const colour = (theme_color?: unknown, background_color?: unknown) =>
+    tileColour({theme_color, background_color} as unknown as TileManifest)
+
+  it('is the theme colour, or else the background colour, when a plain hex one', () => {
+    expect(colour('#1a2b3c', '#fff')).toBe('#1a2b3c')
+    expect(colour(undefined, ' #FFF ')).toBe('#FFF')
+    expect(colour('rebeccapurple', '#000000')).toBe('#000000')
+  })
+
+  it('is nothing for what is not a plain hex colour', () => {
+    expect(colour('url(https://example.com)', 'red')).toBeUndefined()
+    expect(colour('#12345', 7)).toBeUndefined()
   })
 })

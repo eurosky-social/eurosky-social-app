@@ -1,0 +1,288 @@
+{
+  "categories": [
+    {
+      "id": "games",
+      "name": "Games",
+      "tiles": [
+        {
+          "uri": "at://did:plc:s2rczyxit2v5vzedxqs326ri/ing.dasl.masl/3n3n2dz4bf24z",
+          "note": "Doom, by @renderg.host"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nbvmmxj22k",
+          "note": "Paper Aces, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/3n3qfcfrwjskr",
+          "note": "Proud Run, by @juanesteban.art"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3jo4zyfs22j",
+          "note": "Ghost Run, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/3n3ov7gplm22o",
+          "note": "Perro Basket Máster, by @juanesteban.art"
+        },
+        {
+          "uri": "at://did:plc:v4zpi74gy7enfiwke7hmoxv5/ing.dasl.masl/3n3odyu7a522u",
+          "note": "Who said it?, by @pixeline.be"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf64gs422s",
+          "note": "Pour Decisions, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:2jcblvyrb365575hvnskvtxd/ing.dasl.masl/3n3s4x44axscu",
+          "note": "Galaga, by @negs.info"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/3n3pcqxyeysb4",
+          "note": "Tenis Alcaraz, by @juanesteban.art"
+        },
+        {
+          "uri": "at://did:plc:mhu5ya2asqislku2audcqmtm/ing.dasl.masl/3n3mtpcvxic2c",
+          "note": "Windows Solitaire (CSS-only), by @lowpoly.gg"
+        },
+        {
+          "uri": "at://did:plc:6vxjigxrqizmbo56gojxico3/ing.dasl.masl/3n2ww7ntilcx6",
+          "note": "Prism, by @thunderbird.cafe"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3h5obybok2n",
+          "note": "Daily Bridges, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf6scrjc2v",
+          "note": "Skidmark, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf5whqt225",
+          "note": "Inkling, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf7qsaec2m",
+          "note": "Double Up, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf7zys5c2k",
+          "note": "Pencil Marks, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3h6psr26s2i",
+          "note": "Daily Lights, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:haqw4n5iho3xpq6wxkxyu7ef/ing.dasl.masl/3n335aqyv222r",
+          "note": "Daily Nonogram, by @sherif.mu.social"
+        },
+        {
+          "uri": "at://did:plc:2jcblvyrb365575hvnskvtxd/ing.dasl.masl/3n3pftm5wusrp",
+          "note": "Snake, by @negs.info"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf73ldqs2w",
+          "note": "Glider, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf67dwl226",
+          "note": "Boxed In, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf6h3v5c27",
+          "note": "Final Approach, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:257wekqxg4hyapkq6k47igmp/ing.dasl.masl/3n3nf6vm5lk25",
+          "note": "Food Chain, by @flo-bit.dev"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/3n3pk7egv526j",
+          "note": "Monkey King, by @juanesteban.art"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/3n3q5tn4at2jd",
+          "note": "Hatari Karate +, by @juanesteban.art"
+        }
+      ]
+    },
+    {
+      "id": "entertainment",
+      "name": "Entertainment",
+      "tiles": [
+        {
+          "uri": "at://did:plc:fivmz34azxgjafrk6ogns7k5/ing.dasl.masl/3n3mp4jg26k2v",
+          "note": "mu advent, by @mu.social"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3n3pzpncwpk2e",
+          "note": "Sand Art, by @aendra.dev"
+        },
+        {
+          "uri": "at://did:plc:xmzo2kzjelr3vdx66y6khumm/ing.dasl.masl/3n3o37xlw2k25",
+          "note": "Workshop Buddy, by @kingsloth.arigonzalez.dev"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3n3pp7oqfws2m",
+          "note": "Zen Garden, by @aendra.dev"
+        },
+        {
+          "uri": "at://did:plc:kwgllf365cwmxbnxitx4pjdj/ing.dasl.masl/3n3kjmiklzk24",
+          "note": "Awaken, by @rpg.actor"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3kilxb7ts2c",
+          "note": "Curse Me, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3n3u72ywia725",
+          "note": "Airtime, by @aendra.dev"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3n3ov3djawc2k",
+          "note": "Ant Farm, by @aendra.dev"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3n3ns47lxkk2q",
+          "note": "Aquarium, by @aendra.dev"
+        },
+        {
+          "uri": "at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3n3kitbg2e2ac",
+          "note": "This is not a video, by @robin.berjon.com"
+        }
+      ]
+    },
+    {
+      "id": "music-art",
+      "name": "Music and art",
+      "tiles": [
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3h55ij4n226",
+          "note": "ASCII Art, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3jo4tta7s2d",
+          "note": "Beat Post, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3jo4wixf22k",
+          "note": "Picture Tune, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:33k6yq7knpf5ecf532kdi5xy/ing.dasl.masl/3n3mfrchs222x",
+          "note": "PROTO-808, by @center.for.cybernetic.beauty"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3jo4yaiq22u",
+          "note": "Daily Doodle, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:33k6yq7knpf5ecf532kdi5xy/ing.dasl.masl/3n3mgz2ae3c2g",
+          "note": "ATMOSYNTH Kids, by @center.for.cybernetic.beauty"
+        },
+        {
+          "uri": "at://did:plc:dp7v5b5kejmmzzpwmqyf5wj6/ing.dasl.masl/3n3o3kt44qcgk",
+          "note": "plyr decks: Sound Of You (Atmosphere Sample Flip Challenge 0, by @pardy.at"
+        },
+        {
+          "uri": "at://did:plc:q75sfnprgu2fqckhm74w5qhr/ing.dasl.masl/atmosphere-fragmento",
+          "note": "ATMOSPHERE · Allbut.art, by @juanesteban.art"
+        },
+        {
+          "uri": "at://did:plc:mhu5ya2asqislku2audcqmtm/ing.dasl.masl/3mxjvqfkjo22o",
+          "note": "3D CSS Saturn, by @lowpoly.gg"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Tools",
+      "tiles": [
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3pa3a3m322t",
+          "note": "PDF Kit, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3pa6hrjvk2z",
+          "note": "Scan Reader, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3plm37x7c2j",
+          "note": "English to French, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3pluqwr522x",
+          "note": "French to English, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:ngt5aq7vcho754rjsmrsi45c/ing.dasl.masl/3n3cb65psws2x",
+          "note": "Local Weather, by @bravefish.mu.social"
+        },
+        {
+          "uri": "at://did:plc:haqw4n5iho3xpq6wxkxyu7ef/ing.dasl.masl/3n335sapios26",
+          "note": "Sun and Moon, by @sherif.mu.social"
+        },
+        {
+          "uri": "at://did:plc:cbkjy5n7bk3ax2wplmtjofq2/ing.dasl.masl/3n3u3nau4uxye",
+          "note": "Tile Avatars, by @ngerakines.me"
+        },
+        {
+          "uri": "at://did:plc:cbkjy5n7bk3ax2wplmtjofq2/ing.dasl.masl/3n3ryujpi4npu",
+          "note": "Dice tray, by @ngerakines.me"
+        }
+      ]
+    },
+    {
+      "id": "learn",
+      "name": "Learn",
+      "tiles": [
+        {
+          "uri": "at://did:plc:hw4jqonfyenxccpaosenabun/ing.dasl.masl/3n3mjelnkqk5e",
+          "note": "MEPs on the Atmosphere, by @europatmosphe.re"
+        },
+        {
+          "uri": "at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3n3p2o7y7g22o",
+          "note": "Anatomy of a Protist, by @robin.berjon.com"
+        },
+        {
+          "uri": "at://did:plc:33k6yq7knpf5ecf532kdi5xy/ing.dasl.masl/3n3ofz5i6gk2g",
+          "note": "QAM, explored, by @center.for.cybernetic.beauty"
+        },
+        {
+          "uri": "at://did:plc:wp3zkpq5wtlc3mpcfnvhpaxi/ing.dasl.masl/3n3nil5vi5s2e",
+          "note": "Butterfly world map, by @fil.rezo.net"
+        },
+        {
+          "uri": "at://did:plc:l2c35mdt4i44zve5i76u7yxt/ing.dasl.masl/3n3mrbrxp7cya",
+          "note": "Eurosky in numeri, by @italiatmosphe.re"
+        },
+        {
+          "uri": "at://did:plc:w5pfavrjij2ax3ur34tvbkg2/ing.dasl.masl/3myzxnuaesk2w",
+          "note": "Atlas Tile, by @aendra.dev"
+        }
+      ]
+    }
+  ],
+  "hidden": {
+    "tiles": [
+      {
+        "uri": "at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3mceykgxbkk2r",
+        "note": "Tiles Will Never Let You Down, by @robin.berjon.com"
+      },
+      {
+        "uri": "at://did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3meggnybzqs2n",
+        "note": "The Hello Tile, by @robin.berjon.com"
+      }
+    ],
+    "text": [
+      "An Atmochi:",
+      "look back AT 2026"
+    ],
+    "categories": [
+      "news",
+      "article",
+      "articles",
+      "test"
+    ]
+  }
+}
