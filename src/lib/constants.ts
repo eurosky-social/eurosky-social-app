@@ -6,9 +6,9 @@ import {BRAND} from '#/config/brand'
 import {
   BLUESKY_PROXY_DID,
   CHAT_PROXY_DID,
-  ENABLE_NEWS_TOPICS,
   IS_DEV,
   MOD_PROXY_DID,
+  NEWS_TOPICS_LABELER_DID,
 } from '#/env'
 import {type app} from '#/lexicons'
 
@@ -26,16 +26,11 @@ export const BLUESKY_PUBLIC_APPVIEW = api.app.urlPublic
 /** ozone.eurosky.social; its DID document resolves the labeler service endpoint. */
 export const EUROSKY_LABELER_DID = 'did:plc:h5cmg4t64mj4pxmqaiaoam7c'
 /**
- * newslabeler.eurosky.social, which tags posts with IPTC media topics
- * (`government`, `crime`, ...). The news section applies it by default.
- */
-export const NEWS_LABELER_DID = 'did:plc:hzjwybpjds675eb5f2pcygwy'
-/**
  * Labelers whose labels are topics rather than warnings; shown as `#topic`.
- * Empty unless the build enables news topics (`ENABLE_NEWS_TOPICS`).
+ * The build's news topics labeler (`NEWS_TOPICS_LABELER_DID`), if it names one.
  */
-export const TOPIC_LABELER_DIDS: readonly string[] = ENABLE_NEWS_TOPICS
-  ? [NEWS_LABELER_DID]
+export const TOPIC_LABELER_DIDS: readonly string[] = NEWS_TOPICS_LABELER_DID
+  ? [NEWS_TOPICS_LABELER_DID]
   : []
 export const DEFAULT_SERVICE = BSKY_SERVICE
 export const HELP_DESK_URL = BRAND.links.helpDesk

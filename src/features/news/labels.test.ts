@@ -17,15 +17,13 @@ import {
 
 jest.mock('#/lib/lexClient', () => ({createServiceClient: jest.fn()}))
 const mockEnv = {ENABLE_NEWS_TOPICS: true}
-/* Getters, so the flag is read at call time and can change per test. */
+/* A getter, so the flag is read at call time and can change per test. */
 jest.mock('#/env', () => ({
   BLUESKY_PROXY_DID: 'did:web:api.bsky.app',
+  NEWS_TOPICS_LABELER_DID: 'did:plc:hzjwybpjds675eb5f2pcygwy',
   get ENABLE_NEWS_TOPICS() {
     return mockEnv.ENABLE_NEWS_TOPICS
   },
-}))
-jest.mock('#/lib/constants', () => ({
-  NEWS_LABELER_DID: 'did:plc:hzjwybpjds675eb5f2pcygwy',
 }))
 jest.mock('#/features/appView/config', () => ({
   APP_VIEW_PRESETS: [

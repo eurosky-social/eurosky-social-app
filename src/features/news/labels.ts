@@ -1,17 +1,22 @@
 import {type Client, type DidString} from '@atproto/lex'
 import {type AtUriString} from '@atproto/syntax'
 
-import {NEWS_LABELER_DID as BASE_NEWS_LABELER_DID} from '#/lib/constants'
 import {createServiceClient} from '#/lib/lexClient'
-import {BLUESKY_PROXY_DID, ENABLE_NEWS_TOPICS} from '#/env'
+import {
+  BLUESKY_PROXY_DID,
+  ENABLE_NEWS_TOPICS,
+  NEWS_TOPICS_LABELER_DID,
+} from '#/env'
 import {APP_VIEW_PRESETS, getAppViewDid} from '#/features/appView/config'
 import {app, type com} from '#/lexicons'
 
 /**
- * newslabeler.eurosky.social. The news section applies it by default, whether
- * or not the viewer subscribes to it.
+ * The build's news topics labeler (`EXPO_PUBLIC_NEWS_TOPICS_LABELER_DID`). The
+ * news section applies it by default, whether or not the viewer subscribes to
+ * it. Empty when the build names none; every use is behind
+ * `ENABLE_NEWS_TOPICS`.
  */
-export const NEWS_LABELER_DID = BASE_NEWS_LABELER_DID as DidString
+export const NEWS_LABELER_DID = (NEWS_TOPICS_LABELER_DID ?? '') as DidString
 
 /**
  * The Eurosky appview, which indexes the news labeler. Bluesky's, the app's
