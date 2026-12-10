@@ -262,3 +262,10 @@ export const ENABLE_IMAGE_CDN_SETTINGS =
  * independent and unaffected.
  */
 export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS !== 'false'
+/**
+ * Shows the news labeler's topics (newslabeler.eurosky.social) in the news
+ * section: `#topic` tags on posts and the article page's topic header. Default
+ * off; set to 'true' to enable. Off, the app neither asks for nor shows them.
+ */
+export const ENABLE_NEWS_TOPICS =
+  process.env.EXPO_PUBLIC_ENABLE_NEWS_TOPICS === 'true'

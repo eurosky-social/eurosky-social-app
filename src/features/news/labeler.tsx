@@ -6,6 +6,7 @@ import {
 } from '#/state/preferences/moderation-opts'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
+import {ENABLE_NEWS_TOPICS} from '#/env'
 import {fetchNewsLabels, NEWS_LABELER_DID} from './labels'
 
 export * from './labels'
@@ -25,7 +26,7 @@ export function NewsLabelerProvider({children}: {children: React.ReactNode}) {
   const isSubscribed = !!moderationOpts?.prefs.labelers.some(
     labeler => labeler.did === NEWS_LABELER_DID,
   )
-  if (!moderationOpts || !isDescribed || isSubscribed) {
+  if (!ENABLE_NEWS_TOPICS || !moderationOpts || !isDescribed || isSubscribed) {
     return children
   }
 
@@ -53,7 +54,7 @@ export function useNewsLabelsQuery({uris: unsorted}: {uris: string[]}) {
   return useQuery({
     queryKey: createQueryKey('newsLabels', {uris}),
     staleTime: STALE.MINUTES.FIVE,
-    enabled: uris.length > 0,
+    enabled: ENABLE_NEWS_TOPICS && uris.length > 0,
     /*
      * The URIs grow as replies load. Keep showing the labels already fetched
      * meanwhile, so they do not blink out with each new key.

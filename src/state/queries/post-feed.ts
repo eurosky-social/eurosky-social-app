@@ -42,6 +42,7 @@ import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
+import {ENABLE_NEWS_TOPICS} from '#/env'
 import {type NewsLabels, withNewsLabelsInFeed} from '#/features/news/labels'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {app} from '#/lexicons'
@@ -223,11 +224,13 @@ export function usePostFeedQuery(
                * Topics for the news feed arrive after its pages. Merging them
                * into the cached pages re-runs moderation, which shows them.
                */
-              onNewsLabels: labels =>
-                queryClient.setQueryData<InfiniteData<FeedPageUnselected>>(
-                  RQKEY(feedDesc, params),
-                  data => withNewsLabelsInPages(data, labels),
-                ),
+              onNewsLabels: ENABLE_NEWS_TOPICS
+                ? labels =>
+                    queryClient.setQueryData<InfiniteData<FeedPageUnselected>>(
+                      RQKEY(feedDesc, params),
+                      data => withNewsLabelsInPages(data, labels),
+                    )
+                : undefined,
             }),
             cursor: undefined,
           }
@@ -477,7 +480,7 @@ function createApi({
   userInterests?: string
   client: Client
   enableFollowingToDiscoverFallback: boolean
-  onNewsLabels: (labels: NewsLabels) => void
+  onNewsLabels: ((labels: NewsLabels) => void) | undefined
 }) {
   if (feedDesc === 'following') {
     if (feedParams.mergeFeedEnabled) {

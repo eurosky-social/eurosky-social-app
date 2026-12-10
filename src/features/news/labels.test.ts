@@ -9,13 +9,24 @@ import {type app, type com} from '#/lexicons'
 import {
   fetchNewsLabels,
   NEWS_LABELER_DID,
+  newsLabelerCallOptions,
   rankNewsTopics,
   withNewsLabels,
   withNewsLabelsInFeed,
 } from './labels'
 
 jest.mock('#/lib/lexClient', () => ({createServiceClient: jest.fn()}))
-jest.mock('#/env', () => ({BLUESKY_PROXY_DID: 'did:web:api.bsky.app'}))
+const mockEnv = {ENABLE_NEWS_TOPICS: true}
+/* Getters, so the flag is read at call time and can change per test. */
+jest.mock('#/env', () => ({
+  BLUESKY_PROXY_DID: 'did:web:api.bsky.app',
+  get ENABLE_NEWS_TOPICS() {
+    return mockEnv.ENABLE_NEWS_TOPICS
+  },
+}))
+jest.mock('#/lib/constants', () => ({
+  NEWS_LABELER_DID: 'did:plc:hzjwybpjds675eb5f2pcygwy',
+}))
 jest.mock('#/features/appView/config', () => ({
   APP_VIEW_PRESETS: [
     {
@@ -193,6 +204,7 @@ describe('fetchNewsLabels', () => {
     [unknown, {uris: string[]}, unknown]
   >()
   beforeEach(() => {
+    mockEnv.ENABLE_NEWS_TOPICS = true
     call.mockReset()
     jest.mocked(createServiceClient).mockReturnValue({call} as never)
   })
@@ -224,5 +236,28 @@ describe('fetchNewsLabels', () => {
     jest.mocked(getAppViewDid).mockReturnValue('did:web:api.eurosky.network')
     expect((await fetchNewsLabels([postUri])).size).toBe(0)
     expect(call).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing when the build does not enable news topics', async () => {
+    mockEnv.ENABLE_NEWS_TOPICS = false
+    jest.mocked(getAppViewDid).mockReturnValue('did:web:api.bsky.app')
+    expect((await fetchNewsLabels([postUri])).size).toBe(0)
+    expect(call).not.toHaveBeenCalled()
+  })
+})
+
+describe('newsLabelerCallOptions', () => {
+  const client = {labelers: new Set(['did:plc:subscribed'])} as never
+
+  it('adds the news labeler to the subscriptions', () => {
+    mockEnv.ENABLE_NEWS_TOPICS = true
+    expect(newsLabelerCallOptions(client)).toEqual({
+      labelers: ['did:plc:subscribed', NEWS_LABELER_DID],
+    })
+  })
+
+  it('changes nothing when the build does not enable news topics', () => {
+    mockEnv.ENABLE_NEWS_TOPICS = false
+    expect(newsLabelerCallOptions(client)).toEqual({})
   })
 })

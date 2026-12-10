@@ -11,6 +11,7 @@ import {Bubbles_Stroke2_Corner2_Rounded as BubblesIcon} from '#/components/icons
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {ENABLE_NEWS_TOPICS} from '#/env'
 import {
   NewsLabelerProvider,
   rankNewsTopics,
@@ -73,7 +74,7 @@ function NewsArticleScreenInner({route}: Props) {
   const {data: newsLabels} = useNewsLabelsQuery({
     uris: posts.map(post => post.uri),
   })
-  const topics = rankNewsTopics(posts, newsLabels)
+  const topics = ENABLE_NEWS_TOPICS ? rankNewsTopics(posts, newsLabels) : []
 
   const header = (
     <Layout.Center>

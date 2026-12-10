@@ -3,7 +3,7 @@ import {type AtUriString} from '@atproto/syntax'
 
 import {NEWS_LABELER_DID as BASE_NEWS_LABELER_DID} from '#/lib/constants'
 import {createServiceClient} from '#/lib/lexClient'
-import {BLUESKY_PROXY_DID} from '#/env'
+import {BLUESKY_PROXY_DID, ENABLE_NEWS_TOPICS} from '#/env'
 import {APP_VIEW_PRESETS, getAppViewDid} from '#/features/appView/config'
 import {app, type com} from '#/lexicons'
 
@@ -30,9 +30,13 @@ export type NewsLabels = Map<string, com.atproto.label.defs.Label[]>
 /**
  * Call options that ask the appview for the news labeler's labels on top of
  * the viewer's subscriptions. A per-call `labelers` replaces the client's own
- * set, so the subscriptions are carried over explicitly.
+ * set, so the subscriptions are carried over explicitly. Empty when the build
+ * does not enable news topics.
  */
-export function newsLabelerCallOptions(client: Client) {
+export function newsLabelerCallOptions(client: Client): {
+  labelers?: DidString[]
+} {
+  if (!ENABLE_NEWS_TOPICS) return {}
   return {labelers: [...client.labelers, NEWS_LABELER_DID]}
 }
 
@@ -43,7 +47,10 @@ export function newsLabelerCallOptions(client: Client) {
  * posts already carry them.
  */
 export async function fetchNewsLabels(uris: string[]): Promise<NewsLabels> {
-  if (getAppViewDid(BLUESKY_PROXY_DID) === EUROSKY_APPVIEW.did) {
+  if (
+    !ENABLE_NEWS_TOPICS ||
+    getAppViewDid(BLUESKY_PROXY_DID) === EUROSKY_APPVIEW.did
+  ) {
     return new Map()
   }
   const client = createServiceClient(EUROSKY_APPVIEW.url)

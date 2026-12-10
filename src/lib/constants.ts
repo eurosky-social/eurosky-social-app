@@ -3,7 +3,13 @@ import {type Service} from '@atproto/lex'
 import {api} from '@bsky/sdk'
 
 import {BRAND} from '#/config/brand'
-import {BLUESKY_PROXY_DID, CHAT_PROXY_DID, IS_DEV, MOD_PROXY_DID} from '#/env'
+import {
+  BLUESKY_PROXY_DID,
+  CHAT_PROXY_DID,
+  ENABLE_NEWS_TOPICS,
+  IS_DEV,
+  MOD_PROXY_DID,
+} from '#/env'
 import {type app} from '#/lexicons'
 
 export const LOCAL_DEV_SERVICE =
@@ -24,8 +30,13 @@ export const EUROSKY_LABELER_DID = 'did:plc:h5cmg4t64mj4pxmqaiaoam7c'
  * (`government`, `crime`, ...). The news section applies it by default.
  */
 export const NEWS_LABELER_DID = 'did:plc:hzjwybpjds675eb5f2pcygwy'
-/** Labelers whose labels are topics rather than warnings; shown as `#topic`. */
-export const TOPIC_LABELER_DIDS: readonly string[] = [NEWS_LABELER_DID]
+/**
+ * Labelers whose labels are topics rather than warnings; shown as `#topic`.
+ * Empty unless the build enables news topics (`ENABLE_NEWS_TOPICS`).
+ */
+export const TOPIC_LABELER_DIDS: readonly string[] = ENABLE_NEWS_TOPICS
+  ? [NEWS_LABELER_DID]
+  : []
 export const DEFAULT_SERVICE = BSKY_SERVICE
 export const HELP_DESK_URL = BRAND.links.helpDesk
 export const CHAT_SERVICE = BRAND.services.chat
