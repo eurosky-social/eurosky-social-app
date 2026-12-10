@@ -1,8 +1,11 @@
 import {type Client, type DidString} from '@atproto/lex'
+import {type AtUriString} from '@atproto/syntax'
 
 import {NEWS_LABELER_DID as BASE_NEWS_LABELER_DID} from '#/lib/constants'
 import {createServiceClient} from '#/lib/lexClient'
-import {type app, com} from '#/lexicons'
+import {BLUESKY_PROXY_DID} from '#/env'
+import {APP_VIEW_PRESETS, getAppViewDid} from '#/features/appView/config'
+import {app, type com} from '#/lexicons'
 
 /**
  * newslabeler.eurosky.social. The news section applies it by default, whether
@@ -11,13 +14,15 @@ import {type app, com} from '#/lexicons'
 export const NEWS_LABELER_DID = BASE_NEWS_LABELER_DID as DidString
 
 /**
- * The labeler's own service, from its DID document. Neither the Bluesky nor the
- * Eurosky appview ingests this labeler yet, so its labels are read from here.
+ * The Eurosky appview, which indexes the news labeler. Bluesky's, the app's
+ * default, does not, so for its readers the labels are read from here.
  */
-const NEWS_LABELER_SERVICE = 'https://labeler.wireservice.net'
+const EUROSKY_APPVIEW = APP_VIEW_PRESETS.find(
+  preset => preset.id === 'eurosky',
+)!
 
-/** URIs per `queryLabels` request, to keep the query string short. */
-const LABELS_CHUNK = 25
+/** The most posts `getPosts` takes at once. */
+const POSTS_CHUNK = 25
 
 /** The news labeler's labels, by the URI of the post they apply to. */
 export type NewsLabels = Map<string, com.atproto.label.defs.Label[]>
@@ -32,42 +37,37 @@ export function newsLabelerCallOptions(client: Client) {
 }
 
 /**
- * The news labeler's current labels on the given posts, read from the labeler
- * itself. Until an appview ingests the labeler, its labels are not hydrated on
- * the posts, so they are merged in with {@link withNewsLabels}.
+ * The news labeler's labels on the given posts, for readers whose appview does
+ * not index the labeler: read through the Eurosky appview and merged in with
+ * {@link withNewsLabels}. Empty when the reader's appview is Eurosky's, whose
+ * posts already carry them.
  */
 export async function fetchNewsLabels(uris: string[]): Promise<NewsLabels> {
-  const client = createServiceClient(NEWS_LABELER_SERVICE)
+  if (getAppViewDid(BLUESKY_PROXY_DID) === EUROSKY_APPVIEW.did) {
+    return new Map()
+  }
+  const client = createServiceClient(EUROSKY_APPVIEW.url)
   const chunks: string[][] = []
-  for (let i = 0; i < uris.length; i += LABELS_CHUNK) {
-    chunks.push(uris.slice(i, i + LABELS_CHUNK))
+  for (let i = 0; i < uris.length; i += POSTS_CHUNK) {
+    chunks.push(uris.slice(i, i + POSTS_CHUNK))
   }
   const responses = await Promise.all(
-    chunks.map(uriPatterns =>
-      client.call(com.atproto.label.queryLabels, {
-        uriPatterns,
-        sources: [NEWS_LABELER_DID],
-        limit: 250,
-      }),
+    chunks.map(chunk =>
+      client.call(
+        app.bsky.feed.getPosts,
+        {uris: chunk as AtUriString[]},
+        {labelers: [NEWS_LABELER_DID]},
+      ),
     ),
   )
-  /* Replay in order, so a negation removes the label it negates. */
-  const byUri = new Map<string, Map<string, com.atproto.label.defs.Label>>()
-  for (const label of responses.flatMap(res => res.labels)) {
-    let current = byUri.get(label.uri)
-    if (!current) {
-      current = new Map()
-      byUri.set(label.uri, current)
-    }
-    if (label.neg) {
-      current.delete(label.val)
-    } else {
-      current.set(label.val, label)
-    }
+  const byUri: NewsLabels = new Map()
+  for (const post of responses.flatMap(res => res.posts)) {
+    const labels = (post.labels ?? []).filter(
+      label => label.src === NEWS_LABELER_DID,
+    )
+    if (labels.length > 0) byUri.set(post.uri, labels)
   }
-  return new Map(
-    Array.from(byUri, ([uri, labels]) => [uri, Array.from(labels.values())]),
-  )
+  return byUri
 }
 
 /**

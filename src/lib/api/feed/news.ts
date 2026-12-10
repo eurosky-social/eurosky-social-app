@@ -55,8 +55,9 @@ export class NewsFeedAPI implements FeedAPI {
   running = 0
   /**
    * Receives the news labeler's topics for a page once they arrive (the hub's
-   * Latest tab). The labeler takes seconds to answer, so pages do not wait for
-   * it; the caller merges the labels into what is already shown.
+   * Latest tab), for readers whose appview does not index the labeler (see
+   * `fetchNewsLabels`). Pages do not wait for them; the caller merges the
+   * labels into what is already shown.
    */
   onNewsLabels: ((labels: NewsLabels) => void) | undefined
 

@@ -3,8 +3,11 @@ import {
   moderatePost,
 } from '@bsky/sdk/moderation'
 
+import {createServiceClient} from '#/lib/lexClient'
+import {getAppViewDid} from '#/features/appView/config'
 import {type app, type com} from '#/lexicons'
 import {
+  fetchNewsLabels,
   NEWS_LABELER_DID,
   rankNewsTopics,
   withNewsLabels,
@@ -12,6 +15,17 @@ import {
 } from './labels'
 
 jest.mock('#/lib/lexClient', () => ({createServiceClient: jest.fn()}))
+jest.mock('#/env', () => ({BLUESKY_PROXY_DID: 'did:web:api.bsky.app'}))
+jest.mock('#/features/appView/config', () => ({
+  APP_VIEW_PRESETS: [
+    {
+      id: 'eurosky',
+      url: 'https://api.eurosky.network',
+      did: 'did:web:api.eurosky.network',
+    },
+  ],
+  getAppViewDid: jest.fn(),
+}))
 
 const postUri = 'at://did:plc:author/app.bsky.feed.post/news'
 const post: app.bsky.feed.defs.PostView = {
@@ -170,5 +184,45 @@ describe('withNewsLabelsInFeed', () => {
   it('keeps the same array when nothing gains a label', () => {
     const feed = [{post}]
     expect(withNewsLabelsInFeed(feed, new Map())).toBe(feed)
+  })
+})
+
+describe('fetchNewsLabels', () => {
+  const call = jest.fn<
+    Promise<{posts: app.bsky.feed.defs.PostView[]}>,
+    [unknown, {uris: string[]}, unknown]
+  >()
+  beforeEach(() => {
+    call.mockReset()
+    jest.mocked(createServiceClient).mockReturnValue({call} as never)
+  })
+
+  it('reads the news labels through the Eurosky appview', async () => {
+    jest.mocked(getAppViewDid).mockReturnValue('did:web:api.bsky.app')
+    const other = {...governmentLabel, src: 'did:plc:other' as never}
+    call.mockResolvedValue({
+      posts: [{...post, labels: [governmentLabel, other]}],
+    })
+    const labels = await fetchNewsLabels([postUri])
+    expect(createServiceClient).toHaveBeenCalledWith(
+      'https://api.eurosky.network',
+    )
+    expect(call.mock.calls[0][2]).toEqual({labelers: [NEWS_LABELER_DID]})
+    expect(labels.get(postUri)).toEqual([governmentLabel])
+  })
+
+  it('asks for at most 25 posts at once', async () => {
+    jest.mocked(getAppViewDid).mockReturnValue('did:web:api.bsky.app')
+    call.mockResolvedValue({posts: []})
+    await fetchNewsLabels(Array.from({length: 30}, (_, i) => `${postUri}${i}`))
+    expect(call.mock.calls.map(([, params]) => params.uris.length)).toEqual([
+      25, 5,
+    ])
+  })
+
+  it('skips the read when the reader already uses the Eurosky appview', async () => {
+    jest.mocked(getAppViewDid).mockReturnValue('did:web:api.eurosky.network')
+    expect((await fetchNewsLabels([postUri])).size).toBe(0)
+    expect(call).not.toHaveBeenCalled()
   })
 })
