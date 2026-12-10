@@ -2,6 +2,7 @@ import {IS_DUTCH_API_CONFIGURED} from '../dutch/config'
 import {type DutchThreadFilter} from '../dutch/queries'
 import {useDutchExploreStories} from '../dutch/useDutchExploreStories'
 import {type ExploreSourceId, type ExploreStory} from './cluster'
+import {themeFilters} from './interests'
 import {EXPLORE_SECTION_OTHER, EXPLORE_SECTIONS} from './sections'
 import {type ExploreSection} from './sections'
 import {useExploreStories} from './useExploreStories'
@@ -22,6 +23,8 @@ export function useExploreSource({
   scope,
   filters = EVERYTHING,
   languages,
+  sectionId,
+  sectionPages = 1,
 }: {
   source: ExploreSourceId
   /** For the Dutch source: which of the labeler's scopes to read. */
@@ -37,8 +40,26 @@ export function useExploreSource({
    * so the RSS source ignores them.
    */
   languages?: string[]
+  /**
+   * For the Dutch source: the section the reader opened. Its stories are read
+   * on their own, narrowed to its theme, rather than picked out of the
+   * spread's, which only has room for a few of each.
+   */
+  sectionId?: string
+  /** Pages of the opened section read so far. */
+  sectionPages?: number
 }): {
   stories: ExploreStory[]
+  /**
+   * The opened section's own read, where the source has one. Unset leaves the
+   * page to pick the section's stories out of `stories`.
+   */
+  section?: {
+    stories: ExploreStory[]
+    isLoading: boolean
+    hasMore: boolean
+    isFetchingMore: boolean
+  }
   /** In page order, ending with the catch-all the page files leftovers under. */
   sections: ExploreSection[]
   isLoading: boolean
@@ -52,11 +73,35 @@ export function useExploreSource({
     languages,
     enabled: dutchActive,
   })
+  /*
+   * "More stories" is what no theme claimed, so it has no theme to read by.
+   * A read already narrowed to another theme has nothing in this one.
+   */
+  const sectionFilters =
+    sectionId && sectionId !== EXPLORE_SECTION_OTHER.id
+      ? themeFilters(filters, sectionId)
+      : []
+  const sectionActive = dutchActive && sectionFilters.length > 0
+  const section = useDutchExploreStories({
+    scope,
+    filters: sectionFilters,
+    languages,
+    pages: sectionPages,
+    enabled: sectionActive,
+  })
   const rss = useExploreStories({enabled: source === 'rss'})
 
   if (source === 'dutch') {
     return {
       stories: dutch.stories,
+      section: sectionActive
+        ? {
+            stories: section.stories,
+            isLoading: section.isLoading,
+            hasMore: section.hasMore,
+            isFetchingMore: section.isFetchingMore,
+          }
+        : undefined,
       sections: [...dutch.sections, EXPLORE_SECTION_OTHER],
       isLoading: dutchActive && dutch.isLoading,
       isError: dutchActive && dutch.isError,
