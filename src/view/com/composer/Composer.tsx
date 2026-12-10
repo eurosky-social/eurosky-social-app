@@ -147,10 +147,10 @@ import {
 import {type Gif} from '#/features/gifPicker/types'
 import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
 import {useComposerMediaTime} from '#/features/mediaTime/composer'
-import {useAttachTile} from '#/features/tiles/attach'
+import {useAttachInitialTile, useAttachTile} from '#/features/tiles/attach'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
 import {AddTileButton} from '#/features/tiles/components/AddTileButton'
-import {isTileUri} from '#/features/tiles/detect'
+import {isTileUri, takeTileUri} from '#/features/tiles/detect'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
 import {TilesPausedError} from '#/features/tiles/policy'
 import {app, chat} from '#/lexicons'
@@ -269,6 +269,7 @@ export const ComposePost = ({
   mention: initMention,
   text: initText,
   externalUri: initExternalUri,
+  tileUri: initTileUri,
   imageUris: initImageUris,
   videoUri: initVideoUri,
   openGallery,
@@ -375,12 +376,28 @@ export const ComposePost = ({
     setLanguageNudgeAt(prev => (now - prev > 10_000 ? now : prev))
   }
 
+  /*
+   * EUROSKY: a tile the composer opens with becomes the post's tile. It is
+   * named by a compose intent, either on its own (`at-uri`) or as an at-URI
+   * in the text, which is how a tile's own share button names the tile; an
+   * address in the text comes out of it, as a pasted one does. The tile is
+   * attached below, once the state exists, through the same checks as a
+   * pasted one.
+   */
+  const [initTile] = useState(() => {
+    if (!TILES_AVAILABLE) return undefined
+    const inText = initText ? takeTileUri(initText) : undefined
+    const uri = initTileUri ?? inText?.uri
+    if (!uri) return undefined
+    return {uri, text: inText ? inText.text.trim() : initText}
+  })
+
   const [composerState, composerDispatch] = useReducer(
     composerReducer,
     {
       initImageUris,
       initQuoteUri: initQuote?.uri ?? initQuoteUri,
-      initText,
+      initText: initTile ? initTile.text : initText,
       initExternalUri,
       initMention,
       initInteractionSettings: preferences?.postInteractionSettings,
@@ -391,6 +408,27 @@ export const ComposePost = ({
 
   const isEditMode = !!composerState.editPost
   const thread = composerState.thread
+
+  /*
+   * EUROSKY: the tile the composer opened with goes on the first post, in
+   * place of a link card the opening text suggested: a post has one card,
+   * and whoever named a tile meant the tile.
+   */
+  const [initPostId] = useState(() => thread.posts[0].id)
+  const dispatchInitPost = useCallback(
+    (postAction: PostAction) => {
+      if (postAction.type === 'embed_add_uri') {
+        composerDispatch({
+          type: 'update_post',
+          postId: initPostId,
+          postAction: {type: 'embed_remove_link'},
+        })
+      }
+      composerDispatch({type: 'update_post', postId: initPostId, postAction})
+    },
+    [initPostId],
+  )
+  useAttachInitialTile(initTile?.uri, dispatchInitPost)
 
   /*
    * A quote opened by URI (from a deep link) skips the quote button's checks,
@@ -1254,9 +1292,9 @@ export const ComposePost = ({
       } else if (e instanceof EmbeddingDisabledError) {
         err = l`This post's author has disabled quote posts.`
       } else if (e instanceof UntrustedTileAuthorError) {
-        err = l`Only tiles published by verified accounts can be posted.`
+        err = l`Only minis published by verified accounts can be posted.`
       } else if (e instanceof TilesPausedError) {
-        err = l`Tiles are paused right now, so this one can't be posted.`
+        err = l`Minis are paused right now, so this one can't be posted.`
       }
       setError(err)
       setIsPublishing(false)

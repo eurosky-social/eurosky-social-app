@@ -9,6 +9,33 @@ import {SUB_LOCATIONS} from './interests'
  * for one from everywhere, its topics, or else “Everywhere”.
  */
 export function useInterestTitle(): (interest: NewsInterest) => string {
+  const partsOf = useInterestTitleParts()
+  return interest => partsOf(interest).join(' · ')
+}
+
+/** How many of an interest's places or topics its short title names. */
+const SHORT_TITLE_PARTS = 2
+
+/**
+ * An interest's title cut to its first few places or topics, and how many
+ * more there are, for a pill that has to stay compact. The count is kept
+ * apart so it can be shown in full while the names truncate.
+ */
+export function shortInterestTitle(parts: string[]): {
+  shown: string
+  more: number
+} {
+  return {
+    shown: parts.slice(0, SHORT_TITLE_PARTS).join(' · '),
+    more: Math.max(0, parts.length - SHORT_TITLE_PARTS),
+  }
+}
+
+/**
+ * The places, else the topics, an interest's title is made of: the title is
+ * them joined with “ · ”.
+ */
+export function useInterestTitleParts(): (interest: NewsInterest) => string[] {
   const {t: l, i18n} = useLingui()
   const themeName = useThemeName()
   const subLocationNames = new Map(
@@ -30,9 +57,9 @@ export function useInterestTitle(): (interest: NewsInterest) => string {
         .map(country => countryName(country, i18n.locale)),
       ...interest.subLocations.map(id => subLocationNames.get(id) ?? id),
     ]
-    if (places.length > 0) return places.join(' · ')
+    if (places.length > 0) return places
     const topics = interest.themes.map(themeName)
-    return topics.length > 0 ? topics.join(' · ') : l`Everywhere`
+    return topics.length > 0 ? topics : [l`Everywhere`]
   }
 }
 

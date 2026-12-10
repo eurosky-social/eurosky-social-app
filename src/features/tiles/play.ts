@@ -7,6 +7,7 @@ import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
 import * as Toast from '#/components/Toast'
 import {fetchIsTrustedTile} from './author'
+import {useIsScreenFocused} from './focus'
 import {fetchTilesPaused, type TilesPolicy, useTilesPolicy} from './policy'
 import {type TileRef} from './record'
 
@@ -82,7 +83,9 @@ export type TilePlayStatus = 'card' | 'loading' | 'active'
  * iOS and Android: the card until it is activated (a click, or at once with
  * `autoplay`), the checks before anything is loaded and the notice when one
  * of them refuses, the tile while it runs, and the card again when it is
- * stopped, fails to load, or tiles are paused under it.
+ * stopped, fails to load, tiles are paused under it, or its screen is left
+ * (another tab, a screen opened over it): a screen that is left stays
+ * mounted, and a tile left running in it would go on making its sound.
  *
  * `load` gets the tile going and resolves to whatever the embed needs to
  * show it (the loaded tile on the web; nothing on native, where mounting the
@@ -111,7 +114,7 @@ export function useTilePlay<T>({
   onOpen?: () => void
   /** The tile has loaded and is about to be shown. */
   onStart?: (loaded: T) => void
-  /** The tile is put away: stopped, or paused under it. */
+  /** The tile is put away: stopped, paused under it, or its screen left. */
   onStop?: () => void
 }): {
   status: TilePlayStatus
@@ -128,6 +131,11 @@ export function useTilePlay<T>({
   const queryClient = useQueryClient()
   const appviewClient = useAppviewClient()
   const policy = useTilesPolicy()
+  const focused = useIsScreenFocused()
+  const focusedRef = useRef(focused)
+  useEffect(() => {
+    focusedRef.current = focused
+  }, [focused])
   const [status, setStatus] = useState<TilePlayStatus>(
     autoplay && !preview ? 'loading' : 'card',
   )
@@ -162,7 +170,7 @@ export function useTilePlay<T>({
         safeMessage: reason,
         uri: tile.uri,
       })
-      Toast.show(l`Could not load this tile.`, {type: 'error'})
+      Toast.show(l`Could not load this mini.`, {type: 'error'})
       stop()
     },
     [l, stop, tile.uri],
@@ -181,11 +189,17 @@ export function useTilePlay<T>({
         if (result.played) latest.current.discard?.(result.loaded)
         return
       }
+      // The screen was left while the tile loaded: it does not start.
+      if (!focusedRef.current) {
+        if (result.played) latest.current.discard?.(result.loaded)
+        setStatus('card')
+        return
+      }
       if (!result.played) {
         Toast.show(
           result.refused === 'paused'
-            ? l`Tiles are paused right now.`
-            : l`This tile can't be played here: its author isn't verified.`,
+            ? l`Minis are paused right now.`
+            : l`This mini can't be played here: its author isn't verified.`,
           {type: 'warning'},
         )
         setStatus('card')
@@ -203,18 +217,30 @@ export function useTilePlay<T>({
 
   const autoplayedRef = useRef(false)
   useEffect(() => {
-    if (!autoplay || preview || !policy.enabled || autoplayedRef.current) {
+    if (
+      !autoplay ||
+      preview ||
+      !policy.enabled ||
+      !focused ||
+      autoplayedRef.current
+    ) {
       return
     }
     autoplayedRef.current = true
     void activate()
-  }, [autoplay, preview, policy.enabled, activate])
+  }, [autoplay, preview, policy.enabled, focused, activate])
 
   // Paused while running (the switch flipped under it): the tile comes down.
   useEffect(() => {
     if (policy.enabled || status !== 'active') return
     stop()
   }, [policy.enabled, status, stop])
+
+  // Its screen was left while it ran: the tile comes down, sound included.
+  useEffect(() => {
+    if (focused || status !== 'active') return
+    stop()
+  }, [focused, status, stop])
 
   return {
     status,

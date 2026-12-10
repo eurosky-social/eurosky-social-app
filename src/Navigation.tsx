@@ -256,12 +256,12 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Apps"
         // EUROSKY: no tiles in this build (features/tiles/availability.ts).
         getComponent={() => (TILES_AVAILABLE ? AppsScreen : NotFoundScreen)}
-        options={{title: title(msg`Apps`), requireAuth: true}}
+        options={{title: title(msg`Minis`), requireAuth: true}}
       />
       <Stack.Screen
         name="TileApp"
         getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
-        options={{title: title(msg`App`)}}
+        options={{title: title(msg`Mini`)}}
       />
       <Stack.Screen
         name="NewsSettings"

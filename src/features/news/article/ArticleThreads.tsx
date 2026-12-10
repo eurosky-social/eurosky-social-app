@@ -4,6 +4,7 @@ import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {PostFeedItem} from '#/view/com/posts/PostFeedItem'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {useNewsLabelsQuery, withNewsLabels} from '../labeler'
 import {useArticleThreadRepliesQueries} from '../queries'
 
 /** One row of the article's discussion: a post, or one of its replies. */
@@ -46,6 +47,17 @@ export function useArticleThreadItems({
   const replies = useArticleThreadRepliesQueries({
     uris: ordered.map(post => post.uri),
   })
+  /*
+   * Root posts and replies are fetched apart, so the article header, which
+   * reads the roots only, shares the first fetch rather than repeating it.
+   */
+  const {data: rootLabels} = useNewsLabelsQuery({
+    uris: ordered.map(post => post.uri),
+  })
+  const {data: replyLabels} = useNewsLabelsQuery({
+    uris: replies.flatMap(query => query.data ?? []).map(post => post.uri),
+  })
+  const newsLabels = new Map([...(rootLabels ?? []), ...(replyLabels ?? [])])
 
   /* Search results do not apply the app's moderation preferences for us. */
   if (!moderationOpts) return []
@@ -53,6 +65,7 @@ export function useArticleThreadItems({
   const items: ArticleThreadItem[] = []
   ordered.forEach((root, index) => {
     const slice = [root, ...(replies[index]?.data ?? [])]
+      .map(post => withNewsLabels(post, newsLabels))
       .map(post => ({post, moderation: moderatePost(post, moderationOpts)}))
       .filter(({moderation}) => !moderation.ui('contentList').filter)
     /* A reply without the post it answers would read as a stray post. */

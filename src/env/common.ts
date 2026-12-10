@@ -270,3 +270,14 @@ export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS !== 'false'
  */
 export const IS_PARTNER_PREVIEW =
   process.env.EXPO_PUBLIC_PARTNER_PREVIEW === '1'
+/**
+ * The labeler whose labels the news section shows as topics: `#topic` tags on
+ * posts and the article page's topic header (e.g. newslabeler.eurosky.social,
+ * `did:plc:hzjwybpjds675eb5f2pcygwy`). Unset, news topics are off and the app
+ * neither asks for nor shows them.
+ */
+export const NEWS_TOPICS_LABELER_DID: DidString | undefined =
+  (process.env.EXPO_PUBLIC_NEWS_TOPICS_LABELER_DID as DidString | undefined) ||
+  undefined
+/** Whether the build names a news topics labeler. */
+export const ENABLE_NEWS_TOPICS = !!NEWS_TOPICS_LABELER_DID

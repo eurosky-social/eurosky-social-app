@@ -777,7 +777,7 @@ export function DesktopLeftNav({
           {TILES_AVAILABLE && (
             <NavItem
               label={l({
-                message: 'Apps',
+                message: 'Minis',
                 context: 'link to the screen of installed tiles',
               })}
               href="/apps"
