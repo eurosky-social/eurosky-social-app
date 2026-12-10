@@ -3,7 +3,7 @@ import {useWindowDimensions, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 
 import {atoms as a} from '#/alf'
-import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
+import {useOpenTileLink} from '../../actions'
 import {TILE_APP_CHROME} from '../../constants'
 import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
 import {TilePlayer} from '../TilePlayer'
@@ -27,7 +27,7 @@ export function TileRunner({
   title: string
   onError: (message: string) => void
 }) {
-  const {linkWarningDialogControl} = useGlobalDialogsControlContext()
+  const openTileLink = useOpenTileLink()
   const [width, setWidth] = useState(0)
   const [sizing, setSizing] = useState<TileSizing | undefined>()
   // The height the running tile last asked for, over the size protocol.
@@ -54,13 +54,10 @@ export function TileRunner({
         }}
         onLink={(href, activated) => {
           /*
-           * A link out of the tile is ours to open, or not: the user sees
-           * the address first, in the dialog mu shows for any link it does
-           * not vouch for. A request nobody tapped for is dropped.
+           * A link out of the tile is ours to open, or not
+           * (`useOpenTileLink`). A request nobody tapped for is dropped.
            */
-          if (activated) {
-            linkWarningDialogControl.open({displayText: '', href})
-          }
+          if (activated) openTileLink(href)
         }}
         onError={onError}
       />

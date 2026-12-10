@@ -77,6 +77,12 @@ export type Device = {
    */
   tilesPaused?: {message?: string}
   /**
+   * EUROSKY: when each tile was last opened on this device, in milliseconds,
+   * by the tile's at-URI. What the Minis tab orders the installed ones by -
+   * see `#/features/tiles/recent`.
+   */
+  tilesOpened?: Record<string, number>
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.

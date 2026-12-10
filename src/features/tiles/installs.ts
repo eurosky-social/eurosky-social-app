@@ -155,7 +155,7 @@ export function useCanonicalTileUri(
 /** Thrown when the tile being installed has an unverified author. */
 export class UntrustedTileInstallError extends Error {
   constructor() {
-    super('Only tiles published by verified accounts can be installed')
+    super('Only minis published by verified accounts can be installed')
   }
 }
 

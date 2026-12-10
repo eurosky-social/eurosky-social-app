@@ -12,6 +12,7 @@ import {
   type QueryClient,
   type QueryKey,
   useInfiniteQuery,
+  useQueryClient,
 } from '@tanstack/react-query'
 
 import {AuthorFeedAPI} from '#/lib/api/feed/author'
@@ -41,6 +42,8 @@ import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
+import {ENABLE_NEWS_TOPICS} from '#/env'
+import {type NewsLabels, withNewsLabelsInFeed} from '#/features/news/labels'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -167,6 +170,7 @@ export function usePostFeedQuery(
   const enableFollowingToDiscoverFallback = followingPinnedIndex === 0
   const {hasSession} = useSession()
   const client = useAppviewClient()
+  const queryClient = useQueryClient()
   const lastRun = useRef<{
     data: InfiniteData<FeedPageUnselected>
     args: typeof selectArgs
@@ -216,6 +220,17 @@ export function usePostFeedQuery(
               userInterests,
               // Not in the query key. Reacting to it switching isn't important:
               enableFollowingToDiscoverFallback,
+              /*
+               * Topics for the news feed arrive after its pages. Merging them
+               * into the cached pages re-runs moderation, which shows them.
+               */
+              onNewsLabels: ENABLE_NEWS_TOPICS
+                ? labels =>
+                    queryClient.setQueryData<InfiniteData<FeedPageUnselected>>(
+                      RQKEY(feedDesc, params),
+                      data => withNewsLabelsInPages(data, labels),
+                    )
+                : undefined,
             }),
             cursor: undefined,
           }
@@ -430,6 +445,26 @@ export async function pollLatest(page: FeedPage | undefined) {
   return false
 }
 
+/**
+ * Cached feed pages with the news labeler's labels merged in. Pages none of
+ * whose posts gained a label are kept as they are, so their selection is
+ * reused.
+ */
+function withNewsLabelsInPages(
+  data: InfiniteData<FeedPageUnselected> | undefined,
+  labels: NewsLabels,
+): InfiniteData<FeedPageUnselected> | undefined {
+  if (!data) return data
+  let changed = false
+  const pages = data.pages.map(page => {
+    const feed = withNewsLabelsInFeed(page.feed, labels)
+    if (feed === page.feed) return page
+    changed = true
+    return {...page, feed}
+  })
+  return changed ? {...data, pages} : data
+}
+
 function createApi({
   feedDesc,
   feedParams,
@@ -437,6 +472,7 @@ function createApi({
   userInterests,
   client,
   enableFollowingToDiscoverFallback,
+  onNewsLabels,
 }: {
   feedDesc: FeedDescriptor
   feedParams: FeedParams
@@ -444,6 +480,7 @@ function createApi({
   userInterests?: string
   client: Client
   enableFollowingToDiscoverFallback: boolean
+  onNewsLabels: ((labels: NewsLabels) => void) | undefined
 }) {
   if (feedDesc === 'following') {
     if (feedParams.mergeFeedEnabled) {
@@ -494,7 +531,11 @@ function createApi({
     })
   } else if (feedDesc.startsWith('newsfeed')) {
     const [__, dids] = feedDesc.split('|')
-    return new NewsFeedAPI({client, dids: dids ? dids.split(',') : []})
+    return new NewsFeedAPI({
+      client,
+      dids: dids ? dids.split(',') : [],
+      onNewsLabels,
+    })
   } else if (feedDesc.startsWith('frontpage')) {
     // A frontpage merges its publisher account and reporters the same way
     // the news feed merges its sources: round-robin across author feeds.

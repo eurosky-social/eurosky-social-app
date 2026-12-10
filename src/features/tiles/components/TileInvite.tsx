@@ -129,7 +129,7 @@ function Invite({
         <Companion />
         <View style={[a.flex_1, a.gap_2xs, {paddingRight: 28}]}>
           <Text style={[a.text_md, a.font_semi_bold, a.leading_snug]}>
-            <Trans>Enjoying this mini-app?</Trans>
+            <Trans>Enjoying this mini?</Trans>
           </Text>
           <Text
             style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
@@ -149,10 +149,7 @@ function Invite({
           icon={EditIcon}
           label={l`Posts you can edit after you post them`}
         />
-        <Feature
-          icon={AppsIcon}
-          label={l`Mini-apps to install and keep at hand`}
-        />
+        <Feature icon={AppsIcon} label={l`Minis to install and keep at hand`} />
         <Feature
           icon={CompanionIcon}
           label={l`A companion like this one to keep you company`}

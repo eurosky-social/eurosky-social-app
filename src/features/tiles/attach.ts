@@ -1,4 +1,4 @@
-import {useCallback} from 'react'
+import {useCallback, useEffect, useRef} from 'react'
 import {type UriString} from '@atproto/lex'
 import {useLingui} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
@@ -32,7 +32,7 @@ export function useAttachTile(
     async (uri: string) => {
       if (!TILES_AVAILABLE) return false
       if (await fetchTilesPaused(queryClient)) {
-        Toast.show(l`Tiles are paused right now, so one can't be added.`, {
+        Toast.show(l`Minis are paused right now, so one can't be added.`, {
           type: 'error',
         })
         return false
@@ -52,7 +52,7 @@ export function useAttachTile(
         !(await fetchIsTrustedTile(queryClient, appviewClient, tile))
       ) {
         Toast.show(
-          l`Only tiles published by verified accounts can be posted.`,
+          l`Only minis published by verified accounts can be posted.`,
           {
             type: 'error',
           },
@@ -64,4 +64,22 @@ export function useAttachTile(
     },
     [dispatch, queryClient, appviewClient, chatClient, l],
   )
+}
+
+/**
+ * Attaches the tile a composer was opened with (see `takeTileUri`), once,
+ * through the same checks as a pasted one. Once only: if the author takes
+ * the card off again, it stays off.
+ */
+export function useAttachInitialTile(
+  uri: string | undefined,
+  dispatch: (action: PostAction) => void,
+): void {
+  const attach = useAttachTile(dispatch)
+  const done = useRef(false)
+  useEffect(() => {
+    if (!uri || done.current) return
+    done.current = true
+    void attach(uri)
+  }, [uri, attach])
 }

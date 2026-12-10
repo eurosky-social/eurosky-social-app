@@ -150,7 +150,7 @@ export function TileEmbed({
       setInset(undefined)
     },
   })
-  const title = link.title || l`Tile`
+  const title = link.title || l`Mini`
   const {height: viewportHeight} = useWindowDimensions()
   const limits = tileLimits(width, viewportHeight)
   const height = tileHeight(loaded?.manifest.sizing, width, asked, limits)
@@ -186,11 +186,11 @@ export function TileEmbed({
           }
           action={
             <Button
-              label={l`Close this app`}
+              label={l`Close this mini`}
               size="tiny"
               color="secondary"
               onPress={stop}>
-              <ButtonText>{l`Close App`}</ButtonText>
+              <ButtonText>{l`Close mini`}</ButtonText>
             </Button>
           }
         />

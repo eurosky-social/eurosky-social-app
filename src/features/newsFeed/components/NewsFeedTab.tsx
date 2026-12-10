@@ -18,6 +18,7 @@ import {
 } from '#/features/news/explore/components/ExploreColumn'
 import {NewsHubHeader} from '#/features/news/hub/NewsHubHeader'
 import {useCollapsingTitle} from '#/features/news/hub/useCollapsingTitle'
+import {NewsLabelerProvider} from '#/features/news/labeler'
 import {useInterestAccounts} from '../state/interestAccounts'
 import {NewsFeedRailColumn} from './NewsFeedRailColumn'
 
@@ -119,11 +120,14 @@ export function NewsFeedTab() {
               parentScrollHandlers.onScroll?.(event, context)
               titleCollapse.onScroll(event)
             }}>
-            <PostFeed
-              testID="newsFeed"
-              feed={`newsfeed|${dids.join(',')}`}
-              renderEmptyState={renderEmpty}
-            />
+            {/* The news labeler's topics show on the posts, as on articles. */}
+            <NewsLabelerProvider>
+              <PostFeed
+                testID="newsFeed"
+                feed={`newsfeed|${dids.join(',')}`}
+                renderEmptyState={renderEmpty}
+              />
+            </NewsLabelerProvider>
           </ScrollProvider>
         )}
         {wide && (

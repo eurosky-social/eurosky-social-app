@@ -3,7 +3,13 @@ import {type Service} from '@atproto/lex'
 import {api} from '@bsky/sdk'
 
 import {BRAND} from '#/config/brand'
-import {BLUESKY_PROXY_DID, CHAT_PROXY_DID, IS_DEV, MOD_PROXY_DID} from '#/env'
+import {
+  BLUESKY_PROXY_DID,
+  CHAT_PROXY_DID,
+  IS_DEV,
+  MOD_PROXY_DID,
+  NEWS_TOPICS_LABELER_DID,
+} from '#/env'
 import {type app} from '#/lexicons'
 
 export const LOCAL_DEV_SERVICE =
@@ -19,6 +25,13 @@ export const BLUESKY_APPVIEW = api.app.url
 export const BLUESKY_PUBLIC_APPVIEW = api.app.urlPublic
 /** ozone.eurosky.social; its DID document resolves the labeler service endpoint. */
 export const EUROSKY_LABELER_DID = 'did:plc:h5cmg4t64mj4pxmqaiaoam7c'
+/**
+ * Labelers whose labels are topics rather than warnings; shown as `#topic`.
+ * The build's news topics labeler (`NEWS_TOPICS_LABELER_DID`), if it names one.
+ */
+export const TOPIC_LABELER_DIDS: readonly string[] = NEWS_TOPICS_LABELER_DID
+  ? [NEWS_TOPICS_LABELER_DID]
+  : []
 export const DEFAULT_SERVICE = BSKY_SERVICE
 export const HELP_DESK_URL = BRAND.links.helpDesk
 export const CHAT_SERVICE = BRAND.services.chat

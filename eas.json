@@ -67,7 +67,8 @@
       },
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_ENV": "production"
+        "EXPO_PUBLIC_ENV": "production",
+        "EXPO_PUBLIC_ENABLE_TILES_NATIVE": "true"
       }
     },
     "testflight": {
@@ -81,7 +82,8 @@
       },
       "channel": "testflight",
       "env": {
-        "EXPO_PUBLIC_ENV": "testflight"
+        "EXPO_PUBLIC_ENV": "testflight",
+        "EXPO_PUBLIC_ENABLE_TILES_NATIVE": "true"
       }
     },
     "testflight-android": {
@@ -102,6 +104,7 @@
       "channel": "testflight",
       "env": {
         "EXPO_PUBLIC_ENV": "testflight",
+        "EXPO_PUBLIC_ENABLE_TILES_NATIVE": "true",
         "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
       }
     }

@@ -160,8 +160,8 @@ export function TileCard({
                 t.atoms.text_contrast_medium,
               ]}>
               {paused.message
-                ? l`Tiles are paused for now: ${paused.message}`
-                : l`Tiles are paused for now.`}
+                ? l`Minis are paused for now: ${paused.message}`
+                : l`Minis are paused for now.`}
             </Text>
           )}
           {untrusted && (
@@ -172,7 +172,7 @@ export function TileCard({
                 a.pb_sm,
                 t.atoms.text_contrast_medium,
               ]}>
-              {l`This tile can't be played here: its author isn't verified.`}
+              {l`This mini can't be played here: its author isn't verified.`}
             </Text>
           )}
         </View>
