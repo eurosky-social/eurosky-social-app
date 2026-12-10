@@ -60,7 +60,7 @@ running tile instead of following the link.
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
 | `permissions.ts` | whether a tile's author is trusted, and the error the post pipeline throws |
-| `availability.ts` | whether this build has tiles at all: off on native unless `EXPO_PUBLIC_ENABLE_TILES_NATIVE=true` |
+| `availability.ts` | whether this build has tiles at all: off with `EXPO_PUBLIC_ENABLE_TILES=false`, and on native unless `EXPO_PUBLIC_ENABLE_TILES_NATIVE=true` |
 | `policy.ts` | the switch that pauses every tile: the admin repo's `social.mu.tiles.policy` record, read at play time |
 | `author.ts` | the author of a tile (the repo in its URI), the trust check, and the hook the card footer uses |
 | `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path, the toolbar button and a composer opened with a tile |
@@ -323,8 +323,11 @@ sign-in screens for every page.
 
 ## Pausing every tile
 
-In a native build without `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (see "Native")
-the record is never read and tiles are off.
+In a native build without `EXPO_PUBLIC_ENABLE_TILES_NATIVE` (see "Native"),
+or any build with `EXPO_PUBLIC_ENABLE_TILES=false`, the record is never read
+and tiles are off. The record pauses tiles in every build of the brand at once;
+a build that should have none, such as a partner's web build, sets
+`EXPO_PUBLIC_ENABLE_TILES=false` instead.
 
 `social.mu.tiles.policy` (`lexicons/social/mu/tiles/policy.json`) is a
 singleton record in the brand's admin repo, the account that owns the
