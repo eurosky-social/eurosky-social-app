@@ -67,9 +67,10 @@ the topic's page, `/topics/<topic>` (`#/screens/PostTopic`): the service's
 `getTopicPosts` gives the posts' URIs, the viewer's AppView the posts. The
 header shows the most common spelling and the last 7 days' counts
 (`getTopic`). Once the service has published the topic's feed, the page
-stands for it: its header pins the feed to Home, as the feed's own page does
-(`components/TopicFeedPin.tsx`), and once pinned, a menu unpins it or removes
-it from the viewer's feeds.
+stands for it: its header is the feed's own page's (`CustomFeedHeader`, with
+the topic's counts under the name), so the page has the feed's controls: the
+name opens the feed's card (Like, Pin feed, Report feed, Share), and the pin
+beside it pins the feed to Home.
 
 ## When the service can't be reached
 

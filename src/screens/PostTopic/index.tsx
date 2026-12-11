@@ -11,19 +11,22 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {shareUrl} from '#/lib/sharing'
 import {cleanError} from '#/lib/strings/errors'
 import {toShareUrl} from '#/lib/strings/url-helpers'
+import {
+  isFeedSourceFeedInfo,
+  useFeedSourceInfoQuery,
+} from '#/state/queries/feed'
 import {useSession} from '#/state/session'
 import {Post} from '#/view/com/post/Post'
 import {FAB} from '#/view/com/util/fab/FAB'
 import {List} from '#/view/com/util/List'
+import {CustomFeedHeader} from '#/screens/CustomFeed/components/CustomFeedHeader'
 import {useTheme} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
 import {ArrowOutOfBoxModified_Stroke2_Corner2_Rounded as ShareIcon} from '#/components/icons/ArrowOutOfBox'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
 import * as Layout from '#/components/Layout'
 import {ListFooter, ListMaybePlaceholder} from '#/components/Lists'
-import {IS_IOS} from '#/env'
 import {type TopicView} from '#/features/topics/client'
-import {TopicFeedPin} from '#/features/topics/components/TopicFeedPin'
 import {TOPICS_ENABLED} from '#/features/topics/config'
 import {topicFromParam} from '#/features/topics/links'
 import {useTopicPostsQuery, useTopicQuery} from '#/features/topics/queries'
@@ -39,8 +42,9 @@ const keyExtractor = (item: app.bsky.feed.defs.PostView) => item.uri
 /**
  * A topic's page: the posts that chose the topic and the posts with its
  * hashtag, newest first (src/features/topics). Any spelling opens it. It
- * stands for the topic's feed too: once the feed is published, the page pins
- * it to Home. A thread started here starts with the topic.
+ * stands for the topic's feed too: once the feed is published, the page has
+ * the feed's own page's header and controls. A thread started here starts
+ * with the topic.
  */
 export function PostTopicScreen({
   route,
@@ -52,48 +56,14 @@ export function PostTopicScreen({
   const topic = topicFromParam(route.params.topic)
   const {data: info} = useTopicQuery(topic)
   const title = info?.displayName ?? cleanTopic(topic)
-  const feed =
-    hasSession && info?.feed
-      ? {uri: info.feed, displayName: info.displayName}
-      : undefined
-
-  const onShare = () => {
-    void shareUrl(toShareUrl(`/topics/${encodeURIComponent(title)}`))
-  }
 
   return (
     <Layout.Screen testID="postTopicScreen">
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        {/* Balances the pin on the right: iOS centres the name. */}
-        {feed && IS_IOS ? <Layout.Header.Slot /> : null}
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
-          {info && info.postCount > 0 ? (
-            <Layout.Header.SubtitleText>
-              <TopicCounts topic={info} />
-            </Layout.Header.SubtitleText>
-          ) : null}
-        </Layout.Header.Content>
-        {feed ? (
-          <Layout.Header.Slot>
-            <TopicFeedPin feed={feed} />
-          </Layout.Header.Slot>
-        ) : null}
-        <Layout.Header.Slot>
-          <Button
-            label={l`Share`}
-            size="small"
-            variant="ghost"
-            color="primary"
-            shape="round"
-            onPress={onShare}
-            hitSlop={HITSLOP_10}
-            style={[{right: -3}]}>
-            <ButtonIcon icon={ShareIcon} size="md" />
-          </Button>
-        </Layout.Header.Slot>
-      </Layout.Header.Outer>
+      {info?.feed ? (
+        <TopicFeedHeader feed={info.feed} topic={info} />
+      ) : (
+        <TopicHeader title={title} topic={info ?? undefined} />
+      )}
       {TOPICS_ENABLED ? (
         <TopicPosts topic={topic} />
       ) : (
@@ -114,6 +84,62 @@ export function PostTopicScreen({
         />
       ) : null}
     </Layout.Screen>
+  )
+}
+
+/** The topic's name and counts, and a way to share the page. */
+function TopicHeader({title, topic}: {title: string; topic?: TopicView}) {
+  const {t: l} = useLingui()
+
+  const onShare = () => {
+    void shareUrl(toShareUrl(`/topics/${encodeURIComponent(title)}`))
+  }
+
+  return (
+    <Layout.Header.Outer>
+      <Layout.Header.BackButton />
+      <Layout.Header.Content>
+        <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
+        {topic && topic.postCount > 0 ? (
+          <Layout.Header.SubtitleText>
+            <TopicCounts topic={topic} />
+          </Layout.Header.SubtitleText>
+        ) : null}
+      </Layout.Header.Content>
+      <Layout.Header.Slot>
+        <Button
+          label={l`Share`}
+          size="small"
+          variant="ghost"
+          color="primary"
+          shape="round"
+          onPress={onShare}
+          hitSlop={HITSLOP_10}
+          style={[{right: -3}]}>
+          <ButtonIcon icon={ShareIcon} size="md" />
+        </Button>
+      </Layout.Header.Slot>
+    </Layout.Header.Outer>
+  )
+}
+
+/**
+ * The header of a topic whose feed is published: the feed's own page's, so
+ * the page has the feed's controls (its card with Like, Pin, Report and
+ * Share, and the pin), with the topic's counts under the name. The topic's
+ * own header until the feed is described.
+ */
+function TopicFeedHeader({feed, topic}: {feed: string; topic: TopicView}) {
+  const {data: feedInfo} = useFeedSourceInfoQuery({uri: feed})
+  if (!feedInfo || !isFeedSourceFeedInfo(feedInfo)) {
+    return <TopicHeader title={topic.displayName} topic={topic} />
+  }
+  return (
+    <CustomFeedHeader
+      info={feedInfo}
+      isTrending={false}
+      subtitle={topic.postCount > 0 ? <TopicCounts topic={topic} /> : undefined}
+    />
   )
 }
 
