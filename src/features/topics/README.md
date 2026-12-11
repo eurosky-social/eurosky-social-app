@@ -40,13 +40,16 @@ one of:
 - **typed**, with suggestions from the service (`searchTopics`) and “Tag new
   topic” for one nobody has used. Spaces are allowed, 40 characters at most.
   Typing, picking or clearing the field stops the hashtag from changing it.
-- **the topic of the feed it was started from**: a new thread started from a
-  topic's published feed (the compose button of a home feed or of the feed's
-  own page; on desktop, the left column's button while Home shows the feed)
-  starts with that topic, as the writer's choice, so hashtags don't change it.
-  The composer gets the feed as `startedFromFeed` and asks the service
-  (`getTopic` with `feed`) which topic it is. Only feed generators are asked
-  about; a topic the writer chose before the answer comes stays.
+- **the topic of the page it was started from**: a new thread started from a
+  topic's page or from a topic's published feed starts with that topic, as the
+  writer's choice, so hashtags don't change it. The writer can still change or
+  clear it. The topic page's compose button gives the composer the topic
+  (`topic`); the compose button of a home feed or of a feed's own page gives
+  the feed (`startedFromFeed`), and the composer asks the service (`getTopic`
+  with `feed`) which topic it is. Only feed generators are asked about; a
+  topic the writer chose before the answer comes stays. On desktop, the left
+  column's button gives what the screen shows: Home's feed, a feed page's
+  feed, or a topic page's topic (`compose.ts`).
 
 The decisions are in `draft.ts`; the composer's reducer keeps a `TopicDraft`
 and `post()` in `#/lib/api` writes the tag (`topicTagOf`) on the first post
@@ -63,8 +66,10 @@ under the author of a thread's main post, as the author spelled it. It opens
 the topic's page, `/topics/<topic>` (`#/screens/PostTopic`): the service's
 `getTopicPosts` gives the posts' URIs, the viewer's AppView the posts. The
 header shows the most common spelling and the last 7 days' counts
-(`getTopic`). Once the service has published the topic's feed, the page links
-to it, where it can be pinned.
+(`getTopic`). Once the service has published the topic's feed, the page
+stands for it: its header pins the feed to Home, as the feed's own page does
+(`components/TopicFeedPin.tsx`), and once pinned, a menu unpins it or removes
+it from the viewer's feeds.
 
 ## When the service can't be reached
 

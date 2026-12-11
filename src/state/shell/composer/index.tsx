@@ -96,6 +96,11 @@ export interface ComposerOpts {
    */
   startedFromFeed?: string
   /**
+   * EUROSKY: the topic a new thread starts with (a topic's page), as the
+   * writer's choice. The writer can change or clear it.
+   */
+  topic?: string
+  /**
    * Eurosky: second of the replied-to post's video that the reply is about.
    * When left out, it is filled in from the player if the video was watched
    * just before replying.

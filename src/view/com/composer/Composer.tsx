@@ -283,6 +283,7 @@ export const ComposePost = ({
   editPost: initEditPost,
   mediaTime: initMediaTime,
   startedFromFeed,
+  topic: initTopic,
   cancelRef,
 }: Props & {
   cancelRef?: React.RefObject<CancelRef | null>
@@ -409,6 +410,8 @@ export const ComposePost = ({
       initMention,
       initInteractionSettings: preferences?.postInteractionSettings,
       initEditPost,
+      // EUROSKY: a new thread started from a topic's page starts with it.
+      initTopic: replyTo ? undefined : initTopic,
     },
     createComposerState,
   )

@@ -68,12 +68,13 @@ export function withKnownSpelling(
 }
 
 /**
- * The topic once the topics service named the topic of the feed the thread
- * was started from (a home feed, or a feed's own page): it starts with that
- * topic, as the writer's choice, so hashtags no longer change it. A topic the
- * writer already typed, picked or cleared is kept.
+ * The topic once the thread starts with one: started from a topic's page, or
+ * from a feed the topics service names the topic of (a home feed, or a feed's
+ * own page). It starts with that topic, as the writer's choice, so hashtags
+ * no longer change it. A topic the writer already typed, picked or cleared is
+ * kept.
  */
-export function withFeedTopic(
+export function withStartingTopic(
   draft: TopicDraft,
   displayName: string,
 ): TopicDraft {

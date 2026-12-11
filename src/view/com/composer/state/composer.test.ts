@@ -379,6 +379,30 @@ describe('the topic of a thread (EUROSKY)', () => {
     expect(hashtagFirst.topic?.value).toBe('Formula 1')
   })
 
+  it("starts with the topic of the topic page it was started from, as the writer's", () => {
+    const fromTopicPage = (initText?: string) =>
+      createComposerState({
+        initText,
+        initMention: undefined,
+        initImageUris: undefined,
+        initQuoteUri: undefined,
+        initInteractionSettings: undefined,
+        initExternalUri: undefined,
+        initEditPost: undefined,
+        initTopic: ' #Formula  1 ',
+      })
+    let state = fromTopicPage()
+    expect(state.topic).toEqual({value: 'Formula 1', followsHashtag: false})
+    expect(state.isDirty).toBe(false)
+    // Hashtags, typed or shared, don't change it.
+    state = writeFirstPost(state, 'Lap 12 #Monza')
+    expect(state.topic?.value).toBe('Formula 1')
+    expect(fromTopicPage('Read this #Monza').topic?.value).toBe('Formula 1')
+    // The writer can still change or clear it.
+    state = composerReducer(state, {type: 'set_topic', value: ''})
+    expect(state.topic).toEqual({value: '', followsHashtag: false})
+  })
+
   it("keeps a topic the writer chose before the feed's topic was named", () => {
     const state = composerReducer(createState(), {
       type: 'set_topic',

@@ -35,8 +35,8 @@ import {
   followFirstHashtag,
   NEW_TOPIC_DRAFT,
   type TopicDraft,
-  withFeedTopic,
   withKnownSpelling,
+  withStartingTopic,
 } from '#/features/topics/draft'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -437,7 +437,7 @@ export function composerReducer(
     case 'apply_feed_topic': {
       // Not a change of the writer's: closing still needs no confirmation.
       if (!state.topic) return state
-      const topic = withFeedTopic(state.topic, action.displayName)
+      const topic = withStartingTopic(state.topic, action.displayName)
       return topic === state.topic ? state : {...state, topic}
     }
   }
@@ -453,6 +453,14 @@ function followFirstPost(
 ): TopicDraft | undefined {
   if (!topic || !posts[0]) return topic
   return followFirstHashtag(topic, posts[0].richtext)
+}
+
+/** EUROSKY: a new thread's topic, when it starts with one. */
+function startingTopic(
+  topic: TopicDraft,
+  initTopic: string | undefined,
+): TopicDraft {
+  return initTopic ? withStartingTopic(topic, initTopic) : topic
 }
 
 function postReducer(state: PostDraft, action: PostAction): PostDraft {
@@ -732,6 +740,7 @@ export function createComposerState({
   initQuoteUri,
   initInteractionSettings,
   initEditPost,
+  initTopic,
 }: {
   initText: string | undefined
   initExternalUri: string | undefined
@@ -741,6 +750,8 @@ export function createComposerState({
   initInteractionSettings:
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
   initEditPost: ComposerOpts['editPost']
+  /** EUROSKY: the topic the thread starts with (a topic's page). */
+  initTopic?: string
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {
@@ -854,7 +865,10 @@ export function createComposerState({
     isDirty: false,
     topic: initEditPost
       ? undefined
-      : followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
+      : startingTopic(
+          followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
+          initTopic,
+        ),
     editPost:
       initEditPost && editable
         ? {

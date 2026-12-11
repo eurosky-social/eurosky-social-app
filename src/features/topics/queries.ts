@@ -1,6 +1,7 @@
 import {
   type InfiniteData,
   keepPreviousData,
+  type QueryClient,
   type QueryKey,
   useInfiniteQuery,
   useQuery,
@@ -17,9 +18,10 @@ import {
   searchQueryOf,
   searchTopics,
   type TopicPostsPage,
+  type TopicView,
 } from './client'
 import {TOPICS_ENABLED} from './config'
-import {topicKey} from './tag'
+import {cleanTopic, topicKey} from './tag'
 
 const topicSuggestionsQueryKeyRoot = 'topic-suggestions'
 const topicQueryKeyRoot = 'topic'
@@ -57,6 +59,17 @@ export function useTopicQuery(topic: string | undefined) {
     staleTime: STALE.MINUTES.ONE,
     retry: false,
   })
+}
+
+/**
+ * The name a topic's page shows for `topic` (any spelling): the topics
+ * service's, once the page has it, else the spelling cleaned.
+ */
+export function topicPageTitle(queryClient: QueryClient, topic: string) {
+  const info = queryClient.getQueryData<TopicView | null>(
+    createQueryKey(topicQueryKeyRoot, {key: topicKey(topic)}),
+  )
+  return info?.displayName ?? cleanTopic(topic)
 }
 
 /**

@@ -6,8 +6,8 @@ import {
   firstHashtag,
   followFirstHashtag,
   NEW_TOPIC_DRAFT,
-  withFeedTopic,
   withKnownSpelling,
+  withStartingTopic,
 } from '../draft'
 
 function typed(text: string) {
@@ -97,9 +97,9 @@ describe('the spelling the topics service knows', () => {
   })
 })
 
-describe('the topic of the feed the thread was started from', () => {
+describe('the topic the thread starts with', () => {
   it("fills an untouched topic, as the writer's choice", () => {
-    expect(withFeedTopic(NEW_TOPIC_DRAFT, 'Formula 1')).toEqual({
+    expect(withStartingTopic(NEW_TOPIC_DRAFT, 'Formula 1')).toEqual({
       value: 'Formula 1',
       followsHashtag: false,
     })
@@ -107,23 +107,25 @@ describe('the topic of the feed the thread was started from', () => {
 
   it('replaces a topic the first hashtag filled', () => {
     const draft = followFirstHashtag(NEW_TOPIC_DRAFT, typed('Lap 12 #Monza'))
-    expect(withFeedTopic(draft, 'Formula 1')).toEqual(chosenTopic('Formula 1'))
+    expect(withStartingTopic(draft, 'Formula 1')).toEqual(
+      chosenTopic('Formula 1'),
+    )
   })
 
   it('leaves a topic the writer typed, picked or cleared', () => {
     for (const draft of [chosenTopic('Night Trains'), chosenTopic('')]) {
-      expect(withFeedTopic(draft, 'Formula 1')).toBe(draft)
+      expect(withStartingTopic(draft, 'Formula 1')).toBe(draft)
     }
   })
 
   it('is cleaned and kept to what a tag holds', () => {
-    expect(withFeedTopic(NEW_TOPIC_DRAFT, '  #Formula   1 ').value).toBe(
+    expect(withStartingTopic(NEW_TOPIC_DRAFT, '  #Formula   1 ').value).toBe(
       'Formula 1',
     )
     const long = 'Night Trains '.repeat(5)
-    expect(withFeedTopic(NEW_TOPIC_DRAFT, long).value).toBe(
+    expect(withStartingTopic(NEW_TOPIC_DRAFT, long).value).toBe(
       'Night Trains Night Trains Night Trains N',
     )
-    expect(withFeedTopic(NEW_TOPIC_DRAFT, ' ## ')).toBe(NEW_TOPIC_DRAFT)
+    expect(withStartingTopic(NEW_TOPIC_DRAFT, ' ## ')).toBe(NEW_TOPIC_DRAFT)
   })
 })
