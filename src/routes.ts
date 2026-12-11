@@ -116,6 +116,8 @@ export const router = new Router<AllNavigatableRoutes>({
   // hashtags
   Hashtag: '/hashtag/:tag',
   Topic: '/topic/:topic',
+  // EUROSKY: a topic posts chose (src/features/topics)
+  PostTopic: '/topics/:topic',
   // DMs
   Messages: '/messages',
   MessagesSettings: '/messages/settings',

@@ -50,6 +50,7 @@ import {tileCardLink} from '#/features/tiles/links'
 import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
 import {fetchTilesPaused, TilesPausedError} from '#/features/tiles/policy'
 import {type TileExternal} from '#/features/tiles/record'
+import {topicTagOf} from '#/features/topics/tag'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -86,6 +87,13 @@ interface PostOpts {
    * link at the end of the text, so other apps show the moment too.
    */
   mediaTime?: {videoPostUri: string; seconds: number}
+  /**
+   * Eurosky: the topic the thread chooses, as typed or taken from a hashtag.
+   * Written on the first post as a `tags` entry
+   * (`social.eurosky.topic:<topic>`, see `#/features/topics`); a reply carries
+   * none.
+   */
+  topic?: string
 }
 
 /**
@@ -177,6 +185,10 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
     const {text, facets} = mediaTime
       ? appendMediaTimeLink(rt, mediaTime)
       : {text: rt.text, facets: rt.facets}
+    const topicTag =
+      i === 0 && !opts.replyTo && opts.topic
+        ? topicTagOf(opts.topic)
+        : undefined
     const record: PostRecordWithMediaTime = {
       // IMPORTANT: $type has to exist, CID is calculated with the `$type` field
       // present and will produce the wrong CID if you omit it.
@@ -188,6 +200,7 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       embed,
       langs,
       labels,
+      ...(topicTag ? {tags: [topicTag]} : {}),
       ...(mediaTime
         ? {[MEDIA_TIME_FIELD]: createMediaTimeValue(mediaTime.seconds)}
         : {}),

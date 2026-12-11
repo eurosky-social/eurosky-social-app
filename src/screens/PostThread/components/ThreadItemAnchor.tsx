@@ -62,6 +62,7 @@ import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useActorStatus} from '#/features/liveNow'
 import {TileInvite} from '#/features/tiles/components/TileInvite'
 import {getTileRef} from '#/features/tiles/record'
+import {PostTopic} from '#/features/topics/components/PostTopic'
 import {type app} from '#/lexicons'
 
 export type ThreadItemAnchorReaderSeam = ReaderSeamData & {
@@ -292,53 +293,57 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 onBeforePress={onOpenAuthor}
               />
             </View>
-            <Link
-              to={authorHref}
-              style={[a.flex_1]}
-              label={sanitizeDisplayName(
-                post.author.displayName || sanitizeHandle(post.author.handle),
-                moderation.ui('displayName'),
-              )}
-              onPress={onOpenAuthor}>
-              <View style={[a.flex_1, a.align_start]}>
-                <ProfileHoverCard did={post.author.did} style={[a.w_full]}>
-                  <View style={[a.flex_row, a.align_center]}>
+            <View style={[a.flex_1]}>
+              <Link
+                to={authorHref}
+                style={[a.flex_1]}
+                label={sanitizeDisplayName(
+                  post.author.displayName || sanitizeHandle(post.author.handle),
+                  moderation.ui('displayName'),
+                )}
+                onPress={onOpenAuthor}>
+                <View style={[a.flex_1, a.align_start]}>
+                  <ProfileHoverCard did={post.author.did} style={[a.w_full]}>
+                    <View style={[a.flex_row, a.align_center]}>
+                      <Text
+                        emoji
+                        style={[
+                          a.flex_shrink,
+                          a.text_lg,
+                          a.font_semi_bold,
+                          a.leading_snug,
+                        ]}
+                        numberOfLines={1}>
+                        {sanitizeDisplayName(
+                          post.author.displayName ||
+                            sanitizeHandle(post.author.handle),
+                          moderation.ui('displayName'),
+                        )}
+                      </Text>
+
+                      <View style={[a.pl_xs]}>
+                        <ProfileBadges
+                          profile={authorShadow}
+                          size="md"
+                          interactive
+                        />
+                      </View>
+                    </View>
                     <Text
-                      emoji
                       style={[
-                        a.flex_shrink,
-                        a.text_lg,
-                        a.font_semi_bold,
+                        a.text_md,
                         a.leading_snug,
+                        t.atoms.text_contrast_medium,
                       ]}
                       numberOfLines={1}>
-                      {sanitizeDisplayName(
-                        post.author.displayName ||
-                          sanitizeHandle(post.author.handle),
-                        moderation.ui('displayName'),
-                      )}
+                      {sanitizeHandle(post.author.handle, '@')}
                     </Text>
-
-                    <View style={[a.pl_xs]}>
-                      <ProfileBadges
-                        profile={authorShadow}
-                        size="md"
-                        interactive
-                      />
-                    </View>
-                  </View>
-                  <Text
-                    style={[
-                      a.text_md,
-                      a.leading_snug,
-                      t.atoms.text_contrast_medium,
-                    ]}
-                    numberOfLines={1}>
-                    {sanitizeHandle(post.author.handle, '@')}
-                  </Text>
-                </ProfileHoverCard>
-              </View>
-            </Link>
+                  </ProfileHoverCard>
+                </View>
+              </Link>
+              {/* EUROSKY: "› Topic" under the author, outside the author's link */}
+              <PostTopic record={record} />
+            </View>
             <View collapsable={false} style={[a.self_center]}>
               <ThreadItemAnchorFollowButton
                 did={post.author.did}

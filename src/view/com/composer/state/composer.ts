@@ -30,6 +30,14 @@ import {
   suggestLinkCardUri,
 } from '#/view/com/composer/text-input/text-input-util'
 import {type Gif} from '#/features/gifPicker/types'
+import {
+  chosenTopic,
+  followFirstHashtag,
+  NEW_TOPIC_DRAFT,
+  type TopicDraft,
+  withKnownSpelling,
+  withStartingTopic,
+} from '#/features/topics/draft'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -127,6 +135,11 @@ export type ComposerState = {
   loadedMediaMap?: Map<string, string>
   /** Set of original localRef paths from the draft being edited. Used to identify orphaned media on save. */
   originalLocalRefs?: Set<string>
+  /**
+   * EUROSKY: the topic the thread chooses, written on its first post. None
+   * while editing: an edit saves only the text.
+   */
+  topic?: TopicDraft
   /** The post being edited, if any. */
   editPost?: {
     uri: string
@@ -183,6 +196,12 @@ export type ComposerAction =
       type: 'mark_saved'
       draftId: string
     }
+  /** EUROSKY: the writer typed, picked or cleared the thread's topic. */
+  | {type: 'set_topic'; value: string}
+  /** EUROSKY: the topics service knows the hashtag's topic by this name. */
+  | {type: 'apply_known_topic'; displayName: string}
+  /** EUROSKY: the feed the thread was started from is this topic's. */
+  | {type: 'apply_feed_topic'; displayName: string}
 
 /**
  * Threshold for picking between embed variants. <= this count uses the
@@ -274,6 +293,7 @@ export function composerReducer(
         ...state,
         isDirty: true,
         editPost,
+        topic: followFirstPost(state.topic, nextPosts),
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -327,6 +347,7 @@ export function composerReducer(
         isDirty: true,
         activePostIndex: nextActivePostIndex,
         mutableNeedsFocusActive: true,
+        topic: followFirstPost(state.topic, nextPosts),
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -362,6 +383,11 @@ export function composerReducer(
         isDirty: false,
         loadedMediaMap: loadedMedia,
         originalLocalRefs,
+        /*
+         * Drafts have no place for a topic, so a restored thread takes it
+         * from its first hashtag again; a typed topic is not kept.
+         */
+        topic: followFirstPost(NEW_TOPIC_DRAFT, posts),
         thread: {
           posts,
           postgate: createPostgateRecord({
@@ -395,7 +421,46 @@ export function composerReducer(
         draftId: action.draftId,
       }
     }
+    case 'set_topic': {
+      if (!state.topic) return state
+      return {
+        ...state,
+        isDirty: true,
+        topic: chosenTopic(action.value),
+      }
+    }
+    case 'apply_known_topic': {
+      if (!state.topic) return state
+      const topic = withKnownSpelling(state.topic, action.displayName)
+      return topic === state.topic ? state : {...state, topic}
+    }
+    case 'apply_feed_topic': {
+      // Not a change of the writer's: closing still needs no confirmation.
+      if (!state.topic) return state
+      const topic = withStartingTopic(state.topic, action.displayName)
+      return topic === state.topic ? state : {...state, topic}
+    }
   }
+}
+
+/**
+ * EUROSKY: the thread's topic once its posts changed: a topic that follows the
+ * first hashtag follows the first post's.
+ */
+function followFirstPost(
+  topic: TopicDraft | undefined,
+  posts: PostDraft[],
+): TopicDraft | undefined {
+  if (!topic || !posts[0]) return topic
+  return followFirstHashtag(topic, posts[0].richtext)
+}
+
+/** EUROSKY: a new thread's topic, when it starts with one. */
+function startingTopic(
+  topic: TopicDraft,
+  initTopic: string | undefined,
+): TopicDraft {
+  return initTopic ? withStartingTopic(topic, initTopic) : topic
 }
 
 function postReducer(state: PostDraft, action: PostAction): PostDraft {
@@ -675,6 +740,7 @@ export function createComposerState({
   initQuoteUri,
   initInteractionSettings,
   initEditPost,
+  initTopic,
 }: {
   initText: string | undefined
   initExternalUri: string | undefined
@@ -684,6 +750,8 @@ export function createComposerState({
   initInteractionSettings:
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
   initEditPost: ComposerOpts['editPost']
+  /** EUROSKY: the topic the thread starts with (a topic's page). */
+  initTopic?: string
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {
@@ -795,6 +863,12 @@ export function createComposerState({
     activePostIndex: 0,
     mutableNeedsFocusActive: false,
     isDirty: false,
+    topic: initEditPost
+      ? undefined
+      : startingTopic(
+          followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
+          initTopic,
+        ),
     editPost:
       initEditPost && editable
         ? {

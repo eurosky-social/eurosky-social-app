@@ -10,6 +10,7 @@ import {PlatformInfo} from '@bsky.app/expo-bluesky-swiss-army'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation, useNavigationState} from '@react-navigation/native'
+import {useQueryClient} from '@tanstack/react-query'
 
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
@@ -38,6 +39,7 @@ import {useUnreadNotifications} from '#/state/queries/notifications/unread'
 import {useProfilesQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
+import {useSelectedFeed} from '#/state/shell/selected-feed'
 import {useCloseAllActiveElements} from '#/state/util'
 import {LoadingPlaceholder} from '#/view/com/util/LoadingPlaceholder'
 import {PressableWithHover} from '#/view/com/util/PressableWithHover'
@@ -119,6 +121,7 @@ import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {composeStartOf} from '#/features/topics/compose'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
 import {getComposeButtonLayout} from './composeButtonLayout'
@@ -631,6 +634,8 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
   const {t: l} = useLingui()
   const [isFetchingHandle, setIsFetchingHandle] = useState(false)
   const fetchHandle = useFetchHandle()
+  const selectedFeed = useSelectedFeed()
+  const queryClient = useQueryClient()
 
   const getProfileHandle = async () => {
     const routes = getState()?.routes
@@ -664,8 +669,22 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
     return undefined
   }
 
+  // EUROSKY: the feed or topic the screen shows; a topic's page and a topic's
+  // feed give the new thread its topic.
+  const getComposeStart = () => {
+    const routes = getState()?.routes
+    return composeStartOf(routes?.[routes.length - 1], {
+      selectedFeed,
+      queryClient,
+    })
+  }
+
   const onPressCompose = async () =>
-    openComposer({mention: await getProfileHandle(), logContext: 'Fab'})
+    openComposer({
+      mention: await getProfileHandle(),
+      ...getComposeStart(),
+      logContext: 'Fab',
+    })
 
   const layout = getComposeButtonLayout({minimal, isNative: IS_NATIVE})
 
