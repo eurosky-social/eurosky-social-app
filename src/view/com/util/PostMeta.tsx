@@ -22,6 +22,7 @@ import {Text} from '#/components/Typography'
 import {IS_ANDROID} from '#/env'
 import {useNameStyle} from '#/features/avatarDecorations'
 import {useActorStatus} from '#/features/liveNow'
+import {PostTopic} from '#/features/topics/components/PostTopic'
 import {type app} from '#/lexicons'
 import {TimeElapsed} from './TimeElapsed'
 import {PreviewableUserAvatar} from './UserAvatar'
@@ -138,6 +139,13 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
             </MaybeLinkText>
           </View>
         </ProfileHoverCard>
+
+        {/* EUROSKY: "› Topic", the topic the post chose */}
+        <PostTopic
+          record={opts.record}
+          disabled={opts.linkDisabled}
+          style={[a.pl_xs]}
+        />
 
         <TimeElapsed timestamp={opts.timestamp}>
           {({timeElapsed}) => (

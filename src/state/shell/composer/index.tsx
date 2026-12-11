@@ -90,6 +90,17 @@ export interface ComposerOpts {
   // Set to edit an existing post instead of creating a new one. Text-only.
   editPost?: ComposerOptsEditPost
   /**
+   * EUROSKY: the at-uri of the feed showing where a new thread was started (a
+   * home feed, or a feed's own page). When it is a topic's feed, the thread
+   * starts with that topic.
+   */
+  startedFromFeed?: string
+  /**
+   * EUROSKY: the topic a new thread starts with (a topic's page), as the
+   * writer's choice. The writer can change or clear it.
+   */
+  topic?: string
+  /**
    * Eurosky: second of the replied-to post's video that the reply is about.
    * When left out, it is filled in from the player if the video was watched
    * just before replying.

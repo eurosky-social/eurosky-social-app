@@ -147,6 +147,7 @@ export type CommonNavigatorParams = {
   Search: SearchParams
   Hashtag: {tag: string; author?: string}
   Topic: {topic: string}
+  PostTopic: {topic: string}
   MessagesConversation: {
     conversation: string
     /** A post URI to stage as a quoted-post embed. */

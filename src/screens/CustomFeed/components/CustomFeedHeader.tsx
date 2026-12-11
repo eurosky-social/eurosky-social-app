@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {type ReactNode, useCallback, useMemo, useState} from 'react'
 import {View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
@@ -89,9 +89,15 @@ export function CustomFeedHeaderSkeleton() {
 export function CustomFeedHeader({
   info,
   isTrending,
+  subtitle,
 }: {
   info: FeedSourceFeedInfo
   isTrending: boolean
+  /**
+   * EUROSKY: shown under the name in place of the feed's creator and likes
+   * (a topic's page, for its topic's feed: the topic's counts).
+   */
+  subtitle?: ReactNode
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -298,9 +304,10 @@ export function CustomFeedHeader({
                               t.atoms.text_contrast_high,
                             ]}
                             numberOfLines={1}>
-                            {sanitizeHandle(info.creatorHandle, '@')}
+                            {subtitle ??
+                              sanitizeHandle(info.creatorHandle, '@')}
                           </Text>
-                          {likeCount > 0 ? (
+                          {!subtitle && likeCount > 0 ? (
                             <View
                               style={[a.flex_row, a.align_center, {gap: 2}]}>
                               <HeartFilledIcon
