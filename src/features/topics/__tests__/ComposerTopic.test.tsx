@@ -106,6 +106,27 @@ describe("the composer's topic field", () => {
     expect(screen.queryByTestId('composerTopicSuggestion')).toBeNull()
   })
 
+  it('says what a topic is for while the empty field has the focus', () => {
+    setup(NEW_TOPIC_DRAFT)
+    expect(screen.queryByTestId('composerTopicExplanation')).toBeNull()
+
+    fireEvent(screen.getByTestId('composerTopicInput'), 'focus')
+    expect(screen.getByTestId('composerTopicExplanation')).toBeTruthy()
+    expect(
+      screen.getByText(
+        "Name what your post is about, like “Photography” or “Formula 1”. People find it on that topic's page.",
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByTestId('composerTopicNew')).toBeNull()
+  })
+
+  it('also explains topics for a field holding nothing a topic can be', () => {
+    setup(chosenTopic('???'))
+    fireEvent(screen.getByTestId('composerTopicInput'), 'focus')
+    expect(screen.getByTestId('composerTopicExplanation')).toBeTruthy()
+    expect(screen.queryByTestId('composerTopicNew')).toBeNull()
+  })
+
   it('hands on what is typed, spaces included', () => {
     const {onChange} = setup(NEW_TOPIC_DRAFT)
     fireEvent.changeText(
@@ -133,6 +154,7 @@ describe("the composer's topic field", () => {
     expect(screen.getByText('Photo Clean')).toBeTruthy()
     expect(screen.getByText('66 posts · 22 people this week')).toBeTruthy()
     expect(screen.getByText('Tag new topic')).toBeTruthy()
+    expect(screen.queryByTestId('composerTopicExplanation')).toBeNull()
 
     fireEvent.press(screen.getByTestId('composerTopicNew'))
     expect(onChange).toHaveBeenLastCalledWith('Photo Clea')
