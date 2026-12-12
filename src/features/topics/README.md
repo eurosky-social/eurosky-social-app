@@ -30,8 +30,10 @@ its readers.
 ## Writing
 
 The composer shows “Name › Add a topic” above the first post of a new thread
-(`components/ComposerTopic.tsx`); replies and edits don't get it. The topic is
-one of:
+(`components/ComposerTopic.tsx`); replies and edits don't get it. While the
+field is empty and has the focus, a line under it says what a topic does (people
+find the post on the topic's page); typing replaces it with suggestions. The
+topic is one of:
 
 - **taken from the first hashtag** of the first post, while the writer hasn't
   typed one. The hashtag stays in the text. When the service knows the topic
