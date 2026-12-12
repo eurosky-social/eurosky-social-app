@@ -54,6 +54,7 @@ export const BRAND = {
     cdn: process.env.EXPO_PUBLIC_IMAGE_CDN_URL || brand.services.cdn,
   },
   verification: brand.verification,
+  /** Legacy config/override names retained for the supporter subscription. */
   decorations: {
     enabled:
       decorationEnabledOverride === undefined
@@ -69,8 +70,6 @@ export const BRAND = {
       process.env.EXPO_PUBLIC_DECO_SERVICE_URL || brand.decorations.serviceUrl,
     serviceDid:
       process.env.EXPO_PUBLIC_DECO_SERVICE_DID || brand.decorations.serviceDid,
-    manageUrl:
-      process.env.EXPO_PUBLIC_DECO_MANAGE_URL || brand.decorations.manageUrl,
   },
   ageAssurance: {
     serviceUrl:

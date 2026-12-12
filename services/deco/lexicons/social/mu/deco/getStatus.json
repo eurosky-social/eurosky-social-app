@@ -4,17 +4,22 @@
   "defs": {
     "main": {
       "type": "query",
-      "description": "Returns the calling account's Eurosky+ decoration subscription status and current plan price.",
+      "description": "Returns the calling account's supporter subscription status and current plan price.",
       "output": {
         "encoding": "application/json",
         "schema": {
           "type": "object",
-          "required": ["active", "cancelAtPeriodEnd", "plan"],
+          "required": ["active", "renewing", "plan"],
           "properties": {
             "active": { "type": "boolean" },
             "paidUntil": { "type": "string", "format": "datetime" },
-            "cancelAtPeriodEnd": { "type": "boolean" },
-            "plan": { "ref": "#plan" }
+            "renewing": {
+              "type": "boolean",
+              "description": "Mollie will charge again. Can be true after the paid period has ended, when a renewal failed."
+            },
+            "plan": { "type": "ref", "ref": "#plan" },
+            "checkout": { "type": "ref", "ref": "#checkout" },
+            "renewal": { "type": "ref", "ref": "#renewal" }
           }
         }
       }
@@ -26,6 +31,33 @@
         "amount": { "type": "string" },
         "currency": { "type": "string" },
         "billingMonths": { "type": "integer", "minimum": 1, "maximum": 12 }
+      }
+    },
+    "renewal": {
+      "type": "object",
+      "description": "Present when the paid period has ended while the subscription still renews: whether the renewal payment is still being processed (for example a SEPA direct debit) or failed.",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "knownValues": ["pending", "failed"] }
+      }
+    },
+    "checkout": {
+      "type": "object",
+      "description": "The checkout payment not applied yet, read from Mollie. Absent when there is none or Mollie cannot be reached.",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "knownValues": [
+            "open",
+            "pending",
+            "authorized",
+            "paid",
+            "canceled",
+            "expired",
+            "failed"
+          ]
+        }
       }
     }
   }

@@ -3,7 +3,6 @@ import {setStringAsync} from 'expo-clipboard'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {HITSLOP_20} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useProfileQuery} from '#/state/queries/profile'
@@ -16,9 +15,9 @@ import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons
 import {EditBig_Stroke2_Corner2_Rounded as ComposeIcon} from '#/components/icons/EditBig'
 import {Link} from '#/components/Link'
 import * as Menu from '#/components/Menu'
+import {VerificationAndSupporterBadges} from '#/components/SupporterBadge'
 import * as toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
-import {VerificationCheckButton} from '#/components/verification/VerificationCheckButton'
 import {
   findFrontpage,
   frontpagePath,
@@ -257,8 +256,9 @@ export function ArticleHeader({
 }
 
 /**
- * The outlet's standard verification badge. The check button needs the shadowed
- * profile, so it reads the same live overrides the rest of the app does.
+ * The outlet's standard verification badge and supporter mark. The check
+ * button needs the shadowed profile, so it reads the same live overrides the
+ * rest of the app does.
  */
 function PublisherVerification({
   profile,
@@ -266,11 +266,5 @@ function PublisherVerification({
   profile: app.bsky.actor.defs.ProfileViewDetailed
 }) {
   const shadowed = useProfileShadow(profile)
-  return (
-    <VerificationCheckButton
-      profile={shadowed}
-      width={18}
-      hitSlop={HITSLOP_20}
-    />
-  )
+  return <VerificationAndSupporterBadges profile={shadowed} width={18} />
 }

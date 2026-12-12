@@ -83,7 +83,7 @@ an automatic `ours` or `theirs` resolution:
 - Web OAuth sign-in versus native password sign-in
 - mu age assurance and the no-access screen
 - Branding, logos, splash screens, and logged-out navigation
-- Custom settings, routes, pets, and profile decorations
+- Custom settings, routes, pets, and the supporter subscription
 - Fork-owned links, hosts, app identifiers, and services
 
 When upstream changes adjacent files without producing a conflict, review those
