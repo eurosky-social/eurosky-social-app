@@ -81,6 +81,8 @@ export function ComposerTopic({
   const typedTopic = cleanTopic(topic.value)
   const typedKey = topicKey(typedTopic)
   const showSuggestions = isOpen && !!typedKey
+  /* Until something is typed, the open field says what a topic is for. */
+  const showExplanation = isOpen && !typedKey
   const offerNew =
     showSuggestions && !suggestions.some(s => s.topic === typedKey)
 
@@ -188,6 +190,8 @@ export function ComposerTopic({
         ) : null}
       </View>
 
+      {showExplanation ? <TopicExplanation /> : null}
+
       {showSuggestions && (suggestions.length > 0 || offerNew) ? (
         <View
           {...keepFocusOnPress}
@@ -217,6 +221,33 @@ export function ComposerTopic({
           ) : null}
         </View>
       ) : null}
+    </View>
+  )
+}
+
+/** What a topic does, under the empty field while it has the focus. */
+function TopicExplanation() {
+  const {theme: t} = useAlf()
+  return (
+    <View
+      {...keepFocusOnPress}
+      testID="composerTopicExplanation"
+      style={[
+        a.mt_sm,
+        a.ml_md,
+        a.px_md,
+        a.py_sm,
+        a.border,
+        a.rounded_md,
+        t.atoms.bg,
+        t.atoms.border_contrast_low,
+      ]}>
+      <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+        <Trans comment="Under the composer's empty topic field while it is focused: what choosing a topic does">
+          Name what your post is about, like “Photography” or “Formula 1”.
+          People find it on that topic's page.
+        </Trans>
+      </Text>
     </View>
   )
 }
