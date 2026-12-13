@@ -55,20 +55,41 @@ export function makeTileAppLink(
   return `/${encodeURIComponent(name).replace(/%3A/gi, ':')}/app/${encodeURIComponent(rkey)}`
 }
 
-/** The tile a `TileApp` route names: its author (handle or DID) and record key. */
-export function tileUriFromAppRoute(name: string, rkey: string): string {
+/**
+ * The tile a `TileApp` route names: its author (handle or DID) and record
+ * key. With the route's `space` (`?space=<authority>/<type>/<key>`, the
+ * address of a space without its `at:space/`), it is the tile that author
+ * has in that space, and the author has to be a DID.
+ *
+ * A `space` that makes no address of a tile in a space names no tile at
+ * all. It never falls back to the author's public tile of the same key,
+ * which would be another tile than the one the link was for.
+ */
+export function tileUriFromAppRoute(
+  name: string,
+  rkey: string,
+  space?: string,
+): string {
+  if (space !== undefined) {
+    return `at:space/${space}/${name}/${TILE_COLLECTION}/${rkey}`
+  }
   return `at://${name}/${TILE_COLLECTION}/${rkey}`
 }
 
 /**
  * The tile a link to a tile's own page names (`makeTileAppLink` on one of
  * our web hosts, the link "Copy link" hands out), as an at-URI by whatever
- * the link names the author by. Undefined for any other link.
+ * the link names the author by. Undefined for any other link, and for a
+ * link to a tile in a space (one with a `space` in its query): this is what
+ * turns a link in a post into a tile's card, and a tile in a space gets
+ * none. It is not read as the author's public tile either.
  */
 export function tileUriFromAppLink(url: string): string | undefined {
   if (!isBskyAppUrl(url)) return undefined
   try {
-    const match = /^\/([^/]+)\/app\/([^/]+)\/?$/.exec(new URL(url).pathname)
+    const urlp = new URL(url)
+    if (urlp.searchParams.has('space')) return undefined
+    const match = /^\/([^/]+)\/app\/([^/]+)\/?$/.exec(urlp.pathname)
     if (!match) return undefined
     const uri = tileUriFromAppRoute(
       decodeURIComponent(match[1]),

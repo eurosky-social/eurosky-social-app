@@ -54,6 +54,25 @@ describe('tileAuthorDid', () => {
     expect(tileAuthorDid(`at://${DID}/app.bsky.feed.post/3abc`)).toBeUndefined()
     expect(tileAuthorDid('https://mu.social/')).toBeUndefined()
   })
+
+  it("is the author of a tile in a space, not the space's authority", () => {
+    expect(
+      tileAuthorDid(
+        `at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games/${DID}/ing.dasl.masl/x`,
+      ),
+    ).toBe(DID)
+    // A space by itself has no author, and no handle is one in a space.
+    expect(
+      tileAuthorDid(
+        'at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/x',
+      ),
+    ).toBeUndefined()
+    expect(
+      tileAuthorDid(
+        'at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/x/verified.example/ing.dasl.masl/x',
+      ),
+    ).toBeUndefined()
+  })
 })
 
 describe('fetchIsTrustedTile', () => {
@@ -86,6 +105,29 @@ describe('fetchIsTrustedTile', () => {
       fetchIsTrustedTile(qc, client, 'at://verified.example/ing.dasl.masl/x'),
     ).resolves.toBe(false)
     expect(mockFetched).toEqual([])
+  })
+
+  /*
+   * Anyone can make a space. Whether a tile in one may run is asked of the
+   * account whose repo holds it, as for a public tile.
+   */
+  it('goes by the author of a tile in a space, whoever the space is of', async () => {
+    mockVerified.add(DID)
+    const qc = new QueryClient()
+    const space = `at:space/did:plc:someoneelse/ing.dasl.tiles/games`
+    await expect(
+      fetchIsTrustedTile(qc, client, `${space}/${DID}/ing.dasl.masl/x`),
+    ).resolves.toBe(true)
+    mockVerified.clear()
+    mockVerified.add('did:plc:someoneelse')
+    await expect(
+      fetchIsTrustedTile(
+        qc,
+        client,
+        `at:space/did:plc:someoneelse/ing.dasl.tiles/games/did:plc:unverified/ing.dasl.masl/x`,
+      ),
+    ).resolves.toBe(false)
+    expect(mockFetched).toEqual([DID, 'did:plc:unverified'])
   })
 
   it('takes a cached verdict, unless asked afresh', async () => {

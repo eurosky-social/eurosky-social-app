@@ -89,6 +89,20 @@ describe('a pointer by handle', () => {
   })
 })
 
+describe('a pointer to a tile in a space', () => {
+  /*
+   * A post is public and a tile in a space is not, and opening one shows
+   * the space who is asking. Until that is decided on, such a card is the
+   * link card it is.
+   */
+  it('is not a pointer', () => {
+    const tile =
+      'at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games/did:plc:izttpdp3l6vss5crelt5kcux/ing.dasl.masl/3mcjwwoqjqs2v'
+    expect(getTileRefFromRecordEmbed(external({uri: tile}))).toBe(undefined)
+    expect(getTileRef(post(external({uri: tile, cid: 'bafy'})))).toBe(undefined)
+  })
+})
+
 describe('getTileRef', () => {
   it('reads the pointer from the post record', () => {
     expect(getTileRef(post(external({uri: TILE})))).toEqual({
