@@ -183,11 +183,11 @@
     "defaultAccent": "pink"
   },
   "oauth": {
-    "$comment": "scope = what NEW logins request (keep transitional-only so every PDS accepts it). declaredScope = superset advertised in client metadata (must cover step-ups like identity:handle AND any scope older cached bundles still request). See src/config/oauth.ts.",
+    "$comment": "scope = what NEW logins request: the transitional scopes, which every PDS accepts, and read access to tile spaces (space:ing.dasl.tiles..., what tileSpaceScope({readOnly: true}) of @dasl/tile-lexicon gives; see src/features/tiles/README.md, Tiles in spaces), which a PDS has to know space scopes to accept. declaredScope = superset advertised in client metadata (must cover step-ups like identity:handle AND any scope older cached bundles still request). See src/config/oauth.ts.",
     "defaultBaseUrl": "https://mu.social",
     "clientName": "mu",
-    "scope": "atproto transition:generic transition:email transition:chat.bsky",
-    "declaredScope": "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage",
+    "scope": "atproto transition:generic transition:email transition:chat.bsky space:ing.dasl.tiles?authority=*&collection=ing.dasl.masl&action=read",
+    "declaredScope": "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage space:ing.dasl.tiles?authority=*&collection=ing.dasl.masl&action=read",
     "handleResolver": "https://bsky.social",
     "signupPdsHost": "https://eurosky.social"
   },
