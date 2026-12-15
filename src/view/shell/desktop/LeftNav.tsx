@@ -109,6 +109,7 @@ import {
   CENTER_COLUMN_WIDTH,
 } from '#/components/Layout/const'
 import * as Menu from '#/components/Menu'
+import {NavFooterLinks} from '#/components/NavFooterLinks'
 import * as Prompt from '#/components/Prompt'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
@@ -461,7 +462,7 @@ const NEWS_HUB_ROUTES = [
 ]
 
 /** The Apps tab and the page a tile opens on from it. */
-const APPS_ROUTES = ['Apps', 'TileApp']
+const APPS_ROUTES = ['Apps', 'TileApp', 'Journeys', 'Weather']
 
 function NavItem({
   count,
@@ -878,6 +879,7 @@ export function DesktopLeftNav({
           <ComposeBtn minimal={leftNavMinimal} />
         </>
       )}
+      <NavFooterLinks minimal={leftNavMinimal} />
     </>
   )
 

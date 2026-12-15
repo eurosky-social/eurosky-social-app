@@ -65,16 +65,8 @@ export function DesktopFeeds() {
   return (
     <View
       style={[
-        a.flex_1,
-        web({
-          gap: 2,
-          /*
-           * Small padding prevents overflow prior to actually overflowing the
-           * height of the screen with lots of feeds.
-           */
-          paddingTop: 2,
-          overflowY: 'auto',
-        }),
+        // EUROSKY: the column scrolls as a whole (`RightNav`), not this list.
+        web({gap: 2}),
       ]}>
       {pinnedFeedInfos.map((feedInfo, index) => {
         const feed = feedInfo.feedDescriptor

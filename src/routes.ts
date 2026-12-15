@@ -19,6 +19,8 @@ export const router = new Router<AllNavigatableRoutes>({
   Settings: '/settings',
   Lists: '/lists',
   Apps: '/apps',
+  Journeys: '/journeys',
+  Weather: '/weather',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*

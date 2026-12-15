@@ -1,3 +1,4 @@
+import {getErrorStatus} from '#/lib/xrpc-error'
 import {
   DidNotFoundError,
   resolveDidServiceEndpoint,
@@ -90,7 +91,67 @@ export async function resolveTileRepo(
   return resolveDidAndPds(repo)
 }
 
+/**
+ * How long a read may go unanswered before its PDS is taken to be down, and
+ * how long one that failed is left alone, in milliseconds.
+ */
+const UNANSWERED_MS = 2.5e3
+const DOWN_MS = 2 * 60e3
+
+/** Until when each PDS that failed a read is left alone. */
+const downUntil = new Map<string, number>()
+/** When the oldest read a PDS has not answered yet was sent. */
+const waitingSince = new Map<string, number>()
+/** When any PDS last answered: what tells a PDS that is down from no network. */
+let lastAnswerAt = 0
+
+/**
+ * Runs a read from a PDS and notes whether it was answered, for
+ * `isTilePdsDown`. An answer that is an error is an answer all the same.
+ */
+export async function readFromPds<T>(
+  pds: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  const sentAt = Date.now()
+  if (!waitingSince.has(pds)) waitingSince.set(pds, sentAt)
+  const answered = () => {
+    lastAnswerAt = Date.now()
+    downUntil.delete(pds)
+  }
+  try {
+    const result = await read()
+    answered()
+    return result
+  } catch (e) {
+    if (getErrorStatus(e) !== undefined) answered()
+    else if (lastAnswerAt > sentAt) downUntil.set(pds, Date.now() + DOWN_MS)
+    throw e
+  } finally {
+    waitingSince.delete(pds)
+  }
+}
+
+/**
+ * Whether the PDS of a DID is not answering, so that a list need not wait
+ * for every tile on it in turn. It says so only when another PDS has
+ * answered in the meantime: with no network at all nothing is down, and
+ * everything is worth asking for again. Opening a tile does not go by this.
+ */
+export async function isTilePdsDown(did: string): Promise<boolean> {
+  const pds = await resolveTilePds(did)
+  const now = Date.now()
+  if ((downUntil.get(pds) ?? 0) > now) return true
+  const since = waitingSince.get(pds)
+  return (
+    since !== undefined && now - since >= UNANSWERED_MS && lastAnswerAt > since
+  )
+}
+
 /** Forgets every PDS, for tests. */
 export function forgetTilePds() {
   known.clear()
+  downUntil.clear()
+  waitingSince.clear()
+  lastAnswerAt = 0
 }

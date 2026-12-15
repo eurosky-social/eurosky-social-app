@@ -55,6 +55,9 @@ const TILES_LOAD_DOMAIN = String(
 )
 const TILES_APP_BOUND_DOMAINS = Array.from(
   new Set([
+    // Web apps of ours in a WebView (src/features/embeddedMinis).
+    'journeys.mu.social',
+    'weather.mu.social',
     new URL(TILES_HOST_URL).hostname,
     TILES_LOAD_DOMAIN.replace(/^https?:\/\//, '')
       .replace(/:\d+$/, '')

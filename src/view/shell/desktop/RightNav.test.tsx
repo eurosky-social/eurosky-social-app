@@ -2,7 +2,9 @@ import {render, screen} from '@testing-library/react-native'
 
 import {DesktopRightNav} from './RightNav'
 
-jest.mock('@lingui/react', () => ({useLingui: () => ({_: jest.fn()})}))
+jest.mock('@lingui/react', () => ({
+  useLingui: () => ({_: jest.fn(), i18n: {_: jest.fn()}}),
+}))
 jest.mock('@react-navigation/native', () => ({
   useNavigationState: (selector: (state: unknown) => unknown) => selector({}),
 }))
@@ -39,12 +41,16 @@ jest.mock('#/features/frontpages/components/FrontpageRightRail', () => ({
 }))
 jest.mock('#/features/news/article/NewsArticleRightRail', () => ({}))
 jest.mock('#/features/newsFeed/legacy/NewsFeedRightRail', () => ({}))
+jest.mock('#/view/shell/desktop/ColumnMenu', () => ({}))
+jest.mock('#/view/shell/desktop/columnParts', () => ({
+  useColumnParts: () => ({shows: () => true}),
+}))
+jest.mock('#/features/tiles/components/PinnedMinis', () => ({}))
 jest.mock('#/view/shell/desktop/Feeds', () => ({}))
 jest.mock('#/view/shell/desktop/Search', () => ({}))
 jest.mock('#/components/AppLanguageDropdown', () => ({}))
 jest.mock('#/components/Button', () => ({}))
 jest.mock('#/components/Layout', () => ({CENTER_COLUMN_OFFSET: 0}))
-jest.mock('#/components/Link', () => ({}))
 jest.mock('#/components/Typography', () => ({}))
 
 let mockNewsV2Enabled = false

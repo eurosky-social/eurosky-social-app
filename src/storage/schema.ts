@@ -83,6 +83,31 @@ export type Device = {
    */
   tilesOpened?: Record<string, number>
   /**
+   * EUROSKY: the name and icon each installed tile had when its record was
+   * last read, by at-URI, so that the Minis tab can show it before its
+   * author's PDS has answered - see `#/features/tiles/looks`.
+   */
+  tilesLooks?: Record<
+    string,
+    {name: string; icon?: {url: string; svg: boolean}}
+  >
+  /**
+   * EUROSKY: the minis pinned to the right column of a wide window, in the
+   * order they are shown: a tile by its at-URI, an official mini as
+   * `official:<id>` - see `#/features/tiles/pinned`.
+   */
+  pinnedTiles?: string[]
+  /**
+   * EUROSKY: the official minis (Journeys, Weather and so on) someone has
+   * added to their own, by id - see `#/features/tiles/officialAdded`.
+   */
+  addedOfficialMinis?: string[]
+  /**
+   * EUROSKY: the parts of the right column someone has put away on this
+   * device - see `#/view/shell/desktop/columnParts`.
+   */
+  rightColumnHidden?: string[]
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.

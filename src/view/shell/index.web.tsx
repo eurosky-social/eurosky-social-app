@@ -36,6 +36,7 @@ import {RedirectOverlay} from '#/ageAssurance/components/RedirectOverlay'
 import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
 import {AppViewFailoverPrompt} from '#/features/appView/FailoverPrompt'
 import {PetCompanion} from '#/features/petCompanion'
+import {MiniPlayer} from '#/features/tiles/components/MiniPlayer'
 import {FlatNavigator, RoutesContainer} from '#/Navigation'
 import {Composer} from './Composer'
 import {DrawerContent} from './Drawer'
@@ -66,6 +67,7 @@ function ShellInner() {
       <ErrorBoundary>
         <FlatNavigator layout={drawerLayout} />
       </ErrorBoundary>
+      <MiniPlayer />
       <PetCompanion />
       <Composer />
       <MutedWordsDialog />

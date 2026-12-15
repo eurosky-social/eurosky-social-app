@@ -406,6 +406,8 @@ func serve(cctx *cli.Context) error {
 	// EUROSKY: installed tiles, and a tile running on a page of its own
 	e.GET("/apps", server.WebGenericNoindex)
 	e.GET("/:handleOrDID/app/:rkey", server.WebGenericNoindex)
+	e.GET("/journeys", server.WebGeneric)
+	e.GET("/weather", server.WebGeneric)
 
 	// ipcc
 	e.GET("/ipcc", server.WebIpCC)

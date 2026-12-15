@@ -16,7 +16,7 @@ import {useTileInstallToggle} from '../actions'
 import {type TileAuthor, useTileAuthor} from '../author'
 import {
   type CatalogueTile,
-  TRENDING_LENGTH,
+  TRENDING_FIRST,
   useTileCategoryQuery,
   useTileSearchQuery,
   useTrendingTilesQuery,
@@ -434,7 +434,7 @@ function SearchResult({
 
 /**
  * The trending tiles, as cards: the tiles doing best right now among those
- * that may be listed (`../catalogue.ts`). Half of them to begin with, and
+ * that may be listed (`../catalogue.ts`). The first few to begin with, and
  * the rest on request.
  */
 export function TrendingTiles({
@@ -445,17 +445,15 @@ export function TrendingTiles({
   onPreview: (uri: string) => void
 }) {
   const {t: l} = useLingui()
-  const {data, isLoading, isError, isFetching, refetch} =
-    useTrendingTilesQuery(hidden)
-  // Trying again shows the wait, not the error it is trying to get past.
-  if (isLoading || (isError && isFetching)) {
+  const {data, isWaiting, refetch} = useTrendingTilesQuery(hidden)
+  if (isWaiting) {
     return (
       <View style={[a.p_2xl, a.align_center]}>
         <Loader size="lg" />
       </View>
     )
   }
-  if (isError || !data) {
+  if (!data) {
     return (
       <LoadError
         message={l`The trending minis could not be loaded.`}
@@ -474,7 +472,7 @@ export function TrendingTiles({
     <View testID="tileTrending">
       <TileGrid
         tiles={data.map(tile => ({uri: tile.uri, known: tile}))}
-        first={TRENDING_LENGTH / 2}
+        first={TRENDING_FIRST}
         onPreview={onPreview}
       />
     </View>

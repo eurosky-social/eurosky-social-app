@@ -55,7 +55,16 @@ running tile instead of following the link.
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
 | `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
+| `looks.ts` | the name and icon each installed tile had last time, kept on this device |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
+| `official.ts` | the minis of "mu official": the hand-kept list of our own web apps (hosted minis) and of screens of this app, and what switches each on (`EXPO_PUBLIC_HOSTED_MINIS`) |
+| `components/OfficialMinis.tsx` | the "mu official" section, an official mini's card and its sheet, and how one is opened |
+| `officialAdded.ts` | the official minis someone added to "Your minis", kept on the device |
+| `pinned.ts` | the minis pinned to the right column, up to six, kept on the device |
+| `components/PinnedMinis.tsx` | the pinned minis' rows in the right column (`view/shell/desktop/RightNav.tsx`) |
+| `player.ts` | web: which pinned mini plays, and whether in the column or in a window |
+| `components/MiniPlayer/` | web: that mini, drawn once at the top of the shell, over its row's room or in a window |
+| `window.ts` | the size of that window, and how far it can be moved and resized |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -218,15 +227,40 @@ and so does the Apps tab.
   of the rest of the tab. Posts made before cards linked through the tiles
   host are not found this way, and a build with no tiles host has neither
   search nor Trending.
-- **App views name the host differently.** Bluesky's takes the search's
-  `domain` parameter with any words, `*` included. Eurosky's ignores the
-  parameter when the words are `*` and answers with posts of every kind,
-  but honours `domain:<host>` among the words. `fetchTilePosts` asks the
-  form that worked last for that app view and, when the first page of the
-  answer has posts but no tile among them, the other one; an empty answer
-  is also asked the other way when every tile post was asked for, or while
-  it is not known which form the app view takes. So moving to another app
-  view does not empty the tab without an error.
+- **App views answer the search differently.** Bluesky's and Eurosky's
+  both take `domain:<host>` among the words searched for, so that is what
+  `fetchTilePosts` asks first. Bluesky's also takes the search's `domain`
+  parameter; Eurosky's ignores it and answers with posts of every kind
+  (which for `*` takes it five seconds), so the parameter is only the second
+  way, for an app view that does not read the words that way. It is asked
+  when the first answer could not be had, has posts but no tile among them,
+  or is empty where that says little (every tile post was asked for, or it
+  is not yet known which form the app view takes). The form that worked is
+  remembered for that app view. Eurosky's also ignores the order asked for
+  (its answers come latest first) and hands out a cursor it then refuses, so
+  a page after the first is asked for by date when its cursor fails: what
+  is older than the oldest post read, with `until:` among the words. Trending
+  does not need the app view's order: it works out its own from the posts
+  of the week.
+- **A slow PDS does not hold up a list.** A tile's record is read from its
+  author's own PDS, and one that does not answer takes ten seconds or more
+  to fail. A check that takes longer than `CHECK_PATIENCE` gives up its
+  place to the next tile, and its own is left out if it is still not done
+  when the rest are. The late ones are waited for only when nothing else
+  can be listed. A PDS that left a read unanswered, while another answered,
+  is not asked again by a list for two minutes (`isTilePdsDown` in
+  `pds.ts`); opening a tile always asks.
+- **Your minis keep their looks.** The name and icon of an installed tile
+  are noted on the device when its record is read (`looks.ts`), and its row
+  starts with them the next time. With none noted it goes by the name on
+  the tile's posts. A tile whose PDS is down keeps its name and is dimmed;
+  "Unavailable" is for one that is gone, or that nothing is known of.
+- **Trending shows what it has.** Its first six are checked by themselves
+  and shown as soon as they are known, and the rest are added behind them.
+  The finished list is saved on the device, names and descriptions only, so
+  the next visit within a day starts with it while a new one is made. What
+  a saved list names is not trusted for that: the author is checked again
+  when a tile is played.
 - **Trending** is narrower than search on purpose. It is the dozen tiles
   doing best right now among those that may be listed (`tileIsListable`):
   a tile needs an icon of its own, and must not be one the curation hides,
@@ -256,6 +290,50 @@ and so does the Apps tab.
   translates the category ids it
   knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
   by the name its record gives it.
+- **mu official**, directly under Trending, holds what mu makes and runs
+  itself (`official.ts`, `components/OfficialMinis.tsx`).
+  The list is short and kept by hand in code: nothing a person, a post or a
+  record supplies can add to it. There are three kinds in it.
+  - A **hosted mini** is a web app of our own on an address of its own that
+    opens there: Unpacked (`unpacked.mu.social`), which signs the person in
+    and so cannot run in a frame. It is opened by its id in the list, never
+    by an address from elsewhere, and the address is opened as written
+    there: no handle, DID, token or parameter is added. It goes to the
+    in-app browser on iOS and Android, always, and to a new tab on the web.
+  - A **screen mini** is a part of this app that the tab also lists.
+    Journeys (`/journeys`) and Weather (`/weather`) are web apps of ours
+    too, which need the network access a tile does not have, but they run
+    on a screen of this app (`features/embeddedMinis`). The podcast player
+    (`/podcasts`) shows once it is switched on in the build and its screen
+    is known to the router, so the entry can sit in the list before the
+    player's code is merged.
+
+    A build shows the web apps that `EXPO_PUBLIC_HOSTED_MINIS` names
+    (`journeys,unpacked,weather`), and none without it, so that each can be
+    linked when it is ready.
+  - A **tile mini** is an ordinary tile published from mu's own account:
+    the advent calendar (`mu advent`, to be taken off the list after
+    Christmas), and Breathe with the mu cat, Bubble Wrap, Rake the Sand and
+    Kirigami Snowflake, made in the `mu-tiles` repository. It has the card and the
+    info sheet every tile has, so it can be installed and posted. The list
+    holds the key of its record (`rkey`), and one without a key has not been
+    published yet and is not shown.
+
+  The card of a hosted or a screen mini is shaped like a tile's and opens a
+  sheet with Open, Copy link and a button that adds it to "Your minis".
+  That is kept on the device (`officialAdded.ts`): there is no record to
+  install. The section is not there when it would be empty. A search does
+  not look through official minis.
+- **Pinned minis** sit in the right column of a wide window, next to every
+  page that has one (`pinned.ts`, `components/PinnedMinis.tsx`). One plays
+  at a time, in the column or, detached, in a window that can be moved,
+  resized and made larger, and that stays while the pages under
+  it change. A frame moved in the document starts again, so the mini is
+  drawn once, at the top of the shell (`components/MiniPlayer`), and only
+  ever laid over its place. However it is sized, the window leaves part of
+  the page in sight (`MAX_SHARE` in `window.ts`), so that a mini made to look
+  like mu or the desktop cannot pass for it. A tile is held to the same rules as on its own
+  page: the pause switch, and the check on its author each time it plays.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from
@@ -504,6 +582,14 @@ Two things the native builds need:
   WebView a store of its own that is never written to disk, and Android
   removes the app's WebView cookies each time a tile's WebView starts (the
   other WebViews' too: embedded players, the sign-up captcha).
+
+A drag that starts in a running tile is the tile's. It does not scroll the feed
+or pull the drawer out, so the page is scrolled from beside the tile. Android
+gets this from a gesture (`ownTouches` in `TilePlayer`). On iOS the gesture
+library only honors that for native controls, so there `OwnTouchesView`
+(`modules/expo-bluesky-swiss-army`) does it, which takes a native build. A
+tile's own `touch-action: none` does not stop a native list. Calling
+`preventDefault` on its touches does, but only if the page answers in time.
 
 Neither native app could be built here (no Xcode, no Android SDK), so the native
 path is typechecked and its pure parts tested, and the host page itself is
