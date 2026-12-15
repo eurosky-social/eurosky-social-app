@@ -1,0 +1,232 @@
+import {View} from 'react-native'
+import {Trans, useLingui} from '@lingui/react/macro'
+import {type NativeStackScreenProps} from '@react-navigation/native-stack'
+
+import {type CommonNavigatorParams} from '#/lib/routes/types'
+import * as SettingsList from '#/screens/Settings/components/SettingsList'
+import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
+import * as Layout from '#/components/Layout'
+import {Loader} from '#/components/Loader'
+import * as Prompt from '#/components/Prompt'
+import {SupporterMark} from '#/components/SupporterBadge'
+import * as Toast from '#/components/Toast'
+import {Text} from '#/components/Typography'
+import {BRAND} from '#/config/brand'
+import {IS_WEB} from '#/env'
+import {
+  getSubscriptionActions,
+  SupporterSubscriptionError,
+  useCancelSupporterSubscriptionMutation,
+  useCheckoutReturn,
+  useCreateSupporterCheckoutMutation,
+} from '#/features/supporter'
+
+const appName = BRAND.name
+
+export function SupporterSettingsScreen({}: NativeStackScreenProps<
+  CommonNavigatorParams,
+  'SupporterSettings'
+>) {
+  const {t: l} = useLingui()
+  return (
+    <Layout.Screen>
+      <Layout.Header.Outer>
+        <Layout.Header.BackButton />
+        <Layout.Header.Content>
+          <Layout.Header.TitleText>{l`Support ${appName}`}</Layout.Header.TitleText>
+        </Layout.Header.Content>
+        <Layout.Header.Slot />
+      </Layout.Header.Outer>
+      <Layout.Content>
+        <SettingsList.Container>
+          <SubscriptionSection />
+        </SettingsList.Container>
+      </Layout.Content>
+    </Layout.Screen>
+  )
+}
+
+function SubscriptionSection() {
+  const {i18n, t: l} = useLingui()
+  const t = useTheme()
+  const cancelPrompt = Prompt.usePromptControl()
+  const {subscription, awaitingActivation, awaitActivation} =
+    useCheckoutReturn()
+  const createCheckout = useCreateSupporterCheckoutMutation()
+  const cancelSubscription = useCancelSupporterSubscriptionMutation()
+  const status = subscription.data
+  const actions = getSubscriptionActions(status)
+
+  function onSubscribe() {
+    createCheckout.mutate(undefined, {
+      onSuccess: ({checkoutUrl}) => {
+        if (IS_WEB) window.location.assign(checkoutUrl)
+      },
+      onError: error => {
+        if (
+          error instanceof SupporterSubscriptionError &&
+          (error.code === 'PaymentProcessing' ||
+            error.code === 'SubscriptionActive')
+        ) {
+          awaitActivation()
+        } else if (
+          error instanceof SupporterSubscriptionError &&
+          error.code === 'RenewalPending'
+        ) {
+          void subscription.refetch()
+          Toast.show(l`Your renewal payment is being processed.`)
+        } else {
+          Toast.show(l`Could not start checkout. Try again.`)
+        }
+      },
+    })
+  }
+
+  function onCancel() {
+    cancelSubscription.mutate(undefined, {
+      onSuccess: result =>
+        Toast.show(
+          result.renewing
+            ? l`Could not cancel. Try again.`
+            : l`Your subscription will not renew`,
+        ),
+      onError: () => Toast.show(l`Could not cancel. Try again.`),
+    })
+  }
+
+  const paidUntil = status?.paidUntil
+    ? i18n.date(new Date(status.paidUntil), {dateStyle: 'medium'})
+    : undefined
+  const price = status
+    ? i18n.number(Number(status.plan.amount), {
+        style: 'currency',
+        currency: status.plan.currency,
+      })
+    : undefined
+
+  return (
+    <SettingsList.Group contentContainerStyle={[a.gap_md]}>
+      <View style={[a.flex_row, a.align_center, a.gap_sm, a.w_full]}>
+        <SupporterMark width={24} />
+        <Text style={[a.text_md, a.font_bold]}>{l`${appName} supporter`}</Text>
+      </View>
+      <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+        <Trans>
+          Support {appName} and get this mark beside your name. It shows your
+          support, not identity verification.
+        </Trans>
+      </Text>
+      <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+        <Trans>
+          Your account is added to a public list of supporters, so anyone can
+          see that you support {appName}.
+        </Trans>
+      </Text>
+
+      {subscription.isPending ? (
+        <View style={[a.py_md, a.align_center]}>
+          <Loader />
+        </View>
+      ) : subscription.isError && !status ? (
+        <View style={[a.gap_sm, a.w_full]}>
+          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+            <Trans>Could not load your subscription status.</Trans>
+          </Text>
+          <Button
+            label={l`Try again`}
+            color="secondary"
+            size="small"
+            onPress={() => void subscription.refetch()}>
+            <ButtonText>
+              <Trans>Try again</Trans>
+            </ButtonText>
+          </Button>
+        </View>
+      ) : (
+        <View style={[a.gap_md, a.w_full]}>
+          {awaitingActivation && !status?.active ? (
+            <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+              <Loader />
+              <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                <Trans>Confirming your payment…</Trans>
+              </Text>
+            </View>
+          ) : status?.active ? (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              {status.renewing ? (
+                <Trans>Your next billing date is {paidUntil}.</Trans>
+              ) : (
+                <Trans>Your subscription ends on {paidUntil}.</Trans>
+              )}
+            </Text>
+          ) : status?.renewing && status.renewal?.status === 'failed' ? (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              <Trans>Your last renewal payment didn’t go through.</Trans>
+            </Text>
+          ) : status?.renewing ? (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              <Trans>Your renewal payment is being processed.</Trans>
+            </Text>
+          ) : (
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              {status && price && status.plan.billingMonths === 1 ? (
+                <Trans>{price} per month. Cancel anytime.</Trans>
+              ) : status && price ? (
+                <Trans>
+                  {price} every {status.plan.billingMonths} months. Cancel
+                  anytime.
+                </Trans>
+              ) : (
+                <Trans>Become a supporter.</Trans>
+              )}
+            </Text>
+          )}
+
+          {actions.canSubscribe && (
+            <Button
+              testID="supporterSubscribeButton"
+              label={l`Support ${appName}`}
+              color="primary"
+              size="large"
+              disabled={createCheckout.isPending || awaitingActivation}
+              onPress={onSubscribe}>
+              <ButtonText>
+                {createCheckout.isPending ? (
+                  <Trans>Opening checkout…</Trans>
+                ) : (
+                  <Trans>Become a supporter</Trans>
+                )}
+              </ButtonText>
+            </Button>
+          )}
+          {actions.canCancel && (
+            <Button
+              label={l`Cancel subscription`}
+              color="secondary"
+              size="small"
+              disabled={cancelSubscription.isPending}
+              onPress={() => cancelPrompt.open()}>
+              <ButtonText>
+                {cancelSubscription.isPending ? (
+                  <Trans>Canceling…</Trans>
+                ) : (
+                  <Trans>Cancel subscription</Trans>
+                )}
+              </ButtonText>
+            </Button>
+          )}
+        </View>
+      )}
+
+      <Prompt.Basic
+        control={cancelPrompt}
+        title={l`Cancel subscription?`}
+        description={l`No more payments will be taken. Your supporter mark stays until the end of the period you paid for.`}
+        onConfirm={onCancel}
+        confirmButtonCta={l`Cancel subscription`}
+        confirmButtonColor="negative"
+      />
+    </SettingsList.Group>
+  )
+}
