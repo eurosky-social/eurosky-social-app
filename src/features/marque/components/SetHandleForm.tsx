@@ -94,7 +94,7 @@ export function SetHandleForm({
           <TextField.Icon icon={AtIcon} />
           <Dialog.Input
             label={l`Subdomain`}
-            placeholder={l`Leave empty to use ${domain}`}
+            placeholder={l`e.g. me`}
             defaultValue={subdomain}
             onChangeText={text => {
               setSubdomain(text)
