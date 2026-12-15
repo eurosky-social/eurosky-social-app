@@ -15,6 +15,8 @@ import {usePetCompanion} from '#/state/preferences/pet-companion'
 import {useSession} from '#/state/session'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {IS_WEB} from '#/env'
+import {ATMOCHI_SPECIES_ID} from './atmochi/species'
+import {useAtmochiSpecies} from './atmochi/useAtmochiPet'
 import {PetSprite} from './PetSprite'
 import {getSpecies, resolveVariant} from './registry'
 import {type Species} from './types'
@@ -39,9 +41,16 @@ export function PetCompanion() {
   const {enabled, species: speciesId, variant} = usePetCompanion()
   const {hasSession} = useSession()
 
-  if (!enabled || !hasSession) return null
+  const wantsAtmochi = enabled && hasSession && speciesId === ATMOCHI_SPECIES_ID
+  const atmochi = useAtmochiSpecies({enabled: wantsAtmochi})
 
-  const species = getSpecies(speciesId)
+  if (!enabled || !hasSession) return null
+  // Wait for the pet rather than flashing the fallback species first.
+  if (wantsAtmochi && atmochi.status === 'pending') return null
+
+  // An account without a drawable Atmochi pet gets the default species; the
+  // preference is kept for accounts that have one.
+  const species = (wantsAtmochi && atmochi.species) || getSpecies(speciesId)
   return (
     // Remount when the species changes so the director restarts cleanly with
     // the new behaviour/geometry. Variant changes don't need a remount.
@@ -125,8 +134,13 @@ function PetCompanionInner({
     const walk = () => {
       const target = rand(EDGE_MARGIN, maxX())
       const goingRight = target > posRef.current
-      setFacing(faceFor(goingRight))
-      setState(behavior.walk)
+      if (behavior.walkLeft) {
+        setFacing(1)
+        setState(goingRight ? behavior.walk : behavior.walkLeft)
+      } else {
+        setFacing(faceFor(goingRight))
+        setState(behavior.walk)
+      }
 
       const distance = Math.abs(target - posRef.current)
       const duration = Math.max(
@@ -179,6 +193,7 @@ function PetCompanionInner({
     return () => {
       clearTimer()
       cancelAnimation(tx)
+      posRef.current = tx.value
       genRef.current++
     }
   }, [tx, behavior, size, walkFacesRight])
