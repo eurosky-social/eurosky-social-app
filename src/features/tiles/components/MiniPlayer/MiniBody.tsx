@@ -9,7 +9,9 @@ import {useAppviewClient} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {Loader} from '#/components/Loader'
+import {usePolicyAgreement} from '#/components/PolicyUpdateBanner/agreement'
 import {Text} from '#/components/Typography'
+import {AgreeFirst} from '#/features/embeddedMinis/AgreeFirst'
 import {type EmbeddedMini} from '#/features/embeddedMinis/config'
 import {EmbeddedFrame} from '#/features/embeddedMinis/EmbeddedFrame'
 import {fetchIsTrustedTile} from '../../author'
@@ -23,7 +25,8 @@ const EMBEDDED_HEIGHT = 'min(560px, calc(100vh - 220px))'
 
 /**
  * A web app of ours (Journeys, Weather) playing in the column or in a
- * window: the same frame as on its own screen.
+ * window: the same frame as on its own screen, after the same question about
+ * the new Privacy Policy.
  */
 export function EmbeddedBody({
   mini,
@@ -35,6 +38,14 @@ export function EmbeddedBody({
   /** The height to fill, in a window; the column's own height without it. */
   fill?: number
 }) {
+  const {needed: mustAgree, agree} = usePolicyAgreement()
+  if (mustAgree) {
+    return (
+      <View style={fill ? {height: fill, overflow: 'scroll'} : undefined}>
+        <AgreeFirst name={title} onAgree={agree} />
+      </View>
+    )
+  }
   return (
     <EmbeddedFrame
       mini={mini}

@@ -12,8 +12,10 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/SquareArrowTopRight'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
+import {usePolicyAgreement} from '#/components/PolicyUpdateBanner/agreement'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+import {AgreeFirst} from './AgreeFirst'
 import {EMBEDDED_MINIS, type EmbeddedMiniId} from './config'
 import {EmbeddedFrame} from './EmbeddedFrame'
 
@@ -43,7 +45,8 @@ export function WeatherScreen({}: NativeStackScreenProps<
  * An embedded mini as a screen: the app's header, and under it the mini
  * itself (`EmbeddedFrame`: a frame on the web, a WebView on a phone). The
  * header's button opens the mini at its own address, in a new tab on the web
- * and in the in-app browser on a phone.
+ * and in the in-app browser on a phone. Until the new Privacy Policy covers
+ * the person, they are asked to agree before either of the two opens.
  */
 function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
   const mini = EMBEDDED_MINIS[id]
@@ -51,6 +54,7 @@ function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
+  const {needed: mustAgree, agree} = usePolicyAgreement()
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   // Bumped by "Try again", so the frame mounts afresh.
   const [attempt, setAttempt] = useState(0)
@@ -70,23 +74,27 @@ function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
           <Layout.Header.TitleText>{name}</Layout.Header.TitleText>
         </Layout.Header.Content>
         <Layout.Header.Slot>
-          <Button
-            testID="embeddedMiniOpenOutsideBtn"
-            label={
-              IS_WEB
-                ? l`Open ${name} in a new tab`
-                : l`Open ${name} in a browser`
-            }
-            size="small"
-            color="secondary"
-            shape="round"
-            onPress={() => void openLink(mini.url, true)}>
-            <ButtonIcon icon={LeaveIcon} />
-          </Button>
+          {mustAgree ? null : (
+            <Button
+              testID="embeddedMiniOpenOutsideBtn"
+              label={
+                IS_WEB
+                  ? l`Open ${name} in a new tab`
+                  : l`Open ${name} in a browser`
+              }
+              size="small"
+              color="secondary"
+              shape="round"
+              onPress={() => void openLink(mini.url, true)}>
+              <ButtonIcon icon={LeaveIcon} />
+            </Button>
+          )}
         </Layout.Header.Slot>
       </Layout.Header.Outer>
       <Layout.Center style={[a.flex_1]}>
-        {state === 'error' ? (
+        {mustAgree ? (
+          <AgreeFirst name={name} onAgree={agree} />
+        ) : state === 'error' ? (
           <View style={[a.p_2xl, a.gap_md, a.align_center]}>
             <Text
               style={[
