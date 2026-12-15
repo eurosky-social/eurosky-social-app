@@ -1,5 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
-import {ScrollView, View} from 'react-native'
+import {View} from 'react-native'
 import Animated, {
   FadeIn,
   FadeOut,
@@ -15,7 +15,6 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 
-import {ensureMarqueAtprotoRecord} from '#/lib/api/marque'
 import {HITSLOP_10, urls} from '#/lib/constants'
 import {cleanError} from '#/lib/strings/errors'
 import {
@@ -23,14 +22,11 @@ import {
   sanitizeHandle,
   validateServiceHandle,
 } from '#/lib/strings/handles'
-import {logger} from '#/logger'
 import {useFetchDid, useUpdateHandleMutation} from '#/state/queries/handle'
-import {useMarqueDomainsQuery} from '#/state/queries/marque'
 import {RQKEY as RQKEY_PROFILE} from '#/state/queries/profile'
 import {useServiceQuery} from '#/state/queries/service'
 import {useCurrentAccountProfile} from '#/state/queries/useCurrentAccountProfile'
-import {usePdsClient, useSession, useSessionApi} from '#/state/session'
-import {oauthUpgradeForHandle} from '#/state/session/oauth-web-client'
+import {useSession, useSessionApi} from '#/state/session'
 import {ErrorScreen} from '#/view/com/util/error/ErrorScreen'
 import {atoms as a, native, useBreakpoints, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
@@ -49,9 +45,20 @@ import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useSimpleVerificationState} from '#/components/verification'
+import {
+  BuyDomainFlow,
+  hasPendingDomainCheckout,
+} from '#/features/marque/components/BuyDomainFlow'
+import {
+  MarqueHandleTab,
+  useHasMarqueHandleTab,
+} from '#/features/marque/components/MarqueHandleTab'
 import {type com} from '#/lexicons'
-import {BuyDomainFlow, hasPendingDomainCheckout} from './BuyDomainDialog'
 import {CopyButton} from './CopyButton'
+import {
+  HandleScopeUpgrade,
+  isBenignHandleValidationError,
+} from './HandleScopeUpgrade'
 
 export function ChangeHandleDialog({
   control,
@@ -81,51 +88,45 @@ function ChangeHandleDialogInner() {
 
   const [page, setPage] = useState<
     'provided-handle' | 'own-handle' | 'buy-domain'
-  >(hasPendingDomainCheckout() ? 'buy-domain' : 'provided-handle')
+  >(
+    // A domain purchase the user left to pay for resumes where it stopped.
+    () => (hasPendingDomainCheckout() ? 'buy-domain' : 'provided-handle'),
+  )
 
-  const leftButton = useCallback(
+  const cancelButton = useCallback(
     () => (
       <Button
-        label={page === 'buy-domain' ? _(msg`Back`) : _(msg`Cancel`)}
-        onPress={() =>
-          page === 'buy-domain' ? setPage('provided-handle') : control.close()
-        }
+        label={_(msg`Cancel`)}
+        onPress={() => control.close()}
         size="small"
         color="primary"
         variant="ghost"
         style={[a.rounded_full]}>
-        {page === 'buy-domain' && (
-          <ButtonIcon icon={ArrowLeftIcon} position="left" />
-        )}
         <ButtonText style={[a.text_md]}>
-          {page === 'buy-domain' ? <Trans>Back</Trans> : <Trans>Cancel</Trans>}
+          <Trans>Cancel</Trans>
         </ButtonText>
       </Button>
     ),
-    [control, page, _],
+    [control, _],
   )
+
+  if (page === 'buy-domain') {
+    return <BuyDomainFlow onExit={() => setPage('provided-handle')} />
+  }
 
   return (
     <Dialog.ScrollableInner
-      label={
-        page === 'buy-domain' ? _(msg`Buy a domain`) : _(msg`Change Handle`)
-      }
+      label={_(msg`Change Handle`)}
       header={
-        <Dialog.Header renderLeft={leftButton}>
+        <Dialog.Header renderLeft={cancelButton}>
           <Dialog.HeaderText>
-            {page === 'buy-domain' ? (
-              <Trans>Buy a domain</Trans>
-            ) : (
-              <Trans>Change Handle</Trans>
-            )}
+            <Trans>Change Handle</Trans>
           </Dialog.HeaderText>
         </Dialog.Header>
       }
       contentContainerStyle={[a.pt_0, a.px_0]}>
       <View style={[a.flex_1, a.pt_lg, a.px_xl]}>
-        {page === 'buy-domain' ? (
-          <BuyDomainFlow />
-        ) : serviceInfoError ? (
+        {serviceInfoError ? (
           <ErrorScreen
             title={_(msg`Oops!`)}
             message={_(msg`There was an issue fetching your service info`)}
@@ -163,94 +164,6 @@ function ChangeHandleDialogInner() {
         )}
       </View>
     </Dialog.ScrollableInner>
-  )
-}
-
-/**
- * Re-authorization prompt shown when a handle change fails in a way that looks
- * like missing permission. Initial logins request transitional scope only (some
- * PDSes reject transitional + granular together), so updateHandle's
- * `identity:handle` grant is acquired on demand via a re-authorization step-up.
- */
-function ChangeHandleScopeUpgrade() {
-  const {_} = useLingui()
-  const {currentAccount} = useSession()
-  const [isRedirecting, setIsRedirecting] = useState(false)
-  const [redirectError, setRedirectError] = useState<string | undefined>(
-    undefined,
-  )
-
-  const onUpgrade = async () => {
-    if (!currentAccount?.did) return
-    setRedirectError(undefined)
-    setIsRedirecting(true)
-    try {
-      // On success the page redirects away and this never resolves; it only
-      // settles by rejecting when the server refuses the granular scope.
-      await oauthUpgradeForHandle(currentAccount.did)
-    } catch (e) {
-      setIsRedirecting(false)
-      setRedirectError(
-        _(
-          msg`Your server does not support changing your handle from this app.`,
-        ),
-      )
-      logger.error('handle step-up: authorize failed', {
-        safeMessage: e instanceof Error ? e.message : String(e),
-      })
-    }
-  }
-
-  return (
-    <View style={[a.gap_md]}>
-      {redirectError ? (
-        <Admonition type="error">{redirectError}</Admonition>
-      ) : (
-        <Admonition type="warning">
-          <Trans>
-            Couldn’t change your handle. Your session may need an extra
-            permission from your server to do this.
-          </Trans>
-        </Admonition>
-      )}
-      <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>
-          You’ll be sent to your server to approve the permission, then brought
-          back here to try again.
-        </Trans>
-      </Text>
-      <Button
-        label={_(msg`Continue`)}
-        variant="solid"
-        color="primary"
-        size="large"
-        disabled={isRedirecting}
-        onPress={() => void onUpgrade()}>
-        {isRedirecting ? (
-          <ButtonIcon icon={Loader} />
-        ) : (
-          <ButtonText>
-            <Trans>Continue</Trans>
-          </ButtonText>
-        )}
-      </Button>
-    </View>
-  )
-}
-
-/**
- * Handle-change errors that are normal validation failures (not a permission
- * problem). Used to decide whether a failure should offer the scope upgrade.
- */
-function isBenignHandleValidationError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false
-  const m = error.message
-  return (
-    m.startsWith('Handle already taken') ||
-    m === 'Reserved handle' ||
-    m === 'Handle too long' ||
-    m === 'Input/handle must be a valid handle' ||
-    m === 'Rate Limit Exceeded'
   )
 }
 
@@ -311,7 +224,7 @@ function ProvidedHandlePage({
     currentAccount?.isOauthSession &&
     !isBenignHandleValidationError(error)
   ) {
-    return <ChangeHandleScopeUpgrade />
+    return <HandleScopeUpgrade />
   }
 
   return (
@@ -445,37 +358,14 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
   const {_} = useLingui()
   const t = useTheme()
   const {currentAccount} = useSession()
-  const [verificationMethod, setVerificationMethod] = useState<
-    'dns' | 'file' | 'marque'
-  >('dns')
-  const [selectedMarqueDomain, setSelectedMarqueDomain] = useState('')
-  const [marqueSubdomain, setMarqueSubdomain] = useState('')
-  const [manualDomain, setManualDomain] = useState('')
+  const [method, setMethod] = useState<'dns' | 'file' | 'marque'>('dns')
+  const dnsPanel = method === 'dns'
+  const hasMarqueTab = useHasMarqueHandleTab()
   const [domain, setDomain] = useState('')
   const control = Dialog.useDialogContext()
   const {partialRefreshSession} = useSessionApi()
-  const pdsClient = usePdsClient()
   const fetchDid = useFetchDid()
   const queryClient = useQueryClient()
-  const {data: marqueDomains = []} = useMarqueDomainsQuery()
-
-  const normalizedMarqueSubdomain = marqueSubdomain
-    .trim()
-    .toLowerCase()
-    .replace(/^\.+|\.+$/g, '')
-  const marqueHandle = selectedMarqueDomain
-    ? normalizedMarqueSubdomain
-      ? `${normalizedMarqueSubdomain}.${selectedMarqueDomain}`
-      : selectedMarqueDomain
-    : ''
-  const isMarqueSubdomainValid =
-    !normalizedMarqueSubdomain ||
-    (marqueHandle.length <= 253 &&
-      normalizedMarqueSubdomain.split('.').every(label => {
-        return (
-          label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
-        )
-      }))
 
   const {
     mutate: changeHandle,
@@ -503,29 +393,11 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
   } = useMutation<true, Error | DidMismatchError>({
     mutationKey: ['verify-handle', domain],
     mutationFn: async () => {
-      if (!currentAccount?.did) throw new Error('Not authenticated')
-      const marqueResult = await ensureMarqueAtprotoRecord(
-        pdsClient,
-        currentAccount.did,
-        domain,
-      )
-      if (marqueResult === 'conflict') throw new MarqueDnsConflictError()
-
-      const attempts = marqueResult === 'created' ? 5 : 1
-      let lastError: unknown
-      for (let attempt = 0; attempt < attempts; attempt++) {
-        if (attempt > 0) {
-          await new Promise(resolve => setTimeout(resolve, attempt * 1000))
-        }
-        try {
-          const did = await fetchDid(domain)
-          if (did !== currentAccount.did) throw new DidMismatchError(did)
-          return true
-        } catch (error) {
-          lastError = error
-        }
+      const did = await fetchDid(domain)
+      if (did !== currentAccount?.did) {
+        throw new DidMismatchError(did)
       }
-      throw lastError
+      return true
     },
   })
 
@@ -536,7 +408,7 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
     currentAccount?.isOauthSession &&
     !isBenignHandleValidationError(error)
   ) {
-    return <ChangeHandleScopeUpgrade />
+    return <HandleScopeUpgrade />
   }
 
   return (
@@ -554,13 +426,7 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
       {verifyError && (
         <Animated.View entering={FadeIn} exiting={FadeOut}>
           <Admonition type="error">
-            {verifyError instanceof MarqueDnsConflictError ? (
-              <Trans>
-                This Marque domain already has an AT Protocol DNS record for a
-                different account. Manage its DNS records in Marque before
-                trying again.
-              </Trans>
-            ) : verifyError instanceof DidMismatchError ? (
+            {verifyError instanceof DidMismatchError ? (
               <Trans>
                 Wrong DID returned from server. Received: {verifyError.did}
               </Trans>
@@ -573,7 +439,7 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
       <Animated.View
         layout={native(LinearTransition)}
         style={[a.flex_1, a.gap_md, a.overflow_hidden]}>
-        {verificationMethod !== 'marque' ? (
+        {method !== 'marque' && (
           <View>
             <TextField.LabelText>
               <Trans>Enter the domain you want to use</Trans>
@@ -584,9 +450,8 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
                 label={_(msg`New handle`)}
                 placeholder={_(msg`e.g. alice.com`)}
                 editable={!isPending}
-                defaultValue={manualDomain}
+                value={domain}
                 onChangeText={text => {
-                  setManualDomain(text)
                   setDomain(text)
                   resetVerification()
                 }}
@@ -595,122 +460,12 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
               />
             </TextField.Root>
           </View>
-        ) : (
-          <View style={[a.gap_sm]}>
-            <TextField.LabelText>
-              <Trans>Enter the domain you want to use</Trans>
-            </TextField.LabelText>
-            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-              <Trans>Choose one of your Marque domains</Trans>
-            </Text>
-            <ScrollView
-              style={[{maxHeight: 190}]}
-              contentContainerStyle={[a.gap_xs]}
-              keyboardShouldPersistTaps="handled">
-              {marqueDomains.map(item => {
-                const selected = selectedMarqueDomain === item.domain
-                return (
-                  <Button
-                    key={item.domain}
-                    label={_(msg`Use ${item.domain}`)}
-                    variant="outline"
-                    color={selected ? 'primary' : 'secondary'}
-                    size="small"
-                    shape="rectangular"
-                    onPress={() => {
-                      setSelectedMarqueDomain(item.domain)
-                      setDomain(
-                        normalizedMarqueSubdomain
-                          ? `${normalizedMarqueSubdomain}.${item.domain}`
-                          : item.domain,
-                      )
-                      resetVerification()
-                    }}
-                    style={[
-                      a.w_full,
-                      selected && {backgroundColor: t.palette.primary_50},
-                    ]}>
-                    <View
-                      style={[
-                        a.flex_row,
-                        a.flex_1,
-                        a.align_center,
-                        a.justify_between,
-                        a.gap_sm,
-                      ]}>
-                      <Text style={[a.text_md, a.font_semi_bold]}>
-                        {item.domain}
-                      </Text>
-                      {selected && (
-                        <CheckIcon fill={t.palette.primary_500} size="xs" />
-                      )}
-                    </View>
-                  </Button>
-                )
-              })}
-            </ScrollView>
-            {selectedMarqueDomain && (
-              <View style={[a.mt_sm]}>
-                <TextField.LabelText>
-                  <Trans>Add a subdomain (optional)</Trans>
-                </TextField.LabelText>
-                <TextField.Root isInvalid={!isMarqueSubdomainValid}>
-                  <TextField.Icon icon={AtIcon} />
-                  <Dialog.Input
-                    label={_(msg`Marque subdomain`)}
-                    placeholder={_(msg`Leave blank to use the root domain`)}
-                    defaultValue={marqueSubdomain}
-                    onChangeText={value => {
-                      setMarqueSubdomain(value)
-                      const normalized = value
-                        .trim()
-                        .toLowerCase()
-                        .replace(/^\.+|\.+$/g, '')
-                      setDomain(
-                        normalized
-                          ? `${normalized}.${selectedMarqueDomain}`
-                          : selectedMarqueDomain,
-                      )
-                      resetVerification()
-                    }}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  <TextField.SuffixText
-                    label={`.${selectedMarqueDomain}`}
-                    style={[{maxWidth: '45%'}]}>
-                    .{selectedMarqueDomain}
-                  </TextField.SuffixText>
-                </TextField.Root>
-              </View>
-            )}
-            {!isMarqueSubdomainValid && (
-              <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                <Trans>
-                  Use letters, numbers, hyphens, or dots. Labels can’t start or
-                  end with a hyphen.
-                </Trans>
-              </Text>
-            )}
-            {marqueHandle && (
-              <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                <Trans>
-                  Your handle will be{' '}
-                  <Text style={[a.font_semi_bold]}>@{marqueHandle}</Text>
-                </Trans>
-              </Text>
-            )}
-          </View>
         )}
         <SegmentedControl.Root
           label={_(msg`Choose domain verification method`)}
           type="tabs"
-          value={verificationMethod}
-          onChange={value => {
-            setVerificationMethod(value)
-            setDomain(value === 'marque' ? marqueHandle : manualDomain)
-            resetVerification()
-          }}>
+          value={method}
+          onChange={setMethod}>
           <SegmentedControl.Item value="dns" label={_(msg`DNS Panel`)}>
             <SegmentedControl.ItemText>
               <Trans>DNS Panel</Trans>
@@ -721,13 +476,16 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
               <Trans>No DNS Panel</Trans>
             </SegmentedControl.ItemText>
           </SegmentedControl.Item>
-          {marqueDomains.length > 0 && (
+          {hasMarqueTab && (
             <SegmentedControl.Item value="marque" label="Marque">
               <SegmentedControl.ItemText>Marque</SegmentedControl.ItemText>
             </SegmentedControl.Item>
           )}
         </SegmentedControl.Root>
-        {verificationMethod === 'dns' ? (
+        {method === 'marque' ? (
+          // Sets the handle itself: Marque's DNS needs no manual verification.
+          <MarqueHandleTab onSuccess={() => control.close()} />
+        ) : dnsPanel ? (
           <>
             <Text>
               <Trans>Add the following DNS record to your domain:</Trans>
@@ -793,7 +551,7 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
               <Text style={[a.text_md]}>_atproto.{domain}</Text>
             </View>
           </>
-        ) : verificationMethod === 'file' ? (
+        ) : (
           <>
             <Text>
               <Trans>Upload a text file to:</Trans>
@@ -829,13 +587,6 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
               <ButtonIcon icon={CopyIcon} />
             </CopyButton>
           </>
-        ) : (
-          <Text>
-            <Trans>
-              We’ll add the AT Protocol DNS record to this Marque domain for
-              you.
-            </Trans>
-          </Text>
         )}
       </Animated.View>
       {isVerified && (
@@ -859,46 +610,41 @@ function OwnHandlePage({goToServiceHandle}: {goToServiceHandle: () => void}) {
             </Trans>
           </Admonition>
         )}
-        <Button
-          label={
-            isVerified
-              ? _(msg`Update to ${domain}`)
-              : verificationMethod === 'dns'
-                ? _(msg`Verify DNS Record`)
-                : verificationMethod === 'file'
-                  ? _(msg`Verify Text File`)
-                  : _(msg`Configure Marque domain`)
-          }
-          variant="solid"
-          size="large"
-          color="primary"
-          disabled={
-            domain.trim().length === 0 ||
-            (verificationMethod === 'marque' && !isMarqueSubdomainValid)
-          }
-          onPress={() => {
-            if (isVerified) {
-              changeHandle({handle: domain})
-            } else {
-              verify()
+        {method !== 'marque' && (
+          <Button
+            label={
+              isVerified
+                ? _(msg`Update to ${domain}`)
+                : dnsPanel
+                  ? _(msg`Verify DNS Record`)
+                  : _(msg`Verify Text File`)
             }
-          }}>
-          {isPending || isVerifyPending ? (
-            <ButtonIcon icon={Loader} />
-          ) : (
-            <ButtonText>
-              {isVerified ? (
-                <Trans>Update to {domain}</Trans>
-              ) : verificationMethod === 'dns' ? (
-                <Trans>Verify DNS Record</Trans>
-              ) : verificationMethod === 'file' ? (
-                <Trans>Verify Text File</Trans>
-              ) : (
-                <Trans>Configure domain</Trans>
-              )}
-            </ButtonText>
-          )}
-        </Button>
+            variant="solid"
+            size="large"
+            color="primary"
+            disabled={domain.trim().length === 0}
+            onPress={() => {
+              if (isVerified) {
+                changeHandle({handle: domain})
+              } else {
+                verify()
+              }
+            }}>
+            {isPending || isVerifyPending ? (
+              <ButtonIcon icon={Loader} />
+            ) : (
+              <ButtonText>
+                {isVerified ? (
+                  <Trans>Update to {domain}</Trans>
+                ) : dnsPanel ? (
+                  <Trans>Verify DNS Record</Trans>
+                ) : (
+                  <Trans>Verify Text File</Trans>
+                )}
+              </ButtonText>
+            )}
+          </Button>
+        )}
 
         <Button
           label={_(msg`Use default provider`)}
@@ -924,13 +670,6 @@ class DidMismatchError extends Error {
     super('DID mismatch')
     this.name = 'DidMismatchError'
     this.did = did
-  }
-}
-
-class MarqueDnsConflictError extends Error {
-  constructor() {
-    super('Conflicting Marque AT Protocol DNS record')
-    this.name = 'MarqueDnsConflictError'
   }
 }
 

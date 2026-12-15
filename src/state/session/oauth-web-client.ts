@@ -35,6 +35,7 @@ import {
   OAUTH_PUBLIC_JWKS,
   OAUTH_SCOPE,
   OAUTH_SIGNUP_PDS_HOST,
+  OAUTH_STEPUP_SCOPE,
 } from '#/config/oauth'
 import {createIdentityResolver} from './identity-resolver'
 import {describeOAuthError} from './oauth-logging'
@@ -109,18 +110,18 @@ function createLoopbackClient(): WebOAuthClient {
       ? `:${window.location.port}`
       : ''
   const redirectUri = `http://127.0.0.1${port}/`
-  // DECLARE the handle-step-up superset so a step-up can request
-  // identity:handle in dev; new logins still REQUEST only OAUTH_SCOPE (see
-  // signIn below). Mirrors the prod declared-vs-requested split.
+  // DECLARE the step-up superset so a step-up can request identity:handle
+  // (and the Marque space) in dev; new logins still REQUEST only OAUTH_SCOPE
+  // (see signIn below). Mirrors the prod declared-vs-requested split.
   const clientId =
     `http://localhost` +
     `?redirect_uri=${encodeURIComponent(redirectUri)}` +
-    `&scope=${encodeURIComponent(OAUTH_HANDLE_SCOPE)}`
+    `&scope=${encodeURIComponent(OAUTH_STEPUP_SCOPE)}`
   const client = new BrowserOAuthClient({
     clientMetadata: {
       client_id: clientId,
       redirect_uris: [redirectUri],
-      scope: OAUTH_HANDLE_SCOPE,
+      scope: OAUTH_STEPUP_SCOPE,
       token_endpoint_auth_method: 'none',
       response_types: ['code'],
       grant_types: ['authorization_code', 'refresh_token'],
@@ -390,7 +391,6 @@ export const OAUTH_HANDLE_STEPUP_STATE = 'handle-stepup'
  * (localStorage); the consumer no-ops elsewhere.
  */
 const HANDLE_STEPUP_REOPEN_KEY = '@eurosky/reopen-change-handle'
-const HANDLE_STEPUP_ORDER_KEY = '@eurosky/handle-stepup-order'
 
 /**
  * Re-authorize the CURRENT account with the wider handle scope so the user can
@@ -400,7 +400,11 @@ const HANDLE_STEPUP_ORDER_KEY = '@eurosky/handle-stepup-order'
  * the callback's `login()` replaces the existing session in place with the
  * upgraded tokens.
  *
- * `pendingOrderUrl` preserves a buy-domain flow across the redirect.
+ * With `marqueSpace`, the same trip also asks for the account's private Marque
+ * records, for flows that set a Marque domain as the handle. A PDS without
+ * atproto Spaces may refuse that scope outright; unless `requireMarqueSpace`
+ * is set, the request is then retried for the handle scope alone, since the
+ * handle change is what the user came for.
  *
  * Redirects on success and never resolves (the page is navigating away).
  * Rejects synchronously if the PDS refuses the granular scope (e.g. a PAR
@@ -408,25 +412,37 @@ const HANDLE_STEPUP_ORDER_KEY = '@eurosky/handle-stepup-order'
  */
 export async function oauthUpgradeForHandle(
   did: string,
-  pendingOrderUrl?: string,
+  {
+    marqueSpace = false,
+    requireMarqueSpace = false,
+  }: {marqueSpace?: boolean; requireMarqueSpace?: boolean} = {},
 ): Promise<void> {
   try {
     window.localStorage.setItem(HANDLE_STEPUP_REOPEN_KEY, '1')
-    if (pendingOrderUrl) {
-      window.localStorage.setItem(HANDLE_STEPUP_ORDER_KEY, pendingOrderUrl)
-    }
   } catch {}
-  try {
-    await getWebOAuthClient().signIn(did, {
-      scope: OAUTH_HANDLE_SCOPE,
+  const authorize = (scope: string) =>
+    getWebOAuthClient().signIn(did, {
+      scope,
+      // An already-approved client is otherwise waved through with its old
+      // grant, and the session comes back without the new permission.
       prompt: 'consent',
       state: OAUTH_HANDLE_STEPUP_STATE,
     })
+  try {
+    if (marqueSpace) {
+      try {
+        await authorize(OAUTH_STEPUP_SCOPE)
+      } catch (e) {
+        if (requireMarqueSpace) throw e
+        await authorize(OAUTH_HANDLE_SCOPE)
+      }
+    } else {
+      await authorize(OAUTH_HANDLE_SCOPE)
+    }
   } catch (e) {
     // No redirect happened; don't leave the reopen flag set.
     try {
       window.localStorage.removeItem(HANDLE_STEPUP_REOPEN_KEY)
-      window.localStorage.removeItem(HANDLE_STEPUP_ORDER_KEY)
     } catch {}
     throw e
   }
@@ -444,16 +460,4 @@ export function consumePendingHandleStepUp(): boolean {
     }
   } catch {}
   return false
-}
-
-/** Read and clear the buy-domain return URL saved during handle step-up. */
-export function consumePendingHandleStepUpOrder(): string | null {
-  try {
-    const url = window.localStorage.getItem(HANDLE_STEPUP_ORDER_KEY)
-    if (url) {
-      window.localStorage.removeItem(HANDLE_STEPUP_ORDER_KEY)
-      return url
-    }
-  } catch {}
-  return null
 }

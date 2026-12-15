@@ -4,7 +4,6 @@ import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
-import {useMarqueManagedDomainQuery} from '#/state/queries/marque'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {consumePendingHandleStepUp} from '#/state/session/oauth-web-client'
@@ -31,7 +30,8 @@ import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/ic
 import {Trash_Stroke2_Corner2_Rounded} from '#/components/icons/Trash'
 import * as Layout from '#/components/Layout'
 import * as toast from '#/components/Toast'
-import {hasPendingDomainCheckout} from './components/BuyDomainDialog'
+import {hasPendingDomainCheckout} from '#/features/marque/components/BuyDomainFlow'
+import {useMarqueDomainForHandle} from '#/features/marque/queries'
 import {ChangeHandleDialog} from './components/ChangeHandleDialog'
 import {ChangePasswordDialog} from './components/ChangePasswordDialog'
 import {DeactivateAccountDialog} from './components/DeactivateAccountDialog'
@@ -45,9 +45,7 @@ export function AccountSettingsScreen({navigation}: Props) {
   const {currentAccount} = useSession()
   const openLink = useOpenLink()
   const {data: profile} = useProfileQuery({did: currentAccount?.did})
-  const {data: managedDomain} = useMarqueManagedDomainQuery(
-    currentAccount?.handle,
-  )
+  const marqueDomain = useMarqueDomainForHandle(currentAccount?.handle)
   const emailDialogControl = useEmailDialogControl()
   const birthdayControl = useDialogControl()
   const changeHandleControl = useDialogControl()
@@ -55,7 +53,6 @@ export function AccountSettingsScreen({navigation}: Props) {
   const exportCarControl = useDialogControl()
   const deactivateAccountControl = useDialogControl()
   const deleteAccountControl = useDialogControl()
-  const didResumeDomainCheckout = useRef(false)
 
   // mu fork: returning from a handle-scope step-up lands here (the callback
   // rewrites the path to /settings/account). Reopen the change-handle dialog so
@@ -71,7 +68,12 @@ export function AccountSettingsScreen({navigation}: Props) {
     }
   }, [changeHandleControl, l])
 
-  // Wait until navigation settles before resuming a hosted checkout.
+  /*
+   * Returning from the hosted payment page for a domain also lands here.
+   * Reopen the change-handle dialog, which picks the purchase back up. Waits
+   * for focus so the dialog never opens over a screen still navigating in.
+   */
+  const didResumeDomainCheckout = useRef(false)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const resume = () => {
@@ -84,7 +86,7 @@ export function AccountSettingsScreen({navigation}: Props) {
     if (navigation.isFocused()) resume()
     return () => {
       unsubscribe()
-      if (timer) clearTimeout(timer)
+      clearTimeout(timer)
     }
   }, [navigation, changeHandleControl])
 
@@ -182,13 +184,13 @@ export function AccountSettingsScreen({navigation}: Props) {
             </SettingsList.ItemText>
             <SettingsList.Chevron />
           </SettingsList.PressableItem>
-          {managedDomain && (
+          {marqueDomain && (
             <SettingsList.PressableItem
-              label={l`Manage ${managedDomain.domain} in Marque`}
+              label={l`Manage ${marqueDomain.domain} in Marque`}
               accessibilityHint={l`Opens this domain in Marque`}
               onPress={() =>
-                openLink(
-                  `https://marque.at/dashboard/domains/${encodeURIComponent(managedDomain.domain)}`,
+                void openLink(
+                  `https://marque.at/dashboard/domains/${encodeURIComponent(marqueDomain.domain)}`,
                 )
               }>
               <SettingsList.ItemIcon icon={GlobeIcon} />

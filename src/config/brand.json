@@ -183,11 +183,11 @@
     "defaultAccent": "pink"
   },
   "oauth": {
-    "$comment": "scope = what NEW logins request (keep transitional-only so every PDS accepts it). declaredScope = superset advertised in client metadata (must cover step-ups like identity:handle AND any scope older cached bundles still request). See src/config/oauth.ts.",
+    "$comment": "scope = what NEW logins request (keep transitional-only so every PDS accepts it). declaredScope = superset advertised in client metadata (must cover step-ups like identity:handle and the Marque space AND any scope older cached bundles still request). See src/config/oauth.ts.",
     "defaultBaseUrl": "https://mu.social",
     "clientName": "mu",
     "scope": "atproto transition:generic transition:email transition:chat.bsky",
-    "declaredScope": "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage",
+    "declaredScope": "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage space:at.marque.portfolio?collection=at.marque.dns&collection=at.marque.domain",
     "handleResolver": "https://bsky.social",
     "signupPdsHost": "https://eurosky.social"
   },

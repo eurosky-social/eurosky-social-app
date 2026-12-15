@@ -11,7 +11,6 @@ import {type SessionApiContext} from '#/state/session/types'
 import {describeOAuthError} from './oauth-logging'
 import {parseOAuthState} from './oauth-return'
 import {
-  consumePendingHandleStepUpOrder,
   getWebOAuthClient,
   OAUTH_HANDLE_STEPUP_STATE,
   OAUTH_SIGNUP_STATE,
@@ -135,17 +134,7 @@ async function completeCallback(
       // The redirect lands at the site root; rewrite the path before the
       // navigator reads it so web linking resolves to account settings, where
       // the reopen flag reopens the change-handle dialog.
-      const pendingOrderUrl = consumePendingHandleStepUpOrder()
-      if (pendingOrderUrl) {
-        const returnUrl = new URL(pendingOrderUrl, window.location.origin)
-        window.history.replaceState(
-          null,
-          '',
-          `${returnUrl.pathname}${returnUrl.search}`,
-        )
-      } else {
-        window.history.replaceState(null, '', '/settings/account')
-      }
+      window.history.replaceState(null, '', '/settings/account')
     } else if (returnTo) {
       // The redirect lands at the site root, and the callback params are
       // already off the URL. A page that asked to be returned to (a tile post

@@ -1,4 +1,8 @@
-/** Runtime schemas for Marque's third-party partner lexicons. */
+/**
+ * Runtime schemas for the lexicons Marque relies on: its own partner API
+ * (`at.marque.partner.*`) and the atproto Spaces methods that hold an account's
+ * private records. Neither ships with the generated `#/lexicons`.
+ */
 import {l} from '@atproto/lex'
 
 const listPricingNsid = 'at.marque.partner.listPricing'
@@ -186,7 +190,7 @@ export const getOrderOutput = l.jsonPayload({
   items: l.array(
     l.object({
       domain: l.string(),
-      status: l.string({knownValues: ['active', 'failed']}),
+      status: l.string({knownValues: ['pending', 'active', 'failed']}),
       registeredAt: l.optional(l.string({format: 'datetime'})),
       expiresAt: l.optional(l.string({format: 'datetime'})),
       nameServers: l.optional(l.array(l.string())),
@@ -197,3 +201,42 @@ export const getOrderOutput = l.jsonPayload({
 
 /** Poll payment and provisioning status. */
 export const getOrder = l.query(getOrderNsid, getOrderParams, getOrderOutput)
+
+/*
+ * atproto Spaces. Method names and shapes follow the proposal Marque targets
+ * (docs.marque.at/records), which is not final, so keep these schemas lenient.
+ */
+
+const spaceRecordParams = {
+  space: l.string(),
+  repo: l.string(),
+  collection: l.string(),
+}
+
+/** List one collection of a space. Entries carry no `uri`. */
+export const spaceListRecords = l.query(
+  'com.atproto.space.listRecords',
+  l.params({...spaceRecordParams, cursor: l.optional(l.string())}),
+  l.jsonPayload({
+    cursor: l.optional(l.string()),
+    records: l.array(
+      l.object({
+        rkey: l.string(),
+        cid: l.string(),
+        value: l.lexMap(),
+      }),
+    ),
+  }),
+)
+
+/** Create or replace a record in a space. There is no compare-and-swap. */
+export const spacePutRecord = l.procedure(
+  'com.atproto.space.putRecord',
+  l.params(),
+  l.jsonPayload({
+    ...spaceRecordParams,
+    rkey: l.string(),
+    record: l.lexMap(),
+  }),
+  l.jsonPayload({uri: l.string(), cid: l.string()}),
+)
