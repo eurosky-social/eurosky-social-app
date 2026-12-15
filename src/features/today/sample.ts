@@ -15,11 +15,55 @@
 export const SHOW_TODAY_SAMPLES = __DEV__
 
 /*
- * HOOK(onboarding, EUR-777): hardcoded Berlin. Comes from the reader's saved
- * place.
+ * HOOK(weather, EUR-774): the weather's place is the capital of the device
+ * locale's country (en-GB: London), Berlin when the locale names none. Replace
+ * with the device's location or a city the reader picks.
  */
-/** Where the sample weather is for, until onboarding asks (EUR-777). */
+/** Where the sample weather is for when the locale names no known country. */
 export const SAMPLE_WEATHER_PLACE = 'Berlin'
+
+/** Capitals by ISO 3166-1 alpha-2 country, for the sample weather's place. */
+const CAPITALS: Record<string, string> = {
+  at: 'Wien',
+  be: 'Bruxelles',
+  bg: 'София',
+  ch: 'Bern',
+  cy: 'Λευκωσία',
+  cz: 'Praha',
+  de: 'Berlin',
+  dk: 'København',
+  ee: 'Tallinn',
+  es: 'Madrid',
+  fi: 'Helsinki',
+  fr: 'Paris',
+  gb: 'London',
+  gr: 'Αθήνα',
+  hr: 'Zagreb',
+  hu: 'Budapest',
+  ie: 'Dublin',
+  is: 'Reykjavík',
+  it: 'Roma',
+  lt: 'Vilnius',
+  lu: 'Luxembourg',
+  lv: 'Rīga',
+  mt: 'Valletta',
+  nl: 'Amsterdam',
+  no: 'Oslo',
+  pl: 'Warszawa',
+  pt: 'Lisboa',
+  ro: 'București',
+  se: 'Stockholm',
+  si: 'Ljubljana',
+  sk: 'Bratislava',
+  us: 'Washington',
+}
+
+/** The sample weather, placed in the capital of the locale's country. */
+export function sampleWeatherFor(regionCode?: string | null): SampleWeather {
+  const place =
+    (regionCode && CAPITALS[regionCode.toLowerCase()]) || SAMPLE_WEATHER_PLACE
+  return {...SAMPLE_WEATHER, place}
+}
 
 /*
  * HOOK(weather, EUR-774): WeatherCondition and SampleWeather are the shape

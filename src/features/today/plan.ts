@@ -1,22 +1,42 @@
 import {type DutchThread} from '#/features/news/dutch/types'
-import {EU, isEuCountry} from '#/features/newsPreferences/places'
+import {
+  type ContinentId,
+  CONTINENTS,
+  EU,
+  EU_COUNTRIES,
+  isCountry,
+  isEuCountry,
+} from '#/features/newsPreferences/places'
 import {importanceScore} from '#/features/stories/score'
 
 const HOUR_MS = 60 * 60 * 1000
 
-/** Stories each section takes, about 40 in an edition with the media. */
+/**
+ * Stories each section takes. With every section present an edition holds
+ * about 45 stories and a handful of videos: a read of 5 to 10 minutes.
+ */
 export const TODAY_SECTION_SIZES = {
   top: 7,
   place: 6,
-  topic: 5,
+  places: 6,
+  topic: 4,
   followed: 3,
-  discussed: 6,
+  discussed: 5,
   sport: 4,
   different: 1,
 } as const
 
 /** Topic sections an edition shows until the reader chooses their own. */
 export const TODAY_TOPIC_COUNT = 3
+
+/**
+ * The most topic sections an edition shows, however many the reader chose.
+ * Their other topics lift stories in Top stories instead.
+ */
+export const TODAY_TOPIC_MAX = 4
+
+/** How much more a story in one of the reader's topics counts in Top stories. */
+export const TOPIC_BOOST = 1.3
 
 /** How much more a story led by a publication the reader follows counts. */
 export const FOLLOW_BOOST = 1.5
@@ -31,6 +51,8 @@ export const BREAKING_MIN_OUTLETS = 8
 export type TodaySectionId =
   | {kind: 'top'}
   | {kind: 'place'; country: string}
+  /** The other places the reader follows, together. */
+  | {kind: 'places'; countries: string[]}
   | {kind: 'topic'; slug: string}
   | {kind: 'followed'}
   | {kind: 'discussed'}
@@ -70,6 +92,8 @@ export function rankWithLocalBoost(
   stories: readonly DutchThread[],
   country: string,
   now: number,
+  /** Theme slugs the reader chose: their stories count a little more too. */
+  topics: readonly string[] = [],
 ): DutchThread[] {
   return stories
     .map((story, index) => ({
@@ -78,10 +102,45 @@ export function rankWithLocalBoost(
       score:
         importanceScore(story, now) *
         (isLocal(story, country) ? LOCAL_BOOST : 1) *
-        (story.boosted ? FOLLOW_BOOST : 1),
+        (story.boosted ? FOLLOW_BOOST : 1) *
+        (story.theme && topics.includes(story.theme) ? TOPIC_BOOST : 1),
     }))
     .sort((x, y) => y.score - x.score || x.index - y.index)
     .map(entry => entry.story)
+}
+
+/**
+ * The countries behind the places a reader follows, for one news query:
+ * the EU is its member states, a continent its countries. Global news adds
+ * none, because Top stories already is the world's news. `exclude` is the
+ * reader's home, which has its own section.
+ */
+export function countriesOfPlaces(
+  places: readonly string[],
+  exclude?: string,
+): string[] {
+  const out = new Set<string>()
+  for (const place of places) {
+    const countries =
+      place === EU
+        ? EU_COUNTRIES
+        : place.startsWith('c:')
+          ? (CONTINENTS[place.slice(2) as ContinentId] ?? [])
+          : isCountry(place)
+            ? [place]
+            : []
+    for (const country of countries) out.add(country)
+  }
+  if (exclude) out.delete(exclude)
+  return [...out].sort()
+}
+
+/** True for a story an outlet in any of `countries` covered. */
+export function isFrom(
+  story: Pick<DutchThread, 'countries'>,
+  countries: readonly string[],
+) {
+  return story.countries.some(c => countries.includes(c.toLowerCase()))
 }
 
 /** The lead counts as breaking when it is new and already widely covered. */
@@ -96,22 +155,23 @@ export function isBreaking(story: DutchThread, now: number) {
 }
 
 /**
- * One edition of Today, top to bottom: an optional breaking story, Top
- * stories, Your place, the topic sections, updates to stories you follow,
- * Most discussed, Sport, then one story from somewhere different. A story
- * appears once, in the first section that wants it. The page puts Watch and
- * listen, the weather and the end around these.
+ * One edition of Today, top to bottom: an optional breaking story, then
+ * global news (Top stories), local news (where the reader lives, then the
+ * other places they follow, together), their topics, Most discussed, Sport
+ * when they chose it, and one story from somewhere different. A story
+ * appears once, in the first section that wants it. The page puts Watch, the
+ * weather and the end around these.
  */
 export function planTodayEdition({
   top,
   place,
   country,
-  places = [],
+  places,
   topics,
-  topicCount = TODAY_TOPIC_COUNT,
+  boostTopics = [],
   followed = [],
   discussed,
-  sport,
+  sport = [],
   different,
   now = Date.now(),
 }: {
@@ -119,14 +179,16 @@ export function planTodayEdition({
   place: readonly DutchThread[]
   /** ISO 3166-1 alpha-2. */
   country: string
-  /** Other places the reader follows, each a section after Your place. */
-  places?: readonly {country: string; stories: readonly DutchThread[]}[]
+  /** The other places the reader follows, as countries, with their stories. */
+  places?: {countries: string[]; stories: readonly DutchThread[]}
+  /** At most TODAY_TOPIC_MAX are shown; pass them in the reader's order. */
   topics: readonly {slug: string; stories: readonly DutchThread[]}[]
-  /** Topic sections to show: all the reader's own, or a few busy ones. */
-  topicCount?: number
+  /** All the reader's topics, to lift their stories in Top stories. */
+  boostTopics?: readonly string[]
   followed?: readonly DutchThread[]
   discussed: readonly DutchThread[]
-  sport: readonly DutchThread[]
+  /** Empty when the reader did not choose sport. */
+  sport?: readonly DutchThread[]
   /** Themes outside the reader's topics, the most unusual first. */
   different: readonly {slug: string; stories: readonly DutchThread[]}[]
   now?: number
@@ -143,7 +205,7 @@ export function planTodayEdition({
     return taken
   }
 
-  const ranked = rankWithLocalBoost(top, country, now)
+  const ranked = rankWithLocalBoost(top, country, now, boostTopics)
   const breaking = ranked[0] && isBreaking(ranked[0], now) ? ranked[0] : null
   if (breaking) shown.add(breaking.key)
 
@@ -160,18 +222,18 @@ export function planTodayEdition({
       TODAY_SECTION_SIZES.place,
     ),
   )
-  for (const other of places) {
+  if (places && places.countries.length > 0) {
     push(
-      {kind: 'place', country: other.country},
+      {kind: 'places', countries: places.countries},
       take(
-        rankWithLocalBoost(other.stories, other.country, now).filter(s =>
-          isLocal(s, other.country),
+        rankWithLocalBoost(places.stories, country, now).filter(s =>
+          isFrom(s, places.countries),
         ),
-        TODAY_SECTION_SIZES.place,
+        TODAY_SECTION_SIZES.places,
       ),
     )
   }
-  for (const topic of topics.slice(0, topicCount)) {
+  for (const topic of topics.slice(0, TODAY_TOPIC_MAX)) {
     push(
       {kind: 'topic', slug: topic.slug},
       take(

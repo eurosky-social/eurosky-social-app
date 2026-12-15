@@ -10,7 +10,8 @@ describe('news API errors', () => {
     expect(isNewsAccessError(new Error('offline'))).toBe(false)
   })
 
-  it('does not retry a refusal or a missing key', () => {
+  it('does not retry a refusal, a rejected request or a missing key', () => {
+    expect(retryNewsRead(0, new DutchApiError(400, '/x'))).toBe(false)
     expect(retryNewsRead(0, new DutchApiError(403, '/x'))).toBe(false)
     expect(retryNewsRead(0, new DutchApiError(404, '/x'))).toBe(false)
     expect(retryNewsRead(0, new DutchApiError(503, '/x'))).toBe(true)

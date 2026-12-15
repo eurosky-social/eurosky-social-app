@@ -14,12 +14,20 @@ export function isNewsNotFoundError(error: unknown): boolean {
   return error instanceof DutchApiError && error.status === 404
 }
 
+/** A request the service rejected as malformed (400). */
+export function isNewsBadRequestError(error: unknown): boolean {
+  return error instanceof DutchApiError && error.status === 400
+}
+
 /**
- * Retry a failed read twice, but not one the service refused or does not
- * have: asking again changes nothing.
+ * Retry a failed read twice, but not one the service refused, rejected or
+ * does not have: asking again changes nothing.
  */
 export function retryNewsRead(failureCount: number, error: unknown): boolean {
   return (
-    !isNewsAccessError(error) && !isNewsNotFoundError(error) && failureCount < 2
+    !isNewsAccessError(error) &&
+    !isNewsNotFoundError(error) &&
+    !isNewsBadRequestError(error) &&
+    failureCount < 2
   )
 }

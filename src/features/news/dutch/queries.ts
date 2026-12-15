@@ -578,6 +578,22 @@ async function mintBearer(client: Client): Promise<string> {
   return `Bearer ${data.token}`
 }
 
+/** The `message` of an error answer, when it has one. */
+async function errorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await res.json()
+    if (
+      body &&
+      typeof body === 'object' &&
+      'message' in body &&
+      typeof body.message === 'string'
+    ) {
+      return body.message
+    }
+  } catch {}
+  return undefined
+}
+
 /** How long the PDS made a token valid for, by its own clock. */
 function tokenLifetimeMs(bearerToken: string): number {
   try {
@@ -627,7 +643,7 @@ export async function fetchDutchApi<T>(
   }
 
   if (!res.ok) {
-    throw new DutchApiError(res.status, url)
+    throw new DutchApiError(res.status, url, await errorDetail(res))
   }
 
   const contentType = res.headers.get('content-type') ?? ''

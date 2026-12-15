@@ -1,5 +1,6 @@
 import {useQueries} from '@tanstack/react-query'
 
+import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useMaybePdsClient} from '#/state/session'
@@ -13,7 +14,7 @@ import {
   type DutchThread,
   type DutchThreadsResponse,
 } from '#/features/news/dutch/types'
-import {retryNewsRead} from '#/features/stories/errors'
+import {isNewsBadRequestError, retryNewsRead} from '#/features/stories/errors'
 
 /** Stories only, covered by two or more outlets, as on the Stories tab. */
 const STORY_FILTERS = {
@@ -30,8 +31,8 @@ export type TodayListParams = {
   /** The reader's news languages, comma separated, for each story's lead. */
   lang?: string
   /**
-   * Outlet slugs the reader follows, comma separated and sorted: the service
-   * marks stories they covered as `boosted`.
+   * DIDs of the outlets the reader follows, comma separated and sorted: the
+   * service marks stories they covered as `boosted`.
    */
   boost?: string
   days?: number
@@ -47,7 +48,15 @@ export const createTodayStoriesQueryKey = (args: TodayListParams) =>
  * `undefined` until it loads and `[]` if it fails, so one list going wrong
  * leaves its section out rather than holding up the page.
  */
-export function useTodayStoryLists(lists: TodayListParams[]) {
+export function useTodayStoryLists(
+  lists: TodayListParams[],
+  {
+    enabled = true,
+  }: {
+    /** False while what the lists depend on is still loading. */
+    enabled?: boolean
+  } = {},
+) {
   const pdsClient = useMaybePdsClient()
   const results = useQueries({
     queries: lists.map(
@@ -57,17 +66,35 @@ export function useTodayStoryLists(lists: TodayListParams[]) {
           queryKey: createTodayStoriesQueryKey(params),
           staleTime: STALE.MINUTES.FIVE,
           retry: retryNewsRead,
-          enabled: IS_DUTCH_API_CONFIGURED && !!pdsClient,
+          enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
           async queryFn() {
-            const data = await fetchDutchApi<DutchThreadsResponse>(
-              pdsClient!,
-              buildDutchApiUrl('/api/threads', {
-                ...STORY_FILTERS,
-                ...params,
-                offset: 0,
-              }),
-            )
-            return data.threads
+            const read = async (query: typeof params) =>
+              (
+                await fetchDutchApi<DutchThreadsResponse>(
+                  pdsClient!,
+                  buildDutchApiUrl('/api/threads', {
+                    ...STORY_FILTERS,
+                    ...query,
+                    offset: 0,
+                  }),
+                )
+              ).threads
+            try {
+              return await read(params)
+            } catch (error) {
+              /*
+               * The reader's personalisation must never blank the page: a
+               * follow or language the service rejects (EUR-806) costs the
+               * list its personal touch, not its stories.
+               */
+              if (!isNewsBadRequestError(error) || (!boost && !lang)) {
+                throw error
+              }
+              logger.warn('todayStories: personalisation rejected', {
+                safeMessage: error,
+              })
+              return read({...params, boost: undefined, lang: undefined})
+            }
           },
         }
       },

@@ -41,6 +41,14 @@ export function StoriesError({
           <Trans>Check your connection and try again.</Trans>
         )}
       </Text>
+      {__DEV__ && !refused && error instanceof Error && (
+        /* Developers only: what actually failed, so it can be fixed. */
+        <Text
+          selectable
+          style={[a.text_xs, a.leading_snug, t.atoms.text_contrast_low]}>
+          {error.message}
+        </Text>
+      )}
       {!refused && onRetry && (
         <Button
           label={l`Try again`}

@@ -1,6 +1,11 @@
 import {type DutchThread} from '#/features/news/dutch/types'
 import {editionAt, firstName} from '../edition'
-import {isBreaking, planTodayEdition, rankWithLocalBoost} from '../plan'
+import {
+  countriesOfPlaces,
+  isBreaking,
+  planTodayEdition,
+  rankWithLocalBoost,
+} from '../plan'
 
 const NOW = new Date(2026, 11, 10, 9, 0).getTime()
 const HOUR = 60 * 60 * 1000
@@ -13,17 +18,20 @@ function story(
     countries = ['fr'],
     ageHours = 2,
     firstAgeHours = 20,
+    theme = null,
   }: {
     outlets?: number
     posts?: number
     countries?: string[]
     ageHours?: number
     firstAgeHours?: number
+    theme?: string | null
   } = {},
 ): DutchThread {
   return {
     key,
     countries,
+    theme,
     counts: {events: 1, posts, articles: outlets, outlets},
     lastSeen: new Date(NOW - ageHours * HOUR).toISOString(),
     firstSeen: new Date(NOW - firstAgeHours * HOUR).toISOString(),
@@ -126,39 +134,62 @@ describe('planTodayEdition', () => {
       ['different', ['a1']],
     ])
   })
-  it('gives each other place its own section, after Your place', () => {
+  it('puts the other places together in one section, after Your place', () => {
     const plan = planTodayEdition({
       top: [story('t1')],
       place: [story('nl1', {countries: ['nl']})],
       country: 'nl',
-      places: [
-        {country: 'ie', stories: [story('ie1', {countries: ['ie']})]},
-        {
-          country: 'eu',
-          stories: [
-            story('us1', {countries: ['us']}),
-            story('be1', {countries: ['be']}),
-          ],
-        },
-      ],
+      places: {
+        countries: countriesOfPlaces(['ie', 'eu'], 'nl'),
+        stories: [
+          story('ie1', {countries: ['ie']}),
+          story('us1', {countries: ['us']}),
+          story('be1', {countries: ['be']}),
+        ],
+      },
       topics: [],
       discussed: [],
-      sport: [],
       different: [],
       now: NOW,
     })
     expect(
-      plan.sections
-        .filter(s => s.id.kind === 'place')
-        .map(s => [
-          s.id.kind === 'place' && s.id.country,
-          s.stories.map(x => x.key),
-        ]),
+      plan.sections.map(s => [s.id.kind, s.stories.map(x => x.key)]),
     ).toEqual([
-      ['nl', ['nl1']],
-      ['ie', ['ie1']],
-      ['eu', ['be1']],
+      ['top', ['t1']],
+      ['place', ['nl1']],
+      ['places', ['ie1', 'be1']],
     ])
+  })
+
+  it('shows at most four topic sections, and no sport unless given', () => {
+    const plan = planTodayEdition({
+      top: [],
+      place: [],
+      country: 'de',
+      topics: ['a', 'b', 'c', 'd', 'e'].map(slug => ({
+        slug,
+        stories: [story(slug)],
+      })),
+      discussed: [],
+      different: [],
+      now: NOW,
+    })
+    expect(plan.sections.map(s => s.id.kind)).toEqual([
+      'topic',
+      'topic',
+      'topic',
+      'topic',
+    ])
+  })
+
+  it('lifts stories in the reader’s topics in Top stories', () => {
+    const ranked = rankWithLocalBoost(
+      [story('plain'), story('mine', {theme: 'science'})],
+      'de',
+      NOW,
+      ['science'],
+    )
+    expect(ranked[0].key).toBe('mine')
   })
 
   it('pins a breaking lead above Top stories', () => {
@@ -174,5 +205,16 @@ describe('planTodayEdition', () => {
     })
     expect(plan.breaking?.key).toBe('news')
     expect(plan.sections[0].stories.map(s => s.key)).toEqual(['t1'])
+  })
+})
+
+describe('countriesOfPlaces', () => {
+  it('spreads the EU and continents into countries, without home or global', () => {
+    const countries = countriesOfPlaces(['g', 'eu', 'ie', 'gb'], 'de')
+    expect(countries).toContain('fr')
+    expect(countries).toContain('gb')
+    expect(countries).not.toContain('de')
+    expect(countries).toHaveLength(27)
+    expect(countriesOfPlaces(['g'])).toEqual([])
   })
 })
