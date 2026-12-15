@@ -11,12 +11,13 @@ import {
   PublisherCover,
   usePublicationProfiles,
 } from '#/screens/Publisher/components/covers'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {SearchInput} from '#/components/forms/SearchInput'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {PageHeader} from '#/components/news/PageHeader'
 import {countryFlag} from '#/components/news/PublicationCard'
 import {
   type CoverSize,
@@ -81,11 +82,19 @@ export function PublisherDirectoryScreen() {
    * follower counts and follows for the rows. Replace with counts from the
    * news service.
    */
-  const {opts, profileByDid, visible, followers, followed, isError, refetch} =
-    usePublicationProfiles(
-      registry.publishers,
-      registry.pending ? [] : publisherProfileBatches(registry),
-    )
+  const {
+    opts,
+    profileByDid,
+    visible,
+    followers,
+    followed,
+    isError,
+    updatedAt,
+    refetch,
+  } = usePublicationProfiles(
+    registry.publishers,
+    registry.pending ? [] : publisherProfileBatches(registry),
+  )
 
   /*
    * HOOK(onboarding, EUR-790): the reader's choices stand in from the
@@ -305,7 +314,8 @@ export function PublisherDirectoryScreen() {
         ]}>
         <View onLayout={e => setPageWidth(e.nativeEvent.layout.width)}>
           <SectionStack testID="publisherDirectoryList">
-            <PageHeader
+            <DirectoryHeader
+              updatedAt={updatedAt}
               query={query}
               onQuery={value => {
                 setQuery(value)
@@ -372,7 +382,6 @@ export function PublisherDirectoryScreen() {
                           'Publications: rows from the reader’s places, languages, topics and follows',
                       })}
                       description={l`Picked for where you live, the languages you read, the topics you care about and the titles you already follow.`}
-                      wideDescription
                     />
                     {recommended.map(row)}
                   </>
@@ -387,7 +396,6 @@ export function PublisherDirectoryScreen() {
                           'Publications: the most followed and busiest titles, then the range of kinds of publication',
                       })}
                       description={l`What readers follow most and who’s covering the most stories today, then broadcasters, investigative newsrooms and titles from across Europe.`}
-                      wideDescription
                     />
                     {popular.map(row)}
                   </>
@@ -403,42 +411,24 @@ export function PublisherDirectoryScreen() {
   )
 }
 
-/** The page's title, what it holds, and search across every title. */
-function PageHeader({
+/** The shared page header, with search across every title below it. */
+function DirectoryHeader({
   query,
   onQuery,
+  updatedAt,
 }: {
   query: string
   onQuery: (value: string) => void
+  updatedAt?: number
 }) {
   const {t: l} = useLingui()
-  const t = useTheme()
   const {gtMobile} = useBreakpoints()
   return (
-    <View style={[a.gap_lg]}>
-      <View style={[{gap: 8}]}>
-        <Text
-          accessibilityRole="header"
-          style={[
-            {fontWeight: '800'},
-            gtMobile
-              ? {fontSize: 56, lineHeight: 60, letterSpacing: -1.4}
-              : {fontSize: 40, lineHeight: 44, letterSpacing: -1},
-            t.atoms.text,
-          ]}>
-          <Trans context="news app navigation">Publications</Trans>
-        </Text>
-        <Text
-          style={[
-            {fontSize: 18, lineHeight: 26},
-            t.atoms.text_contrast_medium,
-          ]}>
-          <Trans>
-            The newsrooms publishing on Mu News, from city papers to Europe’s
-            broadcasters. Follow them to see their stories first.
-          </Trans>
-        </Text>
-      </View>
+    <PageHeader
+      topSpace={false}
+      title={l({message: 'Publications', context: 'news app navigation'})}
+      description={l`The newsrooms publishing on Mu News, from city papers to Europe’s broadcasters. Follow them to see their stories first.`}
+      updatedAt={updatedAt}>
       <View style={[gtMobile ? {maxWidth: 480} : a.w_full]}>
         <SearchInput
           testID="publicationsSearch"
@@ -449,7 +439,7 @@ function PageHeader({
           onClearText={() => onQuery('')}
         />
       </View>
-    </View>
+    </PageHeader>
   )
 }
 

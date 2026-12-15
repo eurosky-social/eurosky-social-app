@@ -1,4 +1,10 @@
-import {pickReaderArticle} from '../language'
+import {
+  isReadable,
+  isReadablePost,
+  pickReaderArticle,
+  readableStory,
+  readerLanguages,
+} from '../language'
 import {article, event, story} from './fixtures'
 
 const lead = article({uri: 'https://lead', lang: 'nl', imageUrl: 'lead.jpg'})
@@ -114,5 +120,91 @@ describe('pickReaderArticle', () => {
       ],
     })
     expect(pickReaderArticle(s, ['en'])?.imageUrl).toBe('other.jpg')
+  })
+})
+
+describe('readerLanguages', () => {
+  it('keeps base codes, each once', () => {
+    expect(readerLanguages(['en-GB', 'en', 'NL', 'pt_BR'])).toEqual([
+      'en',
+      'nl',
+      'pt',
+    ])
+  })
+})
+
+describe('isReadable', () => {
+  it('matches on the base language', () => {
+    expect(isReadable('en-US', ['en'])).toBe(true)
+    expect(isReadable('de', ['en'])).toBe(false)
+  })
+
+  it('treats an unknown language as unreadable', () => {
+    expect(isReadable(null, ['en'])).toBe(false)
+  })
+
+  it('does not filter when the reader has no languages', () => {
+    expect(isReadable('de', [])).toBe(true)
+  })
+})
+
+describe('readableStory', () => {
+  const en = article({uri: 'https://en', lang: 'en', title: 'English'})
+  const de = article({uri: 'https://de', lang: 'de', title: 'Deutsch'})
+  const fr = article({uri: 'https://fr', lang: 'fr', title: 'Français'})
+
+  it('keeps only readable articles and drops events with none', () => {
+    const s = story({
+      lead: de,
+      events: [
+        event({key: 'e1', lead: de, articles: [en, fr], headline: 'Deutsch'}),
+        event({key: 'e2', lead: fr, articles: [de]}),
+      ],
+    })
+    const readable = readableStory(s, ['en'])
+    expect(readable?.events.map(e => e.key)).toEqual(['e1'])
+    expect(readable?.events[0].lead?.uri).toBe('https://en')
+    expect(readable?.events[0].articles).toEqual([])
+    expect(readable?.lead?.uri).toBe('https://en')
+  })
+
+  it('drops an event headline whose lead is unreadable', () => {
+    const s = story({
+      events: [event({lead: de, articles: [en], headline: 'Deutsch'})],
+    })
+    expect(readableStory(s, ['en'])?.events[0].headline).toBeNull()
+    expect(readableStory(s, ['de'])?.events[0].headline).toBe('Deutsch')
+  })
+
+  it('drops event counts so they are counted from what is shown', () => {
+    const s = story({
+      events: [event({lead: en, counts: {posts: 0, articles: 9, outlets: 9}})],
+    })
+    expect(readableStory(s, ['en'])?.events[0].counts).toBeUndefined()
+  })
+
+  it('is null when nothing is readable', () => {
+    const s = story({lead: de, events: [event({lead: de, articles: [fr]})]})
+    expect(readableStory(s, ['en'])).toBeNull()
+  })
+
+  it('leaves the story alone when the reader has no languages', () => {
+    const s = story({lead: de, events: [event({lead: de})]})
+    expect(readableStory(s, [])).toBe(s)
+  })
+})
+
+describe('isReadablePost', () => {
+  const post = (langs?: unknown) => ({record: {text: 'x', langs}})
+
+  it('keeps posts tagged with a reader language', () => {
+    expect(isReadablePost(post(['en-GB']), ['en'])).toBe(true)
+    expect(isReadablePost(post(['de', 'en']), ['en'])).toBe(true)
+    expect(isReadablePost(post(['de']), ['en'])).toBe(false)
+  })
+
+  it('drops untagged posts unless asked to keep them', () => {
+    expect(isReadablePost(post(), ['en'])).toBe(false)
+    expect(isReadablePost(post([]), ['en'], {untagged: true})).toBe(true)
   })
 })

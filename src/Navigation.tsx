@@ -167,6 +167,9 @@ import {TodaySettingsScreen} from '#/screens/TodaySettings'
 import {TodaySetupScreen} from '#/screens/TodaySetup'
 import TopicScreen from '#/screens/Topic'
 import {VideoFeed} from '#/screens/VideoFeed'
+import {WatchScreen} from '#/screens/Watch'
+import {WatchShelfScreen} from '#/screens/Watch/Shelf'
+import {WatchVideoScreen} from '#/screens/Watch/Video'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
   EmailDialogScreenID,
@@ -384,8 +387,31 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Shorts"
         getComponent={() => ShortsScreen}
         options={{
-          title: title(PRODUCT.id === 'news' ? msg`Video` : msg`Shorts`),
+          title: title(PRODUCT.id === 'news' ? msg`Watch` : msg`Shorts`),
         }}
+      />
+      <Stack.Screen
+        name="Watch"
+        getComponent={() => WatchScreen}
+        options={{
+          title: title(
+            msg({message: 'Watch', context: 'news app navigation: videos'}),
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="WatchShelf"
+        getComponent={() => WatchShelfScreen}
+        options={{
+          title: title(
+            msg({message: 'Watch', context: 'news app navigation: videos'}),
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="WatchVideo"
+        getComponent={() => WatchVideoScreen}
+        options={{title: title(msg`Video`)}}
       />
       <Stack.Screen
         name="Frontpage"

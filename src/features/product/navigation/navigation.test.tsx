@@ -302,20 +302,20 @@ describe('news navigation (#5)', () => {
     }).map(destination => destination.id)
 
   it.each(['sidebar', 'drawer'] as const)(
-    'puts the five slots then Video, Saved and Latest in the signed-in %s',
+    'puts the five slots then Following, Saved and Latest in the signed-in %s',
     surface => {
       expect(ids(true, surface)).toEqual([
         'home',
         'stories',
-        'following',
+        'shorts',
         'publisher',
         'profile',
-        'shorts',
+        'following',
         'saved',
         'latest',
       ])
       expect(news.navigation.groups).toEqual({
-        shorts: 'secondary',
+        following: 'secondary',
         saved: 'secondary',
         latest: 'secondary',
       })
@@ -327,11 +327,11 @@ describe('news navigation (#5)', () => {
     expect(ids(false, 'drawer')).toEqual(['home', 'shorts', 'latest'])
   })
 
-  it('puts Today, Stories, Following, Publications and You in the bottom bar', () => {
+  it('puts Today, Stories, Watch, Publications and You in the bottom bar', () => {
     expect(ids(true, 'bottomBar')).toEqual([
       'home',
       'stories',
-      'following',
+      'shorts',
       'publisher',
       'profile',
     ])
@@ -343,7 +343,14 @@ describe('news navigation (#5)', () => {
     expect(newsDestinations.publisher.label.message).toBe('Publications')
     expect(newsDestinations.publisher.href).toBe('/publications')
     expect(newsDestinations.profile.label.message).toBe('You')
-    expect(newsDestinations.shorts.label.message).toBe('Video')
+    expect(newsDestinations.shorts.label.message).toBe('Watch')
+    expect(newsDestinations.shorts).toMatchObject({
+      href: '/watch',
+      target: {name: 'Watch'},
+    })
+    expect(newsDestinations.shorts.routes).toEqual(
+      expect.arrayContaining(['Watch', 'WatchShelf', 'WatchVideo', 'Shorts']),
+    )
     expect(newsDestinations.latest.label.message).toBe('Latest')
     expect(newsDestinations.stories).toMatchObject({
       href: '/stories',
@@ -399,12 +406,12 @@ describe('navigation groups', () => {
     ])
   })
 
-  it('marks only Video, Saved and Latest as secondary', () => {
+  it('marks only Following, Saved and Latest as secondary', () => {
     expect(
       sidebar
         .filter(item => isSecondaryDestination(item, news.navigation))
         .map(item => item.id),
-    ).toEqual(['shorts', 'saved', 'latest'])
+    ).toEqual(['following', 'saved', 'latest'])
   })
 
   it('has no groups for the social product', () => {
@@ -430,6 +437,6 @@ describe('navigation groups', () => {
         renderItem={destination => <Text>{destination.id}</Text>}
       />,
     )
-    expect(screen.getByText('before shorts')).toBeTruthy()
+    expect(screen.getByText('before following')).toBeTruthy()
   })
 })

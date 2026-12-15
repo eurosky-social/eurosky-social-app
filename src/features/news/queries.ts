@@ -5,6 +5,7 @@ import {useQueries, useQuery} from '@tanstack/react-query'
 import {GCTIME, STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
+import {followedPeople} from '#/components/news/FollowedPeople'
 import {useFrontpageProfiles} from '#/features/frontpages/frontpages'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -203,24 +204,23 @@ function articleDiscussionQueryOptions({
         0,
       )
       /*
-       * People rather than posts: one account sharing an article twice is one
-       * person talking about it. Only the fetched posts can be counted, so
-       * where the search has more, the count is a lower bound.
+       * Social proof is only people the reader follows, never the publisher:
+       * one account sharing an article twice is one person.
        */
       const sharers: ArticleSharers = {
-        count: new Set(ordered.map(post => post.author.did)).size,
-        partial: (data.hitsTotal ?? 0) > data.posts.length,
+        people: followedPeople(
+          ordered.map(post => post.author),
+          publisherDid ? [publisherDid] : [],
+        ),
       }
       return {posts: ordered, total, anchor, interactions, sharers}
     },
   }
 }
 
-/** How many distinct accounts shared an article. */
+/** The people the reader follows who shared an article. */
 export type ArticleSharers = {
-  count: number
-  /** More posts exist than were fetched, so `count` is at least this. */
-  partial: boolean
+  people: app.bsky.actor.defs.ProfileViewBasic[]
 }
 
 /**

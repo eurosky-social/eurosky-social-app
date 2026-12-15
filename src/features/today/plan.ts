@@ -12,28 +12,39 @@ import {importanceScore} from '#/features/stories/score'
 const HOUR_MS = 60 * 60 * 1000
 
 /**
- * Stories each section takes. With every section present an edition holds
- * about 45 stories and a handful of videos: a read of 5 to 10 minutes.
+ * Stories each section takes. A normal section is 6 cards, two full rows of
+ * three. A section led by a large card (local news, places) has 6 under its
+ * lead. Most discussed is a top 10.
  */
 export const TODAY_SECTION_SIZES = {
   top: 7,
-  place: 6,
-  places: 6,
-  topic: 4,
+  place: 7,
+  places: 7,
+  publications: 6,
+  topic: 6,
   followed: 3,
-  discussed: 5,
-  sport: 4,
+  discussed: 10,
+  sport: 6,
   different: 1,
 } as const
 
+/**
+ * How a section's cards fill the page, so a short section never ends on a
+ * part row: `rows` are rows of three, `lead` is a large card over two
+ * columns of list rows.
+ */
+type SectionShape = 'rows' | 'lead' | 'any'
+
+/** The most of `available` stories a section of this shape shows whole. */
+export function fittingCount(available: number, shape: SectionShape) {
+  if (shape === 'rows' && available > 3) return available - (available % 3)
+  if (shape === 'lead' && available > 1)
+    return available - (1 - (available % 2))
+  return available
+}
+
 /** Topic sections an edition shows until the reader chooses their own. */
 export const TODAY_TOPIC_COUNT = 3
-
-/**
- * The most topic sections an edition shows, however many the reader chose.
- * Their other topics lift stories in Top stories instead.
- */
-export const TODAY_TOPIC_MAX = 4
 
 /** How much more a story in one of the reader's topics counts in Top stories. */
 export const TOPIC_BOOST = 1.3
@@ -53,6 +64,8 @@ export type TodaySectionId =
   | {kind: 'place'; country: string}
   /** The other places the reader follows, together. */
   | {kind: 'places'; countries: string[]}
+  /** Stories from the publications the reader follows. */
+  | {kind: 'publications'}
   | {kind: 'topic'; slug: string}
   | {kind: 'followed'}
   | {kind: 'discussed'}
@@ -167,6 +180,7 @@ export function planTodayEdition({
   place,
   country,
   places,
+  publications = [],
   topics,
   boostTopics = [],
   followed = [],
@@ -177,11 +191,16 @@ export function planTodayEdition({
 }: {
   top: readonly DutchThread[]
   place: readonly DutchThread[]
-  /** ISO 3166-1 alpha-2. */
-  country: string
+  /**
+   * ISO 3166-1 alpha-2: where the reader lives, or where they are. Undefined
+   * when neither is known: there is no local section then.
+   */
+  country?: string
   /** The other places the reader follows, as countries, with their stories. */
   places?: {countries: string[]; stories: readonly DutchThread[]}
-  /** At most TODAY_TOPIC_MAX are shown; pass them in the reader's order. */
+  /** Stories the publications the reader follows covered. */
+  publications?: readonly DutchThread[]
+  /** One section each; pass them in the reader’s order. */
   topics: readonly {slug: string; stories: readonly DutchThread[]}[]
   /** All the reader's topics, to lift their stories in Top stories. */
   boostTopics?: readonly string[]
@@ -194,18 +213,24 @@ export function planTodayEdition({
   now?: number
 }): TodayEditionPlan {
   const shown = new Set<string>()
-  const take = (stories: readonly DutchThread[], size: number) => {
-    const taken: DutchThread[] = []
+  const take = (
+    stories: readonly DutchThread[],
+    size: number,
+    shape: SectionShape = 'any',
+  ) => {
+    const fresh: DutchThread[] = []
     for (const story of stories) {
-      if (taken.length === size) break
-      if (shown.has(story.key)) continue
-      shown.add(story.key)
-      taken.push(story)
+      if (fresh.length === size) break
+      if (!shown.has(story.key)) fresh.push(story)
     }
+    const taken = fresh.slice(0, fittingCount(fresh.length, shape))
+    for (const story of taken) shown.add(story.key)
     return taken
   }
 
-  const ranked = rankWithLocalBoost(top, country, now, boostTopics)
+  /* No home: nothing counts as local. */
+  const home = country ?? ''
+  const ranked = rankWithLocalBoost(top, home, now, boostTopics)
   const breaking = ranked[0] && isBreaking(ranked[0], now) ? ranked[0] : null
   if (breaking) shown.add(breaking.key)
 
@@ -215,38 +240,63 @@ export function planTodayEdition({
   }
 
   push({kind: 'top'}, take(ranked, TODAY_SECTION_SIZES.top))
-  push(
-    {kind: 'place', country},
-    take(
-      rankWithLocalBoost(place, country, now).filter(s => isLocal(s, country)),
-      TODAY_SECTION_SIZES.place,
-    ),
-  )
+  if (country) {
+    push(
+      {kind: 'place', country},
+      take(
+        rankWithLocalBoost(place, country, now).filter(s =>
+          isLocal(s, country),
+        ),
+        TODAY_SECTION_SIZES.place,
+        'lead',
+      ),
+    )
+  }
   if (places && places.countries.length > 0) {
     push(
       {kind: 'places', countries: places.countries},
       take(
-        rankWithLocalBoost(places.stories, country, now).filter(s =>
+        rankWithLocalBoost(places.stories, home, now).filter(s =>
           isFrom(s, places.countries),
         ),
         TODAY_SECTION_SIZES.places,
+        'lead',
       ),
     )
   }
-  for (const topic of topics.slice(0, TODAY_TOPIC_MAX)) {
+  push(
+    {kind: 'publications'},
+    take(
+      rankWithLocalBoost(publications, home, now),
+      TODAY_SECTION_SIZES.publications,
+      'rows',
+    ),
+  )
+  for (const topic of topics) {
     push(
       {kind: 'topic', slug: topic.slug},
       take(
-        rankWithLocalBoost(topic.stories, country, now),
+        rankWithLocalBoost(topic.stories, home, now),
         TODAY_SECTION_SIZES.topic,
+        'rows',
       ),
     )
   }
   push({kind: 'followed'}, take(followed, TODAY_SECTION_SIZES.followed))
-  push({kind: 'discussed'}, take(discussed, TODAY_SECTION_SIZES.discussed))
+  /*
+   * Most discussed is a ranking, so it is always the true top 10, even when
+   * some of them are also shown higher up.
+   */
+  const topTen = discussed.slice(0, TODAY_SECTION_SIZES.discussed)
+  for (const story of topTen) shown.add(story.key)
+  push({kind: 'discussed'}, topTen)
   push(
     {kind: 'sport'},
-    take(rankWithLocalBoost(sport, country, now), TODAY_SECTION_SIZES.sport),
+    take(
+      rankWithLocalBoost(sport, home, now),
+      TODAY_SECTION_SIZES.sport,
+      'rows',
+    ),
   )
   for (const theme of different) {
     const picked = take(theme.stories, TODAY_SECTION_SIZES.different)

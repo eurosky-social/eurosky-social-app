@@ -92,10 +92,10 @@ export function SectionsPreviewScreen() {
       items: pictured.slice(5, 11),
     },
     {
-      note: 'Shelf',
-      layout: 'shelf',
+      note: 'Grid',
+      layout: 'grid',
       title: 'Picked for you',
-      description: 'Scrolls sideways at every width.',
+      description: 'One to four columns by width; never scrolls sideways.',
       items: pictured.slice(0, 8),
     },
     {

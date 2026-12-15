@@ -29,14 +29,17 @@ export type SectionLayout =
   | 'priority'
   /** Large on its own row, then list rows below it. */
   | 'leadList'
-  /** Three (or four, when wide) medium cards; a shelf when narrow. */
+  /**
+   * Three (or four, when wide) medium cards in a row; on phones and tablets
+   * they wrap into one or two columns.
+   */
   | 'mediumRow'
-  /** Six small cards; a shelf until six fit at a readable width. */
+  /** Six small cards in a row; fewer columns and more rows when narrow. */
   | 'smallRow'
   /** Numbered list rows, in two columns from tablet width. */
   | 'ranked'
-  /** Medium cards in a sideways shelf at every width. */
-  | 'shelf'
+  /** Medium cards in rows: one to four columns by width, every item shown. */
+  | 'grid'
   /** List rows in one to three columns. */
   | 'list'
   /** One large card. */
@@ -44,8 +47,8 @@ export type SectionLayout =
   /** One small card, then list rows: a column of a topic grid. */
   | 'column'
   /**
-   * Cover cards of one size in a row of up to five; a sideways shelf when
-   * there are more than fit at a readable width.
+   * Cover cards of one size in a row of up to five, wrapping onto more rows
+   * when there are more than fit at a readable width.
    */
   | 'coverRow'
   /** Cover cards of one size in rows of up to five; every item shown. */
@@ -89,16 +92,18 @@ export const MAX_COVER_COLUMNS: Record<CoverSize, number> = {
   large: 5,
 }
 
-/** How much of the next cover peeks into a shelf of covers. */
-const COVER_PEEK = 0.3
-
-/** Below this, a small card is too narrow to read; rows become shelves. */
+/** Below this, a small card is too narrow to read; a row wraps. */
 export const MIN_SMALL_WIDTH = 170
 
-/** Cards visible at once in a shelf, the fraction showing the next one. */
-const SHELF_PER_VIEW: Record<'medium' | 'small', Record<WidthClass, number>> = {
-  medium: {phone: 1.15, tablet: 2.2, desktop: 3.25, wide: 4.25},
-  small: {phone: 2.25, tablet: 3.3, desktop: 4.3, wide: 6},
+/**
+ * Medium cards side by side in a grid, by width. News sections never
+ * scroll sideways: what does not fit wraps onto another row.
+ */
+export const GRID_COLUMNS: Record<WidthClass, number> = {
+  phone: 1,
+  tablet: 2,
+  desktop: 3,
+  wide: 4,
 }
 
 /** One block of a planned section, top to bottom. Indices are item indices. */
@@ -116,15 +121,6 @@ export type Block =
       fill?: boolean
     }
   | {type: 'rows'; columns: number; indices: number[]; ranked: boolean}
-  | {
-      type: 'shelf'
-      size: 'medium' | 'small' | 'large'
-      /** Cards visible at once, including the peeking fraction. */
-      perView: number
-      indices: number[]
-      /** Every card's width, where the layout sets it rather than `perView`. */
-      itemWidth?: number
-    }
 
 type PlanInput = {
   layout: SectionLayout
@@ -180,12 +176,12 @@ export function planSection({
   const widthClass = widthClassFor(width)
   const {gap} = SPACING[widthClass]
   const all = range(0, count)
-  const shelf = (size: 'medium' | 'small', indices: number[]): Block => ({
-    type: 'shelf',
-    size,
-    perView: SHELF_PER_VIEW[size][widthClass],
-    indices,
-  })
+  const grid = (
+    size: 'medium' | 'small',
+    columns: number,
+    indices: number[],
+  ): Block[] =>
+    indices.length ? [{type: 'grid', size, columns, indices, fill: true}] : []
   const rows = (indices: number[], columns: number, ranked = false): Block[] =>
     indices.length ? [{type: 'rows', columns, indices, ranked}] : []
 
@@ -226,12 +222,11 @@ export function planSection({
 
     case 'mediumRow': {
       const pictured = all.filter(i => hasPicture[i])
-      const rest = all.filter(i => !hasPicture[i])
       if (widthClass === 'phone' || widthClass === 'tablet') {
-        return [
-          ...(pictured.length ? [shelf('medium', pictured)] : []),
-          ...rows(rest, 1),
-        ]
+        const columns = GRID_COLUMNS[widthClass]
+        const inGrid = pictured.slice(0, columns * 2)
+        const left = all.filter(i => !inGrid.includes(i))
+        return [...grid('medium', columns, inGrid), ...rows(left, 1)]
       }
       const columns = widthClass === 'wide' && pictured.length >= 4 ? 4 : 3
       const inGrid = pictured.slice(0, columns)
@@ -253,7 +248,6 @@ export function planSection({
 
     case 'smallRow': {
       const pictured = all.filter(i => hasPicture[i])
-      const rest = all.filter(i => !hasPicture[i])
       const fitsSix = (width - 5 * gap) / 6 >= MIN_SMALL_WIDTH
       if (fitsSix && pictured.length > 0) {
         const inGrid = pictured.slice(0, 6)
@@ -263,14 +257,21 @@ export function planSection({
           ...rows(left, listColumns(widthClass)),
         ]
       }
+      const columns = Math.max(
+        2,
+        Math.floor((width + gap) / (MIN_SMALL_WIDTH + gap)),
+      )
       return [
-        ...(pictured.length ? [shelf('small', pictured)] : []),
-        ...rows(rest, 1),
+        ...grid('small', columns, pictured.slice(0, 6)),
+        ...rows(
+          all.filter(i => !pictured.slice(0, 6).includes(i)),
+          1,
+        ),
       ]
     }
 
-    case 'shelf':
-      return [shelf('medium', all)]
+    case 'grid':
+      return grid('medium', GRID_COLUMNS[widthClass], all)
 
     case 'ranked':
       return rows(all, widthClass === 'phone' ? 1 : 2, true)
@@ -283,20 +284,8 @@ export function planSection({
 
     case 'coverRow': {
       const columns = coverColumns(width, gap, coverSize)
-      if (count <= columns) {
-        return [
-          {type: 'grid', size: coverSize, columns, indices: all, fill: true},
-        ]
-      }
-      const perView = columns + COVER_PEEK
       return [
-        {
-          type: 'shelf',
-          size: coverSize,
-          perView,
-          indices: all,
-          itemWidth: (width - gap * columns) / perView,
-        },
+        {type: 'grid', size: coverSize, columns, indices: all, fill: true},
       ]
     }
 
@@ -340,6 +329,24 @@ export function coverGridCount(width: number, size: CoverSize, target: number) {
   return columns * Math.max(1, Math.round(target / columns))
 }
 
+/**
+ * Cards side by side in a grid layout at this width: medium cards for
+ * `grid`, covers for `coverRow` and `coverGrid`. Other layouts have no
+ * single column count; they answer one.
+ */
+export function gridColumns(
+  layout: SectionLayout,
+  width: number,
+  coverSize: CoverSize = 'medium',
+) {
+  const widthClass = widthClassFor(width)
+  if (layout === 'grid') return GRID_COLUMNS[widthClass]
+  if (layout === 'coverRow' || layout === 'coverGrid') {
+    return coverColumns(width, SPACING[widthClass].gap, coverSize)
+  }
+  return 1
+}
+
 export function coverColumns(width: number, gap: number, size: CoverSize) {
   const fit = Math.floor((width + gap) / (COVER_MIN_WIDTH[size] + gap))
   return Math.max(1, Math.min(MAX_COVER_COLUMNS[size], fit))
@@ -354,10 +361,4 @@ export function splitColumns<T>(items: readonly T[], columns: number): T[][] {
   return range(0, columns)
     .map(c => items.slice(c * per, (c + 1) * per))
     .filter(column => column.length > 0)
-}
-
-/** The width of one shelf card, never narrower than the small minimum. */
-export function shelfItemWidth(width: number, perView: number, gap: number) {
-  const visibleGaps = Math.floor(perView)
-  return Math.max(MIN_SMALL_WIDTH - 10, (width - gap * visibleGaps) / perView)
 }

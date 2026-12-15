@@ -176,10 +176,10 @@ it.each([false, true])(
     expect(links.map(link => link.props.accessibilityLabel)).toEqual([
       'home',
       'stories',
-      'following',
+      'shorts',
       'publisher',
       'profile',
-      'shorts',
+      'following',
       'saved',
       'latest',
     ])
@@ -311,7 +311,9 @@ it.each([false, true])(
     expect(nodes.indexOf(divider)).toBeGreaterThan(
       nodes.indexOf(link('profile')),
     )
-    expect(nodes.indexOf(divider)).toBeLessThan(nodes.indexOf(link('shorts')))
+    expect(nodes.indexOf(divider)).toBeLessThan(
+      nodes.indexOf(link('following')),
+    )
   },
 )
 

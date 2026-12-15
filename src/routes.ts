@@ -45,6 +45,9 @@ export const router = new Router<AllNavigatableRoutes>({
   NewsComponentsPreview: '/dev/news-components',
   Publisher: '/publisher/:publisher',
   Shorts: '/shorts',
+  Watch: '/watch',
+  WatchVideo: '/watch/video/:name/:rkey',
+  WatchShelf: '/watch/:shelf',
   // moderation
   Moderation: '/moderation',
   ModerationInbox: '/moderation/inbox',

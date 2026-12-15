@@ -6,6 +6,7 @@ import {
   ArchivedStoryBody,
   StoryBody,
   StoryNotFound,
+  StoryNotInYourLanguages,
 } from '#/screens/Story/StoryBody'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
@@ -23,7 +24,13 @@ import {
 } from '#/features/stories/components/StoryConversation'
 import {StoryStats} from '#/features/stories/components/StoryStats'
 import {hasVideo, publisherDids} from '#/features/stories/conversation'
+import {matchesFilter} from '#/features/stories/coverage'
 import {buildStoryGroups} from '#/features/stories/groups'
+import {
+  isReadable,
+  isReadablePost,
+  readableStory,
+} from '#/features/stories/language'
 import {storyHref} from '#/features/stories/links'
 import {
   PREVIEW_ARCHIVED_STORY,
@@ -51,6 +58,11 @@ import {StoriesItem, storyGroupItems} from './StoriesItems'
  */
 const PREVIEW_TOP = toStoryTopLine(PREVIEW_STORY_PAGE, ['en'])
 const PREVIEW_ARTICLES = PREVIEW_STORY_PAGE.events.flatMap(eventArticles)
+/** The preview reader reads English only. */
+const PREVIEW_LANGUAGES = ['en']
+const PREVIEW_READABLE =
+  readableStory(PREVIEW_STORY_PAGE, PREVIEW_LANGUAGES) ?? PREVIEW_STORY_PAGE
+const PREVIEW_READABLE_ARTICLES = PREVIEW_READABLE.events.flatMap(eventArticles)
 
 export function StoriesPreviewScreen() {
   const all = [...PREVIEW_STORIES, ...PREVIEW_MORE_STORIES]
@@ -125,24 +137,32 @@ export function StoriesPreviewScreen() {
               <Section title="Story page (EUR-757)" testID="previewStoryPage">
                 <StoryBody
                   story={PREVIEW_STORY_PAGE}
+                  readable={PREVIEW_READABLE}
                   related={PREVIEW_MORE_STORIES.slice(0, 7)}
                   aside={
                     <ConversationList
-                      posts={PREVIEW_POSTS}
+                      posts={PREVIEW_POSTS.filter(post =>
+                        isReadablePost(post, PREVIEW_LANGUAGES),
+                      )}
                       publishers={publisherDids(
                         PREVIEW_STORY_PAGE.events.flatMap(eventArticles),
                       )}
-                      header={
-                        <ShareButton
-                          kind="story"
-                          href={storyHref(PREVIEW_STORY_PAGE.key)}
-                          title={PREVIEW_STORY_PAGE.headline ?? ''}
-                        />
-                      }
+                      title="Join the conversation"
+                    />
+                  }
+                  action={
+                    <ShareButton
+                      kind="story"
+                      href={storyHref(PREVIEW_STORY_PAGE.key)}
+                      title={PREVIEW_STORY_PAGE.headline ?? ''}
+                      prominent
                     />
                   }
                   video={<VideoRow posts={PREVIEW_POSTS.filter(hasVideo)} />}
                 />
+              </Section>
+              <Section title="Story page: not covered in the reader's languages">
+                <StoryNotInYourLanguages />
               </Section>
               <Section title="Story figures: Outlets tab">
                 <StoryStats
@@ -172,6 +192,15 @@ export function StoriesPreviewScreen() {
                   filter={null}
                   onFilter={() => {}}
                   initialTab="languages"
+                  isYours={row =>
+                    row.kind === 'language' &&
+                    isReadable(row.code, PREVIEW_LANGUAGES)
+                  }
+                  canFilter={row =>
+                    PREVIEW_READABLE_ARTICLES.some(article =>
+                      matchesFilter(article, row),
+                    )
+                  }
                 />
               </Section>
               <Section title="Coverage filtered to France (one event)">

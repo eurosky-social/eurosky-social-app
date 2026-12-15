@@ -15,10 +15,13 @@ import {type StoryHeaderData} from './types'
 export function StoryHeader({
   story,
   stats,
+  action,
 }: {
   story: StoryHeaderData
   /** The figures under the summary: `StoryStats`. */
   stats?: React.ReactNode
+  /** Between the headline and the image: the page's call to action. */
+  action?: React.ReactNode
 }) {
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
@@ -69,6 +72,7 @@ export function StoryHeader({
           {meta.join(' · ')}
         </Text>
       )}
+      {action}
       {story.imageUrl && (
         <View
           style={[

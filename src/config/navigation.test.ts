@@ -44,10 +44,10 @@ it.each(['sidebar', 'drawer'] as const)(
     expect(getProduct('news').navigation[surface]).toEqual([
       'home',
       'stories',
-      'following',
+      'shorts',
       'publisher',
       'profile',
-      'shorts',
+      'following',
       'saved',
       'latest',
     ])
@@ -55,13 +55,13 @@ it.each(['sidebar', 'drawer'] as const)(
 )
 
 it.each(['bottomBar', 'nativeBottomBar'] as const)(
-  'puts Today, Stories, Following, Explore and You in the news %s',
+  'puts Today, Stories, Watch, Publications and You in the news %s',
   surface => {
     const news = getProduct('news').navigation
     expect(news[surface] ?? news.bottomBar).toEqual([
       'home',
       'stories',
-      'following',
+      'shorts',
       'publisher',
       'profile',
     ])

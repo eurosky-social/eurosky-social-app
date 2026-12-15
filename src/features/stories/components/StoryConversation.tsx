@@ -10,8 +10,11 @@ import {Button, ButtonText} from '#/components/Button'
 import {Section} from '#/components/news/section'
 import {VideoCard} from '#/components/news/VideoCard'
 import {Text} from '#/components/Typography'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type app} from '#/lexicons'
 import {hasVideo, tierPosts, toVideoCardData} from '../conversation'
+import {isReadablePost} from '../language'
 import {useStoryPostsQuery} from '../queries'
 
 /**
@@ -21,7 +24,6 @@ import {useStoryPostsQuery} from '../queries'
 const POSTS_SHOWN = 5
 const POSTS_SHOWN_PHONE = 2
 /** A short's width as a share of a video card's. */
-const SHORT_WIDTH = 0.45
 
 /**
  * The posts moderation lets through for lists: anything the reader's
@@ -64,14 +66,28 @@ export function StoryConversation({
   /** The Bluesky accounts of the outlets covering it. */
   publishers: ReadonlySet<string>
   pinnedUri?: string | null
-  /** Shown above the heading: Share story, on the story page. */
+  /** Shown above the heading. */
   header?: React.ReactNode
 }) {
+  const {t: l} = useLingui()
   const ordered = pinnedUri
     ? [pinnedUri, ...uris.filter(uri => uri !== pinnedUri)]
     : uris
   const query = useStoryPostsQuery({uris: ordered})
-  const posts = useVisiblePosts(query.data)
+  const languages = useNewsLanguages()
+  /* Every publication's account, not only the outlets covering this story. */
+  const registry = usePublisherRegistry()
+  const publications = new Set([
+    ...publishers,
+    ...registry.publishers.map(p => p.did),
+  ])
+  /*
+   * Only posts in the reader's languages. Untagged posts are left out too:
+   * nothing says the reader can read them.
+   */
+  const posts = useVisiblePosts(query.data)?.filter(post =>
+    isReadablePost(post, languages),
+  )
   return (
     <ConversationList
       posts={posts}
@@ -80,9 +96,18 @@ export function StoryConversation({
       }
       failed={query.isError}
       onRetry={() => void query.refetch()}
-      publishers={publishers}
+      publishers={publications}
       pinnedUri={pinnedUri}
       header={header}
+      title={l({
+        message: 'Join the conversation',
+        context: 'heading: Bluesky posts about a news story',
+      })}
+      emptyText={
+        query.data?.length ? (
+          <Trans>No one has posted about this in your languages yet.</Trans>
+        ) : undefined
+      }
     />
   )
 }
@@ -100,6 +125,8 @@ export function ConversationList({
   onRetry,
   pinnedUri,
   header,
+  emptyText,
+  title,
 }: {
   posts: app.bsky.feed.defs.PostView[] | undefined
   publishers?: ReadonlySet<string>
@@ -108,6 +135,10 @@ export function ConversationList({
   onRetry?: () => void
   pinnedUri?: string | null
   header?: React.ReactNode
+  /** Said when there are no posts; by default, that none link here yet. */
+  emptyText?: React.ReactNode
+  /** The heading; by default, Conversation. */
+  title?: string
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -117,14 +148,19 @@ export function ConversationList({
     all.filter(post => post !== pinned),
     publishers,
   )
+  const shown =
+    (pinned ? 1 : 0) + tiers.network.length + tiers.atmosphere.length
   return (
     <View testID="storyConversation" style={[a.gap_md]}>
       {header}
       <ConversationHeading
-        title={l({
-          message: 'Conversation',
-          context: 'heading: Bluesky posts about a news story',
-        })}
+        title={
+          title ??
+          l({
+            message: 'Conversation',
+            context: 'heading: Bluesky posts about a news story',
+          })
+        }
       />
       {loading ? (
         <View style={[a.py_xl, a.align_center]}>
@@ -147,9 +183,11 @@ export function ConversationList({
             </Button>
           )}
         </View>
-      ) : all.length === 0 ? (
+      ) : shown === 0 ? (
         <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
-          <Trans>No one on Bluesky has linked to this coverage yet.</Trans>
+          {emptyText ?? (
+            <Trans>No one on Bluesky has linked to this coverage yet.</Trans>
+          )}
         </Text>
       ) : (
         <View style={[a.gap_lg]}>
@@ -161,31 +199,22 @@ export function ConversationList({
             />
           )}
           <ConversationTier
-            testID="conversationFollowing"
+            testID="conversationNetwork"
             title={l({
-              message: 'People you follow',
+              message: 'In your network',
               context:
-                'conversation tier: posts by accounts the reader follows',
+                'conversation tier: posts by accounts the reader follows, publications left out',
             })}
-            posts={tiers.following}
+            posts={tiers.network}
           />
           <ConversationTier
             testID="conversationAtmosphere"
             title={l({
-              message: 'The Atmosphere',
+              message: 'Across the Atmosphere',
               context:
                 'conversation tier: posts by everyone else on Bluesky and the open social web',
             })}
             posts={tiers.atmosphere}
-          />
-          <ConversationTier
-            testID="conversationPublishers"
-            title={l({
-              message: 'Publishers',
-              context:
-                'conversation tier: posts by the news outlets covering it',
-            })}
-            posts={tiers.publishers}
           />
         </View>
       )}
@@ -251,31 +280,61 @@ function ConversationTier({
  */
 export function StoryVideos({uris}: {uris: string[]}) {
   const query = useStoryPostsQuery({uris})
+  const languages = useNewsLanguages()
   const posts = useVisiblePosts(query.data)
-  return <VideoRow posts={posts?.filter(hasVideo) ?? []} />
+  /*
+   * The post's language is a loose guide for a video: one tagged in other
+   * languages is skipped, an untagged one stays, since a video often needs
+   * no words.
+   */
+  return (
+    <VideoRow
+      posts={
+        posts?.filter(
+          post =>
+            hasVideo(post) && isReadablePost(post, languages, {untagged: true}),
+        ) ?? []
+      }
+    />
+  )
 }
 
 /**
- * Video posts as video cards in a sideways shelf: shorts at a little under
- * half a video's width, so both kinds share a height.
+ * Video posts as video cards in a grid, with vertical shorts in their own
+ * narrower grid below so every card in a row shares a height.
  */
 export function VideoRow({posts}: {posts: app.bsky.feed.defs.PostView[]}) {
   const {t: l} = useLingui()
-  const videos = posts.flatMap(post => toVideoCardData(post) ?? [])
+  const all = posts.flatMap(post => toVideoCardData(post) ?? [])
+  const videos = all.filter(video => video.kind !== 'short')
+  const shorts = all.filter(video => video.kind === 'short')
+  const title = l({
+    message: 'Video',
+    context: 'story page section: videos from posts',
+  })
   return (
-    <Section
-      testID="storyVideos"
-      title={l({
-        message: 'Video',
-        context: 'story page section: videos from posts',
-      })}
-      titleSize="label"
-      layout="shelf"
-      items={videos}
-      keyExtractor={video => video.key}
-      hasPicture={() => true}
-      shelfWidthScale={video => (video.kind === 'short' ? SHORT_WIDTH : 1)}
-      renderItem={video => <VideoCard video={video} />}
-    />
+    <>
+      <Section
+        testID="storyVideos"
+        title={title}
+        titleSize="label"
+        layout="grid"
+        items={videos}
+        keyExtractor={video => video.key}
+        hasPicture={() => true}
+        renderItem={video => <VideoCard video={video} />}
+      />
+      <Section
+        testID="storyShorts"
+        title={videos.length ? undefined : title}
+        titleSize="label"
+        layout="coverRow"
+        coverSize="medium"
+        items={shorts}
+        keyExtractor={video => video.key}
+        hasPicture={() => true}
+        renderItem={video => <VideoCard video={video} />}
+      />
+    </>
   )
 }

@@ -81,6 +81,8 @@ import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {StartOnboardingLink} from '#/features/newsPreferences/components/StartOnboardingLink'
+/* DEV ONLY: test personas, renders nothing in production. */
+import {DevPersonaMenuItems} from '#/features/newsPreferences/devPersonas'
 import {
   groupStartingAt,
   isNavigationActive,
@@ -365,6 +367,7 @@ function SwitchMenuItems({
           </Menu.ItemText>
         </Menu.Item>
       </Menu.Group>
+      <DevPersonaMenuItems />
     </Menu.Outer>
   )
 }

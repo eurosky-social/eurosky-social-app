@@ -195,7 +195,9 @@ export function ArticleHeader({
 
       {/* Social proof on the left, the ways to act on the right. */}
       <View style={[a.flex_row, a.align_center, a.gap_sm, a.flex_wrap]}>
-        {sharers.length > 0 && <ArticleSocialStack authors={sharers} />}
+        {sharers.length > 0 && (
+          <ArticleSocialStack authors={sharers} publisherDid={outletDid} />
+        )}
 
         <View style={[a.flex_1]} />
 

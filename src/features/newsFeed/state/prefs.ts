@@ -89,6 +89,26 @@ export const newsFeedPrefsSchema = z.object({
   /** The news page's tabs, in the reader's order. */
   interests: z.array(newsInterestSchema).default([]),
   createdAt: z.string(),
+  /*
+   * The reader's choices from news onboarding and Today's preferences
+   * (EUR-787). All optional, so prefs saved before them still parse, and
+   * listed here so a save from the news feed keeps them: the schema drops
+   * keys it doesn't know. `topics` and `languages` above are shared.
+   */
+  /** Where the reader lives: ISO 3166-1 alpha-2, lower case. */
+  home: z.string().optional(),
+  /**
+   * Places the reader follows: `g` (global news), `eu`, `c:<continent>`, or
+   * ISO 3166-1 alpha-2 in lower case. Not `regions`, which holds the source
+   * registry's regions.
+   */
+  places: z.array(z.string()).optional(),
+  /** The name to greet the reader by; empty greets without one. */
+  name: z.string().optional(),
+  /** How the first run of onboarding ended. */
+  onboarded: z.enum(['done', 'skipped']).optional(),
+  /** The welcome on Today has been seen. */
+  welcomed: z.boolean().optional(),
 })
 export type NewsFeedPrefs = z.infer<typeof newsFeedPrefsSchema>
 

@@ -1,27 +1,8 @@
-import {
-  Children,
-  createContext,
-  isValidElement,
-  use,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react'
-import {
-  type LayoutChangeEvent,
-  ScrollView,
-  useWindowDimensions,
-  View,
-} from 'react-native'
-import {useLingui} from '@lingui/react/macro'
+import {Children, createContext, isValidElement, use, useState} from 'react'
+import {type LayoutChangeEvent, useWindowDimensions, View} from 'react-native'
 
-import {atoms as a, useTheme, web} from '#/alf'
-import {Button} from '#/components/Button'
+import {atoms as a, useTheme} from '#/alf'
 import {ArrowRight_Stroke2_Corner0_Rounded as ArrowRight} from '#/components/icons/Arrow'
-import {
-  ChevronLeft_Stroke2_Corner0_Rounded as ChevronLeft,
-  ChevronRight_Stroke2_Corner0_Rounded as ChevronRight,
-} from '#/components/icons/Chevron'
 import {Link, type LinkProps} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {useNewsSurfaces} from '../surfaces'
@@ -29,9 +10,9 @@ import {
   type Block,
   coverGridCount,
   type CoverSize,
+  gridColumns,
   planSection,
   type SectionLayout,
-  shelfItemWidth,
   type Slot,
   SPACING,
   splitColumns,
@@ -40,9 +21,6 @@ import {
 
 /** The page padding a shelf bleeds into, set by `SectionStack`. */
 const PagePadding = createContext(0)
-
-/** Narrowest a scaled shelf card gets, such as a vertical short. */
-const MIN_SCALED_SHELF_WIDTH = 140
 
 /** Content width of the stack, before any section has measured itself. */
 const STACK_MAX_WIDTH = 1400
@@ -196,7 +174,7 @@ export function Section<T>({
   renderItem,
   accentIndex,
   actions = [],
-  shelfWidthScale,
+  maxRows,
   coverSize,
   wholeRowsNear,
   testID,
@@ -214,10 +192,10 @@ export function Section<T>({
   accentIndex?: number
   actions?: SectionAction[]
   /**
-   * In a shelf, an item's width relative to a standard card: 0.45 for a
-   * vertical short beside 16:9 videos. Defaults to 1.
+   * In a `grid`, `coverRow` or `coverGrid`, show no more than this many
+   * rows at the section's width; the rest belong on its See all page.
    */
-  shelfWidthScale?: (item: T) => number
+  maxRows?: number
   /** The one card size of a cover layout (`coverRow`, `coverGrid`). */
   coverSize?: CoverSize
   /**
@@ -232,14 +210,16 @@ export function Section<T>({
   const {width, onLayout} = useMeasuredWidth(
     Math.min(window.width - 32, STACK_MAX_WIDTH),
   )
-  const scroller = useRef<ShelfHandle | null>(null)
-  const items =
+  const capped =
     layout === 'coverGrid' && wholeRowsNear
       ? allItems.slice(
           0,
           coverGridCount(width, coverSize ?? 'medium', wholeRowsNear),
         )
       : allItems
+  const items = maxRows
+    ? capped.slice(0, maxRows * gridColumns(layout, width, coverSize))
+    : capped
   if (items.length === 0) return null
   const widthClass = widthClassFor(width)
   const {gap} = SPACING[widthClass]
@@ -249,8 +229,6 @@ export function Section<T>({
     hasPicture: items.map(hasPicture),
     coverSize,
   })
-  const hasShelf = blocks.some(block => block.type === 'shelf')
-  const wideEnough = widthClass === 'desktop' || widthClass === 'wide'
   const slotFor = (index: number, size: Slot['size'], rank?: number): Slot => ({
     size,
     accent: index === accentIndex,
@@ -269,29 +247,19 @@ export function Section<T>({
         titleSize={titleSize}
         description={description}
         widthClass={widthClass}
-        trailing={
-          hasShelf && wideEnough ? (
-            <ShelfArrows onScroll={dir => scroller.current?.page(dir)} />
-          ) : null
-        }
+        trailing={null}
       />
       <View style={{gap}}>
         {blocks.map((block, blockIndex) => (
           <BlockView
             key={blockIndex}
             block={block}
-            width={width}
             gap={gap}
             cell={cell}
             renderRow={(index, rank) =>
               renderItem(items[index], slotFor(index, 'list', rank))
             }
-            renderShelfItem={(index, size) =>
-              renderItem(items[index], slotFor(index, size))
-            }
             keyFor={index => keyExtractor(items[index])}
-            shelfRef={scroller}
-            shelfScale={index => shelfWidthScale?.(items[index]) ?? 1}
           />
         ))}
       </View>
@@ -302,27 +270,16 @@ export function Section<T>({
 
 function BlockView({
   block,
-  width,
   gap,
   cell,
   renderRow,
-  renderShelfItem,
   keyFor,
-  shelfRef,
-  shelfScale,
 }: {
   block: Block
-  width: number
   gap: number
   cell: (index: number, size: Slot['size']) => React.ReactNode
   renderRow: (index: number, rank?: number) => React.ReactNode
-  renderShelfItem: (
-    index: number,
-    size: 'medium' | 'small' | 'large',
-  ) => React.ReactNode
   keyFor: (index: number) => string
-  shelfRef: React.RefObject<ShelfHandle | null>
-  shelfScale: (index: number) => number
 }) {
   switch (block.type) {
     case 'large':
@@ -366,26 +323,6 @@ function BlockView({
             </View>
           ))}
         </View>
-      )
-    case 'shelf':
-      return (
-        <Shelf
-          ref={shelfRef}
-          widths={block.indices.map(index =>
-            block.itemWidth !== undefined
-              ? block.itemWidth
-              : Math.max(
-                  MIN_SCALED_SHELF_WIDTH,
-                  shelfItemWidth(width, block.perView, gap) * shelfScale(index),
-                ),
-          )}
-          gap={gap}>
-          {block.indices.map(index => (
-            <View key={keyFor(index)}>
-              {renderShelfItem(index, block.size)}
-            </View>
-          ))}
-        </Shelf>
       )
   }
 }
@@ -470,14 +407,11 @@ export function SectionHeading({
   title,
   titleSize = 'section',
   description,
-  wideDescription = false,
   trailing = null,
 }: {
   title?: string
   titleSize?: SectionTitleSize
   description?: string
-  /** Let the description run the full width, for a one-line intro. */
-  wideDescription?: boolean
   trailing?: React.ReactNode
 }) {
   const {width, onLayout} = useMeasuredWidth(0)
@@ -487,7 +421,6 @@ export function SectionHeading({
         title={title}
         titleSize={titleSize}
         description={description}
-        wideDescription={wideDescription}
         widthClass={widthClassFor(width)}
         trailing={trailing}
       />
@@ -549,14 +482,12 @@ function SectionHeader({
   title,
   titleSize,
   description,
-  wideDescription = false,
   widthClass,
   trailing,
 }: {
   title?: string
   titleSize: SectionTitleSize
   description?: string
-  wideDescription?: boolean
   widthClass: ReturnType<typeof widthClassFor>
   trailing: React.ReactNode
 }) {
@@ -603,7 +534,6 @@ function SectionHeader({
             emoji
             style={[
               {fontSize: 16, lineHeight: 23},
-              !wideDescription && {maxWidth: 640},
               t.atoms.text_contrast_medium,
             ]}>
             {description}
@@ -650,94 +580,6 @@ function SectionActions({actions}: {actions: SectionAction[]}) {
           )}
         </Link>
       ))}
-    </View>
-  )
-}
-
-type ShelfHandle = {page: (direction: -1 | 1) => void}
-
-/**
- * Cards in a row that scrolls sideways, with the next one peeking in. Runs
- * to the page edges so cards scroll off the screen, not off the column.
- */
-function Shelf({
-  ref,
-  widths,
-  gap,
-  children,
-}: {
-  ref: React.RefObject<ShelfHandle | null>
-  /** Each card's width, in order. */
-  widths: number[]
-  gap: number
-  children: React.ReactNode[]
-}) {
-  const itemWidth = widths[0] ?? 0
-  const uniform = widths.every(w => w === itemWidth)
-  const offsets = widths.reduce<number[]>(
-    (all, w, i) => [...all, i === 0 ? 0 : all[i - 1] + widths[i - 1] + gap],
-    [],
-  )
-  const padding = use(PagePadding)
-  const scrollView = useRef<React.ComponentRef<typeof ScrollView>>(null)
-  const offset = useRef(0)
-  const viewport = useRef(0)
-  useImperativeHandle(ref, () => ({
-    page(direction) {
-      const step = Math.max(itemWidth + gap, viewport.current * 0.8)
-      scrollView.current?.scrollTo({
-        x: Math.max(0, offset.current + direction * step),
-        animated: true,
-      })
-    },
-  }))
-  return (
-    <ScrollView
-      ref={scrollView}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={uniform ? itemWidth + gap : undefined}
-      snapToOffsets={uniform ? undefined : offsets}
-      decelerationRate="fast"
-      onLayout={e => (viewport.current = e.nativeEvent.layout.width)}
-      onScroll={e => (offset.current = e.nativeEvent.contentOffset.x)}
-      scrollEventThrottle={32}
-      style={{marginHorizontal: -padding}}
-      contentContainerStyle={[
-        {gap, paddingHorizontal: padding},
-        web({scrollSnapType: 'x mandatory', scrollPaddingInline: padding}),
-      ]}>
-      {children.map((child, index) => (
-        <View
-          key={index}
-          style={[{width: widths[index]}, web({scrollSnapAlign: 'start'})]}>
-          {child}
-        </View>
-      ))}
-    </ScrollView>
-  )
-}
-
-function ShelfArrows({onScroll}: {onScroll: (direction: -1 | 1) => void}) {
-  const {t: l} = useLingui()
-  return (
-    <View style={[a.flex_row, a.gap_sm]}>
-      <Button
-        label={l`Scroll back`}
-        size="small"
-        shape="round"
-        color="secondary"
-        onPress={() => onScroll(-1)}>
-        <ChevronLeft size="sm" />
-      </Button>
-      <Button
-        label={l`Scroll forward`}
-        size="small"
-        shape="round"
-        color="secondary"
-        onPress={() => onScroll(1)}>
-        <ChevronRight size="sm" />
-      </Button>
     </View>
   )
 }

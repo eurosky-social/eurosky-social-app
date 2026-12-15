@@ -7,8 +7,9 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Divider} from '#/components/Divider'
 import {EditBig_Stroke2_Corner2_Rounded as ComposeIcon} from '#/components/icons/EditBig'
-import {InlineLinkText, Link} from '#/components/Link'
+import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {FollowedPeople} from '#/components/news/FollowedPeople'
 import {Text} from '#/components/Typography'
 import {PRODUCT} from '#/config/product'
 import {articleViewLinkFor} from '#/features/news/article/articleLink'
@@ -17,7 +18,6 @@ import {articleSearchPath} from '#/features/news/discussion'
 import {articleItem, threadStoryId} from '#/features/news/dutch/adapt'
 import {useDutchOutletArticlesQuery} from '#/features/news/dutch/queries'
 import {type ExploreStory} from '#/features/news/explore/cluster'
-import {sharedByLabel} from '#/features/news/explore/components/StoryByline'
 import {
   type ArticleSharers,
   useArticleDiscussionQuery,
@@ -350,33 +350,28 @@ function ArticleMeta({
   const t = useTheme()
   const {i18n, t: l} = useLingui()
   const hostname = safeHostname(item.link)
-  const sharedBy = sharers?.count ? sharedByLabel(sharers) : undefined
+  const people = sharers?.people ?? []
 
   return (
-    <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-      {hostname}
-      {!!item.publishedAt && (
-        <>
-          {'\u00a0– '}
-          {i18n.date(new Date(item.publishedAt), {dateStyle: 'medium'})}
-        </>
-      )}
-      {!!sharedBy && (
-        <>
-          {'\u00a0– '}
-          {discussionPath ? (
-            <InlineLinkText
-              to={discussionPath}
-              label={l`See this story in the Atmosphere`}
-              style={[a.text_xs]}>
-              {sharedBy}
-            </InlineLinkText>
-          ) : (
-            sharedBy
-          )}
-        </>
-      )}
-    </Text>
+    <View style={[a.gap_xs]}>
+      <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+        {hostname}
+        {!!item.publishedAt && (
+          <>
+            {'\u00a0– '}
+            {i18n.date(new Date(item.publishedAt), {dateStyle: 'medium'})}
+          </>
+        )}
+      </Text>
+      {people.length > 0 &&
+        (discussionPath ? (
+          <Link to={discussionPath} label={l`See this story in the Atmosphere`}>
+            <FollowedPeople people={people} />
+          </Link>
+        ) : (
+          <FollowedPeople people={people} />
+        ))}
+    </View>
   )
 }
 

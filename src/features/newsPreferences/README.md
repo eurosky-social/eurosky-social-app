@@ -14,21 +14,27 @@ Today reads follows from the publication profiles.
 `useNewsPreferences()` in `index.ts` is the only way in. It returns the
 preferences, `update(partial)` and `reset()`.
 
-**Interim: on this device only.** Preferences are kept in the device's account
-storage (`src/storage/schema.ts`, key `newsPreferences`, per account DID).
-They do not follow the reader to another device, and signing in on a new device
-runs the first run again.
+**On the account, privately (EUR-787).** Signed in, preferences are kept in
+the account's private preference `app.bsky.news.prefs`, written with
+`app.bsky.actor.putPreferences`, which only the account can read. It is shared
+with the news feed (`src/features/newsFeed/state/prefs.ts`): `topics` and
+`languages` are the same fields, and `home`, `places`, `name`, `onboarded` and
+`welcomed` were added to its schema for us. They follow the reader to every
+device. `account.ts` maps between the two shapes.
 
-We chose this over a Bluesky record because a record in the reader's
-repository is public, and it would say where they live. Moving them to the
-account, privately, is **EUR-787**. Only `index.ts` needs to change: keep the
-hook's shape and read and write the new store there. Look for
-`HOOK(onboarding, EUR-787)`.
+A copy stays on the device (`src/storage/schema.ts`, key `newsPreferences`, per
+account DID), so Today opens without waiting for the account. Choices made on a
+device before the move are copied to the account once. Signed out, the device
+is the only place.
+
+The PDS only accepts `app.bsky.*` preference types, so this borrows Bluesky's
+namespace; move it to a server of our own before relying on it for good.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
+| `account.ts` | Maps preferences to and from the account's `app.bsky.news.prefs` |
 | `types.ts` | The stored shape and its defaults (EU and English) |
 | `places.ts` | Countries, continents, the EU and global; place and language suggestions and search |
 | `names.ts` | Place and language names in the reader's language, from `Intl.DisplayNames` |

@@ -186,16 +186,35 @@ export function getNavigationDestinations(
       public: true,
       target: {name: 'PublisherDirectory', params: undefined},
     },
-    shorts: {
-      id: 'shorts',
-      label: product.id === 'news' ? msg`Video` : msg`Shorts`,
-      href: '/shorts',
-      routes: ['Shorts'],
-      icons: {inactive: Video, active: VideoFilled},
-      metricItem: 'shorts',
-      public: true,
-      target: {name: 'Shorts', params: undefined},
-    },
+    /*
+     * The news app's Watch: a video front page, with the shorts player and
+     * video pages under it. The social app keeps Shorts.
+     */
+    shorts:
+      product.id === 'news'
+        ? {
+            id: 'shorts',
+            label: msg({
+              message: 'Watch',
+              context: 'news app navigation: videos',
+            }),
+            href: '/watch',
+            routes: ['Watch', 'WatchShelf', 'WatchVideo', 'Shorts'],
+            icons: {inactive: Video, active: VideoFilled},
+            metricItem: 'shorts',
+            public: true,
+            target: {name: 'Watch', params: undefined},
+          }
+        : {
+            id: 'shorts',
+            label: msg`Shorts`,
+            href: '/shorts',
+            routes: ['Shorts'],
+            icons: {inactive: Video, active: VideoFilled},
+            metricItem: 'shorts',
+            public: true,
+            target: {name: 'Shorts', params: undefined},
+          },
     search: {
       id: 'search',
       label: msg`Explore`,

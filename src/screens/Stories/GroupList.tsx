@@ -3,7 +3,6 @@ import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {List} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
@@ -13,6 +12,7 @@ import {
   useNewsSurfaces,
 } from '#/components/news/section'
 import {useThemeName} from '#/features/news/dutch/queries'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {
   StoriesCaughtUp,
@@ -65,7 +65,7 @@ export function StoriesGroupScreen({route}: Props) {
   useSetTitle(title)
   const surfaces = useNewsSurfaces()
   const themeName = useThemeName()
-  const {contentLanguages} = useLanguagePrefs()
+  const contentLanguages = useNewsLanguages()
   const stories = useStoriesQuery(query)
 
   const seen = new Set<string>()

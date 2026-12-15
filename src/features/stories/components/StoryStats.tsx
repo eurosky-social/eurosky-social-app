@@ -64,6 +64,8 @@ export function StoryStats({
   filter,
   onFilter,
   initialTab,
+  isYours = () => false,
+  canFilter = () => true,
 }: {
   top: StoryTopLine
   timeline: TimelineDay[]
@@ -72,6 +74,13 @@ export function StoryStats({
   onFilter: (filter: CoverageFilter | null) => void
   /** The tab open at first: the timeline when there is one, else outlets. */
   initialTab?: StatsTab
+  /** A breakdown row in one of the reader's languages, marked as theirs. */
+  isYours?: (row: CoverageFilter) => boolean
+  /**
+   * Whether a row has coverage on the page to narrow to. Rows with only
+   * articles the reader cannot read show their count but can't be chosen.
+   */
+  canFilter?: (row: CoverageFilter) => boolean
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -179,6 +188,8 @@ export function StoryStats({
           )}
           filter={filter}
           onFilter={onFilter}
+          isYours={isYours}
+          canFilter={canFilter}
         />
       )}
     </View>
@@ -255,11 +266,15 @@ function BreakdownPanel({
   rows,
   filter,
   onFilter,
+  isYours,
+  canFilter,
 }: {
   kind: CoverageFilter['kind']
   rows: BreakdownRow[]
   filter: CoverageFilter | null
   onFilter: (filter: CoverageFilter | null) => void
+  isYours: (row: CoverageFilter) => boolean
+  canFilter: (row: CoverageFilter) => boolean
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -286,13 +301,24 @@ function BreakdownPanel({
       {shown.map(row => {
         const label = name({kind, code: row.code})
         const selected = filter?.kind === kind && filter.code === row.code
+        const yours = isYours({kind, code: row.code})
+        const enabled = selected || canFilter({kind, code: row.code})
+        const count = plural(row.articles, {
+          one: '# article',
+          other: '# articles',
+        })
         return (
           <Pressable
             key={row.code}
             testID={`storyBreakdown-${kind}-${row.code}`}
             accessibilityRole="button"
-            accessibilityState={{selected}}
-            accessibilityLabel={l`${label}: ${plural(row.articles, {one: '# article', other: '# articles'})}`}
+            accessibilityState={{selected, disabled: !enabled}}
+            disabled={!enabled}
+            accessibilityLabel={
+              yours
+                ? l`${label}, one of your languages: ${count}`
+                : l`${label}: ${count}`
+            }
             accessibilityHint={
               selected
                 ? l`Shows all the coverage again`
@@ -306,22 +332,34 @@ function BreakdownPanel({
               a.px_sm,
               a.py_sm,
               a.rounded_sm,
-              web({cursor: 'pointer'}),
+              web({cursor: enabled ? 'pointer' : 'default'}),
               selected
                 ? t.atoms.bg_contrast_50
-                : (state.hovered || state.pressed) && t.atoms.bg_contrast_25,
+                : enabled &&
+                  (state.hovered || state.pressed) &&
+                  t.atoms.bg_contrast_25,
             ]}>
-            <Text
-              emoji
-              numberOfLines={1}
-              style={[
-                a.text_sm,
-                selected ? a.font_bold : a.font_semi_bold,
-                t.atoms.text,
-                {width: 120},
-              ]}>
-              {label}
-            </Text>
+            <View style={[{width: 120}]}>
+              <Text
+                emoji
+                numberOfLines={1}
+                style={[
+                  a.text_sm,
+                  selected || yours ? a.font_bold : a.font_semi_bold,
+                  enabled ? t.atoms.text : t.atoms.text_contrast_medium,
+                ]}>
+                {label}
+              </Text>
+              {yours && (
+                <Text
+                  numberOfLines={1}
+                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  <Trans context="story figures: marks a language the reader reads">
+                    Your language
+                  </Trans>
+                </Text>
+              )}
+            </View>
             <View style={[a.flex_1, a.justify_center, {height: 12}]}>
               <View
                 style={[
@@ -331,7 +369,9 @@ function BreakdownPanel({
                     width: `${Math.max(2, (row.articles / max) * 100)}%`,
                     backgroundColor: selected
                       ? t.palette.primary_600
-                      : t.palette.primary_400,
+                      : kind === 'language' && !yours
+                        ? t.palette.contrast_300
+                        : t.palette.primary_400,
                   },
                 ]}
               />

@@ -2,9 +2,9 @@ import {useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {Link} from '#/components/Link'
 import {OutletAvatarsProvider} from '#/components/news/OutletLogo'
 import {Section, SectionHeading} from '#/components/news/section'
 import {StoryHeader} from '#/components/news/StoryHeader'
@@ -15,6 +15,7 @@ import {
   type DutchArchivedThread,
   type DutchThread,
 } from '#/features/news/dutch/types'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {EventCoverage} from '#/features/stories/components/EventCoverage'
 import {renderStorySlot} from '#/features/stories/components/StoryGroup'
@@ -24,6 +25,7 @@ import {
 } from '#/features/stories/components/StoryStats'
 import {type CoverageFilter, matchesFilter} from '#/features/stories/coverage'
 import {sortEventsNewestFirst} from '#/features/stories/events'
+import {isReadable, readableStory} from '#/features/stories/language'
 import {
   eventArticles,
   relatedStories,
@@ -45,24 +47,32 @@ const MAIN_MAX_WIDTH = 920
  */
 export function StoryBody({
   story,
+  readable = story,
   related,
   aside,
   video,
+  action,
 }: {
+  /** The whole story: its figures show how far it has spread. */
   story: DutchThread
+  /** The story with only what the reader can read (`readableStory`). */
+  readable?: DutchThread
   /** Current stories on the same top topic; undefined while loading. */
   related: DutchThread[] | undefined
   aside?: React.ReactNode
   /** The video row; renders nothing when the posts carry no video. */
   video?: React.ReactNode
+  /** Between the headline and the image: Share story. */
+  action?: React.ReactNode
 }) {
   const {gtTablet} = useBreakpoints()
-  const {contentLanguages} = useLanguagePrefs()
+  const languages = useNewsLanguages()
   const themeName = useThemeName()
-  const top = toStoryTopLine(story, contentLanguages)
+  const top = toStoryTopLine(readable, languages)
   const timeline = storyTimeline(story.events)
   const closed = story.state === 'closed'
   const articles = story.events.flatMap(eventArticles)
+  const readableArticles = readable.events.flatMap(eventArticles)
   const [filter, setFilter] = useState<CoverageFilter | null>(null)
 
   const main = (
@@ -70,6 +80,7 @@ export function StoryBody({
       {closed && <ClosedNote />}
       <StoryHeader
         story={{...top, theme: top.theme ? themeName(top.theme) : null}}
+        action={action}
         stats={
           <StoryStats
             top={top}
@@ -77,13 +88,19 @@ export function StoryBody({
             articles={articles}
             filter={filter}
             onFilter={setFilter}
+            isYours={row =>
+              row.kind === 'language' && isReadable(row.code, languages)
+            }
+            canFilter={row =>
+              readableArticles.some(article => matchesFilter(article, row))
+            }
           />
         }
       />
       {!gtTablet && aside}
       {video}
       <Coverage
-        story={story}
+        story={readable}
         filter={filter}
         onClearFilter={() => setFilter(null)}
       />
@@ -205,10 +222,11 @@ function Coverage({
  */
 function RelatedStories({stories}: {stories: DutchThread[]}) {
   const {t: l} = useLingui()
-  const {contentLanguages} = useLanguagePrefs()
+  const languages = useNewsLanguages()
   const themeName = useThemeName()
   const cards = stories
-    .map(story => toStoryCardModel(story, contentLanguages, themeName))
+    .flatMap(story => readableStory(story, languages) ?? [])
+    .map(story => toStoryCardModel(story, languages, themeName))
     .filter((card): card is StoryCardModel => !!card)
   if (cards.length === 0) return null
   return (
@@ -315,6 +333,38 @@ export function ArchivedStoryBody({story}: {story: DutchArchivedThread}) {
           ))}
         </View>
       )}
+    </View>
+  )
+}
+
+/**
+ * The story has no coverage in the reader's languages: nothing on it they
+ * could read, so none of it is shown.
+ */
+export function StoryNotInYourLanguages() {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View testID="storyNotInYourLanguages" style={[a.py_2xl, a.gap_md]}>
+      <Text style={[a.text_lg, a.font_bold, t.atoms.text]}>
+        <Trans>This story isn’t covered in your languages yet</Trans>
+      </Text>
+      <Text style={[a.text_md, a.leading_snug, t.atoms.text_contrast_medium]}>
+        <Trans>
+          When a publication covers it in one of your languages, it will show
+          here.
+        </Trans>
+      </Text>
+      <Link
+        to="/stories"
+        label={l`Go to Stories`}
+        color="secondary"
+        size="small"
+        style={[a.self_start]}>
+        <ButtonText>
+          <Trans>Go to Stories</Trans>
+        </ButtonText>
+      </Link>
     </View>
   )
 }

@@ -31,18 +31,20 @@ them. See `src/features/newsPreferences/README.md`.
 
 | Choice | Ticket | What is still standing in | Files |
 | --- | --- | --- | --- |
-| Where preferences are kept | EUR-787 | On this device only, in account storage. They do not follow the reader to another device | `src/features/newsPreferences/index.ts`, `src/storage/schema.ts` |
-| Place (country, city) | EUR-777 | Germany until the reader says. The other places are one section, asked for as a list of countries (the EU and continents spread into theirs); Global adds none | `src/screens/TodayScreen/index.tsx`, `src/features/today/plan.ts`, `src/features/newsPreferences/places.ts` |
-| News languages | EUR-781 | Bluesky's content languages until the first run, and still on Stories, story and article pages | `src/screens/TodayScreen/index.tsx`, `src/features/stories/language.ts` |
+| Where preferences are kept | EUR-787 | Done: on the account's private `app.bsky.news.prefs` preference, with a device copy. Needs the fields kept in Quentin's lexicon | `src/features/newsPreferences/index.ts`, `account.ts`, `src/features/newsFeed/state/prefs.ts` |
+| Place (country, city) | EUR-777 | Without a home, the country the reader is in when they allow their location (asked only from a button on Today); otherwise no local section. The other places are one section, asked for as a list of countries (the EU and continents spread into theirs); Global adds none | `src/screens/TodayScreen/index.tsx`, `src/features/today/plan.ts`, `src/features/newsPreferences/places.ts` |
+| News languages | EUR-781 | Bluesky's content languages until the first run; the Stories list, story and article pages use `useNewsLanguages` as a strict filter | `src/screens/TodayScreen/index.tsx`, `src/features/stories/language.ts` |
 | Publications by the reader's choices | EUR-790, EUR-802 | Device country, Bluesky content languages, the busiest themes | `src/screens/Publisher/Directory.tsx` |
 | Followed stories | EUR-784, EUR-763 | Hidden until readers can follow stories | `src/screens/TodayScreen/index.tsx` |
 | Temporary first-run link in the sidebar | EUR-778 | Remove before release | `src/features/newsPreferences/components/StartOnboardingLink.tsx`, `src/view/shell/desktop/LeftNav.tsx` |
 
 ### `social` – Bluesky signals from the reader's network (EUR-762, EUR-758)
 
-- “Anna and Jonas are discussing this” on Today cards is made up:
-  `src/screens/TodayScreen/index.tsx`, `src/features/today/sample.ts`,
-  `src/features/today/components/TodayStorySlot.tsx`.
+- “… are discussing this” on Today cards is real: people the reader follows
+  who wrote the posts the news service linked to each story (up to 10 per
+  story), never a publication (`src/features/today/discussing.ts`). Posts the
+  service did not link are missed, as for EUR-758. Social proof everywhere
+  goes through `src/components/news/FollowedPeople.tsx`.
 - Most discussed (Today and the Stories tab) uses the news service's own
   `discussed` sort, not the reader's network:
   `src/screens/TodayScreen/index.tsx`, `src/screens/Stories/index.tsx`.
@@ -51,7 +53,7 @@ them. See `src/features/newsPreferences/README.md`.
 
 ### `weather` – EUR-774
 
-Sample weather under the Today welcome, placed in the capital of the device locale's country (Berlin when it names none):
+Sample weather under the Today welcome, shown only when the reader lets the app use their location, placed in the capital of the country they are in:
 `src/features/today/sample.ts`, `src/features/today/components/WeatherCard.tsx`,
 `src/screens/TodayScreen/index.tsx`. Replace with a forecast for the device's location.
 

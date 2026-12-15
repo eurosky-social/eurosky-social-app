@@ -71,7 +71,7 @@ function samplePost(
           }
         : {}),
     },
-    record: {$type: 'app.bsky.feed.post', text, createdAt},
+    record: {$type: 'app.bsky.feed.post', text, createdAt, langs: ['en']},
     embed,
     replyCount: counts[0],
     repostCount: counts[1],

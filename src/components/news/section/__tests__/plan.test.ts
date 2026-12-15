@@ -4,7 +4,6 @@ import {
   type Block,
   coverGridCount,
   planSection,
-  shelfItemWidth,
   splitColumns,
   widthClassFor,
 } from '../plan'
@@ -35,9 +34,7 @@ const shape = (blocks: Block[]) =>
       ? `${block.size}x${block.indices.length}/${block.columns}`
       : block.type === 'rows'
         ? `rows${block.indices.length}/${block.columns}`
-        : block.type === 'shelf'
-          ? `shelf-${block.size}x${block.indices.length}`
-          : block.type,
+        : block.type,
   )
 
 describe('widthClassFor', () => {
@@ -57,7 +54,9 @@ describe('planSection', () => {
       'mediumRow',
       'smallRow',
       'ranked',
-      'shelf',
+      'grid',
+      'coverRow',
+      'coverGrid',
       'list',
       'single',
       'column',
@@ -155,12 +154,17 @@ describe('planSection', () => {
     ).toEqual(['large', 'rows5/1'])
   })
 
-  it('turns rows into shelves when narrow', () => {
+  it('wraps rows into fewer columns when narrow, never a sideways shelf', () => {
     expect(
       shape(
         planSection({layout: 'mediumRow', width: PHONE, hasPicture: pics(4)}),
       ),
-    ).toEqual(['shelf-mediumx4'])
+    ).toEqual(['mediumx2/1', 'rows2/1'])
+    expect(
+      shape(
+        planSection({layout: 'mediumRow', width: TABLET, hasPicture: pics(4)}),
+      ),
+    ).toEqual(['mediumx4/2'])
     expect(
       shape(
         planSection({layout: 'mediumRow', width: DESKTOP, hasPicture: pics(4)}),
@@ -175,7 +179,7 @@ describe('planSection', () => {
       shape(
         planSection({layout: 'smallRow', width: 1000, hasPicture: pics(6)}),
       ),
-    ).toEqual(['shelf-smallx6'])
+    ).toEqual(['smallx6/5'])
     expect(
       shape(
         planSection({layout: 'smallRow', width: DESKTOP, hasPicture: pics(6)}),
@@ -214,6 +218,29 @@ describe('planSection', () => {
   })
 })
 
+describe('grid', () => {
+  it('shows every item in one to four columns by width', () => {
+    for (const [width, columns] of [
+      [PHONE, 1],
+      [TABLET, 2],
+      [DESKTOP, 3],
+      [WIDE, 4],
+    ] as const) {
+      expect(planSection({layout: 'grid', width, hasPicture: pics(9)})).toEqual(
+        [
+          {
+            type: 'grid',
+            size: 'medium',
+            columns,
+            indices: pics(9).map((_, i) => i),
+            fill: true,
+          },
+        ],
+      )
+    }
+  })
+})
+
 describe('splitColumns', () => {
   it('fills each column before the next', () => {
     expect(splitColumns([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 2)).toEqual([
@@ -221,13 +248,6 @@ describe('splitColumns', () => {
       [6, 7, 8, 9, 10],
     ])
     expect(splitColumns([1, 2], 3)).toEqual([[1], [2]])
-  })
-})
-
-describe('shelfItemWidth', () => {
-  it('shows the peeking fraction and never goes below the minimum', () => {
-    expect(shelfItemWidth(358, 1.15, 12)).toBeCloseTo((358 - 12) / 1.15)
-    expect(shelfItemWidth(300, 6, 12)).toBe(160)
   })
 })
 
@@ -265,13 +285,12 @@ describe('cover layouts', () => {
     expect(coverGridCount(PHONE, 'small', 8)).toBe(9)
   })
 
-  it('shows a row when everyone fits, and a shelf that peeks when not', () => {
+  it('wraps covers onto more rows when they do not fit in one', () => {
     expect(run('coverRow', 3, DESKTOP, 'medium')[0].type).toBe('grid')
-    const [shelf] = run('coverRow', 12, PHONE, 'medium')
-    expect(shelf.type).toBe('shelf')
-    if (shelf.type !== 'shelf') return
-    expect(shelf.size).toBe('medium')
-    expect(shelf.perView % 1).toBeCloseTo(0.3)
-    expect(shelf.itemWidth).toBeGreaterThan(0)
+    const [block] = run('coverRow', 12, PHONE, 'medium')
+    expect(block.type).toBe('grid')
+    if (block.type !== 'grid') return
+    expect(block.indices).toHaveLength(12)
+    expect(block.columns).toBe(2)
   })
 })

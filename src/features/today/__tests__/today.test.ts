@@ -2,6 +2,7 @@ import {type DutchThread} from '#/features/news/dutch/types'
 import {editionAt, firstName} from '../edition'
 import {
   countriesOfPlaces,
+  fittingCount,
   isBreaking,
   planTodayEdition,
   rankWithLocalBoost,
@@ -103,7 +104,7 @@ describe('isBreaking', () => {
 })
 
 describe('planTodayEdition', () => {
-  it('shows each story once, in its first section, in page order', () => {
+  it('shows each story once, in its first section, except the Most discussed ranking', () => {
     const shared = story('shared', {outlets: 20, countries: ['de']})
     const plan = planTodayEdition({
       top: [shared, story('t1'), story('t2')],
@@ -129,7 +130,7 @@ describe('planTodayEdition', () => {
       ['top', ['shared', 't1', 't2']],
       ['place', ['p1']],
       ['topic', ['c1']],
-      ['discussed', ['d1']],
+      ['discussed', ['c1', 'd1']],
       ['sport', ['s1']],
       ['different', ['a1']],
     ])
@@ -145,6 +146,7 @@ describe('planTodayEdition', () => {
           story('ie1', {countries: ['ie']}),
           story('us1', {countries: ['us']}),
           story('be1', {countries: ['be']}),
+          story('fr1', {countries: ['fr']}),
         ],
       },
       topics: [],
@@ -157,11 +159,11 @@ describe('planTodayEdition', () => {
     ).toEqual([
       ['top', ['t1']],
       ['place', ['nl1']],
-      ['places', ['ie1', 'be1']],
+      ['places', ['ie1', 'be1', 'fr1']],
     ])
   })
 
-  it('shows at most four topic sections, and no sport unless given', () => {
+  it('shows a section for every topic, and no sport unless given', () => {
     const plan = planTodayEdition({
       top: [],
       place: [],
@@ -179,7 +181,51 @@ describe('planTodayEdition', () => {
       'topic',
       'topic',
       'topic',
+      'topic',
     ])
+  })
+
+  it('always fills Most discussed to ten, in rank order', () => {
+    const ranked = Array.from({length: 12}, (_, i) => story(`d${i}`))
+    const plan = planTodayEdition({
+      top: ranked.slice(0, 5),
+      place: [],
+      topics: [],
+      discussed: ranked,
+      different: [],
+      now: NOW,
+    })
+    const discussedSection = plan.sections.find(s => s.id.kind === 'discussed')
+    expect(discussedSection?.stories.map(s => s.key)).toEqual(
+      ranked.slice(0, 10).map(s => s.key),
+    )
+  })
+
+  it('ends a section of cards on a whole row', () => {
+    const plan = planTodayEdition({
+      top: [],
+      place: [],
+      topics: [
+        {slug: 'five', stories: ['1', '2', '3', '4', '5'].map(k => story(k))},
+        {
+          slug: 'nine',
+          stories: Array.from({length: 9}, (_, i) => story(`n${i}`)),
+        },
+        {slug: 'two', stories: [story('x'), story('y')]},
+      ],
+      discussed: [],
+      different: [],
+      now: NOW,
+    })
+    expect(plan.sections.map(s => s.stories.length)).toEqual([3, 6, 2])
+  })
+
+  it('fits a short section to its shape', () => {
+    expect(fittingCount(5, 'rows')).toBe(3)
+    expect(fittingCount(7, 'rows')).toBe(6)
+    expect(fittingCount(2, 'rows')).toBe(2)
+    expect(fittingCount(6, 'lead')).toBe(5)
+    expect(fittingCount(7, 'lead')).toBe(7)
   })
 
   it('lifts stories in the reader’s topics in Top stories', () => {
@@ -190,6 +236,38 @@ describe('planTodayEdition', () => {
       ['science'],
     )
     expect(ranked[0].key).toBe('mine')
+  })
+
+  it('has no local section when the reader’s country is unknown', () => {
+    const plan = planTodayEdition({
+      top: [story('t1')],
+      place: [story('de1', {countries: ['de']})],
+      topics: [],
+      discussed: [],
+      different: [],
+      now: NOW,
+    })
+    expect(plan.sections.map(s => s.id.kind)).toEqual(['top'])
+  })
+
+  it('shows stories from followed publications after local news', () => {
+    const plan = planTodayEdition({
+      top: [story('t1')],
+      place: [story('nl1', {countries: ['nl']})],
+      country: 'nl',
+      publications: [story('t1'), story('small1'), story('small2')],
+      topics: [],
+      discussed: [],
+      different: [],
+      now: NOW,
+    })
+    expect(
+      plan.sections.map(s => [s.id.kind, s.stories.map(x => x.key)]),
+    ).toEqual([
+      ['top', ['t1']],
+      ['place', ['nl1']],
+      ['publications', ['small1', 'small2']],
+    ])
   })
 
   it('pins a breaking lead above Top stories', () => {

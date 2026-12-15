@@ -38,7 +38,9 @@ export function usePublicationProfiles(
   batches: string[][],
 ) {
   const opts = useModerationOpts()
-  const {profiles, isError, refetch} = useProfilesBatchQueries({batches})
+  const {profiles, isError, updatedAt, refetch} = useProfilesBatchQueries({
+    batches,
+  })
   const profileByDid = new Map<string, Profile>(
     profiles.map(profile => [profile.did, profile]),
   )
@@ -60,7 +62,16 @@ export function usePublicationProfiles(
       profile.viewer?.following ? [profile.did] : [],
     ),
   )
-  return {opts, profileByDid, visible, followers, followed, isError, refetch}
+  return {
+    opts,
+    profileByDid,
+    visible,
+    followers,
+    followed,
+    isError,
+    updatedAt,
+    refetch,
+  }
 }
 
 /** A publisher as a publication cover, with its follow button. */

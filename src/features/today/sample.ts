@@ -1,7 +1,7 @@
 /*
  * Sample data for the Today preview. There is no weather, sport-results or
- * podcast source yet, and no way to follow a story or see what the people you
- * follow are discussing, so the preview shows these made-up values in
+ * podcast source yet, and no way to follow a story, so the preview shows these
+ * made-up values in
  * development builds only. Real sources: EUR-774 (weather), EUR-775 (sport
  * results), EUR-776 (podcasts and audio), EUR-777 (the reader's place).
  */
@@ -198,17 +198,3 @@ export const SAMPLE_EPISODES: SampleEpisode[] = [
     hue: 270,
   },
 ]
-
-/*
- * HOOK(social, EUR-762): made-up names. See the HOOK on the discussing lines in
- * screens/TodayScreen.
- */
-/** Names of people you follow, for “discussing this” on a few cards. */
-export const SAMPLE_DISCUSSING = [
-  ['Anna', 'Jonas'],
-  ['Lea'],
-  ['Mila', 'Tom', 'Sofie'],
-] as const
-
-/** Which positions in an edition get a sample “discussing this” line. */
-export const SAMPLE_DISCUSSING_POSITIONS = [0, 3, 8] as const

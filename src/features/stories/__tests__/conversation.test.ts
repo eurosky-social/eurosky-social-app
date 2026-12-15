@@ -82,20 +82,19 @@ describe('tierPosts', () => {
     author: {did, viewer: following ? {following: 'at://follow'} : {}},
   })
 
-  it('puts followed people first, then everyone, then publishers', () => {
+  it('puts followed people first, then everyone, without publishers', () => {
     const tiers = tierPosts(
       [by('did:a'), by('did:pub'), by('did:friend', true), by('did:b')],
       new Set(['did:pub']),
     )
-    expect(tiers.following.map(p => p.author.did)).toEqual(['did:friend'])
+    expect(tiers.network.map(p => p.author.did)).toEqual(['did:friend'])
     expect(tiers.atmosphere.map(p => p.author.did)).toEqual(['did:a', 'did:b'])
-    expect(tiers.publishers.map(p => p.author.did)).toEqual(['did:pub'])
   })
 
-  it('counts a followed publisher as following', () => {
+  it('leaves out a publisher even when the reader follows it', () => {
     const tiers = tierPosts([by('did:pub', true)], new Set(['did:pub']))
-    expect(tiers.following).toHaveLength(1)
-    expect(tiers.publishers).toHaveLength(0)
+    expect(tiers.network).toHaveLength(0)
+    expect(tiers.atmosphere).toHaveLength(0)
   })
 })
 

@@ -35,6 +35,10 @@ export type TodayListParams = {
    * service marks stories they covered as `boosted`.
    */
   boost?: string
+  /** DIDs of outlets, comma separated: only stories one of them covered. */
+  outlet?: string
+  /** Fewest outlets a story needs: two unless given. */
+  minOutlets?: number
   days?: number
   limit?: number
 }
@@ -60,8 +64,28 @@ export function useTodayStoryLists(
   const pdsClient = useMaybePdsClient()
   const results = useQueries({
     queries: lists.map(
-      ({sort, theme, country, lang, boost, days, limit = 20}) => {
-        const params = {sort, theme, country, lang, boost, days, limit}
+      ({
+        sort,
+        theme,
+        country,
+        lang,
+        boost,
+        outlet,
+        minOutlets,
+        days,
+        limit = 20,
+      }) => {
+        const params = {
+          sort,
+          theme,
+          country,
+          lang,
+          boost,
+          outlet,
+          minOutlets: minOutlets ?? STORY_FILTERS.minOutlets,
+          days,
+          limit,
+        }
         return {
           queryKey: createTodayStoriesQueryKey(params),
           staleTime: STALE.MINUTES.FIVE,
@@ -107,6 +131,9 @@ export function useTodayStoryLists(
       result.isError ? [] : result.data,
     ),
     isRefetching: results.some(result => result.isRefetching),
+    /** When the newest list last loaded; undefined until one has. */
+    updatedAt:
+      Math.max(0, ...results.map(result => result.dataUpdatedAt)) || undefined,
     refetch: () => Promise.all(results.map(result => result.refetch())),
     /** True when every list failed: the page shows an error instead. */
     allFailed: results.length > 0 && results.every(result => result.isError),

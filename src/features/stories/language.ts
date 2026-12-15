@@ -26,8 +26,8 @@ function candidates(story: Pick<DutchThread, 'lead' | 'events'>) {
 }
 
 /*
- * HOOK(onboarding, EUR-781): every caller passes Bluesky's content languages.
- * Pass the news languages chosen in onboarding once stored.
+ * HOOK(onboarding, EUR-781): the Stories list, story and article pages pass
+ * the news languages (`useNewsLanguages`).
  */
 /**
  * The article a reader sees a story by: the first titled article in the first
@@ -61,4 +61,85 @@ export function pickReaderArticle(
       articles.find(other => !!other.imageUrl)?.imageUrl ||
       null,
   }
+}
+
+/** The reader's languages as base codes, each once: `en-GB` and `en` are one. */
+export function readerLanguages(languages: readonly string[]): string[] {
+  const out: string[] = []
+  for (const language of languages) {
+    const code = primaryLanguage(language.trim())
+    if (code && !out.includes(code)) out.push(code)
+  }
+  return out
+}
+
+/**
+ * Whether the reader can read something in `lang`. Unknown languages are not
+ * readable: there is no point showing text the reader may not understand. No
+ * reader languages at all means no filter.
+ */
+export function isReadable(
+  lang: string | null | undefined,
+  languages: readonly string[],
+): boolean {
+  if (languages.length === 0) return true
+  const code = primaryLanguage(lang)
+  return !!code && languages.some(l => primaryLanguage(l) === code)
+}
+
+/*
+ * The language filter for the story page: languages are a filter, not an
+ * order, so anything the reader cannot read is left out rather than ranked
+ * lower or folded away.
+ */
+/**
+ * The story with only the articles the reader can read. Each event keeps its
+ * lead when readable, else its first readable article; events with none are
+ * dropped. An event's own headline is kept only when its lead is readable,
+ * since the headline is that article's title, and its counts go so they are
+ * counted from what is shown. Null when nothing in it is readable.
+ */
+export function readableStory<T extends Pick<DutchThread, 'lead' | 'events'>>(
+  story: T,
+  languages: readonly string[],
+): T | null {
+  if (languages.length === 0) return story
+  const readable = (article: DutchArticle | null | undefined) =>
+    !!article && isReadable(article.lang, languages)
+  const events = story.events.flatMap(event => {
+    const articles = [event.lead, ...event.articles].filter(
+      (article): article is DutchArticle => readable(article),
+    )
+    if (articles.length === 0) return []
+    const leadReadable = readable(event.lead)
+    const [lead, ...rest] = articles
+    return [
+      {
+        ...event,
+        lead,
+        articles: rest,
+        headline: leadReadable ? event.headline : null,
+        counts: undefined,
+      },
+    ]
+  })
+  if (events.length === 0) return null
+  const lead = readable(story.lead)
+    ? story.lead
+    : (events.find(event => event.lead?.title)?.lead ?? events[0].lead)
+  return {...story, lead, events}
+}
+
+/** Whether a Bluesky post is written in one of the reader's languages. */
+export function isReadablePost(
+  post: {record: unknown},
+  languages: readonly string[],
+  {untagged = false}: {untagged?: boolean} = {},
+): boolean {
+  if (languages.length === 0) return true
+  const langs = (post.record as {langs?: unknown})?.langs
+  if (!Array.isArray(langs) || langs.length === 0) return untagged
+  return langs.some(
+    lang => typeof lang === 'string' && isReadable(lang, languages),
+  )
 }

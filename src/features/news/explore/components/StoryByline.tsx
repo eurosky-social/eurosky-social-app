@@ -5,6 +5,7 @@ import {useLingui} from '@lingui/react/macro'
 import {useGetTimeAgo} from '#/lib/hooks/useTimeAgo'
 import {atoms as a, useTheme} from '#/alf'
 import {Link} from '#/components/Link'
+import {FollowedPeople} from '#/components/news/FollowedPeople'
 import {Text} from '#/components/Typography'
 import {frontpagePath} from '#/features/frontpages/frontpages'
 import {type app} from '#/lexicons'
@@ -81,7 +82,7 @@ export function StoryMeta({
   sharers,
 }: {
   article: ExploreArticle
-  /** People in the Atmosphere who shared the article, where they are known. */
+  /** People the reader follows who shared the article, where they are known. */
   sharers?: ArticleSharers
 }) {
   const t = useTheme()
@@ -90,20 +91,21 @@ export function StoryMeta({
   const published = article.item.publishedAt
     ? new Date(article.item.publishedAt)
     : undefined
+  const people = sharers?.people ?? []
 
-  const sharedBy = sharers?.count ? sharedByLabel(sharers) : undefined
-
-  if (!published && !sharedBy) return null
+  if (!published && people.length === 0) return null
 
   return (
-    <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-      {!!published &&
-        (isRecent(published)
-          ? timeAgo(published, Date.now())
-          : i18n.date(published, {dateStyle: 'medium'}))}
-      {!!published && !!sharedBy && '\u00a0– '}
-      {sharedBy}
-    </Text>
+    <View style={[a.gap_xs]}>
+      {!!published && (
+        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+          {isRecent(published)
+            ? timeAgo(published, Date.now())
+            : i18n.date(published, {dateStyle: 'medium'})}
+        </Text>
+      )}
+      <FollowedPeople people={people} />
+    </View>
   )
 }
 
@@ -221,19 +223,6 @@ export function CoverageStack({
       </Text>
     </View>
   )
-}
-
-/** "Shared by 3 people", or "Shared by 25+ people" where that is a floor. */
-export function sharedByLabel(sharers: ArticleSharers): string {
-  return sharers.partial
-    ? plural(sharers.count, {
-        one: 'Shared by #+ people',
-        other: 'Shared by #+ people',
-      })
-    : plural(sharers.count, {
-        one: 'Shared by # person',
-        other: 'Shared by # people',
-      })
 }
 
 /** Outlets named in the coverage line before the rest become a count. */

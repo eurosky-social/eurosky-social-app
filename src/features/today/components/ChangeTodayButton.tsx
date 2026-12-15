@@ -7,16 +7,10 @@ import {Text} from '#/components/Typography'
 import {HoverPressable} from '#/features/newsPreferences/components/parts'
 
 /**
- * Opens the reader's news preferences over Today. `prominent` is the
- * welcome's button; otherwise it is a quiet link.
+ * Opens the reader's news preferences over Today: a quiet link beside the
+ * edition.
  */
-export function ChangeTodayButton({
-  onPress,
-  prominent = false,
-}: {
-  onPress: () => void
-  prominent?: boolean
-}) {
+export function ChangeTodayButton({onPress}: {onPress: () => void}) {
   const {t: l} = useLingui()
   const surfaces = useNewsSurfaces()
   const label = l({message: 'Edit', context: 'edit what is in Today'})
@@ -34,24 +28,15 @@ export function ChangeTodayButton({
         a.rounded_full,
         {
           minHeight: 44,
-          paddingHorizontal: prominent ? 18 : 12,
-          backgroundColor: prominent
-            ? hovered || pressed
-              ? surfaces.accent.surfaceHover
-              : surfaces.accent.surface
-            : hovered || pressed
-              ? surfaces.accent.surface
-              : 'transparent',
+          paddingHorizontal: 12,
+          backgroundColor:
+            hovered || pressed ? surfaces.accent.surface : 'transparent',
         },
         web({cursor: 'pointer'}),
       ]}>
       <Sliders size="sm" fill={surfaces.accent.body} />
       <Text
-        style={[
-          prominent ? a.text_md : a.text_sm,
-          a.font_semi_bold,
-          {color: surfaces.accent.body},
-        ]}>
+        style={[a.text_sm, a.font_semi_bold, {color: surfaces.accent.body}]}>
         {label}
       </Text>
     </HoverPressable>

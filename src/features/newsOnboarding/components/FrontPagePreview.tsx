@@ -1,4 +1,4 @@
-import {ScrollView, View} from 'react-native'
+import {useWindowDimensions, View} from 'react-native'
 import Animated, {FadeInDown, useReducedMotion} from 'react-native-reanimated'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
@@ -150,9 +150,13 @@ function EmptyFrontPage() {
   )
 }
 
+/** Window width from which the story strip shows two columns. */
+const STRIP_TWO_COLUMNS = 480
+
 /**
- * On narrow screens: a picked topic's stories in a row right under it, so
- * the payoff shows where the tap happened.
+ * On narrow screens: a picked topic's stories in a grid right under it, so
+ * the payoff shows where the tap happened. One column on a phone, two when
+ * there is room; never a sideways row.
  */
 export function StoryStrip({
   block,
@@ -163,29 +167,43 @@ export function StoryStrip({
 }) {
   const t = useTheme()
   const preview = usePreviewOnly()
+  const {width} = useWindowDimensions()
+  const columns = width >= STRIP_TWO_COLUMNS ? 2 : 1
+  const rows: FrontPageBlock['stories'][] = []
+  for (let i = 0; i < block.stories.length; i += columns) {
+    rows.push(block.stories.slice(i, i + columns))
+  }
   return (
     <NewsCardPreviewProvider value={preview}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[a.border_t, t.atoms.border_contrast_low]}>
-        {block.stories.map((story, i) => (
+      <View style={[a.border_t, t.atoms.border_contrast_low]}>
+        {rows.map((row, r) => (
           <View
-            key={story.id}
+            key={row[0].id}
             style={[
-              {width: 260, padding: CELL_PADDING},
-              i < block.stories.length - 1 && [
-                a.border_r,
-                t.atoms.border_contrast_low,
-              ],
+              a.flex_row,
+              r < rows.length - 1 && [a.border_b, t.atoms.border_contrast_low],
             ]}>
-            <NewsCard
-              article={toPostArticle(story, labelLanguage)}
-              size="compact"
-            />
+            {row.map((story, i) => (
+              <View
+                key={story.id}
+                style={[
+                  a.flex_1,
+                  {padding: CELL_PADDING},
+                  i < row.length - 1 && [
+                    a.border_r,
+                    t.atoms.border_contrast_low,
+                  ],
+                ]}>
+                <NewsCard
+                  article={toPostArticle(story, labelLanguage)}
+                  size="compact"
+                />
+              </View>
+            ))}
+            {row.length < columns && <View style={[a.flex_1]} />}
           </View>
         ))}
-      </ScrollView>
+      </View>
     </NewsCardPreviewProvider>
   )
 }

@@ -5,20 +5,19 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
-import {useLingui} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {useFocusEffect} from '@react-navigation/native'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
-import {deviceLocales} from '#/locale/deviceLocales'
 import {useLanguagePrefs} from '#/state/preferences/languages'
-import {useModerationOpts} from '#/state/preferences/moderation-opts'
-import {usePostFeedQuery} from '#/state/queries/post-feed'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {usePublicationProfiles} from '#/screens/Publisher/components/covers'
 import {atoms as a, useTheme} from '#/alf'
+import {ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import * as Layout from '#/components/Layout'
+import {Link} from '#/components/Link'
 import {
   Section,
   SectionColumn,
@@ -29,7 +28,6 @@ import {
 import {type VideoCardData} from '#/components/news/types'
 import {VideoCard} from '#/components/news/VideoCard'
 import {Text} from '#/components/Typography'
-import {articleModeration} from '#/features/articles/moderation'
 import {
   useDutchOutletsQuery,
   useDutchThemesQuery,
@@ -38,22 +36,22 @@ import {
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {PreferencesSheet} from '#/features/newsPreferences/components/PreferencesSheet'
 import {usePlaceNames} from '#/features/newsPreferences/names'
-import {articlesFromPublisherFeed} from '#/features/publishers/articles'
-import {publisherFeedDescriptor} from '#/features/publishers/feedDescriptor'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
 import {regionName} from '#/features/stories/components/StoryStats'
-import {toVideoCardData} from '#/features/stories/conversation'
 import {AudioCard} from '#/features/today/components/AudioCard'
+import {LocationPrompt} from '#/features/today/components/LocationPrompt'
 import {SportResults} from '#/features/today/components/SportResults'
 import {TodayEnd} from '#/features/today/components/TodayEnd'
 import {TodayReveal} from '#/features/today/components/TodayReveal'
 import {TodayStorySlot} from '#/features/today/components/TodayStorySlot'
 import {TodayWelcome} from '#/features/today/components/TodayWelcome'
 import {WeatherCard} from '#/features/today/components/WeatherCard'
+import {useFollowedDiscussers} from '#/features/today/discussing'
 import {editionAt, firstName} from '#/features/today/edition'
+import {useDeviceLocation} from '#/features/today/location'
 import {
   countryCode,
   knownOutlets,
@@ -64,7 +62,6 @@ import {
   countriesOfPlaces,
   planTodayEdition,
   TODAY_TOPIC_COUNT,
-  TODAY_TOPIC_MAX,
   type TodaySectionId,
 } from '#/features/today/plan'
 import {
@@ -73,25 +70,16 @@ import {
 } from '#/features/today/queries'
 import {clearReveal, revealPending} from '#/features/today/reveal'
 import {
-  SAMPLE_DISCUSSING,
-  SAMPLE_DISCUSSING_POSITIONS,
   SAMPLE_EPISODES,
   SAMPLE_RESULTS,
   sampleWeatherFor,
   SHOW_TODAY_SAMPLES,
 } from '#/features/today/sample'
-
-/*
- * HOOK(onboarding, EUR-777): the reader's country comes from onboarding; this
- * is only for readers who have not said. Weather still needs a city.
- */
-/** The reader's country until they say. */
-const DEFAULT_COUNTRY = 'de'
+import {useWatch} from '#/features/watch/useWatch'
+import {type app} from '#/lexicons'
 
 /** Listen (podcasts) is hidden until there is real podcast data. */
 const SHOW_LISTEN = false
-/** Today is one column, narrower than Stories, for calm. */
-const TODAY_MAX_WIDTH = 1180
 /*
  * HOOK(onboarding, EUR-784): "Stories you follow" is hidden until the reader
  * can follow stories (picked in onboarding EUR-784, managed in Following
@@ -112,7 +100,14 @@ export function TodayScreen() {
   const [pageWidth, setPageWidth] = useState(window.width)
   const {preferences, update} = useNewsPreferences()
   const onboarded = !!preferences.onboarded
-  const country = countryCode(preferences.home) ?? DEFAULT_COUNTRY
+  /*
+   * Local news is for where the reader lives, or where they are when they
+   * have not said and let the app use their location. Neither: no local
+   * news, and an offer to use the location instead.
+   */
+  const {location, ask: askLocation} = useDeviceLocation()
+  const here = location.status === 'found' ? location.country : undefined
+  const country = countryCode(preferences.home) ?? here
   const [now] = useState(() => new Date())
   const edition = editionAt(now)
   /*
@@ -180,9 +175,9 @@ export function TodayScreen() {
       : firstName(profile.data?.displayName)
 
   /*
-   * Topic sections are the reader's topics, up to TODAY_TOPIC_MAX in the
-   * order they chose them, or the themes with the most stories today until
-   * they choose. Sport is its own section, only for readers who chose it.
+   * One topic section for each of the reader's topics, in the order they
+   * chose them, or the themes with the most stories today until they
+   * choose. Sport is its own section, only for readers who chose it.
    */
   const themesQuery = useDutchThemesQuery()
   const themes = themesQuery.themes
@@ -197,11 +192,9 @@ export function TodayScreen() {
   )
   const wantsSport = !!sportSlug && chosenTopics.includes(sportSlug)
   const ownTopics = chosenTopics.filter(slug => slug !== sportSlug)
-  const topicSlugs = (
-    ownTopics.length
-      ? ownTopics
-      : others.slice(0, TODAY_TOPIC_COUNT).map(theme => theme.slug)
-  ).slice(0, TODAY_TOPIC_MAX)
+  const topicSlugs = ownTopics.length
+    ? ownTopics
+    : others.slice(0, TODAY_TOPIC_COUNT).map(theme => theme.slug)
   /* Every other place the reader follows, as countries, in one section. */
   const placeCountries = countriesOfPlaces(preferences.places, country)
   /* Least covered first: the themes furthest from what usually leads. */
@@ -219,7 +212,9 @@ export function TodayScreen() {
    */
   const lists: TodayListParams[] = [
     {sort: 'burst', days: 1, limit: 40, lang, boost},
-    {sort: 'burst', country, days: 2, limit: 20, boost},
+    ...(country
+      ? [{sort: 'burst' as const, country, days: 2, limit: 20, boost}]
+      : []),
     ...(placeCountries.length
       ? [
           {
@@ -232,12 +227,27 @@ export function TodayScreen() {
         ]
       : []),
     /*
+     * The publications the reader follows, even the small ones whose stories
+     * no other outlet covered, so following one always shows on Today.
+     */
+    ...(boost
+      ? [
+          {
+            sort: 'burst' as const,
+            outlet: boost,
+            minOutlets: 1,
+            days: 2,
+            limit: 20,
+          },
+        ]
+      : []),
+    /*
      * HOOK(social, EUR-762): Most discussed uses the news service's `discussed`
      * sort (posts it matched to the story's articles across Bluesky), not the
      * reader's network. A version weighted by people the reader follows needs a
      * social-signal source.
      */
-    {sort: 'discussed', days: 1, limit: 20, lang, boost},
+    {sort: 'discussed', days: 1, limit: 30, lang, boost},
     ...(wantsSport
       ? [{sort: 'burst' as const, theme: sportSlug, days: 2, limit: 12, boost}]
       : []),
@@ -245,7 +255,7 @@ export function TodayScreen() {
       sort: 'burst' as const,
       theme: slug,
       days: 2,
-      limit: 15,
+      limit: 20,
       lang,
       boost,
     })),
@@ -265,55 +275,21 @@ export function TodayScreen() {
   const stories = useTodayStoryLists(lists, {
     enabled: !themesQuery.isLoading && !outletsQuery.isLoading,
   })
-  const [top, place, ...afterPlace] = stories.lists
-  const placesList = placeCountries.length ? afterPlace.shift() : []
-  const [discussed, ...rest] = afterPlace
+  const [top, ...afterTop] = stories.lists
+  const place = country ? afterTop.shift() : []
+  const placesList = placeCountries.length ? afterTop.shift() : []
+  const publicationsList = boost ? afterTop.shift() : []
+  const [discussed, ...rest] = afterTop
   const sport = wantsSport ? rest.shift() : []
   const topicLists = rest.slice(0, topicSlugs.length)
   const differentLists = rest.slice(topicSlugs.length)
 
-  const opts = useModerationOpts()
   /*
-   * HOOK(video, EUR-580): Watch reads video posts from publishers' Bluesky
-   * accounts because the news API does not mark articles as video. Source it
-   * from the API once it flags video (EUR-580 video feeds); playback is
-   * EUR-766.
+   * Watch's top landscape videos, ranked as on the Watch page: followed
+   * publications, then the reader's places, then their languages, lifted by
+   * trending. No shorts.
    */
-  const videoFeed = usePostFeedQuery(publisherFeedDescriptor('videos'))
-  /*
-   * Watch is chosen like the stories: publications the reader follows first,
-   * then those from their places, then those in their languages, newest
-   * first within each. Shorts are left out.
-   */
-  const publisherByDid = new Map(registry.publishers.map(p => [p.did, p]))
-  const readerCountries = [country, ...placeCountries]
-  const videoScore = (did: string) => {
-    const publisher = publisherByDid.get(did)
-    return (
-      (followed.has(did) ? 4 : 0) +
-      (publisher?.country && readerCountries.includes(publisher.country)
-        ? 2
-        : 0) +
-      (publisher?.language && contentLanguages.includes(publisher.language)
-        ? 1
-        : 0)
-    )
-  }
-  const videos = articlesFromPublisherFeed(
-    videoFeed.data?.pages.flatMap(page => page.slices) ?? [],
-  )
-    .filter(article => !articleModeration(article, opts).filter)
-    .map((article, index) => ({
-      video: toVideoCardData(article.item.post),
-      score: videoScore(article.item.post.author.did),
-      index,
-    }))
-    .filter(
-      (entry): entry is {video: VideoCardData; score: number; index: number} =>
-        !!entry.video && entry.video.kind !== 'short',
-    )
-    .sort((x, y) => y.score - x.score || x.index - y.index)
-    .map(entry => entry.video)
+  const videos = useWatch().plan.ranked.map(video => video.card)
 
   const ready = !!top && !themesQuery.isLoading
   const plan = ready
@@ -321,6 +297,7 @@ export function TodayScreen() {
         top,
         place: place ?? [],
         country,
+        publications: publicationsList ?? [],
         places: placeCountries.length
           ? {countries: placeCountries, stories: placesList ?? []}
           : undefined,
@@ -341,26 +318,25 @@ export function TodayScreen() {
   const card = (story: Parameters<typeof toStoryCardModel>[0]) =>
     toStoryCardModel(story, contentLanguages, themeName)
   /*
-   * HOOK(social, EUR-762): fake "Anna and Jonas are discussing this" on fixed
-   * card positions. Replace with the people the reader follows who posted about
-   * each story: the story's linked posts (linkedPostUris) looked up with
-   * getPosts, keeping authors with viewer.following, as tierPosts does in
-   * features/stories/conversation.ts, or a service endpoint that returns this
-   * per story.
+   * Who the reader follows on Bluesky is discussing each story: real people
+   * only, never a publication, and no label when there is no one.
    */
-  /* Sample "discussing" lines on a few cards, counted down the page. */
-  let position = 0
-  const discussingFor = () => {
-    const at = SAMPLE_DISCUSSING_POSITIONS.indexOf(
-      position++ as (typeof SAMPLE_DISCUSSING_POSITIONS)[number],
-    )
-    return SHOW_TODAY_SAMPLES && at >= 0 ? SAMPLE_DISCUSSING[at] : undefined
-  }
+  const discussers = useFollowedDiscussers(
+    plan
+      ? [
+          ...(plan.breaking ? [plan.breaking] : []),
+          ...plan.sections.flatMap(section => section.stories),
+        ]
+      : [],
+    outletsQuery.outlets
+      ?.map(outlet => outlet.did)
+      .filter((did): did is string => !!did),
+  )
   const cardsOf = (list: Parameters<typeof toStoryCardModel>[0][]) =>
-    list
-      .map(story => card(story))
-      .filter((c): c is StoryCardModel => !!c)
-      .map(c => ({card: c, discussing: discussingFor()}))
+    list.flatMap(story => {
+      const c = card(story)
+      return c ? [{card: c, discussing: discussers.get(story.key)}] : []
+    })
 
   /* A fixed set, never a carousel: three across, two rows when wide. */
   const watchColumns = pageWidth >= 960 ? 3 : pageWidth >= 600 ? 2 : 1
@@ -374,12 +350,11 @@ export function TodayScreen() {
 
   const sectionGap = pageWidth < 600 ? 56 : pageWidth < 960 ? 80 : 96
   /*
-   * HOOK(weather, EUR-774): sample weather, placed by the device locale's
-   * country. Replace with a forecast for the device's location; null hides it.
+   * HOOK(weather, EUR-774): sample weather, placed in the capital of the
+   * country the reader is in, and only when they let the app use their
+   * location. Replace with a forecast for that position; null hides it.
    */
-  const weather = SHOW_TODAY_SAMPLES
-    ? sampleWeatherFor(deviceLocales[0]?.regionCode)
-    : null
+  const weather = SHOW_TODAY_SAMPLES && here ? sampleWeatherFor(here) : null
 
   const title = (id: TodaySectionId) => {
     switch (id.kind) {
@@ -391,6 +366,11 @@ export function TodayScreen() {
           : regionName(id.country, i18n.locale)
       case 'places':
         return l({message: 'Places you follow', context: 'Today section'})
+      case 'publications':
+        return l({
+          message: 'From publications you follow',
+          context: 'Today section',
+        })
       case 'topic':
         return themeName(id.slug)
       case 'followed':
@@ -405,7 +385,10 @@ export function TodayScreen() {
   }
 
   const renderStory = (
-    item: {card: StoryCardModel; discussing?: readonly string[]},
+    item: {
+      card: StoryCardModel
+      discussing?: readonly app.bsky.actor.defs.ProfileViewBasic[]
+    },
     slot: Slot,
   ) => (
     <TodayStorySlot
@@ -447,7 +430,6 @@ export function TodayScreen() {
       }),
     })
   }
-  let topicIndex = 0
   for (const section of plan?.sections ?? []) {
     const {id} = section
     if (id.kind === 'sport') {
@@ -483,14 +465,16 @@ export function TodayScreen() {
           }),
         })
         break
+      case 'publications':
+        blocks.push({
+          key: 'publications',
+          node: storySection(id, section.stories, 'grid'),
+        })
+        break
       case 'topic':
         blocks.push({
           key: `topic-${id.slug}`,
-          node: storySection(
-            id,
-            section.stories,
-            topicIndex++ % 2 === 0 ? 'mediumRow' : 'leadList',
-          ),
+          node: storySection(id, section.stories, 'grid'),
         })
         break
       case 'followed':
@@ -525,7 +509,7 @@ export function TodayScreen() {
                   columns={pageWidth >= 720 ? 2 : 1}
                 />
               )}
-              {storySection(id, section.stories, 'mediumRow', {heading: false})}
+              {storySection(id, section.stories, 'grid', {heading: false})}
             </View>
           ),
         })
@@ -572,6 +556,18 @@ export function TodayScreen() {
             </View>
           ))}
         </View>
+        <View style={[a.flex_row, a.pt_lg]}>
+          <Link
+            testID="todayWatchMore"
+            to="/watch"
+            label={l`See more on Watch`}
+            color="secondary"
+            size="small">
+            <ButtonText>
+              <Trans>More on Watch</Trans>
+            </ButtonText>
+          </Link>
+        </View>
       </View>
     )
   }
@@ -592,17 +588,27 @@ export function TodayScreen() {
     )
   }
 
+  /* The header leads straight into Top stories: half the usual gap. */
+  const headerGap = sectionGap / 2
   const main = (
     <View style={[a.flex_1, {gap: sectionGap}]}>
       <TodayWelcome
+        style={{marginBottom: headerGap - sectionGap}}
         name={name}
         edition={edition}
         now={now}
         welcome={firstVisit ? welcomeLine() : undefined}
+        updatedAt={stories.updatedAt}
         onChangeToday={stories.available ? openPreferences : undefined}
         aside={
           weather ? (
             <WeatherCard weather={weather} now={now} compact />
+          ) : stories.available &&
+            (location.status === 'askable' || location.status === 'asking') ? (
+            <LocationPrompt
+              onAsk={() => void askLocation()}
+              asking={location.status === 'asking'}
+            />
           ) : undefined
         }
       />
@@ -654,12 +660,7 @@ export function TodayScreen() {
           onLayout={(e: LayoutChangeEvent) =>
             setPageWidth(Math.round(e.nativeEvent.layout.width))
           }>
-          <SectionColumn>
-            <View
-              style={[a.w_full, {maxWidth: TODAY_MAX_WIDTH}, a.self_center]}>
-              {main}
-            </View>
-          </SectionColumn>
+          <SectionColumn>{main}</SectionColumn>
         </View>
       </Layout.Content>
       <PreferencesSheet control={preferencesControl} />

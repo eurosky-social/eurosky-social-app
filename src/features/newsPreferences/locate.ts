@@ -247,6 +247,45 @@ export async function locateCountry(): Promise<LocateResult> {
   }
 }
 
+/**
+ * Whether the reader has already let the app use their location, without
+ * asking: true only when the browser or OS says it was granted before.
+ */
+export async function locationAlreadyGranted(): Promise<boolean> {
+  try {
+    if (!IS_WEB) {
+      return (await Location.getForegroundPermissionsAsync()).granted
+    }
+    if (typeof navigator === 'undefined' || !navigator.permissions) {
+      return false
+    }
+    const status = await navigator.permissions.query({name: 'geolocation'})
+    return status.state === 'granted'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether the reader has refused the app their location, so the app stops
+ * offering to use it.
+ */
+export async function locationRefused(): Promise<boolean> {
+  try {
+    if (!IS_WEB) {
+      const permission = await Location.getForegroundPermissionsAsync()
+      return !permission.granted && !permission.canAskAgain
+    }
+    if (typeof navigator === 'undefined' || !navigator.permissions) {
+      return false
+    }
+    const status = await navigator.permissions.query({name: 'geolocation'})
+    return status.state === 'denied'
+  } catch {
+    return false
+  }
+}
+
 function locateOnWeb(): Promise<LocateResult> {
   return new Promise(resolve => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {

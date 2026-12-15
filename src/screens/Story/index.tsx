@@ -9,6 +9,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {useNewsSurfaces} from '#/components/news/surfaces'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {ShareButton} from '#/features/stories/components/ShareButton'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
 import {StoriesWidth} from '#/features/stories/components/StoriesWidth'
@@ -18,6 +19,7 @@ import {
 } from '#/features/stories/components/StoryConversation'
 import {linkedPostUris, publisherDids} from '#/features/stories/conversation'
 import {isNewsNotFoundError} from '#/features/stories/errors'
+import {readableStory} from '#/features/stories/language'
 import {storyHref} from '#/features/stories/links'
 import {
   createStoryQueryKey,
@@ -26,7 +28,12 @@ import {
 } from '#/features/stories/queries'
 import {isArchivedStory} from '#/features/stories/story'
 import {eventArticles} from '#/features/stories/storyPage'
-import {ArchivedStoryBody, StoryBody, StoryNotFound} from './StoryBody'
+import {
+  ArchivedStoryBody,
+  StoryBody,
+  StoryNotFound,
+  StoryNotInYourLanguages,
+} from './StoryBody'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'Story'>
 
@@ -42,11 +49,14 @@ export function StoryScreen({route, navigation}: Props) {
   const data = story.data
   const thread = data?.thread
   const live = thread && !isArchivedStory(thread) ? thread : undefined
+  /* Languages are a filter: only what the reader can read is shown. */
+  const languages = useNewsLanguages()
+  const readable = live ? readableStory(live, languages) : null
   const topic = live?.topics?.[0]?.slug
   const [related] = useStoriesFirstPageQueries({
     lists: topic ? [{sort: 'burst', topic, limit: RELATED_LIMIT}] : [],
   })
-  useSetTitle(thread?.headline ?? l`Story`)
+  useSetTitle((live ? readable?.lead?.title : thread?.headline) || l`Story`)
 
   /*
    * A key another story took over answers with its successor: put the
@@ -93,9 +103,12 @@ export function StoryScreen({route, navigation}: Props) {
               </View>
             ) : isArchivedStory(thread) ? (
               <ArchivedStoryBody story={thread} />
+            ) : !readable ? (
+              <StoryNotInYourLanguages />
             ) : (
               <StoryBody
                 story={thread}
+                readable={readable}
                 related={related?.data}
                 aside={
                   <StoryConversation
@@ -103,13 +116,14 @@ export function StoryScreen({route, navigation}: Props) {
                     publishers={publisherDids(
                       thread.events.flatMap(eventArticles),
                     )}
-                    header={
-                      <ShareButton
-                        kind="story"
-                        href={storyHref(thread.key)}
-                        title={thread.headline ?? l`Story`}
-                      />
-                    }
+                  />
+                }
+                action={
+                  <ShareButton
+                    kind="story"
+                    href={storyHref(thread.key)}
+                    title={readable.lead?.title || l`Story`}
+                    prominent
                   />
                 }
                 video={<StoryVideos uris={linkedPostUris(thread.events)} />}

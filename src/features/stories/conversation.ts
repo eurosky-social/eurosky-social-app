@@ -62,24 +62,23 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
 
 /** The conversation's tiers, in the order the page shows them. */
 export type ConversationTiers<T> = {
-  /** By people the reader follows. */
-  following: T[]
-  /** By everyone else on Bluesky. */
+  /** By people the reader follows, publications left out. */
+  network: T[]
+  /** By everyone else on Bluesky, publications left out. */
   atmosphere: T[]
-  /** By the outlets covering the story. */
-  publishers: T[]
 }
 
 /*
- * HOOK(social, EUR-758): the People you follow tier only sees posts the news
+ * HOOK(social, EUR-758): the In your network tier only sees posts the news
  * service linked to the coverage. Catching every post by people the reader
  * follows needs a search of their posts for the articles' links, or a service
  * endpoint.
  */
 /**
  * Splits looked-up posts into the conversation's tiers, keeping their order
- * within each. Someone the reader follows counts as following even when they
- * are also a publisher: the reader's own network comes first.
+ * within each. Posts by publications are left out, even ones the reader
+ * follows: the conversation is people talking about the story, not outlets
+ * promoting it.
  */
 export function tierPosts<
   T extends {author: {did: string; viewer?: {following?: string}}},
@@ -87,14 +86,10 @@ export function tierPosts<
   posts: readonly T[],
   publisherDids: ReadonlySet<string>,
 ): ConversationTiers<T> {
-  const tiers: ConversationTiers<T> = {
-    following: [],
-    atmosphere: [],
-    publishers: [],
-  }
+  const tiers: ConversationTiers<T> = {network: [], atmosphere: []}
   for (const post of posts) {
-    if (post.author.viewer?.following) tiers.following.push(post)
-    else if (publisherDids.has(post.author.did)) tiers.publishers.push(post)
+    if (publisherDids.has(post.author.did)) continue
+    if (post.author.viewer?.following) tiers.network.push(post)
     else tiers.atmosphere.push(post)
   }
   return tiers

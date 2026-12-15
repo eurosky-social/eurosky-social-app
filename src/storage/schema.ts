@@ -128,10 +128,10 @@ export type Account = {
   labelers?: string[]
 
   /**
-   * HOOK(onboarding, EUR-787): the reader's news preferences from onboarding
-   * and "Change what's in Today", kept on this device only. Move them to
-   * private account storage so they follow the reader to every device; see
-   * `src/features/newsPreferences/README.md`.
+   * The reader's news preferences from onboarding and Today's preferences.
+   * Signed in, the account's private `app.bsky.news.prefs` is the source and
+   * this is a copy, so Today opens without waiting; signed out, it is the
+   * only copy. See `src/features/newsPreferences/README.md`.
    */
   newsPreferences?: NewsPreferences
 }

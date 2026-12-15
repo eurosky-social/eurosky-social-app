@@ -30,20 +30,23 @@ export function ShareButton({
   kind,
   href,
   title,
+  prominent = false,
 }: {
   kind: 'story' | 'article'
   /** The page's in-app address, e.g. `/stories/abc`. */
   href: string
   /** What the share sheet shows beside the link. */
   title: string
+  /** A primary, large button: the page's main call to action. */
+  prominent?: boolean
 }) {
   const {t: l} = useLingui()
   return (
     <Button
       testID={kind === 'story' ? 'shareStory' : 'shareArticle'}
       label={kind === 'story' ? l`Share this story` : l`Share this article`}
-      color="secondary"
-      size="small"
+      color={prominent ? 'primary' : 'secondary'}
+      size={prominent ? 'large' : 'small'}
       style={[a.self_start]}
       onPress={() => void shareLink(shareableUrl(href), title)}>
       <ButtonIcon icon={ShareIcon} />

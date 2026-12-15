@@ -60,7 +60,21 @@ export type CommonNavigatorParams = {
   SectionsPreview: undefined
   NewsComponentsPreview: undefined
   Publisher: {publisher: string}
-  Shorts: {initialPostUri?: string} | undefined
+  Shorts:
+    | {
+        initialPostUri?: string
+        /**
+         * News: play the shorts of the Watch shelf the short was opened from
+         * (`shelf`) or of its See all page (`all`), then an end card.
+         */
+        shelf?: 'shelf' | 'all'
+      }
+    | undefined
+  Watch: undefined
+  /** A Watch shelf's See all page. */
+  WatchShelf: {shelf: string}
+  /** A video's page on Watch: the post's author and record key. */
+  WatchVideo: {name: string; rkey: string}
   NewsExplore: undefined
   NewsOutlets: undefined
   OutletDirectory: undefined

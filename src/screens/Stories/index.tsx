@@ -2,13 +2,14 @@ import {useState} from 'react'
 import {useLingui} from '@lingui/react/macro'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {List} from '#/view/com/util/List'
 import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
-import {useNewsSurfaces} from '#/components/news/section'
+import {PageHeader} from '#/components/news/PageHeader'
+import {SectionColumn, useNewsSurfaces} from '#/components/news/section'
 import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
 import {type DutchThread} from '#/features/news/dutch/types'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {buildStoryGroups} from '#/features/stories/groups'
 import {
   useStoriesFirstPageQueries,
@@ -37,11 +38,8 @@ export function StoriesScreen() {
   useSetTitle(title)
   const surfaces = useNewsSurfaces()
   const themeName = useThemeName()
-  /*
-   * HOOK(onboarding, EUR-781): Bluesky content languages stand in for the
-   * reader's news languages.
-   */
-  const {contentLanguages} = useLanguagePrefs()
+  /* The reader's news languages (EUR-781). */
+  const contentLanguages = useNewsLanguages()
 
   const biggest = useStoriesQuery({sort: 'burst'})
   /*
@@ -124,8 +122,17 @@ export function StoriesScreen() {
         onRefresh={() => void biggest.refetch()}
         onEndReached={onEndReached}
         onEndReachedThreshold={2}
+        ListHeaderComponent={
+          <SectionColumn spaced>
+            <PageHeader
+              title={title}
+              description={l`The biggest stories right now, with the coverage from every publication reporting them, then the most discussed and the news by topic.`}
+              updatedAt={biggest.dataUpdatedAt || undefined}
+            />
+          </SectionColumn>
+        }
         style={[{backgroundColor: surfaces.page}]}
-        contentContainerStyle={[a.pt_xl, a.pb_5xl]}
+        contentContainerStyle={[a.pb_5xl]}
         desktopFixedHeight
         sideBorders={false}
       />

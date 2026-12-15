@@ -243,13 +243,9 @@ export function TodaySetupFlow() {
       case 'places':
         return (
           <>
-            {/*
-             * HOOK(onboarding, EUR-787): true while preferences live only on
-             * this device. Revisit this promise if they sync to the account.
-             */}
             <StepHeader
               title={l`Where do you want news from?`}
-              lead={l`We’ll show you news and publications from these places. Only you can see them: they stay on this device and never appear on your profile.`}
+              lead={l`We’ll show you news and publications from these places. Only you can see them: they’re saved privately to your account and never appear on your profile.`}
             />
             <PlacesQuestion
               bare

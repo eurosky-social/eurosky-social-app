@@ -2,7 +2,7 @@ import {View} from 'react-native'
 import Svg, {Circle, Path} from 'react-native-svg'
 import {useLingui} from '@lingui/react/macro'
 
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 // HOOK(weather, EUR-774): swap the sample type for the weather client's type.
@@ -10,8 +10,9 @@ import {type SampleWeather, type WeatherCondition} from '../sample'
 
 /**
  * The weather where the reader lives: now, today's high and low, and the
- * next few hours. `compact` is the phone version under the greeting;
- * otherwise it fills a sidebar. Sample data until EUR-774.
+ * next few hours. `compact` sits in Today's header: a card under the
+ * greeting on phones, a slim strip beside it on wider screens. Sample data
+ * until EUR-774.
  */
 export function WeatherCard({
   weather,
@@ -26,6 +27,7 @@ export function WeatherCard({
   const {t: l, i18n} = useLingui()
   const surfaces = useNewsSurfaces()
   const condition = useConditionName()
+  const {gtMobile, gtTablet} = useBreakpoints()
   const hours = weather.hours.map(h => {
     const at = new Date(now)
     at.setMinutes(0, 0, 0)
@@ -35,12 +37,87 @@ export function WeatherCard({
       label: h.hour === 0 ? l`Now` : i18n.date(at, {hour: 'numeric'}),
     }
   })
+  const label = l`Weather in ${weather.place}: ${weather.temperature} degrees, ${condition(weather.condition)}. High ${weather.high}, low ${weather.low}.`
+  if (compact && gtMobile) {
+    return (
+      <View
+        testID="todayWeather"
+        accessible
+        accessibilityHint=""
+        accessibilityLabel={label}
+        style={[
+          a.flex_row,
+          a.align_center,
+          {
+            gap: 20,
+            paddingVertical: 12,
+            paddingHorizontal: 18,
+            borderRadius: 18,
+            backgroundColor: surfaces.card,
+          },
+        ]}>
+        {gtTablet && (
+          <>
+            <View style={[a.flex_row, {gap: 18}]}>
+              {hours.slice(1).map(h => (
+                <View
+                  key={h.hour}
+                  style={[a.align_center, a.gap_2xs, {minWidth: 32}]}>
+                  <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                    {h.label}
+                  </Text>
+                  <WeatherGlyph condition={h.condition} size={20} />
+                  <Text style={[a.text_xs, a.font_medium, t.atoms.text]}>
+                    {`${h.temperature}°`}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <View
+              style={[
+                a.self_stretch,
+                {
+                  width: 1,
+                  backgroundColor: t.atoms.border_contrast_low.borderColor,
+                },
+              ]}
+            />
+          </>
+        )}
+        <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+          <WeatherGlyph condition={weather.condition} size={40} />
+          <View>
+            <Text
+              style={[
+                t.atoms.text,
+                {fontSize: 26, lineHeight: 30, fontWeight: '700'},
+              ]}>
+              {`${weather.temperature}°`}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[a.text_xs, t.atoms.text_contrast_medium]}>
+              {weather.place}
+            </Text>
+          </View>
+          <View style={[a.gap_2xs, a.pl_xs]}>
+            <Text style={[a.text_xs, t.atoms.text]}>
+              {condition(weather.condition)}
+            </Text>
+            <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+              {l`H ${weather.high}° · L ${weather.low}°`}
+            </Text>
+          </View>
+        </View>
+      </View>
+    )
+  }
   return (
     <View
       testID="todayWeather"
       accessible
       accessibilityHint=""
-      accessibilityLabel={l`Weather in ${weather.place}: ${weather.temperature} degrees, ${condition(weather.condition)}. High ${weather.high}, low ${weather.low}.`}
+      accessibilityLabel={label}
       style={[
         {borderRadius: 20, backgroundColor: surfaces.card},
         compact ? {padding: 18, gap: 16} : {padding: 24, gap: 24},

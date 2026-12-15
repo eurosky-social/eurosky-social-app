@@ -35,6 +35,7 @@ import {
 import {CircleQuestion_Stroke2_Corner2_Rounded as QuestionIcon} from '#/components/icons/CircleQuestion'
 import * as Layout from '#/components/Layout'
 import {ListFooter} from '#/components/Lists'
+import {PageHeader} from '#/components/news/PageHeader'
 import {PostFeedSkeleton} from '#/components/PostFeedSkeleton'
 import * as Skele from '#/components/Skeleton'
 import * as toast from '#/components/Toast'
@@ -62,15 +63,18 @@ export function BookmarksScreen({}: Props) {
 
   return (
     <Layout.Screen testID="bookmarksScreen">
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>Saved Posts</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+      {/* News opens on the shared page header, inside the list. */}
+      {PRODUCT.id !== 'news' && (
+        <Layout.Header.Outer>
+          <Layout.Header.BackButton />
+          <Layout.Header.Content>
+            <Layout.Header.TitleText>
+              <Trans>Saved Posts</Trans>
+            </Layout.Header.TitleText>
+          </Layout.Header.Content>
+          <Layout.Header.Slot />
+        </Layout.Header.Outer>
+      )}
       <BookmarksInner />
     </Layout.Screen>
   )
@@ -116,6 +120,7 @@ function BookmarksInner() {
     fetchNextPage,
     error,
     refetch,
+    dataUpdatedAt,
   } = useBookmarksQuery()
   useAutoPagination(
     {
@@ -202,6 +207,19 @@ function BookmarksInner() {
           : () => void onEndReached()
       }
       onEndReachedThreshold={4}
+      ListHeaderComponent={
+        PRODUCT.id === 'news' ? (
+          <View style={[a.px_lg, a.pb_2xl]}>
+            <PageHeader
+              title={_(msg({message: 'Saved', context: 'news page header'}))}
+              description={_(
+                msg`Stories and posts you’ve saved to come back to later.`,
+              )}
+              updatedAt={dataUpdatedAt || undefined}
+            />
+          </View>
+        ) : undefined
+      }
       onItemSeen={(item: ListItem) => {
         if (item.type === 'bookmark') {
           trackPostView(item.bookmark.item)

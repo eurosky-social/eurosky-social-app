@@ -57,27 +57,27 @@
       "sidebar": [
         "home",
         "stories",
-        "following",
+        "shorts",
         "publisher",
         "profile",
-        "shorts",
+        "following",
         "saved",
         "latest"
       ],
       "drawer": [
         "home",
         "stories",
-        "following",
+        "shorts",
         "publisher",
         "profile",
-        "shorts",
+        "following",
         "saved",
         "latest"
       ],
       "bottomBar": [
         "home",
         "stories",
-        "following",
+        "shorts",
         "publisher",
         "profile"
       ],
@@ -92,7 +92,7 @@
         "latest"
       ],
       "groups": {
-        "shorts": "secondary",
+        "following": "secondary",
         "saved": "secondary",
         "latest": "secondary"
       }
@@ -122,6 +122,15 @@
           "contentWidth": "wide"
         },
         "PublicationsAll": {
+          "contentWidth": "wide"
+        },
+        "Watch": {
+          "contentWidth": "wide"
+        },
+        "WatchShelf": {
+          "contentWidth": "wide"
+        },
+        "WatchVideo": {
           "contentWidth": "wide"
         },
         "TodaySetup": {
