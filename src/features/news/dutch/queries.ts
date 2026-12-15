@@ -60,6 +60,7 @@ export const createDutchThreadsQueryKey = (
     category?: string
     sort: DutchThreadSort
     limit: number
+    offset?: number
   } & DutchThreadViewParams,
 ) => createQueryKey('dutchThreads', args)
 
@@ -126,6 +127,7 @@ export function useDutchThreadsQueries({
   filters,
   languages,
   limit = THREADS_LIMIT,
+  pages = 1,
   enabled = true,
 }: {
   /** Which of the labeler's scopes (feed selection and fit) to read. */
@@ -137,7 +139,13 @@ export function useDutchThreadsQueries({
    * narrowed to a country or province adds that country's own languages.
    */
   languages?: string[]
+  /** Threads per read, per page. */
   limit?: number
+  /**
+   * How many pages of `limit` threads to read per filter, each its own
+   * request at the next offset, so reading on keeps the pages already read.
+   */
+  pages?: number
   enabled?: boolean
 }) {
   const pdsClient = useMaybePdsClient()
@@ -147,8 +155,12 @@ export function useDutchThreadsQueries({
     outlets: filter.outlets,
     boost: filter.boost,
   }))
+  /* Page-major: every filter's first page, then every filter's second. */
+  const reads = Array.from({length: pages}, (_, page) =>
+    views.map((view, index) => ({view, index, offset: page * limit})),
+  ).flat()
   const results = useQueries({
-    queries: views.map((view, index) => {
+    queries: reads.map(({view, index, offset}) => {
       const filter = filters[index]
       const viewParams = dutchThreadViewParams(view)
       const params = {
@@ -158,6 +170,8 @@ export function useDutchThreadsQueries({
         ...viewParams,
         sort: 'burst' as DutchThreadSort,
         limit,
+        /* Left out on the first page, so its key and URL stay as they were. */
+        ...(offset > 0 ? {offset} : {}),
       }
       return {
         queryKey: createDutchThreadsQueryKey(params),
@@ -182,14 +196,39 @@ export function useDutchThreadsQueries({
     }),
   })
 
+  /* Each filter's pages, in order, as one list. */
+  const threadLists = filters.map((_, index) =>
+    results.flatMap((result, read) =>
+      reads[read].index === index
+        ? (result.data?.threads ?? ([] as DutchThread[]))
+        : [],
+    ),
+  )
+  /* A filter whose last page came back short has nothing further. */
+  const hasMore =
+    filters.length > 0 &&
+    results
+      .slice(-filters.length)
+      .some(
+        result =>
+          !!result.data &&
+          result.data.offset + result.data.threads.length < result.data.total,
+      )
+
   return {
     /** One list per filter, each in the service's order. */
-    threadLists: results.map(
-      result => result.data?.threads ?? ([] as DutchThread[]),
-    ),
+    threadLists,
     /** The view each list was read in, for its threads to be read again in. */
     views: views.map(encodeDutchThreadView),
-    isLoading: results.some(result => result.isLoading),
+    /** Whether another page would bring more threads. */
+    hasMore,
+    /** Only the first page counts: later ones load under what is shown. */
+    isLoading: results
+      .slice(0, filters.length)
+      .some(result => result.isLoading),
+    isFetchingMore: results
+      .slice(filters.length)
+      .some(result => result.isLoading),
     /* Some of a slice is still worth showing; only none of it is an error. */
     error:
       results.length > 0 && results.every(result => result.error)

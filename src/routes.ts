@@ -96,7 +96,7 @@ export const router = new Router<AllNavigatableRoutes>({
   ImageCdnSettings: '/settings/network-services/image-cdn',
   AppViewTransferSettings: '/settings/network-services/transfer-app-data',
   PetCompanionSettings: '/settings/pet-companion',
-  DecorationsSettings: '/settings/decorations',
+  SupporterSettings: '/settings/supporter',
   SavedFeeds: '/settings/saved-feeds',
   AccountSettings: '/settings/account',
   AutomationLabelSettings: '/settings/automation-label',
@@ -118,6 +118,8 @@ export const router = new Router<AllNavigatableRoutes>({
   // hashtags
   Hashtag: '/hashtag/:tag',
   Topic: '/topic/:topic',
+  // EUROSKY: a topic posts chose (src/features/topics)
+  PostTopic: '/topics/:topic',
   // DMs
   Messages: '/messages',
   MessagesSettings: '/messages/settings',

@@ -7,6 +7,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Divider} from '#/components/Divider'
 import {ChevronLeft_Stroke2_Corner0_Rounded as ChevronLeftIcon} from '#/components/icons/Chevron'
+import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {type app} from '#/lexicons'
 import {type ExploreStory} from '../cluster'
@@ -33,6 +34,9 @@ export function ExploreSectionFront({
   profiles,
   wide,
   columns,
+  hasMore = false,
+  isFetchingMore = false,
+  onLoadMore,
   onClear,
 }: {
   section: ExploreSection
@@ -42,6 +46,12 @@ export function ExploreSectionFront({
   wide: boolean
   /** How many stories fit across a grid row at this width. */
   columns: number
+  /** Whether the section has stories past those given. */
+  hasMore?: boolean
+  /** The next page is loading. */
+  isFetchingMore?: boolean
+  /** Read the section's next page. */
+  onLoadMore?: () => void
   /** Back to every topic. */
   onClear: () => void
 }) {
@@ -138,6 +148,30 @@ export function ExploreSectionFront({
                 </View>
               ))}
             </View>
+          </View>
+        </>
+      )}
+
+      {hasMore && onLoadMore && (
+        <>
+          <BandRule />
+          <View style={[a.p_lg, a.align_center]}>
+            <Button
+              testID="newsSectionLoadMoreBtn"
+              label={l`Show more stories in ${name}`}
+              size="small"
+              color="secondary"
+              disabled={isFetchingMore}
+              onPress={onLoadMore}>
+              <ButtonText>
+                {isFetchingMore ? (
+                  <Trans>Loading…</Trans>
+                ) : (
+                  <Trans>More stories</Trans>
+                )}
+              </ButtonText>
+              {isFetchingMore && <ButtonIcon icon={Loader} />}
+            </Button>
           </View>
         </>
       )}

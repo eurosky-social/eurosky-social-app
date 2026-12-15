@@ -1,0 +1,34 @@
+{
+  "lexicon": 1,
+  "id": "social.eurosky.topic.defs",
+  "description": "Topics a post can choose (docs/topic-tag.md: one tags entry \"social.eurosky.topic:<topic>\"). A topic collects the posts that chose it and the posts whose hashtag has the same key.",
+  "defs": {
+    "topicView": {
+      "type": "object",
+      "required": ["topic", "displayName", "tag", "postCount", "authorCount", "topicPostCount"],
+      "properties": {
+        "topic": { "type": "string", "maxLength": 640, "description": "The topic's key: lower case, without spaces and punctuation. Any spelling names the same topic in this API." },
+        "displayName": { "type": "string", "maxLength": 640, "description": "The spelling most people chose." },
+        "tag": { "type": "string", "maxLength": 640, "maxGraphemes": 64, "description": "The entry a post adds to its tags to choose this topic." },
+        "postCount": { "type": "integer", "minimum": 0, "description": "Posts in the last 7 days, those that chose the topic and those with its hashtag." },
+        "authorCount": { "type": "integer", "minimum": 0, "description": "People behind postCount." },
+        "topicPostCount": { "type": "integer", "minimum": 0, "description": "Posts that chose this topic, all time." },
+        "feed": { "type": "string", "format": "at-uri", "description": "The topic's feed (app.bsky.feed.generator), once published." }
+      }
+    },
+    "trendView": {
+      "type": "object",
+      "required": ["topic", "displayName", "postCount", "authorCount", "startedAt", "link"],
+      "properties": {
+        "topic": { "type": "string", "maxLength": 640, "description": "The topic's key." },
+        "displayName": { "type": "string", "maxLength": 640 },
+        "postCount": { "type": "integer", "minimum": 0, "description": "Posts in the last hour." },
+        "authorCount": { "type": "integer", "minimum": 0, "description": "People behind postCount." },
+        "startedAt": { "type": "string", "format": "datetime", "description": "When it started trending." },
+        "status": { "type": "string", "knownValues": ["hot"] },
+        "feed": { "type": "string", "format": "at-uri", "description": "The topic's feed, once published." },
+        "link": { "type": "string", "description": "An app path to open: the feed, else a search." }
+      }
+    }
+  }
+}

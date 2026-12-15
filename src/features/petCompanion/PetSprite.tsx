@@ -82,7 +82,8 @@ export function PetSprite({
 
   // Frames read left-to-right from (row, col), wrapping at `cols`, so a clip can
   // start mid-row or span rows.
-  const cell = clip.row * cols + (clip.col ?? 0) + frameIdx
+  const cell =
+    clip.row * cols + (clip.col ?? 0) + (clip.order?.[frameIdx] ?? frameIdx)
   const cx = cell % cols
   const cy = Math.floor(cell / cols)
 
@@ -100,9 +101,10 @@ export function PetSprite({
   // land on the same ground line. Expressed in render-scale space; the outer
   // downsample brings it back to `size` space.
   const dropY = clip.pad * renderScale
+  const lift = ((clip.lift?.[frameIdx] ?? 0) * size) / frame
 
   return (
-    <View style={{width: size, height: size, overflow: 'hidden'}}>
+    <View style={{width: size, height: size, overflow: 'hidden', top: -lift}}>
       {/* Uniformly shrink the integer-scaled sprite into the layout box. */}
       <View
         style={{

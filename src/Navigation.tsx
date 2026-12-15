@@ -115,6 +115,7 @@ import {PostQuotesScreen} from '#/screens/Post/PostQuotes'
 import {PostRepostedByScreen} from '#/screens/Post/PostRepostedBy'
 import {PostInsightsScreen} from '#/screens/PostInsights'
 import {PostMomentScreen} from '#/screens/PostMoment'
+import {PostTopicScreen} from '#/screens/PostTopic'
 import {PostVideoScreen} from '#/screens/PostVideo'
 import {ProfileKnownFollowersScreen} from '#/screens/Profile/KnownFollowers'
 import {ProfileFollowersScreen} from '#/screens/Profile/ProfileFollowers'
@@ -133,7 +134,6 @@ import {AppIconSettingsScreen} from '#/screens/Settings/AppIconSettings'
 import {AppPasswordsScreen} from '#/screens/Settings/AppPasswords'
 import {AutomationLabelSettingsScreen} from '#/screens/Settings/AutomationLabelSettings'
 import {ContentAndMediaSettingsScreen} from '#/screens/Settings/ContentAndMediaSettings'
-import {DecorationsSettingsScreen} from '#/screens/Settings/DecorationsSettings'
 import {ExternalMediaPreferencesScreen} from '#/screens/Settings/ExternalMediaPreferences'
 import {FindContactsSettingsScreen} from '#/screens/Settings/FindContactsSettings'
 import {FollowingFeedPreferencesScreen} from '#/screens/Settings/FollowingFeedPreferences'
@@ -149,6 +149,7 @@ import {ActivityNotificationSettingsScreen} from '#/screens/Settings/Notificatio
 import {PetCompanionSettingsScreen} from '#/screens/Settings/PetCompanionSettings'
 import {PrivacyAndSecuritySettingsScreen} from '#/screens/Settings/PrivacyAndSecuritySettings'
 import {SettingsScreen} from '#/screens/Settings/Settings'
+import {SupporterSettingsScreen} from '#/screens/Settings/SupporterSettings'
 import {ThreadPreferencesScreen} from '#/screens/Settings/ThreadPreferences'
 import {
   StarterPackScreen,
@@ -673,12 +674,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           requireAuth: true,
         }}
       />
-      {BRAND.decorations.enabled && (
+      {/* Web only: the app stores do not allow selling it outside their billing. */}
+      {BRAND.decorations.enabled && IS_WEB && (
         <Stack.Screen
-          name="DecorationsSettings"
-          getComponent={() => DecorationsSettingsScreen}
+          name="SupporterSettings"
+          getComponent={() => SupporterSettingsScreen}
           options={{
-            title: title(msg`Profile decorations`),
+            title: title(msg`Support ${BRAND.name}`),
             requireAuth: true,
           }}
         />
@@ -776,6 +778,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="Topic"
         getComponent={() => TopicScreen}
+        options={{title: title(msg`Topic`)}}
+      />
+      <Stack.Screen
+        name="PostTopic"
+        getComponent={() => PostTopicScreen}
         options={{title: title(msg`Topic`)}}
       />
       <Stack.Group screenLayout={renderMessagesSplitViewLayout}>

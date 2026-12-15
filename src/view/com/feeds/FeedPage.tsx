@@ -41,6 +41,7 @@ import {
   isFollowingV2Eligible,
   isFollowingV2HomeDotEnabled,
 } from '#/features/followingV2/eligibility'
+import {feedUriOfDescriptor} from '#/features/topics/client'
 import {app} from '#/lexicons'
 
 const POLL_FREQ = 60e3 // 60sec
@@ -126,8 +127,12 @@ export function FeedPage({
   }, [onSoftReset, isPageFocused])
 
   const onPressCompose = useCallback(() => {
-    openComposer({logContext: 'Fab'})
-  }, [openComposer])
+    openComposer({
+      logContext: 'Fab',
+      // EUROSKY: a topic's feed gives the new thread its topic.
+      startedFromFeed: feedUriOfDescriptor(feed),
+    })
+  }, [openComposer, feed])
 
   const onPressLoadLatest = useCallback(() => {
     scrollToTop()

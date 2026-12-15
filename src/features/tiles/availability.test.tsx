@@ -61,13 +61,25 @@ type Modules = {
   player: typeof import('./components/TilePlayer')
 }
 
-/** Loads the tiles modules as a build for `platform` with `setting` would. */
-function load(platform: 'native' | 'web', setting?: string): Modules {
-  if (setting === undefined) {
-    delete process.env.EXPO_PUBLIC_ENABLE_TILES_NATIVE
+function setEnv(name: string, value: string | undefined) {
+  if (value === undefined) {
+    delete process.env[name]
   } else {
-    process.env.EXPO_PUBLIC_ENABLE_TILES_NATIVE = setting
+    process.env[name] = value
   }
+}
+
+/**
+ * Loads the tiles modules as a build for `platform` would, with `setting` as
+ * EXPO_PUBLIC_ENABLE_TILES_NATIVE and `tiles` as EXPO_PUBLIC_ENABLE_TILES.
+ */
+function load(
+  platform: 'native' | 'web',
+  setting?: string,
+  tiles?: string,
+): Modules {
+  setEnv('EXPO_PUBLIC_ENABLE_TILES_NATIVE', setting)
+  setEnv('EXPO_PUBLIC_ENABLE_TILES', tiles)
   let modules: Modules | undefined
   jest.isolateModules(() => {
     jest.doMock('#/env', () => ({
@@ -101,6 +113,7 @@ beforeEach(() => {
 
 afterAll(() => {
   delete process.env.EXPO_PUBLIC_ENABLE_TILES_NATIVE
+  delete process.env.EXPO_PUBLIC_ENABLE_TILES
 })
 
 describe('tiles in a native build, setting unset', () => {
@@ -147,7 +160,7 @@ describe('tiles in a native build, setting on', () => {
 })
 
 describe('tiles on the web', () => {
-  it('ignores the setting: the policy record decides', async () => {
+  it('ignores the native setting: the policy record decides', async () => {
     for (const setting of [undefined, 'false']) {
       const {availability, policy, record} = load('web', setting)
       expect(availability.TILES_AVAILABLE).toBe(true)
@@ -158,6 +171,46 @@ describe('tiles on the web', () => {
       mockCall.mockResolvedValueOnce({value: {enabled: true}})
       expect(await policy.fetchTilesPaused(queryClient())).toBe(false)
       expect(record.getTileRef(tilePost as never)).toEqual({uri: TILE})
+    }
+  })
+})
+
+describe('tiles turned off for the build', () => {
+  it('leaves them out of a web build, without reading anything', async () => {
+    const {availability, policy, record, resolve} = load(
+      'web',
+      undefined,
+      'false',
+    )
+    expect(availability.TILES_AVAILABLE).toBe(false)
+    expect(await policy.fetchTilesPaused(queryClient())).toEqual({
+      enabled: false,
+    })
+    expect(record.getTileRef(tilePost as never)).toBe(undefined)
+    await expect(resolve.fetchTileRecord(TILE)).rejects.toBeInstanceOf(
+      availability.TilesUnavailableError,
+    )
+    expect(mockResolveDidAndPds).not.toHaveBeenCalled()
+    expect(mockCall).not.toHaveBeenCalled()
+  })
+
+  it('creates no WebView on the web', () => {
+    const {player} = load('web', undefined, 'false')
+    render(<player.TilePlayer uri={TILE} height={200} />)
+    expect(mockWebView).not.toHaveBeenCalled()
+  })
+
+  it('overrides the native setting', () => {
+    expect(load('native', 'true', 'false').availability.TILES_AVAILABLE).toBe(
+      false,
+    )
+  })
+
+  it('stays on for anything but "false"', () => {
+    for (const tiles of [undefined, 'true', '0', '']) {
+      expect(load('web', undefined, tiles).availability.TILES_AVAILABLE).toBe(
+        true,
+      )
     }
   })
 })

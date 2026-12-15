@@ -170,3 +170,23 @@ export function mergeRanked<T extends {id: string; boosted?: boolean}>(
     ...merged.filter(item => !item.boosted),
   ]
 }
+
+/**
+ * The reads narrowed to one theme: those open on theme, or already on this
+ * one, with any repeats left once the theme is set dropped.
+ */
+export function themeFilters(
+  filters: DutchThreadFilter[],
+  theme: string,
+): DutchThreadFilter[] {
+  const seen = new Set<string>()
+  return filters
+    .filter(filter => !filter.theme || filter.theme === theme)
+    .map(filter => ({...filter, theme}))
+    .filter(filter => {
+      const key = JSON.stringify(filter)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}

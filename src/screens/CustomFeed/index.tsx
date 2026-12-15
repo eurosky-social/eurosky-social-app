@@ -212,7 +212,10 @@ export function CustomFeedScreenInner({
       {hasSession && (
         <FAB
           testID="composeFAB"
-          onPress={() => openComposer({logContext: 'Fab'})}
+          onPress={() =>
+            // EUROSKY: a topic's feed gives the new thread its topic.
+            openComposer({logContext: 'Fab', startedFromFeed: feedInfo.uri})
+          }
           icon={<EditBigIcon size="lg" fill={t.palette.white} />}
           accessibilityRole="button"
           accessibilityLabel={l`New post`}

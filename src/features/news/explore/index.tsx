@@ -113,6 +113,9 @@ export function NewsExploreScreen(
    * The reader's content languages, as set for the rest of the app, filter
    * every story on the page, wherever it is.
    */
+  const [sectionId, setSectionId] = useState<string | undefined>()
+  /* Pages of the opened section read so far; a new section starts over. */
+  const [sectionPages, setSectionPages] = useState(1)
   const source = useExploreSource({
     ...(interests.length > 0
       ? {
@@ -123,6 +126,8 @@ export function NewsExploreScreen(
         }
       : (sourceForRegion(location) ?? {source: 'rss' as const})),
     languages: contentLanguages,
+    sectionId,
+    sectionPages,
   })
   const {sections, isError} = source
   const isLoading =
@@ -137,9 +142,10 @@ export function NewsExploreScreen(
       ? source.stories
       : boostStories(source.stories, interestsFromPrefs(prefs))
   const profiles = useArticleOutletProfilesQuery(
-    stories.flatMap(story => story.coverage),
+    [...stories, ...(source.section?.stories ?? [])].flatMap(
+      story => story.coverage,
+    ),
   )
-  const [sectionId, setSectionId] = useState<string | undefined>()
   const [leadBandCount, setLeadBandCount] = useState(LEAD_BAND_DEFAULT_STORIES)
   const scrollRef = useRef<Animated.ScrollView>(null)
   const titleCollapse = useCollapsingTitle()
@@ -162,6 +168,7 @@ export function NewsExploreScreen(
 
   function onSelectSection(next: string | undefined) {
     setSectionId(next)
+    setSectionPages(1)
     scrollToTop()
   }
 
@@ -171,12 +178,14 @@ export function NewsExploreScreen(
    */
   function onSelectLocation(next: string) {
     setRegionId(next)
+    setSectionPages(1)
     scrollToTop()
   }
 
   /* Likewise the topic is kept across a change of interest. */
   function onSelectInterest(next: string) {
     setInterestId(next)
+    setSectionPages(1)
     scrollToTop()
   }
 
@@ -189,6 +198,18 @@ export function NewsExploreScreen(
   const focused = sectionId
     ? groups.find(group => group.section.id === sectionId)
     : undefined
+  /*
+   * The section's own read, once it is in, in place of the few the spread
+   * had room for; until then those few stand in, so opening it shows
+   * something at once. Boosted like the spread when there are no interests.
+   */
+  const sectionRead = source.section
+  const sectionStories =
+    sectionRead && !sectionRead.isLoading && sectionRead.stories.length > 0
+      ? interests.length > 0
+        ? sectionRead.stories
+        : boostStories(sectionRead.stories, interestsFromPrefs(prefs))
+      : focused?.stories
   const topStories = focused ? [] : stories.slice(0, LEAD_BAND_MAX_STORIES)
   /* Only what the band actually shows is kept out of the departments. */
   const shownAtTop = topStories.slice(0, leadBandCount)
@@ -298,10 +319,13 @@ export function NewsExploreScreen(
           ) : focused ? (
             <ExploreSectionFront
               section={focused.section}
-              stories={focused.stories}
+              stories={sectionStories ?? focused.stories}
               profiles={profiles}
               wide={wide}
               columns={columnsPerBand}
+              hasMore={!!sectionRead?.hasMore}
+              isFetchingMore={!!sectionRead?.isFetchingMore}
+              onLoadMore={() => setSectionPages(pages => pages + 1)}
               onClear={() => onSelectSection(undefined)}
             />
           ) : (

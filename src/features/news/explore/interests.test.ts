@@ -9,6 +9,7 @@ import {
   mergeRanked,
   outletCoverage,
   outletsForInterest,
+  themeFilters,
 } from './interests'
 
 function interest(overrides: Partial<NewsInterest> = {}): NewsInterest {
@@ -259,5 +260,32 @@ describe('mergeRanked', () => {
 
   it('is empty with nothing to merge', () => {
     expect(mergeRanked([])).toEqual([])
+  })
+})
+
+describe('themeFilters', () => {
+  it('sets the theme on reads open on theme', () => {
+    expect(themeFilters([{}, {countries: ['be']}], 'tech')).toEqual([
+      {theme: 'tech'},
+      {countries: ['be'], theme: 'tech'},
+    ])
+  })
+
+  it('drops reads narrowed to another theme', () => {
+    expect(
+      themeFilters(
+        [{theme: 'sport'}, {theme: 'tech', countries: ['fr']}],
+        'tech',
+      ),
+    ).toEqual([{theme: 'tech', countries: ['fr']}])
+  })
+
+  it('reads a repeat once', () => {
+    expect(
+      themeFilters(
+        [{countries: ['be']}, {countries: ['be'], theme: 'tech'}],
+        'tech',
+      ),
+    ).toHaveLength(1)
   })
 })

@@ -3,7 +3,6 @@ import {setStringAsync} from 'expo-clipboard'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {HITSLOP_20} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useProfileQuery} from '#/state/queries/profile'
@@ -16,18 +15,20 @@ import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons
 import {EditBig_Stroke2_Corner2_Rounded as ComposeIcon} from '#/components/icons/EditBig'
 import {Link} from '#/components/Link'
 import * as Menu from '#/components/Menu'
+import {VerificationAndSupporterBadges} from '#/components/SupporterBadge'
 import * as toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
-import {VerificationCheckButton} from '#/components/verification/VerificationCheckButton'
 import {
   findFrontpage,
   frontpagePath,
   useFrontpages,
 } from '#/features/frontpages/frontpages'
 import {type app} from '#/lexicons'
+import {type NewsTopic} from '../labeler'
 import {getPublisherName} from '../publishers'
 import {useOgImageQuery} from '../queries'
 import {ArticleSocialStack} from './ArticleSocialStack'
+import {ArticleTopics} from './ArticleTopics'
 
 /**
  * The focused article itself, above its discussion feed: the piece shown large -
@@ -49,6 +50,7 @@ export function ArticleHeader({
   outletSlug,
   sharers = [],
   anchor,
+  topics = [],
 }: {
   url: string
   title?: string
@@ -66,6 +68,8 @@ export function ArticleHeader({
    * quotes it so every share grows the one conversation, as on the frontpage.
    */
   anchor?: app.bsky.feed.defs.PostView
+  /** The news labeler's topics for the article, most common first. */
+  topics?: NewsTopic[]
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -164,6 +168,8 @@ export function ArticleHeader({
         </Link>
       )}
 
+      <ArticleTopics topics={topics} />
+
       {!!title && (
         <Link
           to={url}
@@ -250,8 +256,9 @@ export function ArticleHeader({
 }
 
 /**
- * The outlet's standard verification badge. The check button needs the shadowed
- * profile, so it reads the same live overrides the rest of the app does.
+ * The outlet's standard verification badge and supporter mark. The check
+ * button needs the shadowed profile, so it reads the same live overrides the
+ * rest of the app does.
  */
 function PublisherVerification({
   profile,
@@ -259,11 +266,5 @@ function PublisherVerification({
   profile: app.bsky.actor.defs.ProfileViewDetailed
 }) {
   const shadowed = useProfileShadow(profile)
-  return (
-    <VerificationCheckButton
-      profile={shadowed}
-      width={18}
-      hitSlop={HITSLOP_20}
-    />
-  )
+  return <VerificationAndSupporterBadges profile={shadowed} width={18} />
 }

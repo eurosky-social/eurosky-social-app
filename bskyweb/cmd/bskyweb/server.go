@@ -323,6 +323,8 @@ func serve(cctx *cli.Context) error {
 	// generic routes
 	e.GET("/hashtag/:tag", server.WebGeneric)
 	e.GET("/topic/:topic", server.WebGeneric)
+	// EUROSKY: a topic posts chose (src/features/topics)
+	e.GET("/topics/:topic", server.WebGeneric)
 	e.GET("/search", server.WebGenericNoindex)
 	e.GET("/feeds", server.WebGenericNoindex)
 	e.GET("/atmosphere", server.WebGenericNoindex)
