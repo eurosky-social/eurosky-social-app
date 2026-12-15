@@ -170,24 +170,28 @@ export const OFFICIAL_MINIS: readonly OfficialMini[] = [
     id: 'breathe',
     name: msg`Breathe with the mu cat`,
     description: msg`Follow the dot and breathe along with the cat, for a minute or for as long as you like.`,
+    rkey: '3n4qe3bv6g224',
   },
   {
     kind: 'tile',
     id: 'bubble-wrap',
     name: msg`Bubble Wrap`,
     description: msg`Every bubble plays a soft note as it pops, and dragging a finger plays a tune.`,
+    rkey: '3n4qe3bvaek24',
   },
   {
     kind: 'tile',
     id: 'rake-the-sand',
     name: msg`Rake the Sand`,
     description: msg`Rake patterns round the stones and listen to the sand, then call a wave to smooth it.`,
+    rkey: '3n4qe3bvael24',
   },
   {
     kind: 'tile',
     id: 'kirigami',
     name: msg`Kirigami Snowflake`,
     description: msg`Cut a folded piece of paper, then unfold it to see your snowflake.`,
+    rkey: '3n4qe3bvaem24',
   },
 ]
 
