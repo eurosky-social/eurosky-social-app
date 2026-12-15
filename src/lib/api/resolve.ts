@@ -1,8 +1,10 @@
 import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
+import {type QueryClient} from '@tanstack/react-query'
 
 import {IMAGE_SIZE_CONFIG_2K_1MB} from '#/lib/constants'
 import {getLinkMeta, type LinkMeta} from '#/lib/link-meta/link-meta'
+import {createLinkPreviewTelemetry} from '#/lib/link-meta/linkPreviewTelemetry'
 import {resolveShortLink} from '#/lib/link-meta/resolve-short-link'
 import {downloadAndResize} from '#/lib/media/manip'
 import {
@@ -24,6 +26,13 @@ import {type ComposerImage} from '#/state/gallery'
 import {createComposerImage} from '#/state/gallery'
 import {type ChatInvitePreview} from '#/state/queries/join-links'
 import {type Gif} from '#/features/gifPicker/types'
+import {fetchIsTrustedTile} from '#/features/tiles/author'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {isTileUri} from '#/features/tiles/detect'
+import {tileUriFromAppLink} from '#/features/tiles/links'
+import {fetchTilesPaused} from '#/features/tiles/policy'
+import {type TileRef} from '#/features/tiles/record'
+import {resolveTile} from '#/features/tiles/resolve'
 import {app, chat, com} from '#/lexicons'
 import {createGIFDescription} from '../gif-alt-text'
 
@@ -33,12 +42,19 @@ type ResolvedExternalLink = {
   title: string
   description: string
   thumb: ComposerImage | undefined
+  authorDid?: string
   /**
    * The AT-URI of the Atmosphere record representing this external content, if
    * it exists. Example: a site.standard.document record.
    */
   associatedRefs?: LinkMeta['associatedRefs']
   view?: LinkMeta['view']
+  /**
+   * EUROSKY: set when the link is a tile (`at://…/ing.dasl.masl/…`). The card
+   * is built from the tile's manifest, and the post pipeline turns it into a
+   * link to the post itself carrying this pointer.
+   */
+  tile?: TileRef
 }
 
 type ResolvedPostRecord = {
@@ -106,7 +122,38 @@ export type LinkResolvers = {
 export async function resolveLink(
   {appviewClient, chatClient}: LinkResolvers,
   uri: string,
+  /** EUROSKY: lets a link to a tile's page be checked, see below. */
+  queryClient?: QueryClient,
 ): Promise<ResolvedLink> {
+  // EUROSKY: tiles are at-URIs, which nothing below would know what to do with.
+  if (isTileUri(uri)) {
+    return resolveTileLink(uri)
+  }
+  /*
+   * EUROSKY: a link to a tile's own page (the one "Copy link" hands out) is
+   * the tile too, so a post that links to it carries the tile and not a card
+   * about a page. Only when the tile would play, though: someone who wrote a
+   * link gets a link card whatever happens, so a tile that is paused, or by
+   * an unverified author, or not there at all stays the ordinary link it
+   * also is.
+   */
+  const pageTile =
+    TILES_AVAILABLE && queryClient ? tileUriFromAppLink(uri) : undefined
+  if (pageTile && queryClient) {
+    try {
+      if (!(await fetchTilesPaused(queryClient))) {
+        const resolved = await resolveTileLink(pageTile)
+        if (
+          resolved.tile &&
+          (await fetchIsTrustedTile(queryClient, appviewClient, resolved.tile))
+        ) {
+          return resolved
+        }
+      }
+    } catch {
+      // Not a tile after all: an ordinary link.
+    }
+  }
   if (isShortLink(uri)) {
     uri = await resolveShortLink(uri)
   }
@@ -233,6 +280,23 @@ export async function resolveLink(
   }
 }
 
+/**
+ * EUROSKY: a tile becomes an external card made from its manifest (name,
+ * description, screenshot with a play button). Its `uri` is still the at-URI
+ * here; `post()` swaps in the post's own URL once it knows the record key.
+ */
+async function resolveTileLink(uri: string): Promise<ResolvedExternalLink> {
+  const tile = await resolveTile(uri)
+  return {
+    type: 'external',
+    uri: tile.ref.uri,
+    title: tile.title,
+    description: tile.description,
+    thumb: tile.thumb,
+    tile: tile.ref,
+  }
+}
+
 export async function resolveGif(gif: Gif): Promise<ResolvedExternalLink> {
   const gifUrl = gif.media_formats.gif.url
   const params = new URLSearchParams()
@@ -272,20 +336,55 @@ function getFileSlug(url: string | undefined): string | undefined {
   return dotIndex > 0 ? filename.slice(0, dotIndex) : undefined
 }
 
+function getAuthorDid(author: string | undefined): string | undefined {
+  if (!author) return
+
+  try {
+    const uri = new AtUri(author)
+    if (!uri.host.startsWith('did:') || uri.collection || uri.rkey) return
+    return uri.host
+  } catch {
+    return
+  }
+}
+
 async function resolveExternal(uri: string): Promise<ResolvedExternalLink> {
-  const result = await getLinkMeta(uri)
-  return {
-    type: 'external',
-    uri: result.url,
-    title: result.title ?? '',
-    description: result.description ?? '',
-    thumb: result.image ? await imageToThumb(result.image) : undefined,
-    /*
-     * New fields from Standard Site integration. Other fields are derived from
-     * opengraph/oembed as before.
-     */
-    associatedRefs: result.associatedRefs,
-    view: result.view,
+  let telemetry: ReturnType<typeof createLinkPreviewTelemetry> | undefined
+  try {
+    const result = await getLinkMeta(uri, undefined, () => {
+      telemetry = createLinkPreviewTelemetry()
+      telemetry.startMetadata()
+    })
+    telemetry?.finishMetadata(Boolean(result.image))
+    if (result.image) {
+      telemetry?.startThumbnail()
+    }
+    const thumb = result.image ? await imageToThumb(result.image) : undefined
+    telemetry?.finish(
+      result.error
+        ? 'metadata_error'
+        : !result.image
+          ? 'no_image'
+          : thumb
+            ? 'success'
+            : 'thumbnail_error',
+    )
+    return {
+      type: 'external',
+      uri: result.url,
+      title: result.title ?? '',
+      description: result.description ?? '',
+      thumb,
+      authorDid: getAuthorDid(result.author),
+      /*
+       * New fields from Standard Site integration. Other fields are derived from
+       * opengraph/oembed as before.
+       */
+      associatedRefs: result.associatedRefs,
+      view: result.view,
+    }
+  } finally {
+    telemetry?.finish('error')
   }
 }
 

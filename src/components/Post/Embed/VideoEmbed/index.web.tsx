@@ -10,6 +10,8 @@ import {View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
+import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
+import {createPlaybackDurationTracker} from '#/lib/media/video/analytics'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {atoms as a, useTheme} from '#/alf'
 import {useIsWithinMessage} from '#/components/dms/MessageContext'
@@ -23,7 +25,9 @@ import {
   VideoNotFoundError,
 } from '#/components/Post/Embed/VideoEmbed/VideoEmbedInner/VideoEmbedInnerWeb'
 import {useAnalytics} from '#/analytics'
-import {IS_WEB_FIREFOX} from '#/env'
+import {MEDIA_TIME_ENABLED} from '#/features/mediaTime/config'
+import {reportPlaybackPosition} from '#/features/mediaTime/playback'
+import {useMediaTimeWebCard} from '#/features/mediaTime/webPlayer'
 import {type app} from '#/lexicons'
 import {useActiveVideoWeb} from './ActiveVideoWebContext'
 import * as VideoFallback from './VideoEmbedInner/VideoFallback'
@@ -37,7 +41,13 @@ const noop = () => {}
  */
 const MIN_CARD_WIDTH = 280
 
-export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
+export function VideoEmbed({
+  embed,
+  post,
+}: {
+  embed: app.bsky.embed.video.View
+  post?: app.bsky.feed.defs.PostView
+}) {
   const t = useTheme()
   const ref = useRef<HTMLDivElement>(null)
   const {
@@ -47,21 +57,73 @@ export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
     currentActiveView,
   } = useActiveVideoWeb()
   const [onScreen, setOnScreen] = useState(false)
+  const [meaningfullyVisible, setMeaningfullyVisible] = useState(false)
   const [isFullscreen] = useFullscreen()
   const lastKnownTime = useRef<number | undefined>(undefined)
+  const impressionTrackedRef = useRef(false)
+  const playbackStartTrackedRef = useRef(false)
+  const ax = useAnalytics()
 
   const isGif = embed.presentation === 'gif'
   // GIFs don't participate in the "one video at a time" system
   const active = isGif || activeFromContext
+  // Eurosky: a comment's time link can make this video jump to a second.
+  const mediaTimeSeekBridge = useMediaTimeWebCard({
+    postUri: isGif ? undefined : post?.uri,
+    containerRef: ref,
+  })
+  const [durationTracker] = useState(() => {
+    const tracker = createPlaybackDurationTracker({
+      enabled: !isGif,
+      onSegment: segment => {
+        ax.metric('video:playback:duration', {
+          ...segment,
+          postUri: post?.uri,
+          postAuthorDid: post?.author.did,
+          context: 'embed',
+          presentation: isGif ? 'gif' : 'video',
+        })
+      },
+    })
+    tracker.setForeground(getCurrentState() === 'active')
+    return tracker
+  })
+
+  useOnAppStateChange(state => {
+    durationTracker.setForeground(state === 'active')
+  })
+
+  useEffect(() => {
+    durationTracker.setActive(active && onScreen)
+  }, [active, durationTracker, onScreen])
+
+  useEffect(() => {
+    return () => durationTracker.flush('unmounted')
+  }, [durationTracker])
+
+  useEffect(() => {
+    if (!meaningfullyVisible || impressionTrackedRef.current) return
+    impressionTrackedRef.current = true
+    ax.metric('video:impression', {
+      postUri: post?.uri,
+      postAuthorDid: post?.author.did,
+      context: 'embed',
+      presentation: isGif ? 'gif' : 'video',
+    })
+  }, [ax, isGif, meaningfullyVisible, post?.author.did, post?.uri])
 
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    // paused while fullscreen - see ViewportObserver
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]
         if (!entry) return
         setOnScreen(entry.isIntersecting)
+        setMeaningfullyVisible(
+          entry.isIntersecting && entry.intersectionRatio >= 0.5,
+        )
         // GIFs don't send position - they don't compete to be the active video
         if (!isGif) {
           sendPosition(
@@ -179,6 +241,34 @@ export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
             setActive={setActive}
             onScreen={onScreen}
             lastKnownTime={lastKnownTime}
+            onPlaybackStart={autoplay => {
+              if (playbackStartTrackedRef.current) return
+              playbackStartTrackedRef.current = true
+              ax.metric('video:playback:start', {
+                postUri: post?.uri,
+                postAuthorDid: post?.author.did,
+                context: 'embed',
+                presentation: isGif ? 'gif' : 'video',
+                autoplay,
+              })
+            }}
+            onPlaybackProgress={(progressSeconds, durationSeconds) => {
+              durationTracker.observeProgress(progressSeconds)
+              // Eurosky: lets a reply be linked to the second being watched.
+              if (MEDIA_TIME_ENABLED && post && !isGif) {
+                reportPlaybackPosition(
+                  post.uri,
+                  progressSeconds,
+                  durationSeconds,
+                )
+              }
+            }}
+            mediaTimeSeekBridge={mediaTimeSeekBridge}
+            onPlaybackStateChange={state => {
+              durationTracker.setBuffering(state === 'buffering')
+              durationTracker.setPlaying(state === 'playing')
+            }}
+            onPlaybackEnd={() => durationTracker.flush('ended')}
           />
         </OnlyNearScreen>
       </ErrorBoundary>
@@ -233,7 +323,13 @@ function ViewportObserver({
   // observing a div of 100vh height
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    /*
+     * Pause while any video is fullscreen. Fullscreen resizes the window, so
+     * the page behind the video can reflow into another layout (e.g. mobile to
+     * desktop) and move this embed offscreen. Observing that would unmount the
+     * fullscreen player via OnlyNearScreen, which exits fullscreen.
+     */
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]

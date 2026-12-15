@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {type ReactNode, useCallback, useMemo, useState} from 'react'
 import {View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
@@ -47,6 +47,10 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import {RichText} from '#/components/RichText'
+import {
+  ShareSheet,
+  useShareSheetEnabled,
+} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -85,9 +89,15 @@ export function CustomFeedHeaderSkeleton() {
 export function CustomFeedHeader({
   info,
   isTrending,
+  subtitle,
 }: {
   info: FeedSourceFeedInfo
   isTrending: boolean
+  /**
+   * EUROSKY: shown under the name in place of the feed's creator and likes
+   * (a topic's page, for its topic's feed: the topic's counts).
+   */
+  subtitle?: ReactNode
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
@@ -95,7 +105,9 @@ export function CustomFeedHeader({
   const {hasSession} = useSession()
   const {gtMobile} = useBreakpoints()
   const infoControl = Dialog.useDialogControl()
-  const playHaptic = useHaptics()
+  const shareSheetControl = Dialog.useDialogControl()
+  const shareSheetEnabled = useShareSheetEnabled()
+  const haptics = useHaptics()
 
   const {data: preferences} = usePreferencesQuery()
 
@@ -121,7 +133,7 @@ export function CustomFeedHeader({
 
   const onToggleSaved = async () => {
     try {
-      playHaptic()
+      haptics.confirm()
 
       if (savedFeedConfig) {
         await removeFeed(savedFeedConfig)
@@ -151,7 +163,7 @@ export function CustomFeedHeader({
 
   const onTogglePinned = async () => {
     try {
-      playHaptic()
+      haptics.confirm()
 
       if (savedFeedConfig) {
         const pinned = !savedFeedConfig.pinned
@@ -217,7 +229,7 @@ export function CustomFeedHeader({
                   color="secondary"
                   variant="ghost"
                   onPress={() => {
-                    playHaptic()
+                    haptics.tap()
                     infoControl.open()
                   }}>
                   <ButtonIcon icon={EllipsisIcon} />
@@ -234,7 +246,7 @@ export function CustomFeedHeader({
                   },
                 ]}
                 onPress={() => {
-                  playHaptic()
+                  haptics.tap()
                   infoControl.open()
                 }}>
                 {({hovered, pressed}) => (
@@ -292,9 +304,10 @@ export function CustomFeedHeader({
                               t.atoms.text_contrast_high,
                             ]}
                             numberOfLines={1}>
-                            {sanitizeHandle(info.creatorHandle, '@')}
+                            {subtitle ??
+                              sanitizeHandle(info.creatorHandle, '@')}
                           </Text>
-                          {likeCount > 0 ? (
+                          {!subtitle && likeCount > 0 ? (
                             <View
                               style={[a.flex_row, a.align_center, {gap: 2}]}>
                               <HeartFilledIcon
@@ -395,11 +408,13 @@ export function CustomFeedHeader({
           ) : null}
         </Layout.Header.Outer>
       </Layout.Center>
-      <Dialog.Outer control={infoControl}>
+      <Dialog.Outer
+        control={infoControl}
+        nativeOptions={{preventExpansion: true}}>
         <Dialog.Handle />
         <Dialog.ScrollableInner
           label={l`Feed menu`}
-          style={[gtMobile ? {width: 'auto', minWidth: 450} : a.w_full]}>
+          style={[a.w_full, gtMobile && web({width: 'auto', minWidth: 450})]}>
           <DialogInner
             info={info}
             likeUri={likeUri}
@@ -409,9 +424,28 @@ export function CustomFeedHeader({
             isTrending={isTrending}
             onTogglePinned={() => void onTogglePinned()}
             isFeedStateChangePending={isFeedStateChangePending}
+            onOpenShareSheet={
+              shareSheetEnabled ? () => shareSheetControl.open() : undefined
+            }
           />
         </Dialog.ScrollableInner>
       </Dialog.Outer>
+      {shareSheetEnabled && (
+        <ShareSheet
+          control={shareSheetControl}
+          subject={{
+            type: 'feed',
+            uri: info.uri,
+            authorDid: info.creatorDid,
+            url: toShareUrl(info.route.href),
+            title: l({
+              message: `“${info.displayName}” feed by @${info.creatorHandle} on Bluesky`,
+              comment:
+                'Prefilled subject line when sharing a feed to email or Reddit',
+            }),
+          }}
+        />
+      )}
     </>
   )
 }
@@ -425,6 +459,7 @@ function DialogInner({
   isTrending,
   onTogglePinned,
   isFeedStateChangePending,
+  onOpenShareSheet,
 }: {
   info: FeedSourceFeedInfo
   likeUri: string
@@ -434,12 +469,17 @@ function DialogInner({
   isTrending: boolean
   onTogglePinned: () => void
   isFeedStateChangePending: boolean
+  /**
+   * Opens the share sheet, once this dialog has closed. Unset where the sheet
+   * is off, to share with the system share sheet instead.
+   */
+  onOpenShareSheet?: () => void
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
   const ax = useAnalytics()
   const {hasSession} = useSession()
-  const playHaptic = useHaptics()
+  const haptics = useHaptics()
   const control = Dialog.useDialogContext()
   const reportDialogControl = useReportDialogControl()
   const {mutateAsync: likeFeed, isPending: isLikePending} = useLikeMutation()
@@ -450,10 +490,16 @@ function DialogInner({
   const feedRkey = useMemo(() => new AtUri(info.uri).rkey, [info.uri])
 
   const onToggleLiked = async () => {
+    /*
+     * Hoisted out of the `try`: React Compiler cannot lower a logical
+     * expression in a test position there, and the `else` below rules out
+     * splitting this into nested ifs.
+     */
+    const shouldUnlike = isLiked && likeUri
     try {
-      playHaptic()
+      haptics.tap()
 
-      if (isLiked && likeUri) {
+      if (shouldUnlike) {
         await unlikeFeed({uri: likeUri})
         setLikeUri('')
         ax.metric('feed:unlike', {feedUrl: info.uri})
@@ -474,11 +520,15 @@ function DialogInner({
   }
 
   const onPressShare = useCallback(() => {
-    playHaptic()
+    haptics.tap()
+    ax.metric('feed:share', {feedUrl: info.uri})
+    if (onOpenShareSheet) {
+      control.close(onOpenShareSheet)
+      return
+    }
     const url = toShareUrl(info.route.href)
     void shareUrl(url)
-    ax.metric('feed:share', {feedUrl: info.uri})
-  }, [ax, info, playHaptic])
+  }, [ax, info, haptics, control, onOpenShareSheet])
 
   const onPressReport = useCallback(() => {
     reportDialogControl.open()

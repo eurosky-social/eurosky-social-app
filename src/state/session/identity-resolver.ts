@@ -30,7 +30,7 @@ import {getPublicAppviewClient} from './clients'
 
 // did:plc documents are fetched from the PLC directory (CORS-friendly). The
 // fork has no custom-PLC-directory preference, so this is the canonical one.
-const PLC_DIRECTORY_URL = 'https://plc.directory'
+export const PLC_DIRECTORY_URL = 'https://plc.directory'
 // DNS-over-HTTPS endpoint for client-side `_atproto.<handle>` TXT lookups
 // (browsers can't do raw DNS). Cloudflare's resolver supports CORS.
 const DOH_ENDPOINT = 'https://cloudflare-dns.com/dns-query'
@@ -198,6 +198,17 @@ async function resolveHandle(
   }
 }
 
+/**
+ * Thrown when the directory answers that a DID is not there (404) or has
+ * been tombstoned (410), as opposed to not answering at all.
+ */
+export class DidNotFoundError extends Error {
+  constructor(did: string) {
+    super(`No DID document for ${did}`)
+    this.name = 'DidNotFoundError'
+  }
+}
+
 async function resolveDidDocument(
   did: AtprotoDid,
   signal?: AbortSignal,
@@ -215,6 +226,9 @@ async function resolveDidDocument(
       signal,
     })
 
+    if (res.status === 404 || res.status === 410) {
+      throw new DidNotFoundError(did)
+    }
     if (!res.ok) {
       throw new Error(`Failed to resolve DID document for ${did}`)
     }

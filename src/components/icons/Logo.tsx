@@ -7,9 +7,9 @@ import {type Props, useCommonSVGProps} from './common'
  * sits in a square box (icon-style), `Full` is aspect-correct.
  */
 export function Mark(props: Props) {
-  const {fill, size, style} = useCommonSVGProps(props)
+  const {fill, width, style} = useCommonSVGProps(props)
   return (
-    <BrandLogo variant="mark" size={size} square fill={fill} style={style} />
+    <BrandLogo variant="mark" size={width} square fill={fill} style={style} />
   )
 }
 
@@ -19,12 +19,12 @@ export function Full(
     textFill?: Props['fill']
   },
 ) {
-  const {fill, size, style} = useCommonSVGProps(props)
+  const {fill, width, style} = useCommonSVGProps(props)
 
   return (
     <BrandLogo
       variant="mark"
-      size={size}
+      size={width}
       fill={props.markFill ?? props.textFill ?? fill}
       style={style}
     />

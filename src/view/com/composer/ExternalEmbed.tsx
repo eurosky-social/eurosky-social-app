@@ -10,6 +10,8 @@ import {
 import {ExternalEmbedRemoveBtn} from '#/view/com/composer/ExternalEmbedRemoveBtn'
 import {atoms as a, useTheme} from '#/alf'
 import {Loader} from '#/components/Loader'
+import {AtCard} from '#/components/Post/Embed/AtCard'
+import {getAtCardProvider} from '#/components/Post/Embed/AtCard/providers'
 import {ExternalEmbed} from '#/components/Post/Embed/ExternalEmbed'
 import {ModeratedFeedEmbed} from '#/components/Post/Embed/FeedEmbed'
 import {JoinRequestEmbed} from '#/components/Post/Embed/JoinRequestEmbed'
@@ -19,6 +21,7 @@ import {isStandardSiteEmbed} from '#/components/Post/Embed/StandardSiteEmbed/uti
 import {Embed as StarterPackEmbed} from '#/components/StarterPack/StarterPackCard'
 import {Text} from '#/components/Typography'
 import {type Gif} from '#/features/gifPicker/types'
+import {TileEmbed} from '#/features/tiles/components/TileEmbed'
 
 export const ExternalEmbedGif = ({
   onRemove,
@@ -90,10 +93,31 @@ export const ExternalEmbedLink = ({
   const linkComponent = useMemo(() => {
     if (data) {
       if (data.type === 'external') {
-        if (data.view && isStandardSiteEmbed(data.view.external)) {
+        // EUROSKY: a pasted tile previews as the card the post will carry.
+        if (data.tile) {
           return (
-            <StandardSiteEmbed
+            <TileEmbed
               preview
+              tile={data.tile}
+              link={{
+                title: data.title || uri,
+                uri,
+                description: data.description,
+                thumb: data.thumb?.source.path as UriString | undefined,
+              }}
+            />
+          )
+        }
+        const atProvider = getAtCardProvider(uri)
+        if (
+          (data.view && isStandardSiteEmbed(data.view.external)) ||
+          atProvider
+        ) {
+          const Card = atProvider ? AtCard : StandardSiteEmbed
+          return (
+            <Card
+              preview
+              authorDid={data.authorDid}
               view={{
                 ...data.view?.external,
                 title: data.view?.external?.title || data.title || uri,

@@ -6,6 +6,7 @@ import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {type ReasonFeedSource} from '#/lib/api/feed/types'
+import {type FeedPostNumbering} from '#/lib/api/feed-manip'
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePalette} from '#/lib/hooks/usePalette'
@@ -16,17 +17,17 @@ import {
   type Shadow,
   usePostShadow,
 } from '#/state/cache/post-shadow'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
 import {unstableCacheProfileView} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
-import {
-  buildPostSourceKey,
-  setUnstablePostSource,
-} from '#/state/unstable-post-source'
 import {Link} from '#/view/com/util/Link'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
+import {
+  POST_NUMBER_INLINE_OFFSET,
+  ThreadItemPostNumber,
+  useHasThreadItemPostNumber,
+} from '#/screens/PostThread/components/ThreadItemPostNumber'
 import {atoms as a, select, useTheme} from '#/alf'
 import {
   GalleryBleed,
@@ -38,6 +39,7 @@ import * as ReportDialogMetadataContext from '#/components/moderation/ReportDial
 import {type AppModerationCause} from '#/components/Pills'
 import {Embed} from '#/components/Post/Embed'
 import {PostEmbedViewContext} from '#/components/Post/Embed/types'
+import {KnownLikers} from '#/components/Post/KnownLikers'
 import {PostRepliedTo} from '#/components/Post/PostRepliedTo'
 import {ShowMoreTextButton} from '#/components/Post/ShowMoreTextButton'
 import {TranslatedPost} from '#/components/Post/Translated'
@@ -45,14 +47,23 @@ import {PostControls} from '#/components/PostControls'
 import {DiscoverDebug} from '#/components/PostControls/DiscoverDebug'
 import {RichText} from '#/components/RichText'
 import {SubtleHover} from '#/components/SubtleHover'
-import {useAnalytics} from '#/analytics'
+import {Features, useAnalytics} from '#/analytics'
+import {
+  type FeedItem,
+  FeedItemProvider,
+  repostVia,
+  useFeedFeedbackContext,
+} from '#/features/feedFeedback'
+import {stashPostSource} from '#/features/feedFeedback/postSource'
 import {useActorStatus} from '#/features/liveNow'
+import {FeedMoments} from '#/features/mediaTime/components/FeedMoments'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {PostFeedReason} from './PostFeedReason'
 
 interface FeedItemProps {
   record: app.bsky.feed.post.Main
+  postNumbering?: FeedPostNumbering
   reason:
     | app.bsky.feed.defs.ReasonRepost
     | app.bsky.feed.defs.ReasonPin
@@ -75,6 +86,7 @@ interface FeedItemProps {
 export function PostFeedItem({
   post,
   record,
+  postNumbering,
   reason,
   feedContext,
   reqId,
@@ -107,27 +119,37 @@ export function PostFeedItem({
     return null
   }
   if (richText && moderation) {
+    const feedItem: FeedItem = {
+      uri: postShadowed.uri,
+      authorDid: postShadowed.author.did,
+      feedContext,
+      reqId,
+      via: repostVia(reason),
+    }
     return (
       <ReportDialogMetadataContext.Provider key={postShadowed.uri}>
-        <FeedItemInner
-          post={postShadowed}
-          record={record}
-          reason={reason}
-          feedContext={feedContext}
-          reqId={reqId}
-          richText={richText}
-          parentAuthor={parentAuthor}
-          showReplyTo={showReplyTo}
-          moderation={moderation}
-          isThreadChild={isThreadChild}
-          isThreadLastChild={isThreadLastChild}
-          isThreadParent={isThreadParent}
-          hideTopBorder={hideTopBorder}
-          isParentBlocked={isParentBlocked}
-          isParentNotFound={isParentNotFound}
-          rootPost={rootPost}
-          onShowLess={onShowLess}
-        />
+        <FeedItemProvider value={feedItem}>
+          <FeedItemInner
+            post={postShadowed}
+            record={record}
+            postNumbering={postNumbering}
+            reason={reason}
+            feedContext={feedContext}
+            reqId={reqId}
+            richText={richText}
+            parentAuthor={parentAuthor}
+            showReplyTo={showReplyTo}
+            moderation={moderation}
+            isThreadChild={isThreadChild}
+            isThreadLastChild={isThreadLastChild}
+            isThreadParent={isThreadParent}
+            hideTopBorder={hideTopBorder}
+            isParentBlocked={isParentBlocked}
+            isParentNotFound={isParentNotFound}
+            rootPost={rootPost}
+            onShowLess={onShowLess}
+          />
+        </FeedItemProvider>
       </ReportDialogMetadataContext.Provider>
     )
   }
@@ -137,6 +159,7 @@ export function PostFeedItem({
 let FeedItemInner = ({
   post,
   record,
+  postNumbering,
   reason,
   feedContext,
   reqId,
@@ -248,7 +271,7 @@ let FeedItemInner = ({
       feedDescriptor,
     })
     unstableCacheProfileView(queryClient, post.author)
-    setUnstablePostSource(buildPostSourceKey(post.uri, post.author.handle), {
+    stashPostSource({
       feedSourceInfo,
       post: {
         post,
@@ -291,19 +314,6 @@ let FeedItemInner = ({
     : undefined
 
   const {isActive: live} = useActorStatus(post.author)
-
-  const viaRepost = useMemo(() => {
-    if (
-      bsky.isType(app.bsky.feed.defs.reasonRepost, reason) &&
-      reason.uri &&
-      reason.cid
-    ) {
-      return {
-        uri: reason.uri,
-        cid: reason.cid,
-      }
-    }
-  }, [reason])
 
   const threadgateHiddenReplies = useMergedThreadgateHiddenReplies({
     threadgateRecord,
@@ -434,6 +444,7 @@ let FeedItemInner = ({
             <PostContent
               moderation={moderation}
               richText={richText}
+              postNumbering={postNumbering}
               postEmbed={post.embed}
               postAuthor={post.author}
               onOpenEmbed={onOpenEmbed}
@@ -441,17 +452,21 @@ let FeedItemInner = ({
               additionalPostAlerts={additionalPostAlerts}
               feedDescriptor={feedDescriptor}
             />
+            {/* Eurosky: most talked-about moments of a video post */}
+            <FeedMoments post={post} moderation={moderation} />
             <PostControls
               post={post}
               record={record}
               richText={richText}
               onPressReply={onPressReply}
               logContext="FeedItem"
-              feedContext={feedContext}
-              reqId={reqId}
               threadgateRecord={threadgateRecord}
               onShowLess={onShowLess}
-              viaRepost={viaRepost}
+            />
+            <KnownLikers
+              post={post}
+              feature={Features.PostFeedKnownLikersEnable}
+              outerStyle={[a.py_sm]}
             />
           </View>
 
@@ -465,6 +480,7 @@ FeedItemInner = memo(FeedItemInner)
 
 let PostContent = ({
   post,
+  postNumbering,
   moderation,
   richText,
   postEmbed,
@@ -479,12 +495,14 @@ let PostContent = ({
   postAuthor: app.bsky.feed.defs.PostView['author']
   onOpenEmbed: () => void
   post: app.bsky.feed.defs.PostView
+  postNumbering: FeedPostNumbering | undefined
   additionalPostAlerts?: AppModerationCause[]
   feedDescriptor?: string
 }): React.ReactNode => {
   const [limitLines, setLimitLines] = useState(
     () => countLines(richText.text) >= MAX_POST_LINES,
   )
+  const showPostNumber = useHasThreadItemPostNumber(postNumbering)
 
   const record = useMemo<app.bsky.feed.post.Main | undefined>(
     () =>
@@ -519,12 +537,26 @@ let PostContent = ({
             style={[a.flex_1, a.text_md]}
             authorHandle={postAuthor.handle}
             shouldProxyLinks={true}
+            suffixOffset={POST_NUMBER_INLINE_OFFSET}
+            suffix={
+              !limitLines && showPostNumber ? (
+                <ThreadItemPostNumber value={postNumbering} />
+              ) : undefined
+            }
           />
           {limitLines && (
-            <ShowMoreTextButton style={[a.text_md]} onPress={onPressShowMore} />
+            <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+              <ShowMoreTextButton
+                style={[a.text_md]}
+                onPress={onPressShowMore}
+              />
+              <ThreadItemPostNumber inline={false} value={postNumbering} />
+            </View>
           )}
         </View>
-      ) : undefined}
+      ) : (
+        <ThreadItemPostNumber inline={false} value={postNumbering} />
+      )}
       {record && <TranslatedPost hideTranslateLink post={post} />}
       {postEmbed ? (
         <View

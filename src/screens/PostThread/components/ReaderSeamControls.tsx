@@ -1,4 +1,4 @@
-import {Fragment, type ReactNode, useMemo} from 'react'
+import {Fragment, type ReactNode, useMemo, useState} from 'react'
 import {Text as RNText, View} from 'react-native'
 import {AtUri, type AtUriString} from '@atproto/syntax'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
@@ -13,15 +13,14 @@ import {
   type Shadow,
   usePostShadow,
 } from '#/state/cache/post-shadow'
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {sortAndAnnotateThreadItems} from '#/state/queries/usePostThread/traversal'
 import {postThreadQueryKeyRoot} from '#/state/queries/usePostThread/types'
 import {useAppviewClient, useSession} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
-import {type PostSource} from '#/state/unstable-post-source'
-import {KnownLikers, LikesStat} from '#/screens/PostThread/components/LikesStat'
+import {LikesStat} from '#/screens/PostThread/components/LikesStat'
+import {PostViewCount} from '#/screens/PostThread/components/PostViewCount'
 import {ThreadComposePromptPill} from '#/screens/PostThread/components/ThreadComposePrompt'
 import {
   ThreadItemPost,
@@ -38,14 +37,17 @@ import {
 import {type ThreadPostItem} from '#/screens/PostThread/reader'
 import {atoms as a, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
-import {CalendarClock_Stroke2_Corner0_Rounded as CalendarClockIcon} from '#/components/icons/CalendarClock'
+import {CalendarClock_Stroke2_Corner0_Rounded as CalendarClockIcon} from '#/components/icons/Calendar'
 import {Link} from '#/components/Link'
+import {KnownLikers} from '#/components/Post/KnownLikers'
 import {PostControls} from '#/components/PostControls'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import {PostEditedIndicator} from '#/components/PostEditedIndicator'
 import * as Prompt from '#/components/Prompt'
 import {Text} from '#/components/Typography'
 import {WhoCanReply} from '#/components/WhoCanReply'
+import {Features} from '#/analytics'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -90,14 +92,15 @@ export function ReaderBracket({
  */
 export function ReaderSeamControls({
   post: postItem,
-  postSource,
+  showViewCount = false,
   showComposePrompt = false,
   showDetails = true,
   onPostSuccess,
   threadgateRecord,
 }: {
   post: ThreadPostItem
-  postSource?: PostSource
+  /** Whether to show the post's view count next to its date. */
+  showViewCount?: boolean
   showComposePrompt?: boolean
   /**
    * Whether to show the full date and engagement-count rows above the action
@@ -118,7 +121,7 @@ export function ReaderSeamControls({
     <ReaderSeamControlsInner
       post={postItem}
       postShadow={postShadow}
-      postSource={postSource}
+      showViewCount={showViewCount}
       showComposePrompt={showComposePrompt}
       showDetails={showDetails}
       onPostSuccess={onPostSuccess}
@@ -130,7 +133,7 @@ export function ReaderSeamControls({
 function ReaderSeamControlsInner({
   post: postItem,
   postShadow,
-  postSource,
+  showViewCount,
   showComposePrompt,
   showDetails,
   onPostSuccess,
@@ -138,18 +141,18 @@ function ReaderSeamControlsInner({
 }: {
   post: ThreadPostItem
   postShadow: Shadow<app.bsky.feed.defs.PostView>
-  postSource?: PostSource
+  showViewCount: boolean
   showComposePrompt?: boolean
   showDetails?: boolean
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }) {
   const t = useTheme()
-  const {t: l, i18n} = useLingui()
-  const {currentAccount, hasSession} = useSession()
+  const {t: l} = useLingui()
+  const {currentAccount} = useSession()
   const {openComposer} = useOpenComposer()
   const formatPostStatCount = useFormatPostStatCount()
-  const feedFeedback = useFeedFeedback(postSource?.feedSourceInfo, hasSession)
+  const feedItem = useFeedItemFeedback()
 
   const post = postShadow
   const record = postItem.value.post.record
@@ -171,14 +174,6 @@ function ReaderSeamControlsInner({
   )
   const quotesHref = makeProfileLink(post.author, 'post', urip.rkey, 'quotes')
 
-  const reason = postSource?.post.reason
-  const viaRepost =
-    bsky.isType(app.bsky.feed.defs.reasonRepost, reason) &&
-    reason.uri &&
-    reason.cid
-      ? {uri: reason.uri, cid: reason.cid}
-      : undefined
-
   const onPressReply = () => {
     openComposer({
       replyTo: {
@@ -194,14 +189,7 @@ function ReaderSeamControlsInner({
       logContext: 'PostReply',
     })
 
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#interactionReply',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    feedItem.send('app.bsky.feed.defs#interactionReply')
   }
 
   const hasEngagement =
@@ -212,15 +200,13 @@ function ReaderSeamControlsInner({
       {showDetails && <BackdatedPostIndicator post={post} />}
 
       {showDetails && (
-        <View style={[a.flex_row, a.align_center, a.flex_wrap, a.gap_sm]}>
-          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-            {niceDate(i18n, post.indexedAt, 'dot separated')}
-          </Text>
-          <PostEditedIndicator record={record} size="sm" />
-          {isRootPost && (
-            <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} />
-          )}
-        </View>
+        <PostDateLine
+          post={post}
+          record={record}
+          isRootPost={isRootPost}
+          isThreadAuthor={isThreadAuthor}
+          showViewCount={showViewCount}
+        />
       )}
 
       {/* Engagement counts */}
@@ -232,8 +218,7 @@ function ReaderSeamControlsInner({
             a.align_center,
             {rowGap: a.gap_sm.gap, columnGap: a.gap_lg.gap},
             a.border_t,
-            a.border_b,
-            a.py_md,
+            a.py_sm,
             t.atoms.border_contrast_low,
           ]}>
           {post.repostCount ? (
@@ -281,27 +266,28 @@ function ReaderSeamControlsInner({
               </Trans>
             </Text>
           ) : null}
-          <KnownLikers post={post} />
         </View>
       ) : null}
+      {showDetails && (
+        <KnownLikers
+          post={post}
+          feature={Features.PostThreadKnownLikersEnable}
+          outerStyle={[a.pt_xs, a.pb_sm]}
+        />
+      )}
 
       {/* Action bar + optional compose prompt as one gap item */}
       <View>
         <View style={[a.py_xs, {marginLeft: -5}]}>
-          <FeedFeedbackProvider value={feedFeedback}>
-            <PostControls
-              big
-              post={postShadow}
-              record={record}
-              richText={richText}
-              onPressReply={onPressReply}
-              logContext="PostThreadItem"
-              threadgateRecord={threadgateRecord}
-              feedContext={postSource?.post?.feedContext}
-              reqId={postSource?.post?.reqId}
-              viaRepost={viaRepost}
-            />
-          </FeedFeedbackProvider>
+          <PostControls
+            big
+            post={postShadow}
+            record={record}
+            richText={richText}
+            onPressReply={onPressReply}
+            logContext="PostThreadItem"
+            threadgateRecord={threadgateRecord}
+          />
         </View>
         {showComposePrompt && (
           <View
@@ -329,6 +315,105 @@ function ReaderSeamControlsInner({
           </View>
         )}
       </View>
+    </View>
+  )
+}
+
+/**
+ * The post's date, edited marker, view count and reply settings. The view
+ * count and reply settings wrap onto their own line, in that order, when they
+ * don't fit beside the date.
+ */
+function PostDateLine({
+  post,
+  record,
+  isRootPost,
+  isThreadAuthor,
+  showViewCount,
+}: {
+  post: app.bsky.feed.defs.PostView
+  record: app.bsky.feed.post.Main
+  isRootPost: boolean
+  isThreadAuthor: boolean
+  showViewCount: boolean
+}) {
+  const t = useTheme()
+  const {i18n} = useLingui()
+
+  const [widths, setWidths] = useState({
+    available: 0,
+    date: 0,
+    count: 0,
+    reply: 0,
+  })
+  const hasCount = showViewCount && widths.count > 0
+  const wrapCount =
+    hasCount &&
+    widths.available > 0 &&
+    widths.date + a.gap_md.gap + widths.count + widths.reply > widths.available
+
+  const wrapReply =
+    widths.reply > 0 &&
+    widths.available > 0 &&
+    widths.date + widths.reply > widths.available
+
+  function measure(part: keyof typeof widths, width: number) {
+    setWidths(prev => (prev[part] === width ? prev : {...prev, [part]: width}))
+  }
+
+  const viewCount = showViewCount ? (
+    <View
+      key="count"
+      style={[
+        {maxWidth: '100%'},
+        wrapCount && !wrapReply
+          ? {width: '100%'}
+          : {marginLeft: hasCount && !wrapCount ? a.gap_md.gap : 0},
+      ]}>
+      <View
+        onLayout={e => measure('count', e.nativeEvent.layout.width)}
+        style={[a.flex_row, a.self_start, {maxWidth: '100%'}]}>
+        <PostViewCount key={post.uri} post={post} />
+      </View>
+    </View>
+  ) : null
+  const reply = isRootPost ? (
+    <View
+      key="reply"
+      onLayout={e => measure('reply', e.nativeEvent.layout.width)}
+      style={{marginLeft: 'auto', paddingLeft: a.gap_md.gap, maxWidth: '100%'}}>
+      <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} plain />
+    </View>
+  ) : null
+
+  return (
+    <View
+      onLayout={e => measure('available', e.nativeEvent.layout.width)}
+      style={[
+        a.self_stretch,
+        a.flex_row,
+        a.align_center,
+        a.flex_wrap,
+        {rowGap: a.gap_sm.gap},
+      ]}>
+      <View
+        style={[
+          a.flex_row,
+          a.align_center,
+          wrapReply && {width: '100%'},
+          {maxWidth: '100%'},
+        ]}>
+        <View
+          onLayout={e => measure('date', e.nativeEvent.layout.width)}
+          style={[a.flex_row, a.align_center, a.gap_sm, {maxWidth: '100%'}]}>
+          <Text
+            style={[a.text_sm, t.atoms.text_contrast_medium, a.flex_shrink]}>
+            {niceDate(i18n, post.indexedAt, 'dot separated')}
+          </Text>
+          <PostEditedIndicator record={record} size="sm" />
+        </View>
+      </View>
+      {wrapCount && !wrapReply ? [reply, viewCount] : [viewCount, reply]}
     </View>
   )
 }

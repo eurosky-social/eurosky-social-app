@@ -1,41 +1,27 @@
-import {useEffect, useMemo, useRef} from 'react'
+import {useMemo, useRef} from 'react'
 import {WebView, type WebViewNavigation} from 'react-native-webview'
 import {type ShouldStartLoadRequest} from 'react-native-webview/lib/WebViewTypes'
 
+// EUROSKY: the allowlist follows the sign-up's service, see captchaHosts.ts
+import {getCaptchaAllowedHosts, isCaptchaUrlAllowed} from './captchaHosts'
 import {type CaptchaWebViewProps} from './CaptchaWebView.shared'
 
-const ALLOWED_HOSTS = [
-  'bsky.social',
-  'bsky.app',
-  'staging.bsky.app',
-  'staging.bsky.dev',
-  'app.staging.bsky.dev',
-  'js.hcaptcha.com',
-  'newassets.hcaptcha.com',
-  'api2.hcaptcha.com',
-]
-
-const MIN_DELAY = 3_500
+function safeHost(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return 'unparseable'
+  }
+}
 
 export function CaptchaWebView({
   url,
   stateParam,
   state,
-  onComplete,
   onSuccess,
   onError,
+  onBlockedLoad,
 }: CaptchaWebViewProps) {
-  const startedAt = useRef(Date.now())
-  const successTo = useRef<NodeJS.Timeout>(undefined)
-
-  useEffect(() => {
-    return () => {
-      if (successTo.current) {
-        clearTimeout(successTo.current)
-      }
-    }
-  }, [])
-
   const redirectHost = useMemo(() => {
     if (!state?.serviceUrl) return 'bsky.app'
 
@@ -45,11 +31,31 @@ export function CaptchaWebView({
       : 'bsky.app'
   }, [state?.serviceUrl])
 
+  // EUROSKY: allow the sign-up's own service host instead of a fixed list
+  const allowedHosts = getCaptchaAllowedHosts({
+    serviceUrl: state?.serviceUrl,
+    redirectHost,
+  })
+
   const wasSuccessful = useRef(false)
 
   const onShouldStartLoadWithRequest = (event: ShouldStartLoadRequest) => {
-    const urlp = new URL(event.url)
-    return ALLOWED_HOSTS.includes(urlp.host)
+    const host = safeHost(event.url)
+    const allowed = isCaptchaUrlAllowed(event.url, allowedHosts)
+
+    /*
+     * iOS routes subframe navigations through this handler and cancels them if
+     * we return false; Android's shouldOverrideUrlLoading only ever sees the
+     * main frame. Report what we refuse so we can tell whether the allowlist is
+     * silently breaking hCaptcha's challenge on iOS.
+     * TODO Behavior is intentionally unchanged here - the fix is gated on this
+     * data. -dsb
+     */
+    if (!allowed) {
+      onBlockedLoad?.(host, event.isTopFrame)
+    }
+
+    return allowed
   }
 
   const onNavigationStateChange = (e: WebViewNavigation) => {
@@ -60,22 +66,17 @@ export function CaptchaWebView({
 
     const code = urlp.searchParams.get('code')
     if (urlp.searchParams.get('state') !== stateParam || !code) {
-      onError({error: 'Invalid state or code'})
+      onError({reason: 'state-mismatch', host: urlp.host})
       return
     }
 
-    // We want to delay the completion of this screen ever so slightly so that it doesn't appear to be a glitch if it completes too fast
+    /*
+     * Report success synchronously. The parent swaps this view for a spinner
+     * as soon as it hears about it, so anything deferred from in here (e.g. a
+     * timer) would be torn down with the view before it could fire.
+     */
     wasSuccessful.current = true
-    onComplete()
-    const now = Date.now()
-    const timeTaken = now - startedAt.current
-    if (timeTaken < MIN_DELAY) {
-      successTo.current = setTimeout(() => {
-        onSuccess(code)
-      }, MIN_DELAY - timeTaken)
-    } else {
-      onSuccess(code)
-    }
+    onSuccess(code)
   }
 
   return (
@@ -91,10 +92,19 @@ export function CaptchaWebView({
       onNavigationStateChange={onNavigationStateChange}
       scrollEnabled={false}
       onError={e => {
-        onError(e.nativeEvent)
+        onError({
+          reason: 'webview-error',
+          host: safeHost(e.nativeEvent.url),
+          cause: e.nativeEvent,
+        })
       }}
       onHttpError={e => {
-        onError(e.nativeEvent)
+        onError({
+          reason: 'http-error',
+          host: safeHost(e.nativeEvent.url),
+          statusCode: e.nativeEvent.statusCode,
+          cause: e.nativeEvent,
+        })
       }}
     />
   )

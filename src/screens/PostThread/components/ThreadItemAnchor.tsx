@@ -13,11 +13,9 @@ import {
   usePostShadow,
 } from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
-import {useFeedFeedback} from '#/state/feed-feedback'
 import {useSession} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
-import {type PostSource} from '#/state/unstable-post-source'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {ReaderSeam} from '#/screens/PostThread/components/ReaderSeam'
 import {
@@ -60,7 +58,11 @@ import {RichText} from '#/components/RichText'
 import * as Skele from '#/components/Skeleton'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useActorStatus} from '#/features/liveNow'
+import {TileInvite} from '#/features/tiles/components/TileInvite'
+import {getTileRef} from '#/features/tiles/record'
+import {PostTopic} from '#/features/topics/components/PostTopic'
 import {type app} from '#/lexicons'
 
 export type ThreadItemAnchorReaderSeam = ReaderSeamData & {
@@ -70,12 +72,13 @@ export type ThreadItemAnchorReaderSeam = ReaderSeamData & {
 
 export function ThreadItemAnchor({
   item,
+  showViewCount = false,
   readerSeam,
   onPostSuccess,
   threadgateRecord,
-  postSource,
 }: {
   item: ThreadPostItem
+  showViewCount?: boolean
   /**
    * Set in reader view: renders a bracket in the gutter and moves the anchor's
    * controls and replies into a seam below the post body.
@@ -83,7 +86,6 @@ export function ThreadItemAnchor({
   readerSeam?: ThreadItemAnchorReaderSeam
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
-  postSource?: PostSource
 }) {
   const postShadow = usePostShadow(item.value.post)
   const threadRootUri = item.value.post.record.reply?.root?.uri || item.uri
@@ -97,12 +99,12 @@ export function ThreadItemAnchor({
     <ReportDialogMetadataContext.Provider key={postShadow.uri}>
       <ThreadItemAnchorInner
         item={item}
+        showViewCount={showViewCount}
         isRoot={isRoot}
         readerSeam={readerSeam}
         postShadow={postShadow}
         onPostSuccess={onPostSuccess}
         threadgateRecord={threadgateRecord}
-        postSource={postSource}
       />
     </ReportDialogMetadataContext.Provider>
   )
@@ -176,26 +178,26 @@ function ThreadItemAnchorParentReplyLine({isRoot}: {isRoot: boolean}) {
 
 const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   item,
+  showViewCount,
   isRoot,
   readerSeam,
   postShadow,
   onPostSuccess,
   threadgateRecord,
-  postSource,
 }: {
   item: ThreadPostItem
+  showViewCount: boolean
   isRoot: boolean
   readerSeam?: ThreadItemAnchorReaderSeam
   postShadow: Shadow<app.bsky.feed.defs.PostView>
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
-  postSource?: PostSource
 }) {
   const inReader = !!readerSeam
   const t = useTheme()
   const ax = useAnalytics()
   const {currentAccount, hasSession} = useSession()
-  const feedFeedback = useFeedFeedback(postSource?.feedSourceInfo, hasSession)
+  const feedItem = useFeedItemFeedback()
 
   const post = postShadow
   const record = item.value.post.record
@@ -244,16 +246,9 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       uri: post.uri,
       authorDid: post.author.did,
       logContext: 'PostThreadItem',
-      feedDescriptor: feedFeedback.feedDescriptor,
+      feedDescriptor: feedItem.feedDescriptor,
     })
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#clickthroughAuthor',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    feedItem.send('app.bsky.feed.defs#clickthroughAuthor')
   }
 
   const onOpenEmbed = () => {
@@ -261,16 +256,9 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       uri: post.uri,
       authorDid: post.author.did,
       logContext: 'PostThreadItem',
-      feedDescriptor: feedFeedback.feedDescriptor,
+      feedDescriptor: feedItem.feedDescriptor,
     })
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#clickthroughEmbed',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    feedItem.send('app.bsky.feed.defs#clickthroughEmbed')
   }
 
   return (
@@ -305,53 +293,57 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 onBeforePress={onOpenAuthor}
               />
             </View>
-            <Link
-              to={authorHref}
-              style={[a.flex_1]}
-              label={sanitizeDisplayName(
-                post.author.displayName || sanitizeHandle(post.author.handle),
-                moderation.ui('displayName'),
-              )}
-              onPress={onOpenAuthor}>
-              <View style={[a.flex_1, a.align_start]}>
-                <ProfileHoverCard did={post.author.did} style={[a.w_full]}>
-                  <View style={[a.flex_row, a.align_center]}>
+            <View style={[a.flex_1]}>
+              <Link
+                to={authorHref}
+                style={[a.flex_1]}
+                label={sanitizeDisplayName(
+                  post.author.displayName || sanitizeHandle(post.author.handle),
+                  moderation.ui('displayName'),
+                )}
+                onPress={onOpenAuthor}>
+                <View style={[a.flex_1, a.align_start]}>
+                  <ProfileHoverCard did={post.author.did} style={[a.w_full]}>
+                    <View style={[a.flex_row, a.align_center]}>
+                      <Text
+                        emoji
+                        style={[
+                          a.flex_shrink,
+                          a.text_lg,
+                          a.font_semi_bold,
+                          a.leading_snug,
+                        ]}
+                        numberOfLines={1}>
+                        {sanitizeDisplayName(
+                          post.author.displayName ||
+                            sanitizeHandle(post.author.handle),
+                          moderation.ui('displayName'),
+                        )}
+                      </Text>
+
+                      <View style={[a.pl_xs]}>
+                        <ProfileBadges
+                          profile={authorShadow}
+                          size="md"
+                          interactive
+                        />
+                      </View>
+                    </View>
                     <Text
-                      emoji
                       style={[
-                        a.flex_shrink,
-                        a.text_lg,
-                        a.font_semi_bold,
+                        a.text_md,
                         a.leading_snug,
+                        t.atoms.text_contrast_medium,
                       ]}
                       numberOfLines={1}>
-                      {sanitizeDisplayName(
-                        post.author.displayName ||
-                          sanitizeHandle(post.author.handle),
-                        moderation.ui('displayName'),
-                      )}
+                      {sanitizeHandle(post.author.handle, '@')}
                     </Text>
-
-                    <View style={[a.pl_xs]}>
-                      <ProfileBadges
-                        profile={authorShadow}
-                        size="md"
-                        interactive
-                      />
-                    </View>
-                  </View>
-                  <Text
-                    style={[
-                      a.text_md,
-                      a.leading_snug,
-                      t.atoms.text_contrast_medium,
-                    ]}
-                    numberOfLines={1}>
-                    {sanitizeHandle(post.author.handle, '@')}
-                  </Text>
-                </ProfileHoverCard>
-              </View>
-            </Link>
+                  </ProfileHoverCard>
+                </View>
+              </Link>
+              {/* EUROSKY: "› Topic" under the author, outside the author's link */}
+              <PostTopic record={record} />
+            </View>
             <View collapsable={false} style={[a.self_center]}>
               <ThreadItemAnchorFollowButton
                 did={post.author.did}
@@ -416,9 +408,19 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         viewContext={PostEmbedViewContext.ThreadHighlighted}
                         onOpen={onOpenEmbed}
                         post={post}
-                        feedDescriptor={feedFeedback.feedDescriptor}
+                        feedDescriptor={feedItem.feedDescriptor}
                       />
                     </View>
+                  )}
+                  {/*
+                   * EUROSKY: someone who is not signed in is invited in, under
+                   * the tile they came for. Nothing else asks them to sign in.
+                   */}
+                  {!hasSession && getTileRef(post) && (
+                    <TileInvite
+                      returnTo={`/post/${new AtUri(post.uri).rkey}`}
+                      style={[a.mt_md, a.mb_sm]}
+                    />
                   )}
                 </ContentHider>
               </View>
@@ -426,7 +428,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
               {!inReader && (
                 <ReaderSeamControls
                   post={item}
-                  postSource={postSource}
+                  showViewCount={showViewCount}
                   onPostSuccess={onPostSuccess}
                   threadgateRecord={threadgateRecord}
                 />

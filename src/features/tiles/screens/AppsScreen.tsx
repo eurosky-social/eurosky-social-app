@@ -1,0 +1,488 @@
+import {useState} from 'react'
+import {ScrollView, View} from 'react-native'
+import {Trans, useLingui} from '@lingui/react/macro'
+
+import {useDebouncedValue} from '#/lib/hooks/useDebouncedValue'
+import {
+  type CommonNavigatorParams,
+  type NativeStackScreenProps,
+} from '#/lib/routes/types'
+import {sanitizeHandle} from '#/lib/strings/handles'
+import {useSession} from '#/state/session'
+import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import * as Dialog from '#/components/Dialog'
+import {SearchInput} from '#/components/forms/SearchInput'
+import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
+import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/CircleInfo'
+import * as Layout from '#/components/Layout'
+import {Link} from '#/components/Link'
+import {Loader} from '#/components/Loader'
+import {Text} from '#/components/Typography'
+import {useTileAuthor} from '../author'
+import {
+  MIN_SEARCH_LENGTH,
+  TILE_POSTS_DOMAIN,
+  useCataloguePostsQuery,
+} from '../catalogue'
+import {
+  CategoryTiles,
+  tileColumnWidth,
+  TileSearchResults,
+  TrendingTiles,
+  useTileColumns,
+} from '../components/TileCatalogue'
+import {TileIcon} from '../components/TileIcon'
+import {TileInfoDialog} from '../components/TileInfoDialog'
+import {type TileCategory, useTilesCuration} from '../curation'
+import {parseTileUri} from '../detect'
+import {useIsScreenFocused} from '../focus'
+import {
+  installedTiles,
+  type TileInstall,
+  useTileInstallsQuery,
+  useTileRecordQuery,
+} from '../installs'
+import {makeTileAppLink} from '../links'
+import {byRecentUse, tilesOpenedAt} from '../recent'
+
+const ICON_SIZE = 48
+/** How many rows of a category are shown before the whole of it is asked for. */
+const CATEGORY_ROWS = 2
+/** The height of the row of chips: a small button and the padding above it. */
+const CHIPS_HEIGHT = 33 + a.pt_md.paddingTop
+
+/**
+ * The Minis tab.
+ *
+ * At the top a search field, whose results take the place of everything
+ * else while there is something typed, and under it the categories as a row
+ * of chips. With no category chosen the tab shows, in turn: the tiles the
+ * account has installed, the one used last first, each opening on a page of
+ * its own (`TileAppScreen`); the trending tiles; and the first two rows of
+ * every category, each with a button that leads to the rest. Choosing a
+ * category shows the whole of it and nothing else.
+ *
+ * What the lists hold is decided in `../curation.ts` (the categories, which
+ * are picked by hand, and what Trending leaves out) and `../catalogue.ts`
+ * (the search, and how Trending is ordered). A tile in a list opens its
+ * info sheet, not the tile: one sheet for the whole tab, opened here.
+ *
+ * Only what goes by the curation waits for it: the installed tiles and a
+ * search are shown without it, and the tile posts Trending is worked out
+ * from are asked for as the tab opens (`useCataloguePostsQuery`).
+ */
+export function AppsScreen(
+  _props: NativeStackScreenProps<CommonNavigatorParams, 'Apps'>,
+) {
+  const {t: l} = useLingui()
+  const {hasSession} = useSession()
+  const curation = useTilesCuration()
+  useCataloguePostsQuery()
+  const columns = useTileColumns()
+  const [query, setQuery] = useState('')
+  const [chosen, setChosen] = useState<string | undefined>()
+  const [previewed, setPreviewed] = useState<string | undefined>()
+  const preview = Dialog.useDialogControl()
+  // What is searched for trails what is typed, so not every key is a request.
+  const settled = useDebouncedValue(query, 300)
+  const searching =
+    !!TILE_POSTS_DOMAIN &&
+    query.trim().length >= MIN_SEARCH_LENGTH &&
+    settled.trim().length >= MIN_SEARCH_LENGTH
+  const categories = curation?.categories ?? []
+  const category = categories.find(c => c.id === chosen)
+
+  const onPreview = (uri: string) => {
+    setPreviewed(uri)
+    preview.open()
+  }
+
+  return (
+    <Layout.Screen testID="appsScreen">
+      <Layout.Header.Outer>
+        <Layout.Header.BackButton />
+        <Layout.Header.Content>
+          <Layout.Header.TitleText>
+            <Trans context="screen title: small apps that play inside posts">
+              Minis
+            </Trans>
+          </Layout.Header.TitleText>
+        </Layout.Header.Content>
+        <Layout.Header.Slot />
+      </Layout.Header.Outer>
+      <Layout.Content keyboardShouldPersistTaps="handled">
+        {TILE_POSTS_DOMAIN ? (
+          <View style={[a.px_lg, a.pt_lg]}>
+            <SearchInput
+              testID="tileSearchInput"
+              value={query}
+              onChangeText={setQuery}
+              onClearText={() => setQuery('')}
+              label={l`Search minis`}
+              placeholder={l`Search minis`}
+            />
+          </View>
+        ) : null}
+        {searching ? (
+          <TileSearchResults query={settled} onPreview={onPreview} />
+        ) : (
+          <>
+            {!curation ? (
+              // Room for the chips, so that what is under them does not jump.
+              <View style={{height: CHIPS_HEIGHT}} />
+            ) : categories.length > 0 ? (
+              <CategoryChips
+                categories={categories}
+                chosen={category?.id}
+                onChoose={setChosen}
+              />
+            ) : null}
+            {curation && category ? (
+              <CategoryTiles
+                key={category.id}
+                category={category}
+                hidden={curation.hidden}
+                onPreview={onPreview}
+              />
+            ) : (
+              <>
+                {hasSession ? (
+                  <>
+                    <SectionTitleText>
+                      <Trans>Your minis</Trans>
+                    </SectionTitleText>
+                    <InstalledTiles onPreview={onPreview} />
+                  </>
+                ) : null}
+                {!curation ? (
+                  <View style={[a.p_2xl, a.align_center]}>
+                    <Loader size="lg" />
+                  </View>
+                ) : (
+                  <>
+                    {TILE_POSTS_DOMAIN ? (
+                      <>
+                        <SectionTitleText>
+                          <Trans context="heading: minis that are popular right now">
+                            Trending
+                          </Trans>
+                        </SectionTitleText>
+                        <TrendingTiles
+                          hidden={curation.hidden}
+                          onPreview={onPreview}
+                        />
+                      </>
+                    ) : null}
+                    {categories.map(c => (
+                      <CategoryTiles
+                        key={c.id}
+                        category={c}
+                        hidden={curation.hidden}
+                        heading={
+                          <SectionTitleText>
+                            <CategoryName category={c} />
+                          </SectionTitleText>
+                        }
+                        first={columns * CATEGORY_ROWS}
+                        onPreview={onPreview}
+                        onShowAll={() => setChosen(c.id)}
+                      />
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </>
+        )}
+        <View style={[a.pb_2xl]} />
+      </Layout.Content>
+      <TileInfoDialog control={preview} uri={previewed} />
+    </Layout.Screen>
+  )
+}
+
+function SectionTitleText({children}: {children: React.ReactNode}) {
+  return (
+    <Text style={[a.px_lg, a.pt_xl, a.pb_xs, a.text_lg, a.font_bold]}>
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * A category's name. The ones the app knows by their id are translated;
+ * any other goes by the name its curation record gives it, in English.
+ */
+function useCategoryName(): (category: TileCategory) => string {
+  const {t: l} = useLingui()
+  return category => {
+    switch (category.id) {
+      case 'games':
+        return l({message: 'Games', context: 'category of minis'})
+      case 'entertainment':
+        return l({message: 'Entertainment', context: 'category of minis'})
+      case 'music-art':
+        return l({message: 'Music and art', context: 'category of minis'})
+      case 'tools':
+        return l({message: 'Tools', context: 'category of minis'})
+      case 'learn':
+        return l({message: 'Learn', context: 'category of minis'})
+      default:
+        return category.name
+    }
+  }
+}
+
+function CategoryName({category}: {category: TileCategory}) {
+  const categoryName = useCategoryName()
+  return <>{categoryName(category)}</>
+}
+
+/**
+ * The categories as a row of chips, with one before them for the whole tab.
+ * The row scrolls sideways when it does not fit.
+ */
+function CategoryChips({
+  categories,
+  chosen,
+  onChoose,
+}: {
+  categories: TileCategory[]
+  chosen: string | undefined
+  onChoose: (id: string | undefined) => void
+}) {
+  const {t: l} = useLingui()
+  const categoryName = useCategoryName()
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={[a.gap_sm, a.px_lg, a.pt_md]}>
+      <Button
+        testID="tileCategoryChip-all"
+        label={l`Show all minis`}
+        size="small"
+        color={chosen === undefined ? 'primary' : 'secondary'}
+        onPress={() => onChoose(undefined)}>
+        <ButtonText>
+          <Trans context="filter: every category of minis">All</Trans>
+        </ButtonText>
+      </Button>
+      {categories.map(category => {
+        const name = categoryName(category)
+        return (
+          <Button
+            key={category.id}
+            testID={`tileCategoryChip-${category.id}`}
+            label={l`Show the minis in ${name}`}
+            size="small"
+            color={chosen === category.id ? 'primary' : 'secondary'}
+            onPress={() => onChoose(category.id)}>
+            <ButtonText>{name}</ButtonText>
+          </Button>
+        )
+      })}
+    </ScrollView>
+  )
+}
+
+function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const columns = useTileColumns()
+  const {data, isLoading, isError, refetch} = useTileInstallsQuery()
+  /*
+   * The order goes by when each tile was last opened, which is read again
+   * whenever the tab is come back to: this screen stays mounted under the
+   * page a tile was opened on.
+   */
+  const focused = useIsScreenFocused()
+  const [opened, setOpened] = useState(tilesOpenedAt)
+  const [wasFocused, setWasFocused] = useState(focused)
+  if (focused !== wasFocused) {
+    setWasFocused(focused)
+    if (focused) setOpened(tilesOpenedAt())
+  }
+
+  if (isLoading) {
+    return (
+      <View style={[a.p_2xl, a.align_center]}>
+        <Loader size="lg" />
+      </View>
+    )
+  }
+
+  if (isError || !data) {
+    return (
+      <View style={[a.p_2xl, a.align_center, a.gap_md]}>
+        <Text style={[a.text_md, a.text_center]}>
+          <Trans>Your minis could not be loaded.</Trans>
+        </Text>
+        <Button
+          label={l`Try again`}
+          size="small"
+          color="secondary"
+          onPress={() => void refetch()}>
+          <ButtonText>
+            <Trans>Try again</Trans>
+          </ButtonText>
+        </Button>
+      </View>
+    )
+  }
+
+  const installs = byRecentUse(installedTiles(data), opened)
+
+  if (installs.length === 0) {
+    return (
+      <View style={[a.px_lg, a.py_md, a.flex_row, a.align_center, a.gap_md]}>
+        <AppsIcon size="xl" style={t.atoms.text_contrast_low} />
+        <Text
+          style={[
+            a.flex_1,
+            a.text_sm,
+            a.leading_snug,
+            t.atoms.text_contrast_medium,
+          ]}>
+          <Trans>
+            A mini is a small app that plays inside a post. Install one from the
+            lists below, or with the button under a post that carries one, and
+            you will find it here.
+          </Trans>
+        </Text>
+      </View>
+    )
+  }
+
+  return (
+    <View>
+      <View style={[a.flex_row, a.flex_wrap, a.px_sm]}>
+        {installs.map(install => (
+          <InstalledTile
+            key={install.tile.uri}
+            install={install}
+            width={tileColumnWidth(columns)}
+            onPreview={onPreview}
+          />
+        ))}
+      </View>
+      <Text
+        style={[
+          a.px_lg,
+          a.pt_xs,
+          a.text_xs,
+          a.leading_snug,
+          t.atoms.text_contrast_medium,
+        ]}>
+        <Trans>
+          The minis you install are public: like your follows, they are part of
+          your account's data, which anyone can read.
+        </Trans>
+      </Text>
+    </View>
+  )
+}
+
+/**
+ * An installed tile: its icon with its name and its author beside it. The
+ * row opens the tile, as an installed one is there to be played; the button
+ * at its end opens the info sheet, where it can be posted, shared and
+ * uninstalled.
+ */
+function InstalledTile({
+  install,
+  width,
+  onPreview,
+}: {
+  install: TileInstall
+  width: `${number}%`
+  onPreview: (uri: string) => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const {
+    data: record,
+    isError,
+    isLoading,
+  } = useTileRecordQuery(install.tile.uri)
+  const author = useTileAuthor(install.tile)
+  // An install always names a tile by DID: `parseTileInstall` sees to it.
+  const parsed = parseTileUri(install.tile.uri)!
+  const manifest = record?.manifest
+  const name = manifest?.short_name || manifest?.name || l`Mini`
+  const handle = author?.profile.handle
+
+  return (
+    <View style={[a.flex_row, a.align_center, a.p_sm, {width}]}>
+      <Link
+        testID="installedTile"
+        to={makeTileAppLink({did: parsed.repo, handle}, parsed.rkey)}
+        label={l`Open ${name}`}
+        style={[a.flex_1]}>
+        {({hovered, pressed}) => (
+          <View style={[a.flex_1, a.flex_row, a.align_center, a.gap_sm]}>
+            <TileIcon
+              record={record}
+              author={author}
+              loading={isLoading}
+              size={ICON_SIZE}
+              style={[
+                (hovered || pressed) && t.atoms.border_contrast_high,
+                isError && {opacity: 0.4},
+              ]}
+            />
+            <View style={[a.flex_1]}>
+              {isLoading ? (
+                /*
+                 * A bar where the name will be, rather than a stand-in word
+                 * repeated down the list while the records are read.
+                 */
+                <View
+                  style={[
+                    a.rounded_xs,
+                    t.atoms.bg_contrast_50,
+                    {height: 12, width: '60%'},
+                  ]}
+                />
+              ) : (
+                <Text
+                  emoji
+                  numberOfLines={1}
+                  style={[
+                    a.text_sm,
+                    a.font_semi_bold,
+                    a.leading_snug,
+                    isError && t.atoms.text_contrast_medium,
+                  ]}>
+                  {isError ? l`Unavailable` : name}
+                </Text>
+              )}
+              {handle ? (
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    a.text_xs,
+                    a.leading_snug,
+                    t.atoms.text_contrast_medium,
+                  ]}>
+                  {sanitizeHandle(handle, '@')}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        )}
+      </Link>
+      <Button
+        testID="installedTileInfoBtn"
+        label={l`About ${name}`}
+        size="tiny"
+        shape="round"
+        variant="ghost"
+        color="secondary"
+        onPress={() => onPreview(install.tile.uri)}>
+        <ButtonIcon icon={InfoIcon} />
+      </Button>
+    </View>
+  )
+}

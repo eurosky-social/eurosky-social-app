@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "social.eurosky.topic.getTopicPosts",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "A topic's posts, newest first, as post URIs for the app to load from an AppView (app.bsky.feed.getPosts): the posts that chose the topic, and posts with its hashtag from the last 30 days. Works from a topic's first post, before its feed is published.",
+      "parameters": {
+        "type": "params",
+        "required": ["topic"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 1, "maxLength": 640, "description": "Any spelling of the topic." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 },
+          "cursor": { "type": "string" }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["feed"],
+          "properties": {
+            "cursor": { "type": "string" },
+            "feed": { "type": "array", "items": { "type": "ref", "ref": "app.bsky.feed.defs#skeletonFeedPost" } }
+          }
+        }
+      }
+    }
+  }
+}

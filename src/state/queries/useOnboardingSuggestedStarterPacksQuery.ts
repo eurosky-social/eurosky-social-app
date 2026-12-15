@@ -7,7 +7,7 @@ import {
 import {getContentLanguages} from '#/state/preferences/languages'
 import {STALE} from '#/state/queries'
 import {usePreferencesQuery} from '#/state/queries/preferences'
-import {useAppviewClient} from '#/state/session'
+import {useBlueskyAppviewRequestTarget} from '#/state/session'
 import {app} from '#/lexicons'
 
 export const createOnboardingSuggestedStarterPacksQueryKey = (
@@ -21,7 +21,9 @@ export function useOnboardingSuggestedStarterPacksQuery({
   enabled?: boolean
   overrideInterests?: string[]
 }) {
-  const client = useAppviewClient()
+  // Onboarding starter packs come from Bluesky's topics service, which other
+  // AppViews don't have, so this always asks Bluesky's AppView.
+  const {client, service} = useBlueskyAppviewRequestTarget()
   const {data: preferences} = usePreferencesQuery()
   const contentLangs = getContentLanguages().join(',')
 
@@ -30,7 +32,7 @@ export function useOnboardingSuggestedStarterPacksQuery({
     staleTime: STALE.MINUTES.THREE,
     queryKey: createOnboardingSuggestedStarterPacksQueryKey(overrideInterests),
     queryFn: async () => {
-      return await client.call(
+      const data = await client.call(
         app.bsky.unspecced.getOnboardingSuggestedStarterPacks,
         {limit: 6},
         {
@@ -42,8 +44,11 @@ export function useOnboardingSuggestedStarterPacksQuery({
             ),
             'Accept-Language': contentLangs,
           },
+          service,
         },
       )
+
+      return {...data, recId: data.recIdStr}
     },
   })
 }

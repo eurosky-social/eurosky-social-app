@@ -1,0 +1,31 @@
+{
+  "lexicon": 1,
+  "id": "ing.dasl.install",
+  "description": "Lexicon for installed Web Tiles, as defined in https://dasl.ing/install.html.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A tile the account has installed: one it keeps at hand, to list among its apps and to run outside the post or page it was found in. It is the tile that is installed, not whatever carried it. Any context may read and write these records. Deleting the record uninstalls the tile.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": [
+          "subject",
+          "createdAt"
+        ],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The tile: the AT URI of its ing.dasl.masl record, with the repository given as a DID, and the CID that record had when the tile was installed."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the tile was installed",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}
