@@ -269,6 +269,19 @@ module.exports = function (_config) {
           'android.permission.ACCESS_MEDIA_LOCATION',
           'android.permission.ACCESS_FINE_LOCATION',
         ],
+        /*
+         * Lets users opt in to opening bsky.app links here via Android's
+         * "Open by default" settings. bsky.app's assetlinks.json doesn't list
+         * this app, so the filter is unverified (no autoVerify) and Android
+         * never makes it the default on its own.
+         */
+        intentFilters: [
+          {
+            action: 'VIEW',
+            data: [{scheme: 'https', host: 'bsky.app'}],
+            category: ['BROWSABLE', 'DEFAULT'],
+          },
+        ],
       },
       web: {
         name: brandMeta.name,
