@@ -758,12 +758,14 @@ function DesktopLeftNavContent({
             accessibilityHint=""
             hoverStyle={{opacity: 0.8}}
             style={[a.self_start]}>
+            {/*
+             * No label of its own: the link above already reads "Today", and
+             * an SVG on web can't take an accessibility hint.
+             */}
             <BrandLogo
               variant={leftNavMinimal ? 'mark' : 'wordmark'}
               size={leftNavMinimal ? 28 : 136}
               fill={t.atoms.text.color}
-              accessibilityLabel="mu news"
-              accessibilityHint=""
             />
           </PressableWithHover>
         </View>
