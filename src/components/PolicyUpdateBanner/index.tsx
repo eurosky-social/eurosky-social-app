@@ -94,11 +94,9 @@ export function PolicyUpdateBanner() {
                 style={[a.text_sm, a.leading_snug]}>
                 Terms
               </InlineLinkText>
-              , separate from Eurosky’s. They cover new features such as
-              Weather, Journeys and Podcasts, which will be available first in
-              an experimental web version of {BRAND.name} at e.mu.social, and
-              explain your choice of where {BRAND.name} gets its posts from.
-              Both take effect on {effectiveDate}.
+              , separate from Eurosky’s. They explain your choice of where{' '}
+              {BRAND.name} gets its posts from. Both take effect on{' '}
+              {effectiveDate}.
             </Trans>{' '}
             {canAgree ? (
               <Trans>If you agree now, they apply to you from today.</Trans>
