@@ -1,4 +1,4 @@
-import {noteTileLook, tileLooks} from './looks'
+import {noteTileLook, tileLooks, tileShortName} from './looks'
 import {type TileRecord} from './resolve'
 
 /* The device's storage, as a map. */
@@ -67,6 +67,19 @@ describe('noteTileLook', () => {
     noteTileLook(DOOM, record({name: 'Doom'}))
     noteTileLook(DOOM, record({}))
     expect(tileLooks()[DOOM].name).toBe('Doom')
+  })
+
+  it('takes a name that is not a string for none', () => {
+    expect(() =>
+      noteTileLook(DOOM, record({name: 42, short_name: {x: 1}})),
+    ).not.toThrow()
+    expect(tileLooks()).toEqual({})
+    noteTileLook(DOOM, record({name: 'Doom', short_name: ['D']}))
+    expect(tileLooks()[DOOM].name).toBe('Doom')
+  })
+
+  it('shows no name that is not a string', () => {
+    expect(tileShortName(record({name: 42}).manifest)).toBe('')
   })
 
   it('lets the oldest go once there are too many', () => {

@@ -31,7 +31,12 @@ export function tileLooks(): Record<string, TileLook> {
 
 /** The name a tile goes by where there is little room; empty when it has none. */
 export function tileShortName(manifest: TileRecord['manifest']): string {
-  return manifest.short_name || manifest.name || ''
+  /*
+   * The manifest is whatever its author wrote: a name that is not a string
+   * counts as none, rather than reaching the screen or storage.
+   */
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+  return text(manifest.short_name) || text(manifest.name)
 }
 
 /** Remembers how a tile looks now; the ones noted longest ago make room for it. */
