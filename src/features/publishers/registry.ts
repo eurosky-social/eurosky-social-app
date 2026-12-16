@@ -34,6 +34,12 @@ export type PublisherRegistry = {
    * up. False once the registry is settled, on the API's list or the bundled one.
    */
   pending: boolean
+  /**
+   * DIDs of the publishers the news service itself listed, undefined while
+   * the registry is on the bundled list. The service rejects a request that
+   * names an outlet it does not know (EUR-806).
+   */
+  serviceDids: ReadonlySet<string> | undefined
   find(id?: string): Publisher | undefined
   findByDid(did?: string): Publisher | undefined
   /** In registry order, which keeps feed rotations and cache keys stable. */
@@ -68,6 +74,7 @@ export function createPublisherRegistry(
   return {
     publishers,
     pending,
+    serviceDids: loaded ? dids : undefined,
     find: id => (id ? byId.get(id) : undefined),
     findByDid: did => (did ? byDid.get(did) : undefined),
     sort: selected =>

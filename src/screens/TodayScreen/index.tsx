@@ -1,15 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
-import {
-  ActivityIndicator,
-  type LayoutChangeEvent,
-  useWindowDimensions,
-  View,
-} from 'react-native'
+import {type LayoutChangeEvent, useWindowDimensions, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useFocusEffect} from '@react-navigation/native'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {usePublicationProfiles} from '#/screens/Publisher/components/covers'
@@ -28,29 +22,39 @@ import {
 import {type VideoCardData} from '#/components/news/types'
 import {VideoCard} from '#/components/news/VideoCard'
 import {Text} from '#/components/Typography'
-import {
-  useDutchOutletsQuery,
-  useDutchThemesQuery,
-  useThemeName,
-} from '#/features/news/dutch/queries'
+import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {PreferencesSheet} from '#/features/newsPreferences/components/PreferencesSheet'
+import {
+  useExcludedPublications,
+  useExcludedPublicationsLoading,
+} from '#/features/newsPreferences/excluded'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {usePlaceNames} from '#/features/newsPreferences/names'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
 import {regionName} from '#/features/stories/components/StoryStats'
+import {isNewsAccessError} from '#/features/stories/errors'
+import {withoutPublications} from '#/features/stories/excluded'
+import {readableListStories} from '#/features/stories/readableList'
+import {useWaitedTooLong} from '#/features/stories/slow'
 import {AudioCard} from '#/features/today/components/AudioCard'
 import {LocationPrompt} from '#/features/today/components/LocationPrompt'
 import {SportResults} from '#/features/today/components/SportResults'
 import {TodayEnd} from '#/features/today/components/TodayEnd'
 import {TodayReveal} from '#/features/today/components/TodayReveal'
+import {TodayStale} from '#/features/today/components/TodayStale'
+import {
+  TodayIncomplete,
+  TodayLoading,
+} from '#/features/today/components/TodayStatus'
 import {TodayStorySlot} from '#/features/today/components/TodayStorySlot'
 import {TodayWelcome} from '#/features/today/components/TodayWelcome'
 import {WeatherCard} from '#/features/today/components/WeatherCard'
 import {useFollowedDiscussers} from '#/features/today/discussing'
-import {editionAt, firstName} from '#/features/today/edition'
+import {editionAt, greetingName} from '#/features/today/edition'
 import {useDeviceLocation} from '#/features/today/location'
 import {
   countryCode,
@@ -80,6 +84,13 @@ import {type app} from '#/lexicons'
 
 /** Listen (podcasts) is hidden until there is real podcast data. */
 const SHOW_LISTEN = false
+
+/*
+ * The longest Today waits for what decides its lists (themes, outlets,
+ * follows, unticked publications) before asking with what it has: past this
+ * a page waiting on one slow read looks stuck.
+ */
+const DECIDING_WAIT_MS = 5_000
 /*
  * HOOK(onboarding, EUR-784): "Stories you follow" is hidden until the reader
  * can follow stories (picked in onboarding EUR-784, managed in Following
@@ -111,14 +122,10 @@ export function TodayScreen() {
   const [now] = useState(() => new Date())
   const edition = editionAt(now)
   /*
-   * News languages are the reader's own once they have chosen some in
-   * onboarding; until then, Bluesky's content-language setting.
+   * The same news languages as Stories and the story page: the reader's own
+   * once chosen in setup; until then Bluesky's, then the app's and device's.
    */
-  const {contentLanguages: blueskyLanguages} = useLanguagePrefs()
-  const ownLanguages = onboarded && preferences.languages.length > 0
-  const contentLanguages = ownLanguages
-    ? preferences.languages
-    : blueskyLanguages
+  const contentLanguages = useNewsLanguages()
   const themeName = useThemeName()
   const {placeName} = usePlaceNames()
   const preferencesControl = useDialogControl()
@@ -146,7 +153,7 @@ export function TodayScreen() {
 
   /* Publications the reader follows lead in every section. */
   const registry = usePublisherRegistry()
-  const {followed} = usePublicationProfiles(
+  const {followed, isPending: followsPending} = usePublicationProfiles(
     registry.publishers,
     registry.pending ? [] : publisherProfileBatches(registry),
   )
@@ -154,25 +161,23 @@ export function TodayScreen() {
    * By DID, and only outlets the news service reads: one it does not know
    * fails the whole request (EUR-806).
    */
-  const outletsQuery = useDutchOutletsQuery()
+  /* Publications unticked in Mu Social stay off Today (Barry, 2026-12-16). */
+  const excluded = useExcludedPublications()
+  const excludedLoading = useExcludedPublicationsLoading()
   const followedDids = knownOutlets(
-    registry.publishers.filter(p => followed.has(p.did)).map(p => p.did),
-    outletsQuery.outlets?.map(outlet => outlet.did),
+    registry.publishers
+      .filter(p => followed.has(p.did) && !excluded.has(p.did))
+      .map(p => p.did),
+    registry.serviceDids ? [...registry.serviceDids] : undefined,
   )
   const boost = followedDids.length ? followedDids.join(',') : undefined
-  const languages = ownLanguages ? newsLanguages(preferences.languages) : []
+  const languages = newsLanguages(contentLanguages)
   const lang = languages.length ? languages.join(',') : undefined
 
   const {currentAccount} = useSession()
   const profile = useProfileQuery({did: currentAccount?.did})
-  /*
-   * The name from “What should we call you?”, or the first word of the
-   * Bluesky display name until the reader gives one. Empty means no name.
-   */
-  const name =
-    preferences.name !== undefined
-      ? preferences.name.trim() || undefined
-      : firstName(profile.data?.displayName)
+  /* The whole Bluesky display name, if there is one. */
+  const name = greetingName(profile.data?.displayName)
 
   /*
    * One topic section for each of the reader's topics, in the order they
@@ -207,13 +212,14 @@ export function TodayScreen() {
 
   /*
    * Followed publications lead in every list (`boost`). The reader's
-   * languages filter global news and topics only: local news is in the
-   * place's own languages, so filtering it by theirs would empty it.
+   * languages filter every list, local news included: there is no value in
+   * a story the reader can't read, so a place with no coverage in their
+   * languages shows no section (Barry, 2026-12-16).
    */
   const lists: TodayListParams[] = [
     {sort: 'burst', days: 1, limit: 40, lang, boost},
     ...(country
-      ? [{sort: 'burst' as const, country, days: 2, limit: 20, boost}]
+      ? [{sort: 'burst' as const, country, days: 2, limit: 20, lang, boost}]
       : []),
     ...(placeCountries.length
       ? [
@@ -222,6 +228,7 @@ export function TodayScreen() {
             country: placeCountries.join(','),
             days: 2,
             limit: 30,
+            lang,
             boost,
           },
         ]
@@ -238,6 +245,7 @@ export function TodayScreen() {
             minOutlets: 1,
             days: 2,
             limit: 20,
+            lang,
           },
         ]
       : []),
@@ -269,13 +277,36 @@ export function TodayScreen() {
     })),
   ]
   /*
-   * Wait for the themes and outlets, which decide the lists, so the page
-   * loads once rather than again when they arrive.
+   * Wait for what decides the lists - the themes, the outlets, which of them
+   * the reader follows and which they unticked - so the page asks once
+   * rather than again as each arrives. Asking again changed every list at
+   * once, and the news service timed out on all of them together. But only
+   * for a few seconds: then the lists are asked with what is known, and the
+   * last Top stories show in the meantime.
    */
+  const decided =
+    !themesQuery.isLoading &&
+    !registry.pending &&
+    !followsPending &&
+    !excludedLoading
+  const waitedTooLong = useWaitedTooLong(!decided, DECIDING_WAIT_MS)
   const stories = useTodayStoryLists(lists, {
-    enabled: !themesQuery.isLoading && !outletsQuery.isLoading,
+    enabled: decided || waitedTooLong,
   })
-  const [top, ...afterTop] = stories.lists
+  /*
+   * Languages are a filter: stories the reader can read nothing of go, and
+   * the rest are shown by what they can read. This also covers a list the
+   * service read without the languages after rejecting them (EUR-806).
+   * Then the publications the reader unticked in Mu Social go.
+   */
+  const [top, ...afterTop] = stories.lists.map(
+    list =>
+      list &&
+      withoutPublications(
+        readableListStories(list, contentLanguages),
+        excluded,
+      ),
+  )
   const place = country ? afterTop.shift() : []
   const placesList = placeCountries.length ? afterTop.shift() : []
   const publicationsList = boost ? afterTop.shift() : []
@@ -291,7 +322,7 @@ export function TodayScreen() {
    */
   const videos = useWatch().plan.ranked.map(video => video.card)
 
-  const ready = !!top && !themesQuery.isLoading
+  const ready = !!top && (!themesQuery.isLoading || waitedTooLong)
   const plan = ready
     ? planTodayEdition({
         top,
@@ -328,9 +359,7 @@ export function TodayScreen() {
           ...plan.sections.flatMap(section => section.stories),
         ]
       : [],
-    outletsQuery.outlets
-      ?.map(outlet => outlet.did)
-      .filter((did): did is string => !!did),
+    registry.serviceDids ? [...registry.serviceDids] : undefined,
   )
   const cardsOf = (list: Parameters<typeof toStoryCardModel>[0][]) =>
     list.flatMap(story => {
@@ -623,22 +652,47 @@ export function TodayScreen() {
           </Text>
         </View>
       ) : stories.allFailed ? (
-        <StoriesError
-          error={stories.firstError}
-          onRetry={() => void stories.refetch()}
-        />
+        isNewsAccessError(stories.firstError) ? (
+          <StoriesError error={stories.firstError} />
+        ) : (
+          <TodayIncomplete
+            nothingLoaded
+            error={stories.firstError}
+            onRetry={() => void stories.retryFailed()}
+          />
+        )
       ) : !plan ? (
-        <View style={[a.py_5xl, a.align_center]}>
-          <ActivityIndicator color={t.atoms.text_contrast_medium.color} />
-        </View>
+        <TodayLoading slow={stories.slow} />
       ) : (
         <>
+          {stories.refreshFailed && (
+            <TodayStale
+              updatedAt={stories.updatedAt}
+              now={now}
+              onRetry={() => void stories.retryFailed()}
+            />
+          )}
           {blocks
             .filter(block => block.node != null)
             .map(block => (
               <View key={block.key}>{block.node}</View>
             ))}
-          <TodayEnd edition={edition} onChangeToday={openPreferences} />
+          {/*
+           * "You're up to date" only once every section has loaded: while
+           * some are coming it would be early, and when some failed it would
+           * hide the failure. Above an older edition the notice at the top
+           * says so already.
+           */}
+          {stories.loading ? (
+            <TodayLoading slow={stories.slow} />
+          ) : stories.refreshFailed ? null : stories.failedCount > 0 ? (
+            <TodayIncomplete
+              error={stories.firstError}
+              onRetry={() => void stories.retryFailed()}
+            />
+          ) : (
+            <TodayEnd edition={edition} onChangeToday={openPreferences} />
+          )}
         </>
       )}
     </View>

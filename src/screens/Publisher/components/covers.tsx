@@ -38,9 +38,10 @@ export function usePublicationProfiles(
   batches: string[][],
 ) {
   const opts = useModerationOpts()
-  const {profiles, isError, updatedAt, refetch} = useProfilesBatchQueries({
-    batches,
-  })
+  const {profiles, isPending, isError, updatedAt, refetch} =
+    useProfilesBatchQueries({
+      batches,
+    })
   const profileByDid = new Map<string, Profile>(
     profiles.map(profile => [profile.did, profile]),
   )
@@ -68,6 +69,8 @@ export function usePublicationProfiles(
     visible,
     followers,
     followed,
+    /** True while some publications' profiles, and so follows, are loading. */
+    isPending,
     isError,
     updatedAt,
     refetch,
