@@ -237,3 +237,58 @@ export function createOAuthStateStore(): StateStore {
 export function createOAuthSessionStore(): SessionStore {
   return createKeyStore<Parameters<SessionStore['set']>[1]>('session')
 }
+
+const METADATA_CACHE_PREFIX = '@eurosky/oauth-metadata:'
+const METADATA_TTL_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Server metadata cached in localStorage, so a page load does not refetch it
+ * from a distant server before the session can resume. The servers send no
+ * cache headers, and the library default only keeps it in memory for a minute.
+ */
+export function createPersistentMetadataCache<V extends NonNullable<unknown>>(
+  name: string,
+) {
+  const storageKey = (key: string) => `${METADATA_CACHE_PREFIX}${name}:${key}`
+  return {
+    get(key: string): V | undefined {
+      try {
+        const raw = localStorage.getItem(storageKey(key))
+        if (!raw) return undefined
+        const {storedAt, value} = JSON.parse(raw) as {
+          storedAt: number
+          value: V
+        }
+        if (Date.now() - storedAt > METADATA_TTL_MS) {
+          localStorage.removeItem(storageKey(key))
+          return undefined
+        }
+        return value
+      } catch {
+        return undefined
+      }
+    },
+    set(key: string, value: V): void {
+      try {
+        localStorage.setItem(
+          storageKey(key),
+          JSON.stringify({storedAt: Date.now(), value}),
+        )
+      } catch {}
+    },
+    del(key: string): void {
+      try {
+        localStorage.removeItem(storageKey(key))
+      } catch {}
+    },
+  }
+}
+
+/** Drops all persisted server metadata, so the next attempt refetches it. */
+export function clearPersistentMetadataCaches(): void {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(METADATA_CACHE_PREFIX)) localStorage.removeItem(key)
+    }
+  } catch {}
+}
