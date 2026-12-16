@@ -55,7 +55,10 @@ running tile instead of following the link.
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
 | `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
+| `looks.ts` | the name and icon each installed tile had last time, kept on this device |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
+| `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account |
+| `components/OfficialMinis.tsx` | the "mu official" section of the Minis tab |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -206,6 +209,11 @@ and so does the Apps tab.
   served as `image/svg+xml`, and blobs often are not; and an SVG drawn as an
   image runs no script and loads nothing. A tile whose record is gone shows
   as unavailable and can still be uninstalled from its sheet.
+- **Your minis keep their looks.** The name and icon of an installed tile
+  are noted on the device when its record is read (`looks.ts`), and its row
+  starts with them the next time. With none noted it goes by the name on
+  the tile's posts. A tile whose PDS is down keeps its name and is dimmed;
+  "Unavailable" is for one that is gone, or that nothing is known of.
 - **Search** finds every tile by a verified author that has been posted. It
   is worked out from posts and nothing else (`catalogue.ts`). A tile post's
   card links through the tiles host, so the app view's post search, asked
@@ -262,6 +270,17 @@ and so does the Apps tab.
   translates the category ids it
   knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
   by the name its record gives it.
+- **mu official**, directly under Trending, holds the tiles mu publishes
+  from its own account (`official.ts`, `components/OfficialMinis.tsx`): the
+  advent calendar (`mu advent`, to be taken off the list after Christmas),
+  and Breathe with the mu cat, Bubble Wrap, Rake the Sand and Kirigami
+  Snowflake, made in the `mu-tiles` repository. The list is short and kept
+  by hand in code: nothing a person, a post or a record supplies can add to
+  it. Each has the card and the info sheet every tile has, so it can be
+  installed and posted. The list holds the key of its record (`rkey`), and
+  one without a key has not been published yet and is not shown. The
+  section is not there when it would be empty. A search does not look
+  through official minis.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from
