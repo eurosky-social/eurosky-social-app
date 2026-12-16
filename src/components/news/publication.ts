@@ -33,9 +33,15 @@ export function publicationFacts(
   )
 }
 
-/** A country's flag, from its two-letter code. */
+/**
+ * A country's flag, from its two-letter code. The EU's own codes for the UK
+ * and Greece have no flag of their own, so they take the ISO ones.
+ */
 export function countryFlag(code: string) {
-  return [...code.toUpperCase()]
+  const upper = code.toUpperCase()
+  return [...(FLAG_CODES[upper] ?? upper)]
     .map(letter => String.fromCodePoint(0x1f1a5 + letter.charCodeAt(0)))
     .join('')
 }
+
+const FLAG_CODES: Record<string, string> = {UK: 'GB', EL: 'GR'}

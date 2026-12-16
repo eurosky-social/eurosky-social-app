@@ -26,12 +26,12 @@ const AVATAR_RADIUS = 0.24
 const COVER_RADIUS = 12
 
 /**
- * A publication as one portrait cover: its banner, softly blurred, fills the
- * cover under a light scrim, with its avatar in a squircle at the centre. The
- * name and facts sit on the page below, like a video card's. Larger sizes
- * show more facts. A publication without a banner fills the cover with its
- * avatar instead, and the banner fades in over that once it loads, so a cover
- * is never an empty box.
+ * A publication as one portrait cover: its Bluesky banner, sharp and cropped
+ * to the middle, fills the cover under a light scrim, with its avatar in a
+ * squircle at the centre. The name and facts sit on the page below, like a
+ * video card's. Larger sizes show more facts. A publication without a banner
+ * fills the cover with its avatar, blurred, and a banner fades in over that
+ * once it loads, so a cover is never an empty box.
  *
  * The card is one link. A follow button, if any, goes in `follow`, below it
  * and outside the link.
@@ -132,8 +132,11 @@ export function PublicationCard({
   )
 }
 
-/** The picture half: blurred fill, scrim and avatar. Decorative. */
-function Cover({
+/**
+ * The picture half: banner (or blurred avatar), scrim and avatar. Decorative.
+ * Also the picture at the top of a publication's own page.
+ */
+export function Cover({
   publication,
   width,
   lifted,
@@ -145,19 +148,6 @@ function Cover({
   const t = useTheme()
   const reducedMotion = useReducedMotion()
   const avatarSize = Math.round(width * AVATAR_SCALE)
-  const fill = (uri: string, fadeIn: boolean) => (
-    <Image
-      source={{uri}}
-      blurRadius={24}
-      transition={fadeIn && !reducedMotion ? 400 : 0}
-      contentFit="cover"
-      accessible={false}
-      aria-hidden
-      accessibilityIgnoresInvertColors
-      /* Past the edges, so the blur doesn't fade into a pale rim. */
-      style={[a.absolute, {top: -24, left: -24, right: -24, bottom: -24}]}
-    />
-  )
   return (
     <View
       aria-hidden
@@ -178,8 +168,29 @@ function Cover({
             boxShadow: '0 10px 24px rgba(0,0,0,0.16)',
           }),
       ]}>
-      {publication.avatar && fill(publication.avatar, false)}
-      {publication.banner && fill(publication.banner, true)}
+      {publication.avatar && (
+        <Image
+          source={{uri: publication.avatar}}
+          blurRadius={24}
+          contentFit="cover"
+          accessible={false}
+          aria-hidden
+          accessibilityIgnoresInvertColors
+          /* Past the edges, so the blur doesn't fade into a pale rim. */
+          style={[a.absolute, {top: -24, left: -24, right: -24, bottom: -24}]}
+        />
+      )}
+      {publication.banner && (
+        <Image
+          source={{uri: publication.banner}}
+          transition={reducedMotion ? 0 : 400}
+          contentFit="cover"
+          accessible={false}
+          aria-hidden
+          accessibilityIgnoresInvertColors
+          style={[a.absolute, a.inset_0]}
+        />
+      )}
       <View
         style={[
           a.absolute,
@@ -226,6 +237,19 @@ function Cover({
                 {publication.name.trim().charAt(0).toUpperCase()}
               </Text>
             )}
+            {/* A fine edge, so a pale logo still stands off a pale banner. */}
+            <View
+              style={[
+                a.absolute,
+                a.inset_0,
+                {
+                  borderRadius: avatarSize * AVATAR_RADIUS,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: 'rgba(0,0,0,0.16)',
+                },
+                ios({borderCurve: 'continuous'}),
+              ]}
+            />
           </View>
         </View>
       )}
