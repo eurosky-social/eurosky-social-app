@@ -9,7 +9,8 @@
       "ExpoPlatformInfoModule",
       "ExpoBlueskyNotificationSettingsModule",
       "ExpoBlueskyPixelArtImageModule",
-      "ExpoBlueskyWidgetInfoModule"
+      "ExpoBlueskyWidgetInfoModule",
+      "ExpoBlueskyOwnTouchesViewModule"
     ]
   },
   "android": {
