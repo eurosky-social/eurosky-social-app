@@ -3,6 +3,8 @@ import {Pressable, type PressableProps, View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
+import {Check_Stroke2_Corner0_Rounded as Check} from '#/components/icons/Check'
+import {type Props as SVGIconProps} from '#/components/icons/common'
 import {PlusSmall_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
 import {TimesLarge_Stroke2_Corner0_Rounded as Times} from '#/components/icons/Times'
 import {useNewsSurfaces} from '#/components/news/section'
@@ -236,6 +238,78 @@ export function SuggestChip({
         ) : null}
       </Text>
       <Plus size="sm" fill={t.palette.primary_500} />
+    </HoverPressable>
+  )
+}
+
+/**
+ * A choice that is on or off, shaped like the suggested places and
+ * languages: an icon, the name, and a plus to add or a check once added.
+ */
+export function ToggleChip({
+  icon: Icon,
+  label,
+  selected,
+  onPress,
+  hint,
+  testID,
+}: {
+  icon: React.ComponentType<SVGIconProps>
+  label: string
+  selected: boolean
+  onPress: () => void
+  /** What a tap will do, read out after the label. */
+  hint: string
+  testID?: string
+}) {
+  const t = useTheme()
+  const surfaces = useNewsSurfaces()
+  const ink = selected ? surfaces.accent.body : t.palette.primary_500
+  return (
+    <HoverPressable
+      testID={testID}
+      accessibilityRole="checkbox"
+      accessibilityState={{checked: selected}}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({hovered, pressed}) => [
+        a.flex_row,
+        a.align_center,
+        a.gap_sm,
+        a.rounded_full,
+        a.border,
+        {
+          minHeight: 48,
+          paddingLeft: 16,
+          paddingRight: 14,
+          borderColor: selected ? 'transparent' : t.palette.contrast_100,
+          backgroundColor: selected
+            ? hovered || pressed
+              ? surfaces.accent.surfaceHover
+              : surfaces.accent.surface
+            : pressed
+              ? surfaces.cardPressed
+              : hovered
+                ? surfaces.rowHover
+                : surfaces.card,
+        },
+        web({transition: 'background-color 0.15s ease'}),
+      ]}>
+      <Icon size="md" fill={ink} />
+      <Text
+        style={[
+          a.text_md,
+          a.font_semi_bold,
+          {color: selected ? surfaces.accent.body : t.atoms.text.color},
+        ]}>
+        {label}
+      </Text>
+      {selected ? (
+        <Check size="sm" fill={ink} />
+      ) : (
+        <Plus size="sm" fill={ink} />
+      )}
     </HoverPressable>
   )
 }

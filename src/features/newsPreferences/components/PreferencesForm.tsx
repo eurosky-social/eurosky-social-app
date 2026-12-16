@@ -9,10 +9,7 @@ import {
 } from '#/screens/Publisher/components/covers'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {Check_Stroke2_Corner0_Rounded as Check} from '#/components/icons/Check'
 import {PinLocation_Stroke2_Corner0_Rounded as PinLocation} from '#/components/icons/PinLocation'
-import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
-import {useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {useDutchThemesQuery} from '#/features/news/dutch/queries'
@@ -29,7 +26,7 @@ import {
 import {suggestPublishers} from '../suggest'
 import {topicIcon} from '../topicIcons'
 import {type NewsPreferences} from '../types'
-import {HoverPressable, QuestionCard, SubLabelText, SuggestChip} from './parts'
+import {QuestionCard, SubLabelText, SuggestChip, ToggleChip} from './parts'
 import {usePlaceKind, usePlaceSearch} from './PlacePickers'
 import {TagInput} from './TagInput'
 
@@ -445,16 +442,25 @@ export function TopicsQuestion({
       ) : themes.length === 0 ? (
         <EmptyLineText>{l`Topics are not available right now.`}</EmptyLineText>
       ) : (
-        <View style={[a.gap_xs]}>
-          {themes.map(theme => (
-            <TopicRow
-              key={theme.slug}
-              testID={`newsPrefs-topic-${theme.slug}`}
-              theme={theme}
-              selected={topics.includes(theme.slug)}
-              onPress={() => toggle(theme.slug, theme.name)}
-            />
-          ))}
+        <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+          {themes.map(theme => {
+            const selected = topics.includes(theme.slug)
+            return (
+              <ToggleChip
+                key={theme.slug}
+                testID={`newsPrefs-topic-${theme.slug}`}
+                icon={topicIcon(theme)}
+                label={theme.name}
+                selected={selected}
+                hint={
+                  selected
+                    ? l`Takes this section out of your news`
+                    : l`Adds a section for this topic to your news`
+                }
+                onPress={() => toggle(theme.slug, theme.name)}
+              />
+            )
+          })}
         </View>
       )}
     </QuestionCard>
@@ -594,94 +600,6 @@ export function PublishersQuestion({
         </>
       )}
     </QuestionCard>
-  )
-}
-
-/** One topic as a row in a list: icon, name, and whether it is in. */
-function TopicRow({
-  theme,
-  selected,
-  onPress,
-  testID,
-}: {
-  theme: {slug: string; name: string; description: string | null}
-  selected: boolean
-  onPress: () => void
-  testID?: string
-}) {
-  const t = useTheme()
-  const {t: l} = useLingui()
-  const surfaces = useNewsSurfaces()
-  const Icon = topicIcon(theme)
-  return (
-    <HoverPressable
-      testID={testID}
-      accessibilityRole="checkbox"
-      accessibilityState={{checked: selected}}
-      accessibilityLabel={theme.name}
-      accessibilityHint={
-        selected
-          ? l`Takes this section out of your news`
-          : l`Adds a section for this topic to your news`
-      }
-      onPress={onPress}
-      style={({hovered}) => [
-        a.flex_row,
-        a.align_center,
-        a.gap_md,
-        a.px_md,
-        {
-          minHeight: 56,
-          paddingVertical: 10,
-          borderRadius: 14,
-          backgroundColor: selected
-            ? surfaces.accent.surface
-            : hovered
-              ? surfaces.rowHover
-              : 'transparent',
-        },
-      ]}>
-      <View
-        style={[
-          a.align_center,
-          a.justify_center,
-          a.rounded_full,
-          {
-            width: 36,
-            height: 36,
-            backgroundColor: selected
-              ? t.palette.primary_500
-              : surfaces.accent.surface,
-          },
-        ]}>
-        <Icon
-          size="md"
-          fill={selected ? t.palette.white : t.palette.primary_600}
-        />
-      </View>
-      <View style={[a.flex_1, a.gap_2xs]}>
-        <Text
-          style={[
-            a.text_md,
-            a.font_semi_bold,
-            {color: selected ? surfaces.accent.headline : t.atoms.text.color},
-          ]}>
-          {theme.name}
-        </Text>
-        {theme.description ? (
-          <Text
-            numberOfLines={1}
-            style={[a.text_sm, t.atoms.text_contrast_medium]}>
-            {theme.description}
-          </Text>
-        ) : null}
-      </View>
-      {selected ? (
-        <Check size="md" fill={t.palette.primary_600} />
-      ) : (
-        <Plus size="md" fill={t.atoms.text_contrast_medium.color} />
-      )}
-    </HoverPressable>
   )
 }
 

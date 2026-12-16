@@ -42,7 +42,7 @@ const RULES: [RegExp, Icon][] = [
   [/housing|living|wonen|huis/, Home],
   [/politic|government|politiek|bestuur/, Building],
   [/science|research|wetenschap|onderzoek/, Beaker],
-  [/sport/, Trophy],
+  [/\bsport/, Trophy],
   [/tech|digital|internet/, Code],
   [/world|international|foreign|buitenland|wereld/, Earth],
   [/traffic|transport|mobility|verkeer|vervoer/, Car],
