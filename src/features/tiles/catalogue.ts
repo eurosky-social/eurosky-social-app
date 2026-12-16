@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 
 import {getErrorStatus, isRecordNotFoundError} from '#/lib/xrpc-error'
-import {STALE} from '#/state/queries'
+import {GCTIME, STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
 import {app} from '#/lexicons'
@@ -22,10 +22,10 @@ import {
 } from './curation'
 import {parseTileUri} from './detect'
 import {tileRecordQueryOptions} from './installs'
-import {TileRepoGoneError} from './pds'
+import {isTilePdsDown, TileRepoGoneError} from './pds'
 import {fetchIsTrustedTileAuthor, fetchTileAuthorVerdict} from './permissions'
 import {getTileCard} from './record'
-import {NotATileError} from './resolve'
+import {NotATileError, type TileRecord} from './resolve'
 
 /**
  * The tiles there are to find, beyond the ones an account has installed:
@@ -65,6 +65,12 @@ export type CatalogueTile = {
   /** What a search is matched against, in lower case. */
   text: string
 }
+
+/**
+ * A tile as Trending keeps it: what its card shows before the record has
+ * been read. The list is saved on the device, so it holds no more than that.
+ */
+export type TrendingTile = Pick<CatalogueTile, 'uri' | 'title' | 'description'>
 
 type PostView = app.bsky.feed.defs.PostView
 
@@ -162,6 +168,8 @@ export function tilesFromPosts(
 /** How far back a post counts towards what is trending, and how many tiles are shown. */
 const TRENDING_DAYS = 7
 export const TRENDING_LENGTH = 12
+/** How many of those are shown to begin with, and so are put together first. */
+export const TRENDING_FIRST = 6
 /**
  * How many of the best-placed tiles are looked at, at most, to find that
  * many that may be listed. They are looked at in order and only until
@@ -391,10 +399,26 @@ function uniquePosts(posts: PostView[]): PostView[] {
 }
 
 /**
+ * How long a check may hold up a list, in milliseconds. A tile's record is
+ * read from its author's own PDS, and one that does not answer takes ten
+ * seconds or more to fail.
+ */
+export const CHECK_PATIENCE = 2.5e3
+/** The same for the first trending tiles, which somebody is waiting to see. */
+export const FIRST_CHECK_PATIENCE = 1.2e3
+
+/**
  * Runs a check on each of some things, in order and a few at a time, and
  * keeps those that pass. With `enough`, no more checks are started than
- * could still be needed to have that many. As one check ends the next
- * begins, so a slow one holds up nothing but itself.
+ * could still be needed to have that many, or `spare` more than that, and it
+ * is done as soon as that many at the head of the list have passed. As one
+ * check ends the next begins.
+ *
+ * A check that takes longer than `patience` gives up its place to the
+ * next one. It still counts if it passes before the rest are done, and is
+ * left out otherwise. Only when nothing else is kept are the late ones
+ * waited for, so that a slow connection gives a slow list and not an error
+ * (unless `waitForLate` is off, for a list that has something already).
  *
  * A check that throws could not tell (nobody could be asked): its thing is
  * left out, and when nothing at all is kept the failure is thrown on. A list
@@ -404,36 +428,71 @@ function uniquePosts(posts: PostView[]): PostView[] {
 function keep<T>(
   items: T[],
   passes: (item: T) => Promise<boolean>,
-  {atOnce = 8, enough = Infinity}: {atOnce?: number; enough?: number} = {},
+  {
+    atOnce = 8,
+    enough = Infinity,
+    spare = 0,
+    patience = CHECK_PATIENCE,
+    waitForLate = true,
+  }: {
+    atOnce?: number
+    enough?: number
+    spare?: number
+    patience?: number
+    waitForLate?: boolean
+  } = {},
 ): Promise<T[]> {
-  const verdicts: boolean[] = []
+  const verdicts: (boolean | undefined)[] = []
   const failures: Error[] = []
   let next = 0
   let running = 0
+  let late = 0
   let passed = 0
+  let done = false
+  // Whether the first `enough` to pass are known, whatever comes after them.
+  const isHeadSettled = () => {
+    let kept = 0
+    for (let at = 0; at < next && kept < enough; at++) {
+      if (verdicts[at] === undefined) return false
+      if (verdicts[at]) kept++
+    }
+    return kept >= enough
+  }
   return new Promise((resolve, reject) => {
     const check = async (at: number) => {
+      let isLate = false
+      const timer = setTimeout(() => {
+        isLate = true
+        running--
+        late++
+        pump()
+      }, patience)
       try {
         verdicts[at] = await passes(items[at])
       } catch (e) {
         verdicts[at] = false
         failures.push(e instanceof Error ? e : new Error(String(e)))
       }
+      clearTimeout(timer)
       if (verdicts[at]) passed++
-      running--
+      if (isLate) late--
+      else running--
       pump()
     }
     const pump = () => {
+      if (done) return
       while (
         running < atOnce &&
         next < items.length &&
-        passed + running < enough
+        passed + running < enough + spare
       ) {
         running++
         void check(next++)
       }
-      if (running > 0) return
-      // What was checked is the head of the list, so the order is the list's.
+      const waiting = running > 0 || (waitForLate && passed === 0 && late > 0)
+      if (waiting && !isHeadSettled()) return
+      done = true
+      // Filtered from the list itself, so the order is the list's.
       const kept = items.filter((_, at) => verdicts[at])
       if (kept.length === 0 && failures.length > 0) reject(failures[0])
       else resolve(kept)
@@ -469,7 +528,8 @@ function isTileGone(e: unknown): boolean {
 /**
  * Whether a tile may sit in a list: it is by a verified author, as only
  * those run, its record can be read, and it is listable (`tileIsListable`).
- * Throws when either could not be found out.
+ * Throws when either could not be found out, and does so at once when the
+ * author's PDS is known not to be answering and the record is not at hand.
  */
 async function fetchIsListable(
   queryClient: QueryClient,
@@ -480,9 +540,15 @@ async function fetchIsListable(
   const did = parseTileUri(uri)?.repo
   if (!did) return false
   if (!(await fetchTileAuthorVerdict(queryClient, client, did))) return false
+  const options = tileRecordQueryOptions(uri)
   let record
   try {
-    record = await queryClient.fetchQuery(tileRecordQueryOptions(uri))
+    if (await isTilePdsDown(did)) {
+      record = queryClient.getQueryData<TileRecord>(options.queryKey)
+      if (!record) throw new Error(`The PDS of ${did} is not answering`)
+    } else {
+      record = await queryClient.fetchQuery(options)
+    }
   } catch (e) {
     if (isTileGone(e)) return false
     throw e
@@ -530,34 +596,107 @@ export function useCataloguePostsQuery() {
  * be listed. They are checked in that order, a few at a time, and only
  * until there are enough: each check reads the tile's record, which its
  * card then shows from the cache.
+ *
+ * The first few, which are all that is shown to begin with, are checked by
+ * themselves and handed to `onFirst` as soon as they are known. They then
+ * keep their places: a tile that was late for them is put after them, so
+ * that nothing moves under the thumb of whoever is already reading.
  */
 export async function fetchTrendingTiles(
   queryClient: QueryClient,
   client: Client,
   hidden: TilesHidden,
-): Promise<CatalogueTile[]> {
+  onFirst?: (tiles: TrendingTile[]) => void,
+): Promise<TrendingTile[]> {
   const posts = await queryClient.fetchQuery(cataloguePostsQueryOptions(client))
-  const candidates = trendingTiles(posts).slice(0, TRENDING_CANDIDATES)
-  const trending = await keep(
-    candidates,
-    tile => fetchIsListable(queryClient, client, tile.uri, hidden),
-    {enough: TRENDING_LENGTH},
-  )
-  return trending.slice(0, TRENDING_LENGTH)
+  const candidates = trendingTiles(posts)
+    .slice(0, TRENDING_CANDIDATES)
+    .map(({uri, title, description}) => ({uri, title, description}))
+  // Each tile is checked once: what the first few took to find is kept.
+  const checks = new Map<string, Promise<boolean>>()
+  const passes = (tile: TrendingTile) => {
+    let check = checks.get(tile.uri)
+    if (!check) {
+      check = fetchIsListable(queryClient, client, tile.uri, hidden)
+      checks.set(tile.uri, check)
+    }
+    return check
+  }
+  const first = (
+    await keep(candidates, passes, {
+      enough: TRENDING_FIRST,
+      spare: 2,
+      patience: FIRST_CHECK_PATIENCE,
+    })
+  ).slice(0, TRENDING_FIRST)
+  if (first.length > 0) onFirst?.(first)
+  const shown = new Set(first.map(tile => tile.uri))
+  let rest: TrendingTile[] = []
+  try {
+    rest = await keep(
+      candidates.filter(tile => !shown.has(tile.uri)),
+      passes,
+      {
+        enough: TRENDING_LENGTH - first.length,
+        waitForLate: first.length === 0,
+      },
+    )
+  } catch (e) {
+    // The first ones stand without the rest.
+    if (first.length === 0) throw e
+  }
+  return [...first, ...rest].slice(0, TRENDING_LENGTH)
 }
 
+/** How old a saved list may be and still be shown while a new one is made. */
+const SAVED_TRENDING_MS = 24 * 3600e3
+
+function isTooOldToShow(updatedAt: number): boolean {
+  return Date.now() - updatedAt > SAVED_TRENDING_MS
+}
+
+/**
+ * The trending tiles, saved on the device: the list of the last visit is
+ * there at once, and is replaced when the new one is complete. With none
+ * saved, or only one from days ago, the first few are shown as soon as they
+ * are known and the rest follow.
+ *
+ * `isWaiting` is whether there is nothing to show yet.
+ */
 export function useTrendingTilesQuery(hidden: TilesHidden) {
   const queryClient = useQueryClient()
   const client = useAppviewClient()
-  return useQuery({
-    queryKey: createQueryKey('tile-trending', {
-      domain: TILE_POSTS_DOMAIN,
-      hidden: hiddenKey(hidden),
-    }),
-    queryFn: () => fetchTrendingTiles(queryClient, client, hidden),
+  const queryKey = createQueryKey(
+    'tile-trending',
+    {domain: TILE_POSTS_DOMAIN, hidden: hiddenKey(hidden)},
+    {persistedVersion: 1},
+  )
+  const query = useQuery({
+    queryKey,
+    queryFn: () => {
+      const saved = queryClient.getQueryState(queryKey)
+      const hasSaved = !!saved?.data && !isTooOldToShow(saved.dataUpdatedAt)
+      return fetchTrendingTiles(
+        queryClient,
+        client,
+        hidden,
+        hasSaved
+          ? undefined
+          : first => queryClient.setQueryData<TrendingTile[]>(queryKey, first),
+      )
+    },
     enabled: TILES_AVAILABLE && !!TILE_POSTS_DOMAIN,
     staleTime: STALE.MINUTES.FIVE,
+    gcTime: GCTIME.INFINITY,
   })
+  return {
+    data: query.data,
+    refetch: query.refetch,
+    isWaiting:
+      query.isPending ||
+      (query.isFetching &&
+        (!query.data || isTooOldToShow(query.dataUpdatedAt))),
+  }
 }
 
 /**
