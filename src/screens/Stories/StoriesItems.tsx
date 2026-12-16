@@ -1,6 +1,3 @@
-import {ActivityIndicator, View} from 'react-native'
-
-import {atoms as a, useTheme} from '#/alf'
 import {SectionColumn} from '#/components/news/section'
 import {type DutchThread} from '#/features/news/dutch/types'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
@@ -8,6 +5,8 @@ import {
   StoriesCaughtUp,
   StoriesEmpty,
   StoriesError,
+  StoriesIncomplete,
+  StoriesLoading,
 } from '#/features/stories/components/StoriesMessage'
 import {StoryGroupSection} from '#/features/stories/components/StoryGroup'
 import {type StoryGroup, type StoryGroupId} from '#/features/stories/groups'
@@ -23,10 +22,17 @@ export type StoriesListItem =
       /** Position among the theme groups, for alternating layouts. */
       themeIndex: number
     }
-  | {type: 'loading'; key: string}
+  | {
+      type: 'loading'
+      key: string
+      /** True once the stories have taken a while: the service is slow. */
+      slow?: boolean
+    }
   | {type: 'caughtUp'; key: string}
   | {type: 'empty'; key: string}
   | {type: 'error'; key: string; error: unknown}
+  /** The end of the list when some groups failed to load. */
+  | {type: 'incomplete'; key: string; error: unknown}
 
 /**
  * The tab's groups as list entries, each story as its reader sees it. More
@@ -69,7 +75,6 @@ export function StoriesItem({
   item: StoriesListItem
   onRetry: () => void
 }) {
-  const t = useTheme()
   switch (item.type) {
     case 'group':
       return (
@@ -85,9 +90,15 @@ export function StoriesItem({
       )
     case 'loading':
       return (
-        <View style={[a.py_2xl, a.align_center]}>
-          <ActivityIndicator color={t.atoms.text_contrast_medium.color} />
-        </View>
+        <SectionColumn>
+          <StoriesLoading slow={item.slow} />
+        </SectionColumn>
+      )
+    case 'incomplete':
+      return (
+        <SectionColumn>
+          <StoriesIncomplete error={item.error} onRetry={onRetry} />
+        </SectionColumn>
       )
     case 'caughtUp':
       return (

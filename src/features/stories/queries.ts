@@ -1,6 +1,8 @@
+import {useState} from 'react'
 import {type AtUriString} from '@atproto/syntax'
 import {useInfiniteQuery, useQueries, useQuery} from '@tanstack/react-query'
 
+import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useMaybePdsClient} from '#/state/session'
@@ -18,7 +20,11 @@ import {
 } from '#/features/news/dutch/types'
 import {app} from '#/lexicons'
 import {chunk, inRequestedOrder} from './conversation'
-import {isNewsNotFoundError, retryNewsRead} from './errors'
+import {
+  isNewsBadRequestError,
+  isNewsNotFoundError,
+  retryNewsRead,
+} from './errors'
 import {nextStoriesOffset} from './paging'
 
 /**
@@ -41,6 +47,12 @@ export const STORIES_PAGE_SIZE = 20
  */
 const STORIES_STALE_TIME = STALE.MINUTES.FIVE
 
+/*
+ * How long a list read may take: longer than the service's usual limit, as a
+ * slow answer beats an empty page, and the service does the work either way.
+ */
+const LIST_READ_TIMEOUT_MS = 20_000
+
 /** The orders the Stories tab reads. */
 export type StoriesSort = 'burst' | 'discussed'
 
@@ -52,6 +64,11 @@ export type StoriesQueryParams = {
   topic?: string
   /** Only stories with an event in the last N days. */
   days?: number
+  /**
+   * The reader's languages, as comma-separated ISO 639-1 codes: only stories
+   * with an article in one of them, each with its lead in them (`leadIn`).
+   */
+  lang?: string
   limit?: number
 }
 
@@ -60,20 +77,44 @@ export const createStoriesQueryKey = (args: StoriesQueryParams) =>
   createQueryKey(storiesQueryKeyRoot, args)
 
 /**
- * A list of stories from `/api/threads`, paged by offset. `lang` is never
- * sent: it drops the stories with no article in those languages, and the app
- * picks the reader's-language article itself (`pickReaderArticle`).
+ * One page of a story list. Languages are a strict filter, so `lang` is
+ * always sent when the reader has some: the service drops the stories with no
+ * article in them. Should it reject the languages (EUR-806), the page is read
+ * without them rather than not at all, and the app's own filter
+ * (`readableListStories`) still leaves out what the reader can't read.
  */
+async function readStoriesPage(
+  pdsClient: NonNullable<ReturnType<typeof useMaybePdsClient>>,
+  params: StoriesQueryParams,
+  offset: number,
+): Promise<DutchThreadsResponse> {
+  const read = (query: StoriesQueryParams) =>
+    fetchDutchApi<DutchThreadsResponse>(
+      pdsClient,
+      buildDutchApiUrl('/api/threads', {...STORY_FILTERS, ...query, offset}),
+      {timeoutMs: LIST_READ_TIMEOUT_MS},
+    )
+  try {
+    return await read(params)
+  } catch (error) {
+    if (!params.lang || !isNewsBadRequestError(error)) throw error
+    logger.warn('stories: languages rejected', {safeMessage: error})
+    return read({...params, lang: undefined})
+  }
+}
+
+/** A list of stories from `/api/threads`, paged by offset. */
 export function useStoriesQuery({
   sort,
   theme,
   topic,
   days,
+  lang,
   limit = STORIES_PAGE_SIZE,
   enabled = true,
 }: StoriesQueryParams & {enabled?: boolean}) {
   const pdsClient = useMaybePdsClient()
-  const params = {sort, theme, topic, days, limit}
+  const params = {sort, theme, topic, days, lang, limit}
   return useInfiniteQuery({
     queryKey: createStoriesQueryKey(params),
     staleTime: STORIES_STALE_TIME,
@@ -81,14 +122,7 @@ export function useStoriesQuery({
     enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
     initialPageParam: 0,
     async queryFn({pageParam}) {
-      return fetchDutchApi<DutchThreadsResponse>(
-        pdsClient!,
-        buildDutchApiUrl('/api/threads', {
-          ...STORY_FILTERS,
-          ...params,
-          offset: pageParam,
-        }),
-      )
+      return readStoriesPage(pdsClient!, params, pageParam)
     },
     getNextPageParam: nextStoriesOffset,
   })
@@ -98,10 +132,16 @@ export const storiesFirstPageQueryKeyRoot = 'storiesFirstPage'
 export const createStoriesFirstPageQueryKey = (args: StoriesQueryParams) =>
   createQueryKey(storiesFirstPageQueryKeyRoot, args)
 
+/** Lists the news service is asked for at the same time. */
+const STORIES_LISTS_AT_ONCE = 4
+
 /**
- * The first page of several story lists at once, in the order asked: the
- * Stories tab's groups other than Top stories. Each is undefined until it
- * loads.
+ * The first page of several story lists, in the order asked: the Stories
+ * tab's groups other than Top stories. Each is undefined until it loads.
+ *
+ * Asking the news service for many lists at once made each answer slow
+ * enough to time out, so a few are asked at a time, in page order, the next
+ * as each one answers.
  */
 export function useStoriesFirstPageQueries({
   lists,
@@ -111,30 +151,41 @@ export function useStoriesFirstPageQueries({
   enabled?: boolean
 }) {
   const pdsClient = useMaybePdsClient()
-  return useQueries({
+  /*
+   * How many lists may load so far. When the lists change, such as the
+   * reader's languages, loading starts again from the first few rather than
+   * asking for every changed list at once.
+   */
+  const signature = JSON.stringify(lists)
+  const [stage, setStage] = useState({signature, open: STORIES_LISTS_AT_ONCE})
+  const open =
+    stage.signature === signature ? stage.open : STORIES_LISTS_AT_ONCE
+  const results = useQueries({
     queries: lists.map(
-      ({sort, theme, topic, days, limit = STORIES_PAGE_SIZE}) => {
-        const params = {sort, theme, topic, days, limit}
+      ({sort, theme, topic, days, lang, limit = STORIES_PAGE_SIZE}, index) => {
+        const params = {sort, theme, topic, days, lang, limit}
         return {
           queryKey: createStoriesFirstPageQueryKey(params),
           staleTime: STORIES_STALE_TIME,
           retry: retryNewsRead,
-          enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
+          enabled:
+            enabled && index < open && IS_DUTCH_API_CONFIGURED && !!pdsClient,
           async queryFn() {
-            const data = await fetchDutchApi<DutchThreadsResponse>(
-              pdsClient!,
-              buildDutchApiUrl('/api/threads', {
-                ...STORY_FILTERS,
-                ...params,
-                offset: 0,
-              }),
-            )
-            return data.threads
+            return (await readStoriesPage(pdsClient!, params, 0)).threads
           },
         }
       },
     ),
   })
+  const settled = results.filter(
+    r => (r.isSuccess || r.isError) && r.fetchStatus !== 'fetching',
+  ).length
+  const nextOpen = settled + STORIES_LISTS_AT_ONCE
+  /* Adjusting state while rendering, as React recommends over an effect. */
+  if (stage.signature !== signature || nextOpen > stage.open) {
+    setStage({signature, open: Math.max(open, nextOpen)})
+  }
+  return results
 }
 
 export const storyQueryKeyRoot = 'story'

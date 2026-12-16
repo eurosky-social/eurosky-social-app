@@ -28,6 +28,8 @@ import {
   type StoriesQueryParams,
   useStoriesQuery,
 } from '#/features/stories/queries'
+import {readableListStories} from '#/features/stories/readableList'
+import {newsLanguages} from '#/features/today/personalise'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'StoriesGroup'>
 
@@ -66,10 +68,18 @@ export function StoriesGroupScreen({route}: Props) {
   const surfaces = useNewsSurfaces()
   const themeName = useThemeName()
   const contentLanguages = useNewsLanguages()
-  const stories = useStoriesQuery(query)
+  /* Languages are a strict filter, as on the Stories tab. */
+  const languages = newsLanguages(contentLanguages)
+  const stories = useStoriesQuery({
+    ...query,
+    lang: languages.length ? languages.join(',') : undefined,
+  })
 
   const seen = new Set<string>()
-  const cards = (stories.data?.pages.flatMap(page => page.threads) ?? [])
+  const cards = readableListStories(
+    stories.data?.pages.flatMap(page => page.threads) ?? [],
+    contentLanguages,
+  )
     .filter(story => !seen.has(story.key) && !!seen.add(story.key))
     .map(story => toStoryCardModel(story, contentLanguages, themeName))
     .filter((card): card is StoryCardModel => !!card)
