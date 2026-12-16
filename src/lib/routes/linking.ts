@@ -36,7 +36,7 @@ export const LINKING = {
     'bsky://',
     'bluesky://',
     'https://bsky.app',
-    // EUROSKY: links to our own hosts, which Android hands to the app
+    // EUROSKY: links to our own hosts, which Android and iOS hand to the app
     ...BRAND.web.hosts.map(host => `https://${host}`),
   ],
 

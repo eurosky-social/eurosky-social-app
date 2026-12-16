@@ -42,8 +42,9 @@ or EAS commands error with a slug-mismatch.
 
 1. In the Apple Developer portal, register **Identifiers**:
    - App ID `social.mu.app` — enable capabilities: App Groups, Push
-     Notifications, Communication Notifications, Increased Memory Limit, and
-     Extended Virtual Addressing.
+     Notifications, Communication Notifications, Associated Domains (see
+     "Links that open the app"), Increased Memory Limit, and Extended Virtual
+     Addressing.
    - App IDs for the two extensions: `social.mu.app.Share-with-Bluesky` and
      `social.mu.app.BlueskyNSE`.
    - App Group `group.social.mu.app`, and attach it to the main app + Share +
@@ -173,46 +174,6 @@ no Play submission key was assigned to the app, and the `eurosky` Expo account
 had **zero** stored Google service-account keys. Nothing was uploaded to Play.
 Provision the key above, then rerun this command. Public/open testing remains a
 separate Play Console rollout after its store and policy requirements are met.
-
-### Android app links
-
-A link to `https://mu.social/...` opens in the app once Android has verified
-the app's claim on the host. Two halves, both driven by `src/config/brand.json`:
-
-- The app claims every host in `hosts` with an `autoVerify` intent filter
-  (`app.config.js`, `android.intentFilters`). A change needs a native build.
-- The web build publishes `/.well-known/assetlinks.json` on the host
-  (`scripts/gen-assetlinks.js`), naming `android.package` and the certificates
-  in `android.sha256CertFingerprints`. A change needs a web deploy.
-
-List the SHA-256 fingerprint of **every** certificate an install can be signed
-with, or links stay in the browser for those installs:
-
-- The Play app signing key, for installs from Google Play: in Play Console,
-  Mu's App integrity page, under App signing ("App signing key certificate").
-- The EAS upload key, for directly installed APKs: `pnpm dlx eas-cli@latest
-  credentials -p android` prints it, as does `apksigner verify --print-certs`
-  on a release APK.
-
-The bare root (`https://mu.social/`) is deliberately not claimed: web sign-in
-redirects back to it, and the app must not take that redirect. On Android 11
-and older the unverified `bsky.app` filter keeps `mu.social` from being
-verified as well (those versions verify all hosts together), so links offer the
-app in the "Open with" chooser there.
-
-Check a deploy, then a device:
-
-```bash
-curl -s 'https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://mu.social&relation=delegate_permission/common.handle_all_urls'
-adb shell pm verify-app-links --re-verify social.mu.app
-adb shell pm get-app-links social.mu.app   # mu.social: verified
-adb shell am start -a android.intent.action.VIEW -d https://mu.social/search
-```
-
-Android verifies at install time, so an app installed before the file was live
-stays unverified until it is updated, reinstalled or re-verified as above.
-
-iOS universal links are not set up (see Deferred).
 
 ## 4. Firebase (Android push / FCM)
 
@@ -371,6 +332,77 @@ named `mu` (the CI paths assume `mu.ipa` / `mu.app.dSYM.zip`). If Expo sanitizes
 the name differently, update those paths in
 `.github/workflows/build-submit-ios.yml`.
 
+## Links that open the app
+
+A link to `https://mu.social/...` opens in the app once the system has checked
+the app's claim on the host against a file the host publishes. Everything is
+driven by `src/config/brand.json`:
+
+|  | App side (`app.config.js`, needs a native build) | Site side (`scripts/gen-app-links.js`, needs a web deploy) |
+|--|--|--|
+| Android | `autoVerify` intent filter for every host in `hosts` | `/.well-known/assetlinks.json`: `android.package` and `android.sha256CertFingerprints` |
+| iOS | `applinks:<host>` associated domains, when `ios.universalLinks` | `/.well-known/apple-app-site-association`: `<ios.teamId>.<ios.bundleIdentifier>` and the paths the app takes |
+
+The bare root (`https://mu.social/`) is deliberately left to the browser on
+both: web sign-in redirects back to it, and the app must not take that
+redirect. Every other path opens the app.
+
+### Android
+
+List the SHA-256 fingerprint of **every** certificate an install can be signed
+with, or links stay in the browser for those installs. With none listed, no
+file is published at all.
+
+- The Play app signing key, for installs from Google Play: in Play Console,
+  Mu's App integrity page, under App signing ("App signing key certificate").
+- The EAS upload key, for directly installed APKs: `pnpm dlx eas-cli@latest
+  credentials -p android` prints it, as does `apksigner verify --print-certs`
+  on a release APK.
+
+On Android 11 and older the unverified `bsky.app` filter keeps `mu.social` from
+being verified as well (those versions verify all hosts together), so links
+offer the app in the "Open with" chooser there.
+
+Check a deploy, then a device:
+
+```bash
+curl -s 'https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://mu.social&relation=delegate_permission/common.handle_all_urls'
+adb shell pm verify-app-links --re-verify social.mu.app
+adb shell pm get-app-links social.mu.app   # mu.social: verified
+adb shell am start -a android.intent.action.VIEW -d https://mu.social/search
+```
+
+Android verifies at install time, so an app installed before the file was live
+stays unverified until it is updated, reinstalled or re-verified as above.
+
+### iOS
+
+**Before the first build with `ios.universalLinks` on**, the App ID
+`social.mu.app` needs the Associated Domains capability, and a provisioning
+profile made after it was enabled. CI builds with `--freeze-credentials`, which
+keeps EAS from doing either, so do it once by hand: enable the capability in
+the Apple Developer portal (or let `pnpm dlx eas-cli@latest build -p ios` do it,
+run interactively without `--freeze-credentials`), then regenerate the profile
+with `pnpm dlx eas-cli@latest credentials -p ios`. Until then the build fails at
+signing, because the profile lacks the `com.apple.developer.associated-domains`
+entitlement.
+
+The file has no extension, so Bunny has to be told to serve it as JSON:
+`scripts/bunny_edge_setup.sh` adds that edge rule on every deploy.
+
+Devices never fetch the file from mu.social: they ask Apple's CDN, which
+fetches it and caches it, for a day or more. Check a deploy, then what Apple
+has:
+
+```bash
+curl -sI https://mu.social/.well-known/apple-app-site-association   # 200, content-type: application/json
+curl -s https://app-site-association.cdn-apple.com/a/v1/mu.social
+```
+
+On a device, a link pasted into Notes and tapped opens the app (typing the
+address into Safari never does). A long press on the link offers "Open in mu".
+In a simulator: `xcrun simctl openurl booted https://mu.social/search`.
+
 ## Deferred (not needed to ship, but for parity)
 
 - **Custom URL scheme**: still `bluesky://` (`app.config.js` `scheme`, and
@@ -379,11 +411,6 @@ the name differently, update those paths in
   real Bluesky app on-device but touches many files — separate pass.
 - **App Clip**: removed from the v1 native targets and smart-banner metadata.
   Restore it only after Mu owns the required web association and provisioning.
-- **Universal links / Associated Domains (iOS)**: removed for v1 because
-  Bluesky's AASA does not authorize Mu. Host
-  `/.well-known/apple-app-site-association` on mu.social (served as JSON; it
-  has no file extension) and restore `associatedDomains` before enabling.
-  Android is done: see "Android app links" above.
 - **OTA updates**: disabled, with no update URL or signing certificate embedded.
   Stand up a Mu-controlled update service and signing key before restoring the
   config or enabling `bundle-deploy-eas-update.yml`.

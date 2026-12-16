@@ -60,7 +60,7 @@
     "web": "expo start --web",
     "use-build-number": "./scripts/useBuildNumberEnv.sh",
     "use-build-number-with-bump": "./scripts/useBuildNumberEnvWithBump.sh",
-    "build-web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --source-maps && node ./scripts/post-web-build.js && node ./scripts/gen-oauth-metadata.js && node ./scripts/gen-assetlinks.js && node ./scripts/gen-newsroom-hosts.js",
+    "build-web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --source-maps && node ./scripts/post-web-build.js && node ./scripts/gen-oauth-metadata.js && node ./scripts/gen-app-links.js && node ./scripts/gen-newsroom-hosts.js",
     "deploy:cloudflare": "bash scripts/deploy-cloudflare.sh",
     "check-web-browser-support": "es-check checkBrowser 'dist/_expo/static/js/web/**/*.js' --module --checkFeatures --browserslistEnv=production --ignore=Uint8ArrayFromBase64,Uint8ArrayToBase64 --noColor",
     "build-all": "pnpm intl:build && pnpm use-build-number-with-bump eas build --platform all",

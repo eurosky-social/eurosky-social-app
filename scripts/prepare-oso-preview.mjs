@@ -35,7 +35,9 @@ const merged = {
     accents: override.colors.accents,
   },
   oauth: {...base.oauth, ...override.oauth},
-  // Oso is web-only: its host must not vouch for the Mu app (assetlinks.json).
+  // Oso is web-only: its host must not vouch for the Mu apps (see
+  // scripts/gen-app-links.js).
+  ios: {...base.ios, universalLinks: false},
   android: {...base.android, sha256CertFingerprints: []},
   decorations: {...base.decorations, ...override.decorations},
 }

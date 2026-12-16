@@ -22,6 +22,27 @@
       "type": "string",
       "description": "X/Twitter @handle for twitter:site. Empty omits the tag."
     },
+    "ios": {
+      "type": "object",
+      "required": ["bundleIdentifier", "teamId", "universalLinks"],
+      "additionalProperties": false,
+      "description": "The iOS app, and what lets it open links to hosts (universal links).",
+      "properties": {
+        "$comment": {"type": "string"},
+        "bundleIdentifier": {
+          "type": "string",
+          "description": "iOS bundle id (app.config.js ios.bundleIdentifier)."
+        },
+        "teamId": {
+          "type": "string",
+          "description": "Apple Developer team id. EXPO_APPLE_TEAM_ID overrides it at build time."
+        },
+        "universalLinks": {
+          "type": "boolean",
+          "description": "True: the app claims hosts as associated domains, and the web build writes /.well-known/apple-app-site-association naming <teamId>.<bundleIdentifier> on each host. Needs the Associated Domains capability on the App ID. False: neither."
+        }
+      }
+    },
     "android": {
       "type": "object",
       "required": ["package", "sha256CertFingerprints"],

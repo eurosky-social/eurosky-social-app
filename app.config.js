@@ -33,12 +33,12 @@ const GOOGLE_SERVICES_FILE = (() => {
  * with the in-app adapters, the web codegen and the Workers. Native chrome
  * renders before any per-user accent is known, so it uses the shipped default
  * accent.
- * @type {{name: string, hosts: string[], socialHandle: string, colors: {accents: Record<string, Record<string, string>>, defaultAccent: string}, android: {package: string, sha256CertFingerprints: string[]}}}
+ * @type {{name: string, hosts: string[], socialHandle: string, colors: {accents: Record<string, Record<string, string>>, defaultAccent: string}, ios: {bundleIdentifier: string, teamId: string, universalLinks: boolean}, android: {package: string, sha256CertFingerprints: string[]}}}
  */
 const brand = require('./src/config/brand.json')
 const brandMeta = brand
 const BRAND_ACCENT = brand.colors.accents[brand.colors.defaultAccent]
-const APPLE_TEAM_ID = process.env.EXPO_APPLE_TEAM_ID ?? '2472Y2UN4X'
+const APPLE_TEAM_ID = process.env.EXPO_APPLE_TEAM_ID ?? brand.ios.teamId
 
 /*
  * EUROSKY: tiles play on iOS in a WebView on a hosted page (see
@@ -121,7 +121,18 @@ module.exports = function (_config) {
       ios: {
         // iPhone-only for now; iPads run the iPhone layout in compatibility mode.
         supportsTablet: false,
-        bundleIdentifier: 'social.mu.app',
+        bundleIdentifier: brand.ios.bundleIdentifier,
+        /*
+         * EUROSKY: links to our own hosts open in the app (universal links).
+         * iOS checks the claim against the host's
+         * /.well-known/apple-app-site-association, which the web build writes
+         * from brand.json (scripts/gen-app-links.js) and which also says which
+         * paths the app takes. The App ID needs the Associated Domains
+         * capability, and its provisioning profile has to be made after that.
+         */
+        ...(brand.ios.universalLinks
+          ? {associatedDomains: brand.hosts.map(host => `applinks:${host}`)}
+          : {}),
         buildNumber: process.env.BSKY_IOS_BUILD_NUMBER ?? '1',
         appleTeamId: APPLE_TEAM_ID,
         config: {
@@ -274,7 +285,7 @@ module.exports = function (_config) {
            * EUROSKY: links to our own hosts open in the app. Android only
            * does so once it has verified the claim against the host's
            * /.well-known/assetlinks.json, which the web build writes from
-           * brand.json (scripts/gen-assetlinks.js).
+           * brand.json (scripts/gen-app-links.js).
            *
            * The bare root is left to the browser (the pattern needs
            * something after the slash): web sign-in comes back to
