@@ -56,6 +56,8 @@ running tile instead of following the link.
 | `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
+| `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account |
+| `components/OfficialMinis.tsx` | the "mu official" section of the Minis tab |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -256,6 +258,17 @@ and so does the Apps tab.
   translates the category ids it
   knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
   by the name its record gives it.
+- **mu official**, directly under Trending, holds the tiles mu publishes
+  from its own account (`official.ts`, `components/OfficialMinis.tsx`): the
+  advent calendar (`mu advent`, to be taken off the list after Christmas),
+  and Breathe with the mu cat, Bubble Wrap, Rake the Sand and Kirigami
+  Snowflake, made in the `mu-tiles` repository. The list is short and kept
+  by hand in code: nothing a person, a post or a record supplies can add to
+  it. Each has the card and the info sheet every tile has, so it can be
+  installed and posted. The list holds the key of its record (`rkey`), and
+  one without a key has not been published yet and is not shown. The
+  section is not there when it would be empty. A search does not look
+  through official minis.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from

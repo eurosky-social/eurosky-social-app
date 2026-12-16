@@ -25,6 +25,7 @@ import {
   TILE_POSTS_DOMAIN,
   useCataloguePostsQuery,
 } from '../catalogue'
+import {OfficialMinisSection} from '../components/OfficialMinis'
 import {
   CategoryTiles,
   tileColumnWidth,
@@ -59,9 +60,10 @@ const CHIPS_HEIGHT = 33 + a.pt_md.paddingTop
  * else while there is something typed, and under it the categories as a row
  * of chips. With no category chosen the tab shows, in turn: the tiles the
  * account has installed, the one used last first, each opening on a page of
- * its own (`TileAppScreen`); the trending tiles; and the first two rows of
- * every category, each with a button that leads to the rest. Choosing a
- * category shows the whole of it and nothing else.
+ * its own (`TileAppScreen`); the trending tiles; mu's own minis, under
+ * "mu official" (`../official.ts`); and the first two rows of every
+ * category, each with a button that leads to the rest. Choosing a category
+ * shows the whole of it and nothing else.
  *
  * What the lists hold is decided in `../curation.ts` (the categories, which
  * are picked by hand, and what Trending leaves out) and `../catalogue.ts`
@@ -174,6 +176,16 @@ export function AppsScreen(
                         />
                       </>
                     ) : null}
+                    <OfficialMinisSection
+                      heading={
+                        <SectionTitleText>
+                          <Trans context="heading: minis made and run by mu itself">
+                            mu official
+                          </Trans>
+                        </SectionTitleText>
+                      }
+                      onPreviewTile={onPreview}
+                    />
                     {categories.map(c => (
                       <CategoryTiles
                         key={c.id}
