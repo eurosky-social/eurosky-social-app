@@ -6,6 +6,7 @@ import {useNavigationState} from '@react-navigation/native'
 
 import {getCurrentRoute} from '#/lib/routes/helpers'
 import {useSession} from '#/state/session'
+import {ExperimentalColumn} from '#/view/shell/desktop/ExperimentalColumn'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
 import {DesktopSearch} from '#/view/shell/desktop/Search'
 import {
@@ -23,6 +24,7 @@ import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
 import {InlineLinkText, Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {FrontpageRightRail} from '#/features/frontpages/components/FrontpageRightRail'
 import {NewsroomRightRail as LegacyFrontpageRightRail} from '#/features/frontpages/legacy/NewsroomRightRail'
 import {NewsArticleRightRail} from '#/features/news/article/NewsArticleRightRail'
@@ -156,51 +158,57 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
       ]}>
       {!isSearchScreen && <DesktopSearch />}
 
-      {hasSession && <DesktopFeeds />}
+      {EXPERIMENTAL_WEB_ENABLED ? (
+        hasSession && <ExperimentalColumn />
+      ) : (
+        <>
+          {hasSession && <DesktopFeeds />}
 
-      <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-        <Link
-          to={BRAND.links.donate}
-          label={_(msg`Donate`)}
-          color="secondary"
-          size="small"
-          variant="outline"
-          style={{backgroundColor: 'transparent'}}>
-          <ButtonText>
-            <Trans>Donate</Trans>
-          </ButtonText>
-        </Link>
-        {hasSession && (
-          <Link
-            to={BRAND.links.feedback}
-            label={_(msg`Send feedback`)}
-            color="secondary"
-            size="small"
-            variant="outline"
-            style={{backgroundColor: 'transparent'}}>
-            <ButtonIcon icon={Message} position="left" />
-            <ButtonText>
-              <Trans>Feedback</Trans>
-            </ButtonText>
-          </Link>
-        )}
-      </View>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            <Link
+              to={BRAND.links.donate}
+              label={_(msg`Donate`)}
+              color="secondary"
+              size="small"
+              variant="outline"
+              style={{backgroundColor: 'transparent'}}>
+              <ButtonText>
+                <Trans>Donate</Trans>
+              </ButtonText>
+            </Link>
+            {hasSession && (
+              <Link
+                to={BRAND.links.feedback}
+                label={_(msg`Send feedback`)}
+                color="secondary"
+                size="small"
+                variant="outline"
+                style={{backgroundColor: 'transparent'}}>
+                <ButtonIcon icon={Message} position="left" />
+                <ButtonText>
+                  <Trans>Feedback</Trans>
+                </ButtonText>
+              </Link>
+            )}
+          </View>
 
-      <Text style={[a.leading_snug, t.atoms.text_contrast_low]}>
-        <InlineLinkText
-          to={BRAND.links.privacy}
-          style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Privacy`)}>
-          {_(msg`Privacy`)}
-        </InlineLinkText>
-        <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
-        <InlineLinkText
-          to={BRAND.links.tos}
-          style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Terms`)}>
-          {_(msg`Terms`)}
-        </InlineLinkText>
-      </Text>
+          <Text style={[a.leading_snug, t.atoms.text_contrast_low]}>
+            <InlineLinkText
+              to={BRAND.links.privacy}
+              style={[t.atoms.text_contrast_medium]}
+              label={_(msg`Privacy`)}>
+              {_(msg`Privacy`)}
+            </InlineLinkText>
+            <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
+            <InlineLinkText
+              to={BRAND.links.tos}
+              style={[t.atoms.text_contrast_medium]}
+              label={_(msg`Terms`)}>
+              {_(msg`Terms`)}
+            </InlineLinkText>
+          </Text>
+        </>
+      )}
 
       {!hasSession && leftNavMinimal && (
         <View style={[a.w_full, {height: 32}]}>

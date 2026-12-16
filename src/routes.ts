@@ -1,4 +1,8 @@
 import {Router} from '#/lib/routes/router'
+import {
+  JOURNEYS_ENABLED,
+  WEATHER_ENABLED,
+} from '#/features/embeddedMinis/config'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {type FlatNavigatorParams} from './lib/routes/types'
 
@@ -19,6 +23,12 @@ export const router = new Router<AllNavigatableRoutes>({
   Settings: '/settings',
   Lists: '/lists',
   Apps: '/apps',
+  /*
+   * EUROSKY: experimental web only (features/embeddedMinis). Without the
+   * switch the path is left to the routes after it, as in any other build.
+   */
+  Journeys: JOURNEYS_ENABLED ? '/journeys' : [],
+  Weather: WEATHER_ENABLED ? '/weather' : [],
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*
