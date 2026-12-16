@@ -30,9 +30,11 @@ import {
 } from '../official'
 import {
   addOfficialMini,
+  officialPinKey,
   removeOfficialMini,
   useAddedOfficialMinis,
 } from '../officialAdded'
+import {PinMiniButton} from './PinMiniButton'
 import {tileColumnWidth, TileListCard, useTileColumns} from './TileCatalogue'
 import {WeatherGlyph} from './WeatherGlyph'
 
@@ -356,6 +358,7 @@ function OfficialMiniInfo({mini}: {mini: AppMini}) {
                 </ButtonText>
               </Button>
             ) : null}
+            <PinMiniButton pinKey={officialPinKey(mini.id)} name={name} />
             <Button
               testID="officialMiniCopyLinkBtn"
               label={l`Copy the link to ${name}`}

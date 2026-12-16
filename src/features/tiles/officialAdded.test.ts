@@ -16,16 +16,18 @@ beforeEach(() => {
   mockGet.mockClear()
 })
 
-/* A fresh copy each time: the module remembers what it last read. */
+/* Fresh copies each time: the modules remember what they last read. */
 function loadAdded({experimental = true}: {experimental?: boolean} = {}) {
   let added!: typeof import('./officialAdded')
+  let pinned!: typeof import('./pinned')
   jest.isolateModules(() => {
     jest.doMock('#/features/experimentalWeb/config', () => ({
       EXPERIMENTAL_WEB_ENABLED: experimental,
     }))
     added = require('./officialAdded')
+    pinned = require('./pinned')
   })
-  return {added}
+  return {added, pinned}
 }
 
 describe('the official minis added to your own', () => {
@@ -36,6 +38,28 @@ describe('the official minis added to your own', () => {
     added.addOfficialMini('journeys')
     expect(added.addedOfficialMiniIds()).toEqual(['weather', 'journeys'])
     expect(mockStore.get('addedOfficialMinis')).toEqual(['weather', 'journeys'])
+  })
+
+  it('unpins one that is removed', () => {
+    const {added, pinned} = loadAdded()
+    added.addOfficialMini('journeys')
+    pinned.pinTile(added.officialPinKey('journeys'))
+    pinned.pinTile('at://did:plc:author/ing.dasl.masl/tile')
+    added.removeOfficialMini('journeys')
+    expect(added.addedOfficialMiniIds()).toEqual([])
+    expect(pinned.pinnedTiles()).toEqual([
+      'at://did:plc:author/ing.dasl.masl/tile',
+    ])
+  })
+
+  it('tells a pinned official mini from a pinned tile', () => {
+    const {added} = loadAdded()
+    expect(added.officialIdFromPinKey(added.officialPinKey('unpacked'))).toBe(
+      'unpacked',
+    )
+    expect(
+      added.officialIdFromPinKey('at://did:plc:author/ing.dasl.masl/tile'),
+    ).toBeUndefined()
   })
 
   it('leaves a mini that is a tile to be installed as one', () => {

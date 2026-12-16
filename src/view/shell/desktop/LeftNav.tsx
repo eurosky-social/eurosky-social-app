@@ -111,12 +111,14 @@ import {
   CENTER_COLUMN_WIDTH,
 } from '#/components/Layout/const'
 import * as Menu from '#/components/Menu'
+import {NavFooterLinks} from '#/components/NavFooterLinks'
 import * as Prompt from '#/components/Prompt'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {type Events} from '#/analytics/metrics/types'
 import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
@@ -897,6 +899,8 @@ export function DesktopLeftNav({
           <ComposeBtn minimal={leftNavMinimal} />
         </>
       )}
+      {/* EUROSKY: moved here from the right column, experimental web only. */}
+      {EXPERIMENTAL_WEB_ENABLED && <NavFooterLinks minimal={leftNavMinimal} />}
     </>
   )
 

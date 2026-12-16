@@ -60,6 +60,11 @@ running tile instead of following the link.
 | `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account and, in the experimental web build, of our own web apps (`EXPO_PUBLIC_HOSTED_MINIS`) |
 | `components/OfficialMinis.tsx` | the "mu official" section, an official mini's card and its sheet, and how one is opened |
 | `officialAdded.ts` | the official minis someone added to "Your minis", kept on the device |
+| `pinned.ts` | the minis pinned to the right column, up to six, kept on the device |
+| `components/PinnedMinis.tsx` | the pinned minis' rows in the right column (`view/shell/desktop/ExperimentalColumn.tsx`) |
+| `player.ts` | web: which pinned mini plays, and whether in the column or in a window |
+| `components/MiniPlayer/` | web: that mini, drawn once at the top of the shell, over its row's room or in a window |
+| `window.ts` | the size of that window, and how far it can be moved and resized |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -295,6 +300,21 @@ and so does the Apps tab.
   sheet with Open, Copy link and a button that adds it to "Your minis".
   That is kept on the device (`officialAdded.ts`): there is no record to
   install.
+- **Pinned minis**, in the experimental web build only
+  (`EXPO_PUBLIC_EXPERIMENTAL_WEB=true`), sit in the right column of a wide
+  window, next to every page that has one (`pinned.ts`,
+  `components/PinnedMinis.tsx`). One plays at a time, in the column or,
+  detached, in a window that can be moved, resized and made larger, and
+  that stays while the pages under it change. A frame moved in the document
+  starts again, so the mini is drawn once, at the top of the shell
+  (`components/MiniPlayer`), and only ever laid over its place. However it
+  is sized, the window leaves part of the page in sight (`MAX_SHARE` in
+  `window.ts`), so that a mini made to look like mu or the desktop cannot
+  pass for it. A tile is held to the same rules as on its own page: the
+  pause switch, and the check on its author each time it plays. In that
+  build the right column's feeds and pinned minis can each be hidden
+  (Customize), and Donate, Feedback, Privacy and Terms move to the foot of
+  the side menu. Every other build keeps the right column as it was.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from

@@ -3,15 +3,17 @@ import {useSyncExternalStore} from 'react'
 import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {device} from '#/storage'
 import {type AppMini, listedOfficialMinis, type OfficialMini} from './official'
+import {unpinTile} from './pinned'
 
 /**
  * The official minis someone has added to their own, so that Journeys,
- * Unpacked and Weather sit among "Your minis" like an installed tile.
+ * Unpacked and Weather sit among "Your minis" and can be pinned to the side
+ * column like an installed tile.
  *
  * An installed tile is a record in the account's repo that points at the
  * tile's record. An official mini is a part of this app and has no record
- * to point at, so adding one is kept on the device. It does not follow the
- * account to another device.
+ * to point at, so adding one is kept on the device, like the pins
+ * (`pinned.ts`). It does not follow the account to another device.
  */
 const listeners = new Set<() => void>()
 let cached: string[] | undefined
@@ -48,10 +50,11 @@ export function addOfficialMini(id: string) {
   if (!added.includes(id)) write([id, ...added])
 }
 
-/** Takes an official mini out of "Your minis". */
+/** Takes an official mini out of "Your minis", and out of the column. */
 export function removeOfficialMini(id: string) {
   const added = addedOfficialMiniIds()
   if (added.includes(id)) write(added.filter(other => other !== id))
+  unpinTile(officialPinKey(id))
 }
 
 function subscribe(listener: () => void) {
@@ -92,4 +95,28 @@ function useAddedOfficialMinisFromDevice(): AppMini[] {
  */
 export function canAddOfficialMini(mini: OfficialMini): mini is AppMini {
   return mini.kind !== 'tile'
+}
+
+const PIN_PREFIX = 'official:'
+
+/**
+ * What a pinned official mini is kept as among the pins, which are
+ * otherwise at-URIs of tiles.
+ */
+export function officialPinKey(id: string): string {
+  return `${PIN_PREFIX}${id}`
+}
+
+/** The id of the official mini a pin names, if it names one. */
+export function officialIdFromPinKey(key: string): string | undefined {
+  return key.startsWith(PIN_PREFIX) ? key.slice(PIN_PREFIX.length) : undefined
+}
+
+/** The official mini a pin names, if it names one this build shows. */
+export function officialMiniOfPin(key: string): AppMini | undefined {
+  const id = officialIdFromPinKey(key)
+  if (id === undefined) return undefined
+  return listedOfficialMinis()
+    .filter(canAddOfficialMini)
+    .find(mini => mini.id === id)
 }
