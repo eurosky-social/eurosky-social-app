@@ -2,7 +2,10 @@ import {render, screen} from '@testing-library/react-native'
 
 import {DesktopRightNav} from './RightNav'
 
-jest.mock('@lingui/react', () => ({useLingui: () => ({_: jest.fn()})}))
+jest.mock('@lingui/react', () => ({
+  useLingui: () => ({_: jest.fn()}),
+  Trans: ({message}: {message?: string}) => message ?? null,
+}))
 jest.mock('@react-navigation/native', () => ({
   useNavigationState: (selector: (state: unknown) => unknown) => selector({}),
 }))
@@ -39,20 +42,62 @@ jest.mock('#/features/frontpages/components/FrontpageRightRail', () => ({
 }))
 jest.mock('#/features/news/article/NewsArticleRightRail', () => ({}))
 jest.mock('#/features/newsFeed/legacy/NewsFeedRightRail', () => ({}))
-jest.mock('#/view/shell/desktop/Feeds', () => ({}))
-jest.mock('#/view/shell/desktop/Search', () => ({}))
+jest.mock('#/view/shell/desktop/ExperimentalColumn', () => ({
+  ExperimentalColumn: () => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text>Experimental column</Text>
+  },
+}))
+jest.mock('#/features/experimentalWeb/config', () => ({
+  get EXPERIMENTAL_WEB_ENABLED() {
+    return mockExperimental
+  },
+}))
+jest.mock('#/view/shell/desktop/Feeds', () => ({
+  DesktopFeeds: () => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text>Feeds</Text>
+  },
+}))
+jest.mock('#/view/shell/desktop/Search', () => ({DesktopSearch: () => null}))
 jest.mock('#/components/AppLanguageDropdown', () => ({}))
-jest.mock('#/components/Button', () => ({}))
+jest.mock('#/components/Button', () => ({
+  ButtonText: ({children}: {children: React.ReactNode}) => children,
+  ButtonIcon: () => null,
+}))
 jest.mock('#/components/Layout', () => ({CENTER_COLUMN_OFFSET: 0}))
-jest.mock('#/components/Link', () => ({}))
-jest.mock('#/components/Typography', () => ({}))
+jest.mock('#/components/Link', () => ({
+  Link: ({children}: {children: React.ReactNode}) => children,
+  InlineLinkText: ({children}: {children: React.ReactNode}) => children,
+}))
+jest.mock('#/components/Typography', () => ({
+  Text: ({children}: {children: React.ReactNode}) => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text>{children}</Text>
+  },
+}))
 
 let mockNewsV2Enabled = false
+let mockExperimental = false
 let mockView: string | undefined
 
 beforeEach(() => {
   mockNewsV2Enabled = false
+  mockExperimental = false
   mockView = undefined
+})
+
+it('keeps the feeds in the right column of a standard build', () => {
+  render(<DesktopRightNav routeName="Home" />)
+  expect(screen.getByText('Feeds')).toBeTruthy()
+  expect(screen.queryByText('Experimental column')).toBeNull()
+})
+
+it('shows the experimental column only in the experimental web build', () => {
+  mockExperimental = true
+  render(<DesktopRightNav routeName="Home" />)
+  expect(screen.getByText('Experimental column')).toBeTruthy()
+  expect(screen.queryByText('Feeds')).toBeNull()
 })
 
 it('keeps the original desktop newsroom rail in v1', () => {
