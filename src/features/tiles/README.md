@@ -57,8 +57,9 @@ running tile instead of following the link.
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
 | `looks.ts` | the name and icon each installed tile had last time, kept on this device |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
-| `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account |
-| `components/OfficialMinis.tsx` | the "mu official" section of the Minis tab |
+| `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account and, in the experimental web build, of our own web apps (`EXPO_PUBLIC_HOSTED_MINIS`) |
+| `components/OfficialMinis.tsx` | the "mu official" section, an official mini's card and its sheet, and how one is opened |
+| `officialAdded.ts` | the official minis someone added to "Your minis", kept on the device |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -275,6 +276,25 @@ and so does the Apps tab.
   one without a key has not been published yet and is not shown. The
   section is not there when it would be empty. A search does not look
   through official minis.
+
+  The experimental web build (`EXPO_PUBLIC_EXPERIMENTAL_WEB=true`, e.mu.social)
+  also lists the web apps that `EXPO_PUBLIC_HOSTED_MINIS` names
+  (`journeys,unpacked,weather`). Every other build, native included, ignores
+  that setting.
+  - A **hosted mini** is a web app of our own on an address of its own that
+    opens there, in a new tab: Unpacked (`unpacked.mu.social`), which signs
+    the person in and so cannot run in a frame. It is opened by its id in
+    the list, never by an address from elsewhere, and the address is opened
+    as written there: no handle, DID, token or parameter is added.
+  - A **screen mini** runs in a frame on a screen of this app:
+    Journeys (`/journeys`) and Weather (`/weather`), web apps of ours that
+    need the network access a tile does not have
+    (`features/embeddedMinis`). Their routes exist only in that build.
+
+  The card of a hosted or a screen mini is shaped like a tile's and opens a
+  sheet with Open, Copy link and a button that adds it to "Your minis".
+  That is kept on the device (`officialAdded.ts`): there is no record to
+  install.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from

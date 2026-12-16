@@ -464,7 +464,7 @@ const NEWS_HUB_ROUTES = [
 ]
 
 /** The Apps tab and the page a tile opens on from it. */
-const APPS_ROUTES = ['Apps', 'TileApp']
+const APPS_ROUTES = ['Apps', 'TileApp', 'Journeys', 'Weather']
 
 function NavItem({
   count,

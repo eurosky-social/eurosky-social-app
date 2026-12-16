@@ -15,6 +15,7 @@ import * as Dialog from '#/components/Dialog'
 import {SearchInput} from '#/components/forms/SearchInput'
 import {Apps_Stroke2_Corner0_Rounded as AppsIcon} from '#/components/icons/Apps'
 import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/CircleInfo'
+import {TimesLarge_Stroke2_Corner0_Rounded as RemoveIcon} from '#/components/icons/Times'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
@@ -27,7 +28,11 @@ import {
   tilesFromPosts,
   useCataloguePostsQuery,
 } from '../catalogue'
-import {OfficialMinisSection} from '../components/OfficialMinis'
+import {
+  OfficialMiniIcon,
+  OfficialMinisSection,
+  useOfficialMiniName,
+} from '../components/OfficialMinis'
 import {
   CategoryTiles,
   tileColumnWidth,
@@ -48,6 +53,8 @@ import {
 } from '../installs'
 import {makeTileAppLink} from '../links'
 import {noteTileLook, type TileLook, tileLooks, tileShortName} from '../looks'
+import {type AppMini, hostedMiniUrl} from '../official'
+import {removeOfficialMini, useAddedOfficialMinis} from '../officialAdded'
 import {byRecentUse, tilesOpenedAt} from '../recent'
 
 const ICON_SIZE = 48
@@ -306,6 +313,8 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const columns = useTileColumns()
+  // The official minis added on this device come first.
+  const official = useAddedOfficialMinis()
   const {data, isLoading, isError, refetch} = useTileInstallsQuery()
   /*
    * The order goes by when each tile was last opened, which is read again
@@ -355,7 +364,7 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
 
   const installs = byRecentUse(installedTiles(data), opened)
 
-  if (installs.length === 0) {
+  if (installs.length === 0 && official.length === 0) {
     return (
       <View style={[a.px_lg, a.py_md, a.flex_row, a.align_center, a.gap_md]}>
         <AppsIcon size="xl" style={t.atoms.text_contrast_low} />
@@ -379,6 +388,13 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
   return (
     <View>
       <View style={[a.flex_row, a.flex_wrap, a.px_sm]}>
+        {official.map(mini => (
+          <AddedOfficialMini
+            key={mini.id}
+            mini={mini}
+            width={tileColumnWidth(columns)}
+          />
+        ))}
         {installs.map(install => (
           <InstalledTile
             key={install.tile.uri}
@@ -390,19 +406,76 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
           />
         ))}
       </View>
-      <Text
-        style={[
-          a.px_lg,
-          a.pt_xs,
-          a.text_xs,
-          a.leading_snug,
-          t.atoms.text_contrast_medium,
-        ]}>
-        <Trans>
-          The minis you install are public: like your follows, they are part of
-          your account's data, which anyone can read.
-        </Trans>
-      </Text>
+      {installs.length > 0 ? (
+        <Text
+          style={[
+            a.px_lg,
+            a.pt_xs,
+            a.text_xs,
+            a.leading_snug,
+            t.atoms.text_contrast_medium,
+          ]}>
+          <Trans>
+            The minis you install are public: like your follows, they are part
+            of your account's data, which anyone can read.
+          </Trans>
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+/**
+ * An official mini added to your own, as a row like an installed tile's: it
+ * opens the mini, and the button at its end takes it out again.
+ */
+function AddedOfficialMini({
+  mini,
+  width,
+}: {
+  mini: AppMini
+  width: `${number}%`
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const name = useOfficialMiniName(mini)
+  const to = mini.kind === 'screen' ? mini.path : hostedMiniUrl(mini.id)
+  if (!to) return null
+  return (
+    <View style={[a.flex_row, a.align_center, a.p_sm, {width}]}>
+      <Link
+        testID="addedOfficialMini"
+        to={to}
+        label={l`Open ${name}`}
+        style={[a.flex_1]}>
+        <View style={[a.flex_1, a.flex_row, a.align_center, a.gap_sm]}>
+          <OfficialMiniIcon mini={mini} size={ICON_SIZE} />
+          <View style={[a.flex_1]}>
+            <Text
+              numberOfLines={1}
+              style={[a.text_sm, a.font_semi_bold, a.leading_snug]}>
+              {name}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[a.text_xs, a.leading_snug, t.atoms.text_contrast_medium]}>
+              <Trans context="heading: minis made and run by mu itself">
+                mu official
+              </Trans>
+            </Text>
+          </View>
+        </View>
+      </Link>
+      <Button
+        testID="addedOfficialMiniRemoveBtn"
+        label={l`Remove ${name} from your minis`}
+        size="tiny"
+        shape="round"
+        variant="ghost"
+        color="secondary"
+        onPress={() => removeOfficialMini(mini.id)}>
+        <ButtonIcon icon={RemoveIcon} />
+      </Button>
     </View>
   )
 }

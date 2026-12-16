@@ -173,6 +173,14 @@ import {
   IS_NATIVE,
   IS_WEB,
 } from '#/env'
+import {
+  JOURNEYS_ENABLED,
+  WEATHER_ENABLED,
+} from '#/features/embeddedMinis/config'
+import {
+  JourneysScreen,
+  WeatherScreen,
+} from '#/features/embeddedMinis/EmbeddedMiniScreen'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -260,6 +268,22 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="TileApp"
         getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
         options={{title: title(msg`Mini`)}}
+      />
+      <Stack.Screen
+        name="Journeys"
+        /*
+         * EUROSKY: web apps of ours, shown as screens (features/embeddedMinis),
+         * in the experimental web build only.
+         */
+        getComponent={() =>
+          JOURNEYS_ENABLED ? JourneysScreen : NotFoundScreen
+        }
+        options={{title: title(msg`Journeys`)}}
+      />
+      <Stack.Screen
+        name="Weather"
+        getComponent={() => (WEATHER_ENABLED ? WeatherScreen : NotFoundScreen)}
+        options={{title: title(msg`Weather`)}}
       />
       <Stack.Screen
         name="NewsSettings"

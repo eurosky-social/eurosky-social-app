@@ -92,6 +92,11 @@ export type Device = {
     {name: string; icon?: {url: string; svg: boolean}}
   >
   /**
+   * EUROSKY: the official minis (Journeys, Weather and so on) someone has
+   * added to their own, by id - see `#/features/tiles/officialAdded`.
+   */
+  addedOfficialMinis?: string[]
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.
