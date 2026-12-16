@@ -122,8 +122,17 @@ import {ProfileLabelerLikedByScreen} from '#/screens/Profile/ProfileLabelerLiked
 import {ProfileSearchScreen} from '#/screens/Profile/ProfileSearch'
 import {ProfileListScreen} from '#/screens/ProfileList'
 import {PublisherScreen} from '#/screens/Publisher'
+import {PublicationAboutScreen} from '#/screens/Publisher/About'
 import {AllPublicationsScreen} from '#/screens/Publisher/AllPublications'
 import {PublisherDirectoryScreen} from '#/screens/Publisher/Directory'
+import {PublicationScreen} from '#/screens/Publisher/Publication'
+import {
+  PublicationArticlesScreen,
+  PublicationPeopleScreen,
+  PublicationStoriesScreen,
+  PublicationVideosScreen,
+} from '#/screens/Publisher/SeeAll'
+import {PublicationTopicScreen} from '#/screens/Publisher/Topic'
 import {SavedFeeds} from '#/screens/SavedFeeds'
 import {SearchScreen} from '#/screens/Search'
 import {AboutSettingsScreen} from '#/screens/Settings/AboutSettings'
@@ -297,8 +306,40 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="Publisher"
-        getComponent={() => PublisherScreen}
+        getComponent={() =>
+          PRODUCT.id === 'news' ? PublicationScreen : PublisherScreen
+        }
         options={{title: title(msg`Publisher`)}}
+      />
+      <Stack.Screen
+        name="PublisherAbout"
+        getComponent={() => PublicationAboutScreen}
+        options={{title: title(msg`About this publication`)}}
+      />
+      <Stack.Screen
+        name="PublisherArticles"
+        getComponent={() => PublicationArticlesScreen}
+        options={{title: title(msg`Articles`)}}
+      />
+      <Stack.Screen
+        name="PublisherStories"
+        getComponent={() => PublicationStoriesScreen}
+        options={{title: title(msg`Stories`)}}
+      />
+      <Stack.Screen
+        name="PublisherVideos"
+        getComponent={() => PublicationVideosScreen}
+        options={{title: title(msg`Videos`)}}
+      />
+      <Stack.Screen
+        name="PublisherPeople"
+        getComponent={() => PublicationPeopleScreen}
+        options={{title: title(msg`Journalists and desks`)}}
+      />
+      <Stack.Screen
+        name="PublisherTopic"
+        getComponent={() => PublicationTopicScreen}
+        options={{title: title(msg`Topic`)}}
       />
       <Stack.Screen
         name="Following"

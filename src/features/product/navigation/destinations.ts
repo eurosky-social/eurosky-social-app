@@ -190,7 +190,17 @@ export function getNavigationDestinations(
           ? msg({message: 'Publications', context: 'news app navigation'})
           : msg`Publisher`,
       href: product.id === 'news' ? '/publications' : '/publishers',
-      routes: ['PublisherDirectory', 'PublicationsAll', 'Publisher'],
+      routes: [
+        'PublisherDirectory',
+        'PublicationsAll',
+        'Publisher',
+        'PublisherAbout',
+        'PublisherArticles',
+        'PublisherStories',
+        'PublisherVideos',
+        'PublisherPeople',
+        'PublisherTopic',
+      ],
       icons:
         product.id === 'news'
           ? {inactive: Publications, active: PublicationsFilled}

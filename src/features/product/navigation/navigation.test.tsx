@@ -170,6 +170,12 @@ it('opens the publisher directory while keeping publisher details in the same me
     'PublisherDirectory',
     'PublicationsAll',
     'Publisher',
+    'PublisherAbout',
+    'PublisherArticles',
+    'PublisherStories',
+    'PublisherVideos',
+    'PublisherPeople',
+    'PublisherTopic',
   ])
 })
 

@@ -118,6 +118,24 @@
         "Publisher": {
           "contentWidth": "wide"
         },
+        "PublisherAbout": {
+          "contentWidth": "wide"
+        },
+        "PublisherArticles": {
+          "contentWidth": "wide"
+        },
+        "PublisherStories": {
+          "contentWidth": "wide"
+        },
+        "PublisherVideos": {
+          "contentWidth": "wide"
+        },
+        "PublisherPeople": {
+          "contentWidth": "wide"
+        },
+        "PublisherTopic": {
+          "contentWidth": "wide"
+        },
         "PublisherDirectory": {
           "contentWidth": "wide"
         },

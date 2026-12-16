@@ -74,7 +74,8 @@ in the Today screen); turn it on when real episodes arrive:
 
 The news API does not mark articles as video, so Watch reads video posts from
 publishers' Bluesky accounts, with no duration: `src/screens/TodayScreen/index.tsx`,
-`src/features/stories/conversation.ts`.
+`src/features/stories/conversation.ts`. A publication's page and its videos page
+do the same for one account: `src/features/publication/videos.ts`.
 
 ### `live` – no ticket yet
 
@@ -90,6 +91,30 @@ publishers' Bluesky accounts, with no duration: `src/screens/TodayScreen/index.t
   independent: `src/features/publishers/publications.ts`.
 - The full list filters and searches the whole registry on the device:
   `src/screens/Publisher/AllPublications.tsx`.
+- A publication's page guesses its kind the same way (EUR-868):
+  `src/screens/Publisher/components/PublicationHeader.tsx`.
+
+### `exclusives` – what only one publication covers (EUR-864)
+
+The publication page's Only here section is worked out on the device from the
+publication's last week of articles: an article in no story, or in a story no
+other outlet has joined. A fresh article may still be joined later:
+`src/features/publication/rules.ts`.
+
+### `counts` – a publication's numbers (EUR-865, EUR-867)
+
+- Articles a week are counted from up to 300 articles read on the device; when
+  those don't reach a week back, the page says "More than" the number read
+  (EUR-865):
+  `src/features/publication/rules.ts`, `src/features/publication/queries.ts`.
+- Topic counts on the About page are current stories, not articles (EUR-867):
+  `src/screens/Publisher/components/PublicationParts.tsx`.
+
+### `topics` – a publication's articles on one topic (EUR-866)
+
+Articles carry no topic, so a topic page shows the publication's articles that
+sit in stories on that topic, and leaves out articles in no story:
+`src/screens/Publisher/Topic.tsx`.
 
 ### `today-samples`
 

@@ -60,6 +60,14 @@ export type CommonNavigatorParams = {
   SectionsPreview: undefined
   NewsComponentsPreview: undefined
   Publisher: {publisher: string}
+  /** A publication's sub-pages (EUR-857); `publisher` is its slug or DID. */
+  PublisherAbout: {publisher: string}
+  PublisherArticles: {publisher: string}
+  PublisherStories: {publisher: string}
+  PublisherVideos: {publisher: string}
+  PublisherPeople: {publisher: string}
+  /** `topic`: a theme slug. */
+  PublisherTopic: {publisher: string; topic: string}
   Shorts:
     | {
         initialPostUri?: string
