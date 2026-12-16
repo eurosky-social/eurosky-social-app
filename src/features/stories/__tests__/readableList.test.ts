@@ -62,4 +62,49 @@ describe('readableListStories', () => {
       'c',
     ])
   })
+
+  it('keeps a picture from any article when the readable ones have none', () => {
+    /* A picture isn't text: the reader doesn't need to read it. */
+    const pictured = story({
+      key: 'pictured',
+      lead: {...de, imageUrl: 'https://img/de.jpg'},
+      events: [
+        event({lead: {...de, imageUrl: 'https://img/de.jpg'}, articles: [en]}),
+      ],
+    })
+    const [shown] = readableListStories([pictured], ['en'])
+    expect(shown.lead?.uri).toBe('https://en')
+    expect(shown.lead?.imageUrl).toBe('https://img/de.jpg')
+  })
+
+  it('keeps a readable article’s own picture', () => {
+    const own = story({
+      key: 'own',
+      lead: {...de, imageUrl: 'https://img/de.jpg'},
+      events: [event({lead: {...en, imageUrl: 'https://img/en.jpg'}})],
+    })
+    const [shown] = readableListStories([own], ['en'])
+    expect(shown.lead?.imageUrl).toBe('https://img/en.jpg')
+  })
+
+  it('prefers a readable picture to one in another language', () => {
+    const both = story({
+      key: 'both',
+      lead: {...de, imageUrl: 'https://img/de.jpg'},
+      events: [
+        event({
+          lead: en,
+          articles: [{...en2, imageUrl: 'https://img/en2.jpg'}],
+        }),
+      ],
+    })
+    const [shown] = readableListStories([both], ['en'])
+    const pictures = [
+      shown.lead,
+      ...shown.events.flatMap(e => [e.lead, ...e.articles]),
+    ]
+      .map(a => a?.imageUrl)
+      .filter(Boolean)
+    expect(pictures).toEqual(['https://img/en2.jpg'])
+  })
 })
