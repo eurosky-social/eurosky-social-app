@@ -1,3 +1,4 @@
+import {type PolicyAgreement} from '#/components/PolicyUpdateBanner/config'
 import {type ID as PolicyUpdate202508} from '#/components/PolicyUpdateOverlay/updates/202508/config'
 import {type SessionRecord} from '#/analytics/identifiers/session'
 import {type AppViewPreference} from '#/features/appView/types'
@@ -83,11 +84,17 @@ export type Device = {
    */
   tilesOpened?: Record<string, number>
   /**
-   * Dismiss state for the policy update feed banner. Device-scoped rather than
-   * NUX-backed so dismissing is synchronous and works offline - see
-   * `#/components/PolicyUpdateBanner`.
+   * The version of the policies whose feed banner was last dismissed.
+   * Device-scoped rather than NUX-backed so dismissing is synchronous and works
+   * offline - see `#/components/PolicyUpdateBanner`.
    */
-  policyUpdateBannerDismissed?: boolean
+  policyUpdateBannerDismissedVersion?: string
+  /**
+   * EUROSKY: who has agreed to a version of the Privacy Policy and Terms before
+   * it took effect for everyone, by account DID - see
+   * `#/components/PolicyUpdateBanner/agreement`.
+   */
+  policyAgreements?: Record<string, PolicyAgreement>
   /** Device-wide override for public and authenticated AppView requests. */
   appViewOverride: AppViewPreference | undefined
   /** Device-wide image CDN base URL, replacing the build default. */
