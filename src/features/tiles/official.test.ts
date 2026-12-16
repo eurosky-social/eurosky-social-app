@@ -52,9 +52,9 @@ describe('official tiles', () => {
   const {OFFICIAL_MINIS, officialTileUri, listedOfficialMinis} = load()
 
   it('are addressed in the account of mu, by the key of their record', () => {
-    expect(
-      officialTileUri({...OFFICIAL_MINIS[0], rkey: '3n3mp4jg26k2v'}),
-    ).toBe('at://did:plc:fivmz34azxgjafrk6ogns7k5/ing.dasl.masl/3n3mp4jg26k2v')
+    expect(officialTileUri({...OFFICIAL_MINIS[0], rkey: '3n3mp4jg26k2v'})).toBe(
+      'at://did:plc:fivmz34azxgjafrk6ogns7k5/ing.dasl.masl/3n3mp4jg26k2v',
+    )
     expect(
       officialTileUri({...OFFICIAL_MINIS[0], rkey: undefined}),
     ).toBeUndefined()
