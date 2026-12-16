@@ -7,30 +7,34 @@ import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import * as Toast from '#/components/Toast'
 import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {MAX_PINNED, pinTile, unpinTile, usePinnedTiles} from '../pinned'
-import {stopMini} from '../player'
+
+type PinMiniButtonProps = {
+  /** What it is kept as among the pins: an at-URI, or `officialPinKey`. */
+  pinKey: string
+  name: string
+}
 
 /**
  * Pins a mini to the right column, or unpins it. Only there in the
  * experimental web build (`#/features/experimentalWeb`), in a window wide
  * enough to have that column.
  */
-export function PinMiniButton({
-  pinKey,
-  name,
-}: {
-  /** What it is kept as among the pins: an at-URI, or `officialPinKey`. */
-  pinKey: string
-  name: string
-}) {
+export const PinMiniButton: (props: PinMiniButtonProps) => React.ReactNode =
+  /*
+   * Outside the experimental web build there is nothing to pin to: the
+   * button is not there, and the pins are neither read nor subscribed to.
+   */
+  EXPERIMENTAL_WEB_ENABLED ? PinMiniButtonInner : () => null
+
+function PinMiniButtonInner({pinKey, name}: PinMiniButtonProps) {
   const {t: l} = useLingui()
   const {hasSession} = useSession()
   const {rightNavVisible} = useLayoutBreakpoints()
   const pinned = usePinnedTiles().includes(pinKey)
-  if (!EXPERIMENTAL_WEB_ENABLED || !hasSession || !rightNavVisible) return null
+  if (!hasSession || !rightNavVisible) return null
 
   const onPress = () => {
     if (pinned) {
-      stopMini(pinKey)
       unpinTile(pinKey)
     } else if (!pinTile(pinKey)) {
       Toast.show(

@@ -366,7 +366,6 @@ function PinItem({
       disabled={full && !isPinned}
       onPress={() => {
         if (isPinned) {
-          stopMini(pinKey)
           unpinTile(pinKey)
         } else {
           pinTile(pinKey)
@@ -597,7 +596,6 @@ function PinnedRow({
               <Menu.Item
                 label={l`Unpin ${name}`}
                 onPress={() => {
-                  stopMini(pinKey)
                   unpinTile(pinKey)
                 }}>
                 <Menu.ItemText>

@@ -20,14 +20,16 @@ beforeEach(() => {
 function loadAdded({experimental = true}: {experimental?: boolean} = {}) {
   let added!: typeof import('./officialAdded')
   let pinned!: typeof import('./pinned')
+  let player!: typeof import('./player')
   jest.isolateModules(() => {
     jest.doMock('#/features/experimentalWeb/config', () => ({
       EXPERIMENTAL_WEB_ENABLED: experimental,
     }))
     added = require('./officialAdded')
     pinned = require('./pinned')
+    player = require('./player')
   })
-  return {added, pinned}
+  return {added, pinned, player}
 }
 
 describe('the official minis added to your own', () => {
@@ -50,6 +52,17 @@ describe('the official minis added to your own', () => {
     expect(pinned.pinnedTiles()).toEqual([
       'at://did:plc:author/ing.dasl.masl/tile',
     ])
+  })
+
+  it('stops one that is removed while it plays detached in its window', () => {
+    const {added, pinned, player} = loadAdded()
+    added.addOfficialMini('weather')
+    const key = added.officialPinKey('weather')
+    pinned.pinTile(key)
+    player.playMini(key, 'window')
+    added.removeOfficialMini('weather')
+    expect(pinned.pinnedTiles()).toEqual([])
+    expect(player.playerState().key).toBeUndefined()
   })
 
   it('tells a pinned official mini from a pinned tile', () => {

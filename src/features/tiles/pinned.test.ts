@@ -18,6 +18,17 @@ function loadPinned() {
   return mod
 }
 
+/* The pins together with the player they share, fresh. */
+function loadWithPlayer() {
+  let pinned!: typeof import('./pinned')
+  let player!: typeof import('./player')
+  jest.isolateModules(() => {
+    pinned = require('./pinned')
+    player = require('./player')
+  })
+  return {pinned, player}
+}
+
 const uri = (n: number) => `at://did:plc:author/ing.dasl.masl/tile${n}`
 
 describe('the minis pinned to the side column', () => {
@@ -35,6 +46,23 @@ describe('the minis pinned to the side column', () => {
     const pinned = loadPinned()
     pinned.unpinTile(uri(2))
     expect(pinned.pinnedTiles()).toEqual([uri(1), uri(3)])
+  })
+
+  it('stops the one it unpins when it plays detached in its window', () => {
+    mockStore.set('pinnedTiles', [uri(1), uri(2)])
+    const {pinned, player} = loadWithPlayer()
+    player.playMini(uri(1), 'window')
+    pinned.unpinTile(uri(1))
+    expect(player.playerState().key).toBeUndefined()
+    expect(player.playerState().place).toBe('column')
+  })
+
+  it('leaves another mini playing when it unpins one that does not play', () => {
+    mockStore.set('pinnedTiles', [uri(1), uri(2)])
+    const {pinned, player} = loadWithPlayer()
+    player.playMini(uri(1), 'window')
+    pinned.unpinTile(uri(2))
+    expect(player.playerState()).toMatchObject({key: uri(1), place: 'window'})
   })
 
   it('moves one to the place of another, up or down', () => {

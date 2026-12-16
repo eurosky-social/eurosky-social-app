@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react'
 
 import {device} from '#/storage'
+import {stopMini} from './player'
 
 /**
  * The minis someone has pinned to the side column of a wide window,
@@ -55,7 +56,13 @@ export function pinTile(uri: string): boolean {
   return true
 }
 
+/**
+ * Unpins a mini, and stops it if it plays: a mini that plays, in the column
+ * or detached in its window, belongs to its row, and has nowhere to go back
+ * to once that is gone.
+ */
 export function unpinTile(uri: string) {
+  stopMini(uri)
   const pinned = pinnedTiles()
   if (pinned.includes(uri)) write(pinned.filter(other => other !== uri))
 }

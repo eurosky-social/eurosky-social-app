@@ -41,7 +41,6 @@ export function EmbeddedBody({
       title={title}
       height={fill ? `${fill}px` : EMBEDDED_HEIGHT}
       onLoad={() => {}}
-      onError={() => {}}
     />
   )
 }
