@@ -200,11 +200,11 @@ export function searchCatalogue(
 type TilePostsQuery = {q: string; sort: 'top' | 'latest'; pages: number}
 
 /**
- * One way of asking the app view for tile posts. `param` names the host in
- * the search's own `domain` parameter; `operator` writes it into the words
- * searched for, as `domain:<host>`.
+ * One way of asking the app view for tile posts. `operator` writes the host
+ * into the words searched for, as `domain:<host>`; `param` names it in the
+ * search's own `domain` parameter.
  */
-type DomainForm = 'param' | 'operator'
+type DomainForm = 'operator' | 'param'
 
 /**
  * The form that last answered with tile posts, tried first from then on.
@@ -215,6 +215,16 @@ const knownDomainForms = new WeakMap<Client, DomainForm>()
 
 const hasTile = (posts: PostView[]) => posts.some(post => getTileCard(post))
 
+/** When the oldest of some posts was indexed; undefined when none says. */
+function oldestIndexedAt(posts: PostView[]): string | undefined {
+  let oldest: string | undefined
+  for (const post of posts) {
+    if (!Number.isFinite(Date.parse(post.indexedAt))) continue
+    if (!oldest || post.indexedAt < oldest) oldest = post.indexedAt
+  }
+  return oldest
+}
+
 async function searchTilePosts(
   client: Client,
   params: TilePostsQuery,
@@ -223,26 +233,56 @@ async function searchTilePosts(
   const words = params.q === '*' ? '' : params.q
   const q =
     form === 'param' ? params.q : `${words} domain:${TILE_POSTS_DOMAIN}`.trim()
+  const ask = (more: {cursor?: string; until?: string}) =>
+    client.call(app.bsky.feed.searchPosts, {
+      q: more.until ? `${q} until:${more.until}` : q,
+      ...(form === 'param' ? {domain: TILE_POSTS_DOMAIN} : {}),
+      sort: params.sort,
+      limit: 100,
+      cursor: more.cursor,
+    })
   const posts: PostView[] = []
+  const seen = new Set<string>()
   let cursor: string | undefined
+  /*
+   * Set once a cursor has been refused: the pages after that are asked for
+   * by date, each one for what is older than everything read so far.
+   */
+  let byDate = false
   for (let page = 0; page < params.pages; page++) {
     let data
     try {
-      data = await client.call(app.bsky.feed.searchPosts, {
-        q,
-        ...(form === 'param' ? {domain: TILE_POSTS_DOMAIN} : {}),
-        sort: params.sort,
-        limit: 100,
-        cursor,
-      })
+      if (byDate) {
+        const until = oldestIndexedAt(posts)
+        if (!until) break
+        data = await ask({until})
+      } else {
+        try {
+          data = await ask({cursor})
+        } catch (e) {
+          // A later page that fails costs its posts, not the ones already read.
+          if (page === 0) throw e
+          /*
+           * Eurosky's app view hands out a cursor and then refuses it. Its
+           * answers come latest first whatever order is asked for, so the
+           * next page is what is older than the oldest post read, which
+           * `until:` among the words asks for.
+           */
+          const until = form === 'operator' ? oldestIndexedAt(posts) : undefined
+          if (!until) break
+          byDate = true
+          data = await ask({until})
+        }
+      }
     } catch (e) {
-      // A later page that fails costs its posts, not the ones already read.
       if (page === 0) throw e
       break
     }
-    posts.push(...data.posts)
+    const fresh = data.posts.filter(post => !seen.has(post.uri))
+    for (const post of fresh) seen.add(post.uri)
+    posts.push(...fresh)
     cursor = data.cursor
-    if (!cursor || data.posts.length === 0) break
+    if (fresh.length === 0 || (!cursor && !byDate)) break
     /*
      * A first page with no tile in it is an answer to another question (the
      * host was not understood): there is nothing to read a second one for.
@@ -256,34 +296,45 @@ async function searchTilePosts(
  * Tile posts, by the app view's search: those linking through the tiles
  * host.
  *
- * App views do not agree on how the host is named. Bluesky's takes the
- * `domain` parameter with any words, `*` included. Eurosky's ignores the
- * parameter when the words are `*` and answers with posts of every kind,
- * but honours `domain:<host>` among the words. So the form that worked last
- * is asked first, and the other form is asked when its answer has posts but
- * not one of them carries a tile, or has no posts at all where that says
- * little: when every tile post was asked for, or while it is not known
- * which form this app view takes. Without that, moving to another app view
- * would empty Trending and the search with no error to show for it.
+ * App views do not agree on how the host is named. Bluesky's and Eurosky's
+ * both take `domain:<host>` among the words, and that is asked first.
+ * Bluesky's also takes the search's `domain` parameter, with any words, `*`
+ * included; Eurosky's ignores the parameter and answers with posts of every
+ * kind, which for `*` takes it five seconds. So the parameter is only the
+ * second way, for an app view that does not read the words that way: it is
+ * asked when the first answer could not be had, has posts but not one of
+ * them carries a tile, or has no posts at all where that says little (when
+ * every tile post was asked for, or while it is not known which form this
+ * app view takes). The form that worked is asked first from then on. Without
+ * the second way, moving to another app view could empty Trending and the
+ * search with no error to show for it.
  */
 async function fetchTilePosts(
   client: Client,
   params: TilePostsQuery,
 ): Promise<PostView[]> {
   const known = knownDomainForms.get(client)
-  const first: DomainForm = known ?? 'param'
-  const second: DomainForm = first === 'param' ? 'operator' : 'param'
-  const posts = await searchTilePosts(client, params, first)
-  if (hasTile(posts)) {
+  const first: DomainForm = known ?? 'operator'
+  const second: DomainForm = first === 'operator' ? 'param' : 'operator'
+  let posts: PostView[] | undefined
+  let failure: unknown
+  try {
+    posts = await searchTilePosts(client, params, first)
+  } catch (e) {
+    failure = e
+  }
+  if (posts && hasTile(posts)) {
     knownDomainForms.set(client, first)
     return posts
   }
   // A search for words that finds nothing, asked the way that is known to work.
-  if (posts.length === 0 && known && params.q !== '*') return posts
+  if (posts?.length === 0 && known && params.q !== '*') return posts
   let others: PostView[]
   try {
     others = await searchTilePosts(client, params, second)
   } catch (e) {
+    // Neither way could be asked: the first failure is the one to report.
+    if (!posts) throw failure
     /*
      * An empty first answer stands. One with posts of other kinds was not
      * an answer about tiles, and now there is none: that is a failure, not
@@ -296,6 +347,11 @@ async function fetchTilePosts(
     knownDomainForms.set(client, second)
     return others
   }
+  /*
+   * The second way found no tiles either. If the first could not be asked
+   * at all, that is still a failure and not an empty list.
+   */
+  if (!posts) throw failure
   return []
 }
 

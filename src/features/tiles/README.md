@@ -218,15 +218,21 @@ and so does the Apps tab.
   of the rest of the tab. Posts made before cards linked through the tiles
   host are not found this way, and a build with no tiles host has neither
   search nor Trending.
-- **App views name the host differently.** Bluesky's takes the search's
-  `domain` parameter with any words, `*` included. Eurosky's ignores the
-  parameter when the words are `*` and answers with posts of every kind,
-  but honours `domain:<host>` among the words. `fetchTilePosts` asks the
-  form that worked last for that app view and, when the first page of the
-  answer has posts but no tile among them, the other one; an empty answer
-  is also asked the other way when every tile post was asked for, or while
-  it is not known which form the app view takes. So moving to another app
-  view does not empty the tab without an error.
+- **App views answer the search differently.** Bluesky's and Eurosky's
+  both take `domain:<host>` among the words searched for, so that is what
+  `fetchTilePosts` asks first. Bluesky's also takes the search's `domain`
+  parameter; Eurosky's ignores it and answers with posts of every kind
+  (which for `*` takes it five seconds), so the parameter is only the second
+  way, for an app view that does not read the words that way. It is asked
+  when the first answer could not be had, has posts but no tile among them,
+  or is empty where that says little (every tile post was asked for, or it
+  is not yet known which form the app view takes). The form that worked is
+  remembered for that app view. Eurosky's also ignores the order asked for
+  (its answers come latest first) and hands out a cursor it then refuses, so
+  a page after the first is asked for by date when its cursor fails: what
+  is older than the oldest post read, with `until:` among the words. Trending
+  does not need the app view's order: it works out its own from the posts
+  of the week.
 - **Trending** is narrower than search on purpose. It is the dozen tiles
   doing best right now among those that may be listed (`tileIsListable`):
   a tile needs an icon of its own, and must not be one the curation hides,
