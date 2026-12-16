@@ -20,6 +20,7 @@ import {PlusSmall_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 
 export function DesktopFeeds() {
   const t = useTheme()
@@ -64,18 +65,23 @@ export function DesktopFeeds() {
 
   return (
     <View
-      style={[
-        a.flex_1,
-        web({
-          gap: 2,
-          /*
-           * Small padding prevents overflow prior to actually overflowing the
-           * height of the screen with lots of feeds.
-           */
-          paddingTop: 2,
-          overflowY: 'auto',
-        }),
-      ]}>
+      style={
+        EXPERIMENTAL_WEB_ENABLED
+          ? // EUROSKY: the column scrolls as a whole (`ExperimentalColumn`).
+            [web({gap: 2})]
+          : [
+              a.flex_1,
+              web({
+                gap: 2,
+                /*
+                 * Small padding prevents overflow prior to actually
+                 * overflowing the height of the screen with lots of feeds.
+                 */
+                paddingTop: 2,
+                overflowY: 'auto',
+              }),
+            ]
+      }>
       {pinnedFeedInfos.map((feedInfo, index) => {
         const feed = feedInfo.feedDescriptor
         const current =
