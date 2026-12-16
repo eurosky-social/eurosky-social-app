@@ -1,4 +1,5 @@
 import {type DutchArticle, type DutchThread} from '#/features/news/dutch/types'
+import {localDay} from './events'
 
 /** The article a story is shown by, and the image to show with it. */
 export type ReaderArticle = {
@@ -87,6 +88,13 @@ export function isReadable(
   return !!code && languages.some(l => primaryLanguage(l) === code)
 }
 
+/** Publication times of the articles, in milliseconds, skipping bad dates. */
+function publishedTimes(articles: readonly DutchArticle[]): number[] {
+  return articles
+    .map(article => new Date(article.publishedAt).getTime())
+    .filter(time => !Number.isNaN(time))
+}
+
 /*
  * The language filter for the story page: languages are a filter, not an
  * order, so anything the reader cannot read is left out rather than ranked
@@ -98,6 +106,14 @@ export function isReadable(
  * dropped. An event's own headline is kept only when its lead is readable,
  * since the headline is that article's title, and its counts go so they are
  * counted from what is shown. Null when nothing in it is readable.
+ *
+ * Dates follow what is shown too. The service dates an event by its first
+ * article in any language, and a story by the first and last articles it
+ * saw, so an event of German articles from 10 Dec could read "8 Dec" because
+ * of a Dutch article the reader never sees. Each event's day becomes the
+ * reader's local day of its first readable article, and the story's
+ * `firstSeen` and `lastSeen` its first and last readable articles, matching
+ * the timeline, which counts the same articles.
  */
 export function readableStory<T extends Pick<DutchThread, 'lead' | 'events'>>(
   story: T,
@@ -113,9 +129,12 @@ export function readableStory<T extends Pick<DutchThread, 'lead' | 'events'>>(
     if (articles.length === 0) return []
     const leadReadable = readable(event.lead)
     const [lead, ...rest] = articles
+    const times = publishedTimes(articles)
     return [
       {
         ...event,
+        day:
+          times.length > 0 ? localDay(new Date(Math.min(...times))) : event.day,
         lead,
         articles: rest,
         headline: leadReadable ? event.headline : null,
@@ -127,7 +146,19 @@ export function readableStory<T extends Pick<DutchThread, 'lead' | 'events'>>(
   const lead = readable(story.lead)
     ? story.lead
     : (events.find(event => event.lead?.title)?.lead ?? events[0].lead)
-  return {...story, lead, events}
+  const times = publishedTimes(
+    events.flatMap(event =>
+      (event.lead ? [event.lead] : []).concat(event.articles),
+    ),
+  )
+  const seen =
+    times.length > 0 && 'firstSeen' in story
+      ? {
+          firstSeen: new Date(Math.min(...times)).toISOString(),
+          lastSeen: new Date(Math.max(...times)).toISOString(),
+        }
+      : {}
+  return {...story, lead, events, ...seen}
 }
 
 /** Whether a Bluesky post is written in one of the reader's languages. */

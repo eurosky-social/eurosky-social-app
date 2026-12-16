@@ -1,3 +1,4 @@
+import {localDay} from '../events'
 import {
   isReadable,
   isReadablePost,
@@ -181,6 +182,35 @@ describe('readableStory', () => {
       events: [event({lead: en, counts: {posts: 0, articles: 9, outlets: 9}})],
     })
     expect(readableStory(s, ['en'])?.events[0].counts).toBeUndefined()
+  })
+
+  it('dates events and the story by the articles the reader can read', () => {
+    const nl = article({
+      uri: 'https://nl',
+      lang: 'nl',
+      publishedAt: '2026-12-08T12:00:00Z',
+    })
+    const de1 = article({
+      uri: 'https://de1',
+      lang: 'de',
+      publishedAt: '2026-12-10T12:00:00Z',
+    })
+    const de2 = article({
+      uri: 'https://de2',
+      lang: 'de',
+      publishedAt: '2026-12-11T09:30:00Z',
+    })
+    const s = story({
+      firstSeen: '2026-12-08T12:00:00Z',
+      lastSeen: '2026-12-12T08:00:00Z',
+      events: [event({day: '2026-12-08', lead: nl, articles: [de2, de1]})],
+    })
+    const readable = readableStory(s, ['de'])
+    expect(readable?.events[0].day).toBe(
+      localDay(new Date('2026-12-10T12:00:00Z')),
+    )
+    expect(readable?.firstSeen).toBe('2026-12-10T12:00:00.000Z')
+    expect(readable?.lastSeen).toBe('2026-12-11T09:30:00.000Z')
   })
 
   it('is null when nothing is readable', () => {

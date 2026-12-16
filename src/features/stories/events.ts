@@ -1,5 +1,13 @@
 import {type DutchEvent} from '#/features/news/dutch/types'
 
+/** A date's day in the reader's own time zone, `YYYY-MM-DD`. */
+export function localDay(date: Date) {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 /**
  * A story's events, newest day first. The service documents day order but
  * has sent most recent first too, so the app sorts. Events of the same day
