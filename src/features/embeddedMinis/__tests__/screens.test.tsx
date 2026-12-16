@@ -43,6 +43,9 @@ function build({
   let routes!: typeof import('#/routes')
   jest.isolateModules(() => {
     jest.doMock('#/env', () => ({IS_WEB: true, IS_NATIVE: false}))
+    // A fresh copy of react-native, so the web stays in this load.
+    const {Platform}: typeof import('react-native') = require('react-native')
+    Platform.OS = 'web'
     screens = require('../screens')
     routes = require('#/routes')
   })

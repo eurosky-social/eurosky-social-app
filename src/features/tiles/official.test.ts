@@ -31,6 +31,9 @@ function load({
       IS_NATIVE: platform === 'native',
       IS_WEB: platform === 'web',
     }))
+    // A fresh copy of react-native, so this platform stays in this load.
+    const {Platform}: typeof import('react-native') = require('react-native')
+    Platform.OS = platform === 'web' ? 'web' : 'ios'
     jest.doMock('#/routes', () => ({
       router: {
         matchName: (name: string) => (screens.includes(name) ? {} : undefined),

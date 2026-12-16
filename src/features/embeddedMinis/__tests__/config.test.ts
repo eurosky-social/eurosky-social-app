@@ -19,7 +19,9 @@ function load({
   set('EXPO_PUBLIC_HOSTED_MINIS', hosted)
   let config: Config | undefined
   jest.isolateModules(() => {
-    jest.doMock('#/env', () => ({IS_WEB: platform === 'web'}))
+    // A fresh copy of react-native, so this platform stays in this load.
+    const {Platform}: typeof import('react-native') = require('react-native')
+    Platform.OS = platform === 'web' ? 'web' : 'ios'
     config = require('../config')
   })
   return config!
