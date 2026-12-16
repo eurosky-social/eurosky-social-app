@@ -11,6 +11,7 @@ import * as Layout from '#/components/Layout'
 import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {useRecordRead} from '#/features/recentlyRead'
 import {ShareButton} from '#/features/stories/components/ShareButton'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
 import {StoriesWidth} from '#/features/stories/components/StoriesWidth'
@@ -58,6 +59,25 @@ export function StoryScreen({route, navigation}: Props) {
     lists: topic ? [{sort: 'burst', topic, limit: RELATED_LIMIT}] : [],
   })
   useSetTitle((live ? readable?.lead?.title : thread?.headline) || l`Story`)
+  useRecordRead(
+    live && readable?.lead?.title
+      ? {
+          href: storyHref(live.key),
+          kind: 'story',
+          title: readable.lead.title,
+          source: readable.lead.outlet?.name ?? undefined,
+          /* The lead's picture, else any other picture in the story. */
+          image:
+            readable.lead.imageUrl ||
+            readable.events
+              .flatMap(event =>
+                (event.lead ? [event.lead] : []).concat(event.articles),
+              )
+              .find(article => !!article.imageUrl)?.imageUrl ||
+            undefined,
+        }
+      : undefined,
+  )
 
   /*
    * A key another story took over answers with its successor: put the

@@ -5,6 +5,7 @@ import {type AppViewTransferCheckpoint} from '#/features/appViewTransfer/types'
 import {type Gif} from '#/features/gifPicker/types'
 import {type InviteThemeKey} from '#/features/inviteFriends/themes'
 import {type NewsPreferences} from '#/features/newsPreferences/types'
+import {type RecentRead} from '#/features/recentlyRead/types'
 import {type Geolocation} from '#/geolocation/types'
 
 /**
@@ -134,4 +135,10 @@ export type Account = {
    * only copy. See `src/features/newsPreferences/README.md`.
    */
   newsPreferences?: NewsPreferences
+
+  /**
+   * Articles, stories and videos the reader opened in Mu News, newest first,
+   * for Recently read on You. On this device only.
+   */
+  recentlyRead?: RecentRead[]
 }

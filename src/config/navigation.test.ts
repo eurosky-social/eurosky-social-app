@@ -48,7 +48,6 @@ it.each(['sidebar', 'drawer'] as const)(
       'publisher',
       'profile',
       'following',
-      'saved',
       'latest',
     ])
   },

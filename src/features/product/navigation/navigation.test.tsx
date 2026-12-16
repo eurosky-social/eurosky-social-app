@@ -328,8 +328,9 @@ describe('news navigation (#5)', () => {
     }).map(destination => destination.id)
 
   it.each(['sidebar', 'drawer'] as const)(
-    'puts the five slots then Following, Saved and Latest in the signed-in %s',
+    'puts the five slots then Following and Latest in the signed-in %s',
     surface => {
+      /* Saved lives on You, so it has no place of its own (EUR-765). */
       expect(ids(true, surface)).toEqual([
         'home',
         'stories',
@@ -337,12 +338,10 @@ describe('news navigation (#5)', () => {
         'publisher',
         'profile',
         'following',
-        'saved',
         'latest',
       ])
       expect(news.navigation.groups).toEqual({
         following: 'secondary',
-        saved: 'secondary',
         latest: 'secondary',
       })
     },
@@ -369,6 +368,7 @@ describe('news navigation (#5)', () => {
     expect(newsDestinations.publisher.label.message).toBe('Publications')
     expect(newsDestinations.publisher.href).toBe('/publications')
     expect(newsDestinations.profile.label.message).toBe('You')
+    expect(newsDestinations.profile.href).toBe('/you')
     expect(newsDestinations.shorts.label.message).toBe('Videos')
     expect(newsDestinations.shorts).toMatchObject({
       href: '/watch',
@@ -425,16 +425,15 @@ describe('navigation groups', () => {
       undefined,
       'secondary',
       undefined,
-      undefined,
     ])
   })
 
-  it('marks only Following, Saved and Latest as secondary', () => {
+  it('marks only Following and Latest as secondary', () => {
     expect(
       sidebar
         .filter(item => isSecondaryDestination(item, news.navigation))
         .map(item => item.id),
-    ).toEqual(['following', 'saved', 'latest'])
+    ).toEqual(['following', 'latest'])
   })
 
   it('has no groups for the social product', () => {

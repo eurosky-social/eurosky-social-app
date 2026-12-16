@@ -15,6 +15,7 @@ import * as Layout from '#/components/Layout'
 import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {Text} from '#/components/Typography'
+import {useRecordRead} from '#/features/recentlyRead'
 import {StoriesWidth} from '#/features/stories/components/StoriesWidth'
 import {ConversationList} from '#/features/stories/components/StoryConversation'
 import {relatedVideos} from '#/features/watch/related'
@@ -24,6 +25,7 @@ import {
   useWatchVideoConversation,
   useWatchVideoQuery,
 } from '#/features/watch/videoPage'
+import {toWatchVideo, watchVideoHref} from '#/features/watch/videos'
 import {type app} from '#/lexicons'
 import {UpNext} from './components/UpNext'
 import {VideoDetails} from './components/VideoDetails'
@@ -51,7 +53,20 @@ export function WatchVideoScreen({
   const query = useWatchVideoQuery({uri})
   const post = query.data?.post
   const record = post?.record as app.bsky.feed.post.Main | undefined
-  useSetTitle(record?.text ? splitVideoText(record.text).title : l`Video`)
+  const title = record?.text ? splitVideoText(record.text).title : undefined
+  useSetTitle(title || l`Video`)
+  const video = post ? toWatchVideo(post) : null
+  useRecordRead(
+    post && title
+      ? {
+          href: watchVideoHref(post),
+          kind: 'video',
+          title,
+          source: post.author.displayName?.trim() || post.author.handle,
+          image: video?.card.thumbnail ?? undefined,
+        }
+      : undefined,
+  )
   return (
     <Layout.Screen
       testID="watchVideoScreen"

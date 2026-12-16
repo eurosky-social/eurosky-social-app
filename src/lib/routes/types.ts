@@ -47,6 +47,12 @@ export type CommonNavigatorParams = {
   /** Every publication, filtered by the params, which are all optional. */
   PublicationsAll:
     {kind?: string; country?: string; language?: string; q?: string} | undefined
+  /** The reader's own page in Mu News: not a profile, only theirs. */
+  You: undefined
+  /** Every publication the reader follows. */
+  YouPublications: undefined
+  /** Every journalist and desk the reader follows. */
+  YouPeople: undefined
   Following: undefined
   LatestNews: undefined
   Stories: undefined

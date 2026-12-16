@@ -179,6 +179,8 @@ import {VideoFeed} from '#/screens/VideoFeed'
 import {WatchScreen} from '#/screens/Watch'
 import {WatchShelfScreen} from '#/screens/Watch/Shelf'
 import {WatchVideoScreen} from '#/screens/Watch/Video'
+import {YouScreen} from '#/screens/You'
+import {YouPeopleScreen, YouPublicationsScreen} from '#/screens/You/SeeAll'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
   EmailDialogScreenID,
@@ -303,6 +305,32 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="PublicationsAll"
         getComponent={() => AllPublicationsScreen}
         options={{title: title(msg`All publications`)}}
+      />
+      <Stack.Screen
+        name="You"
+        getComponent={() => YouScreen}
+        options={{
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="YouPublications"
+        getComponent={() => YouPublicationsScreen}
+        options={{
+          title: title(msg`Publications you follow`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="YouPeople"
+        getComponent={() => YouPeopleScreen}
+        options={{
+          title: title(msg`Journalists and desks you follow`),
+          requireAuth: true,
+        }}
       />
       <Stack.Screen
         name="Publisher"
@@ -1209,7 +1237,8 @@ function MyProfileTabNavigator() {
         // MyProfile is not in AllNavigationParams - asserting as Profile at least
         // gives us typechecking for initialParams -sfn
         name={'MyProfile' as 'Profile'}
-        getComponent={() => ProfileScreen}
+        /* Mu News has the reader's own page here, not their profile. */
+        getComponent={() => (PRODUCT.id === 'news' ? YouScreen : ProfileScreen)}
         initialParams={{name: 'me', hideBackButton: true}}
       />
       {commonScreens(MyProfileTab as unknown as typeof Flat)}

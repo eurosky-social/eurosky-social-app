@@ -61,7 +61,6 @@
         "publisher",
         "profile",
         "following",
-        "saved",
         "latest"
       ],
       "drawer": [
@@ -71,7 +70,6 @@
         "publisher",
         "profile",
         "following",
-        "saved",
         "latest"
       ],
       "bottomBar": [
@@ -93,7 +91,6 @@
       ],
       "groups": {
         "following": "secondary",
-        "saved": "secondary",
         "latest": "secondary"
       }
     },
@@ -140,6 +137,15 @@
           "contentWidth": "wide"
         },
         "PublicationsAll": {
+          "contentWidth": "wide"
+        },
+        "You": {
+          "contentWidth": "wide"
+        },
+        "YouPublications": {
+          "contentWidth": "wide"
+        },
+        "YouPeople": {
           "contentWidth": "wide"
         },
         "Watch": {

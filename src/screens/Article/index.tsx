@@ -8,11 +8,13 @@ import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
+import {useRecordRead} from '#/features/recentlyRead'
 import {toArticlePage} from '#/features/stories/articlePage'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
 import {StoriesWidth} from '#/features/stories/components/StoriesWidth'
 import {StoryConversation} from '#/features/stories/components/StoryConversation'
 import {publisherDids} from '#/features/stories/conversation'
+import {articleHref} from '#/features/stories/links'
 import {
   useArticleLookupQuery,
   useStoryEventQuery,
@@ -41,6 +43,17 @@ export function ArticleScreen({route}: Props) {
   /* Wait for the event when there is one: it holds the picture and summary. */
   const waiting = lookup.isLoading || (!!found?.event && eventQuery.isLoading)
   useSetTitle(page?.title ?? l`Article`)
+  useRecordRead(
+    page && !waiting && page.title !== page.uri
+      ? {
+          href: articleHref(url),
+          kind: 'article',
+          title: page.title,
+          source: page.outletName ?? undefined,
+          image: page.imageUrl ?? undefined,
+        }
+      : undefined,
+  )
 
   const surfaces = useNewsSurfaces()
   return (

@@ -316,8 +316,17 @@ export function getNavigationDestinations(
               context: "news app navigation: the reader's own profile",
             })
           : msg`Profile`,
-      href: account ? makeProfileLink(account) : '/profile/me',
-      routes: ['Profile', 'MyProfile'],
+      /* Mu News has the reader's own page in place of their profile. */
+      href:
+        product.id === 'news'
+          ? '/you'
+          : account
+            ? makeProfileLink(account)
+            : '/profile/me',
+      routes:
+        product.id === 'news'
+          ? ['You', 'YouPublications', 'YouPeople', 'MyProfile']
+          : ['Profile', 'MyProfile'],
       icons: {inactive: Profile, active: ProfileFilled},
       metricItem: 'profile',
       tab: 'MyProfile',
