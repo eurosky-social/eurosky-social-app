@@ -393,6 +393,10 @@ describe('parseEmbedPlayerFromUrl', () => {
 
     'https://vimeo.com/videoId',
     'https://vimeo.com/videoId?autoplay=0',
+    'https://vimeo.com/123456789/bb449a6e9c',
+    'https://vimeo.com/123456789/bb449a6e9c?share=copy',
+    'https://vimeo.com/123456789?h=bb449a6e9c',
+    'https://vimeo.com/123456789/not-a-hash',
 
     'https://giphy.com/gifs/some-random-gif-name-gifId',
     'https://giphy.com/gif/some-random-gif-name-gifId',
@@ -657,6 +661,29 @@ describe('parseEmbedPlayerFromUrl', () => {
       type: 'vimeo_video',
       source: 'vimeo',
       playerUri: 'https://player.vimeo.com/video/videoId?autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri: 'https://player.vimeo.com/video/123456789?autoplay=1',
     },
 
     {

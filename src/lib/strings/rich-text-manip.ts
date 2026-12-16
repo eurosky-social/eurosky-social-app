@@ -1,37 +1,21 @@
-import {type Facet, type RichText, UnicodeString} from '@bsky/sdk/richtext'
+import {type RichText, UnicodeString} from '@bsky/sdk/richtext'
 
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {toShortUrl} from './url-helpers'
 
-/**
- * Shortens the text of each link to its address without the protocol, cut
- * off after a few characters of path. Facets in `keep`, such as the links an
- * edit left alone, keep their text, but still move when links before them get
- * shorter.
- */
-export function shortenLinks(rt: RichText, keep: Facet[] = []): RichText {
+export function shortenLinks(rt: RichText): RichText {
   if (!rt.facets?.length) {
     return rt
   }
   rt = rt.clone()
-  // clone() copies the facets, so find the ones to keep by their range.
-  const kept = new Set(
-    rt.facets?.filter(facet =>
-      keep.some(
-        k =>
-          k.index.byteStart === facet.index.byteStart &&
-          k.index.byteEnd === facet.index.byteEnd,
-      ),
-    ),
-  )
   // enumerate the link facets
   if (rt.facets) {
     for (const facet of rt.facets) {
       const isLink = !!facet.features.find(f =>
         bsky.isType(app.bsky.richtext.facet.link, f),
       )
-      if (!isLink || kept.has(facet)) {
+      if (!isLink) {
         continue
       }
 
@@ -39,14 +23,8 @@ export function shortenLinks(rt: RichText, keep: Facet[] = []): RichText {
       const {byteStart, byteEnd} = facet.index
       const url = rt.unicodeText.slice(byteStart, byteEnd)
       const shortUrl = toShortUrl(url)
-      /*
-       * Leave text that doesn't shorten alone, such as a link with custom
-       * text kept through an edit. Replacing it anyway would move the facets
-       * after it by its UTF-16 length instead of its byte length.
-       */
-      if (shortUrl === url) {
-        continue
-      }
+      // Avoid shifting subsequent UTF-8 facets for unchanged multi-byte text.
+      if (shortUrl === url) continue
       const shortened = new UnicodeString(shortUrl)
 
       // insert the shorten URL

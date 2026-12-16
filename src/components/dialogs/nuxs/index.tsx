@@ -18,6 +18,10 @@ import {useProfileQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession} from '#/state/session'
 import {useOnboardingState} from '#/state/shell'
 import {
+  EditPostsAnnouncement,
+  enabled as isEditPostsAnnouncementEnabled,
+} from '#/components/dialogs/nuxs/EditPostsAnnouncement'
+import {
   enabled as isGroupChatsAnnouncementEnabled,
   GroupChatsAnnouncement,
 } from '#/components/dialogs/nuxs/GroupChatsAnnouncement'
@@ -47,6 +51,10 @@ const queuedNuxs: {
   {
     id: Nux.MuForYouFeedAnnouncement,
     enabled: isMuForYouFeedAnnouncementEnabled,
+  },
+  {
+    id: Nux.EditPostsAnnouncement,
+    enabled: isEditPostsAnnouncementEnabled,
   },
   {
     id: Nux.GroupChatsAnnouncement,
@@ -206,6 +214,7 @@ function Inner({
       {activeNux === Nux.MuForYouFeedAnnouncement && (
         <MuForYouFeedAnnouncement />
       )}
+      {activeNux === Nux.EditPostsAnnouncement && <EditPostsAnnouncement />}
       {activeNux === Nux.GroupChatsAnnouncement && <GroupChatsAnnouncement />}
       {/*
         Mounted unconditionally: it gates the announcement on `activeNux`

@@ -1,5 +1,6 @@
 import {getBlobCidString} from '@atproto/lex'
 
+import {getEditedAt} from '#/features/editPost/metadata'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -44,4 +45,24 @@ export function postCidMatch(
   } else if (bsky.isType(app.bsky.embed.external.main, embed)) {
     if (getBlobCidString(embed.external.thumb) === subjectCid) return 'embed'
   }
+}
+
+/*
+ * Ozone only returns the reported record for an old CID when it's one of the
+ * post's accepted versions, so a different live CID alongside that record
+ * means the post was edited after the report. `editedAt` alone isn't enough: a
+ * post deleted and recreated at the same rkey can be edited too.
+ */
+export function isEditedSinceReport(
+  post: Pick<app.bsky.feed.defs.PostView, 'cid' | 'editedAt'> & {
+    record?: unknown
+  },
+  subjectCid: string,
+  reportRecord: unknown,
+) {
+  return (
+    !!getEditedAt(post) &&
+    post.cid !== subjectCid &&
+    bsky.matches(app.bsky.feed.post, reportRecord)
+  )
 }

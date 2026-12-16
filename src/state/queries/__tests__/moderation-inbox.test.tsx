@@ -29,7 +29,7 @@ jest.mock('#/analytics/features', () => {
 
 jest.mock('#/components/Toast', () => ({show: jest.fn()}))
 jest.mock('#/state/session', () => ({
-  useAppviewClient: () => ({call: mockCall}),
+  useFirstPartyProxyClient: () => ({call: mockCall}),
   useSession: () => ({
     hasSession: true,
     currentAccount: {did: 'did:plc:viewer'},

@@ -8,6 +8,7 @@ import {CountWheel} from '#/lib/custom-animations/CountWheel'
 import {AnimatedLikeIcon} from '#/lib/custom-animations/LikeIcon'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {
+  getShadowedPostRecord,
   POST_TOMBSTONE,
   type Shadow,
   usePostShadow,
@@ -124,7 +125,7 @@ function ReaderSeamInner({
   const logContext = 'PostThreadItem'
 
   const shadow = postShadow
-  const record = post.value.post.record
+  const record = getShadowedPostRecord(postShadow, post.value.post.record)
   const moderation = post.moderation
 
   const [queueLike, queueUnlike] = usePostLikeMutationQueue(

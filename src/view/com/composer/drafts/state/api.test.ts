@@ -34,7 +34,6 @@ it('restores legacy seasonal drafts as ordinary posts without losing their text'
   let state = createComposerState({
     initText: 'Trick or treat',
     initExternalUri: undefined,
-    initEditPost: undefined,
     initMention: undefined,
     initImageUris: undefined,
     initQuoteUri: undefined,

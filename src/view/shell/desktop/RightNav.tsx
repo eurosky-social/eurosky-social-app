@@ -1,4 +1,5 @@
-import {ScrollView, View} from 'react-native'
+import {useState} from 'react'
+import {ScrollView, useWindowDimensions, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -21,15 +22,27 @@ import {ButtonIcon, ButtonText} from '#/components/Button'
 import {Message_Stroke2_Corner0_Rounded as Message} from '#/components/icons/Message'
 import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
 import {InlineLinkText, Link} from '#/components/Link'
+import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
+import {
+  APP_QR_CARD_MARGIN,
+  APP_QR_CARD_WIDTH,
+  AppQrCard,
+} from '#/features/appQrCard'
 import {FrontpageRightRail} from '#/features/frontpages/components/FrontpageRightRail'
 import {NewsroomRightRail as LegacyFrontpageRightRail} from '#/features/frontpages/legacy/NewsroomRightRail'
 import {NewsArticleRightRail} from '#/features/news/article/NewsArticleRightRail'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedRightRail as LegacyNewsFeedRightRail} from '#/features/newsFeed/legacy/NewsFeedRightRail'
 
-export function DesktopRightNav({routeName}: {routeName: string}) {
+export function DesktopRightNav({
+  routeName,
+  routeParams,
+}: {
+  routeName: string
+  routeParams?: object
+}) {
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession} = useSession()
@@ -47,6 +60,8 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
   const {rightNavVisible, centerColumnOffset, leftNavMinimal} =
     useLayoutBreakpoints()
+  const {width: windowWidth} = useWindowDimensions()
+  const [height, setHeight] = useState(0)
 
   /*
    * The news hub pages lay themselves out across the center and right
@@ -79,6 +94,17 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   }
 
   const width = centerColumnOffset ? 250 : 300
+  const translateX = 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
+  const outerWidth = width + gutters.paddingLeft + 2
+
+  /*
+   * The app QR card is fixed to the viewport corner. When it's horizontally
+   * over this sidebar it must fit below the sidebar's content. Ignores the
+   * scrollbar offset, which is only non-zero while a modal is open.
+   */
+  const right = windowWidth / 2 + translateX + outerWidth
+  const qrCardOverlaps =
+    windowWidth - APP_QR_CARD_MARGIN - APP_QR_CARD_WIDTH < right
 
   // The news surfaces swap the default search/feeds column for their own
   // rails, each cross-linking the other.
@@ -134,6 +160,7 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
 
   return (
     <View
+      onLayout={e => setHeight(e.nativeEvent.layout.height)}
       style={[
         gutters,
         a.gap_lg,
@@ -141,16 +168,11 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         web({
           position: 'fixed',
           left: '50%',
-          transform: [
-            {
-              translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
-            },
-            ...a.scrollbar_offset.transform,
-          ],
+          transform: [{translateX}, ...a.scrollbar_offset.transform],
           /**
            * Compensate for the right padding above (2px) to retain intended width.
            */
-          width: width + gutters.paddingLeft + 2,
+          width: outerWidth,
           maxHeight: '100vh',
         }),
       ]}>
@@ -207,6 +229,16 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
           <AppLanguageDropdown />
         </View>
       )}
+
+      {/* Portaled out of this view, whose transform would anchor `fixed` */}
+      <Portal>
+        <AppQrCard
+          routeName={routeName}
+          routeParams={routeParams}
+          avoidTop={qrCardOverlaps ? height - gutters.paddingBottom : 0}
+          aboveBottomBar={leftNavMinimal}
+        />
+      </Portal>
     </View>
   )
 }

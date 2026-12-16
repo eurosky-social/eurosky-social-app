@@ -34,6 +34,11 @@ func run(args []string) {
 			Action: serve,
 			Flags: []cli.Flag{
 				&cli.StringFlag{
+					Name:    "events-api-host",
+					Usage:   "Analytics API host; empty disables server events",
+					EnvVars: []string{"EVENTS_API_HOST"},
+				},
+				&cli.StringFlag{
 					Name:  "appview-host",
 					Usage: "scheme, hostname, and port of PDS instance",
 					Value: "http://localhost:2584",
