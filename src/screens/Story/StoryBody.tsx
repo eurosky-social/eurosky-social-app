@@ -8,7 +8,6 @@ import {Link} from '#/components/Link'
 import {OutletAvatarsProvider} from '#/components/news/OutletLogo'
 import {Section, SectionHeading} from '#/components/news/section'
 import {StoryHeader} from '#/components/news/StoryHeader'
-import {useNewsSurfaces} from '#/components/news/surfaces'
 import {Text} from '#/components/Typography'
 import {useThemeName} from '#/features/news/dutch/queries'
 import {
@@ -19,13 +18,9 @@ import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {EventCoverage} from '#/features/stories/components/EventCoverage'
 import {renderStorySlot} from '#/features/stories/components/StoryGroup'
-import {
-  StoryStats,
-  useFilterName,
-} from '#/features/stories/components/StoryStats'
-import {type CoverageFilter, matchesFilter} from '#/features/stories/coverage'
+import {StoryStats} from '#/features/stories/components/StoryStats'
 import {sortEventsNewestFirst} from '#/features/stories/events'
-import {isReadable, readableStory} from '#/features/stories/language'
+import {readableStory} from '#/features/stories/language'
 import {
   eventArticles,
   relatedStories,
@@ -53,7 +48,7 @@ export function StoryBody({
   video,
   action,
 }: {
-  /** The whole story: its figures show how far it has spread. */
+  /** The whole story: its outlets' logos are looked up from it. */
   story: DutchThread
   /** The story with only what the reader can read (`readableStory`). */
   readable?: DutchThread
@@ -69,11 +64,8 @@ export function StoryBody({
   const languages = useNewsLanguages()
   const themeName = useThemeName()
   const top = toStoryTopLine(readable, languages)
-  const timeline = storyTimeline(story.events)
   const closed = story.state === 'closed'
   const articles = story.events.flatMap(eventArticles)
-  const readableArticles = readable.events.flatMap(eventArticles)
-  const [filter, setFilter] = useState<CoverageFilter | null>(null)
 
   const main = (
     <>
@@ -83,27 +75,14 @@ export function StoryBody({
         action={action}
         stats={
           <StoryStats
-            top={top}
-            timeline={timeline}
-            articles={articles}
-            filter={filter}
-            onFilter={setFilter}
-            isYours={row =>
-              row.kind === 'language' && isReadable(row.code, languages)
-            }
-            canFilter={row =>
-              readableArticles.some(article => matchesFilter(article, row))
-            }
+            articles={readable.events.flatMap(eventArticles)}
+            timeline={storyTimeline(readable.events)}
           />
         }
       />
       {!gtTablet && aside}
       {video}
-      <Coverage
-        story={readable}
-        filter={filter}
-        onClearFilter={() => setFilter(null)}
-      />
+      <Coverage story={readable} />
       <RelatedStories
         stories={related ? relatedStories(related, story.key) : []}
       />
@@ -134,29 +113,13 @@ export function StoryBody({
   )
 }
 
-/**
- * Coverage by event, newest first. With a filter, only the events with a
- * matching article, and a chip that says so and clears it.
- */
-function Coverage({
-  story,
-  filter,
-  onClearFilter,
-}: {
-  story: DutchThread
-  filter: CoverageFilter | null
-  onClearFilter: () => void
-}) {
-  const t = useTheme()
-  const surfaces = useNewsSurfaces()
+/** Coverage by event, newest first. */
+function Coverage({story}: {story: DutchThread}) {
   const {t: l} = useLingui()
-  const filterName = useFilterName()
   const [showAll, setShowAll] = useState(false)
-  const events = sortEventsNewestFirst(story.events).filter(event =>
-    eventArticles(event).some(article => matchesFilter(article, filter)),
-  )
+  const events = sortEventsNewestFirst(story.events)
   const shown = showAll ? events : events.slice(0, EVENTS_SHOWN)
-  if (events.length === 0 && !filter) return null
+  if (events.length === 0) return null
   return (
     <View testID="storyCoverage" style={[a.gap_3xl]}>
       <SectionHeading
@@ -165,40 +128,8 @@ function Coverage({
           context: 'story page section: the articles, grouped by event',
         })}
       />
-      {filter && (
-        <View
-          style={[
-            a.flex_row,
-            a.align_center,
-            a.flex_wrap,
-            a.gap_sm,
-            a.px_md,
-            a.py_sm,
-            a.rounded_md,
-            {backgroundColor: surfaces.card},
-          ]}>
-          <Text style={[a.flex_1, a.text_sm, t.atoms.text]}>
-            <Trans>
-              Showing coverage from{' '}
-              <Text style={[a.text_sm, a.font_bold, t.atoms.text]}>
-                {filterName(filter)}
-              </Text>
-            </Trans>
-          </Text>
-          <Button
-            testID="storyCoverageClearFilter"
-            label={l`Show all coverage`}
-            color="secondary"
-            size="tiny"
-            onPress={onClearFilter}>
-            <ButtonText>
-              <Trans>Show all</Trans>
-            </ButtonText>
-          </Button>
-        </View>
-      )}
       {shown.map(event => (
-        <EventCoverage key={event.key} event={event} filter={filter} />
+        <EventCoverage key={event.key} event={event} />
       ))}
       {!showAll && events.length > EVENTS_SHOWN && (
         <Button
