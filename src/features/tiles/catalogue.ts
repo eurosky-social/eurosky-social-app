@@ -689,14 +689,23 @@ export function useTrendingTilesQuery(hidden: TilesHidden) {
     staleTime: STALE.MINUTES.FIVE,
     gcTime: GCTIME.INFINITY,
   })
-  return {
-    data: query.data,
-    refetch: query.refetch,
-    isWaiting:
-      query.isPending ||
-      (query.isFetching &&
-        (!query.data || isTooOldToShow(query.dataUpdatedAt))),
-  }
+  return {...shownTrending(query), refetch: query.refetch}
+}
+
+/**
+ * What Trending shows of its query. A saved list too old to show is never
+ * shown: not while a new one is made, and not after making one failed,
+ * which is then an error to try again from rather than an old list.
+ */
+export function shownTrending(query: {
+  data: TrendingTile[] | undefined
+  dataUpdatedAt: number
+  isPending: boolean
+  isFetching: boolean
+}): {data: TrendingTile[] | undefined; isWaiting: boolean} {
+  const data =
+    query.data && !isTooOldToShow(query.dataUpdatedAt) ? query.data : undefined
+  return {data, isWaiting: query.isPending || (query.isFetching && !data)}
 }
 
 /**

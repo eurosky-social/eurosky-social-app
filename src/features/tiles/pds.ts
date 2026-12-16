@@ -100,23 +100,47 @@ const DOWN_MS = 2 * 60e3
 
 /** Until when each PDS that failed a read is left alone. */
 const downUntil = new Map<string, number>()
+/** When each read a PDS has not answered yet was sent, by PDS. */
+const outstanding = new Map<string, Set<{sentAt: number}>>()
+/** When each PDS last answered. */
+const lastAnswerAt = new Map<string, number>()
+
 /** When the oldest read a PDS has not answered yet was sent. */
-const waitingSince = new Map<string, number>()
-/** When any PDS last answered: what tells a PDS that is down from no network. */
-let lastAnswerAt = 0
+function waitingSince(pds: string): number | undefined {
+  let oldest: number | undefined
+  for (const read of outstanding.get(pds) ?? []) {
+    if (oldest === undefined || read.sentAt < oldest) oldest = read.sentAt
+  }
+  return oldest
+}
+
+/**
+ * Whether a PDS has been left behind since a moment: it has not answered
+ * since, while another has, which tells a PDS that is down from no network.
+ */
+function leftBehindSince(pds: string, since: number): boolean {
+  if ((lastAnswerAt.get(pds) ?? 0) > since) return false
+  for (const [other, at] of lastAnswerAt) {
+    if (other !== pds && at > since) return true
+  }
+  return false
+}
 
 /**
  * Runs a read from a PDS and notes whether it was answered, for
  * `isTilePdsDown`. An answer that is an error is an answer all the same.
+ * Reads from the same PDS can overlap: each is tracked by itself.
  */
 export async function readFromPds<T>(
   pds: string,
   read: () => Promise<T>,
 ): Promise<T> {
-  const sentAt = Date.now()
-  if (!waitingSince.has(pds)) waitingSince.set(pds, sentAt)
+  const entry = {sentAt: Date.now()}
+  let reads = outstanding.get(pds)
+  if (!reads) outstanding.set(pds, (reads = new Set()))
+  reads.add(entry)
   const answered = () => {
-    lastAnswerAt = Date.now()
+    lastAnswerAt.set(pds, Date.now())
     downUntil.delete(pds)
   }
   try {
@@ -125,26 +149,32 @@ export async function readFromPds<T>(
     return result
   } catch (e) {
     if (getErrorStatus(e) !== undefined) answered()
-    else if (lastAnswerAt > sentAt) downUntil.set(pds, Date.now() + DOWN_MS)
+    else if (leftBehindSince(pds, entry.sentAt)) {
+      downUntil.set(pds, Date.now() + DOWN_MS)
+    }
     throw e
   } finally {
-    waitingSince.delete(pds)
+    reads.delete(entry)
+    if (reads.size === 0) outstanding.delete(pds)
   }
 }
 
 /**
  * Whether the PDS of a DID is not answering, so that a list need not wait
  * for every tile on it in turn. It says so only when another PDS has
- * answered in the meantime: with no network at all nothing is down, and
- * everything is worth asking for again. Opening a tile does not go by this.
+ * answered in the meantime and this one has not: with no network at all
+ * nothing is down, and everything is worth asking for again. Opening a tile
+ * does not go by this.
  */
 export async function isTilePdsDown(did: string): Promise<boolean> {
   const pds = await resolveTilePds(did)
   const now = Date.now()
   if ((downUntil.get(pds) ?? 0) > now) return true
-  const since = waitingSince.get(pds)
+  const since = waitingSince(pds)
   return (
-    since !== undefined && now - since >= UNANSWERED_MS && lastAnswerAt > since
+    since !== undefined &&
+    now - since >= UNANSWERED_MS &&
+    leftBehindSince(pds, since)
   )
 }
 
@@ -152,6 +182,6 @@ export async function isTilePdsDown(did: string): Promise<boolean> {
 export function forgetTilePds() {
   known.clear()
   downUntil.clear()
-  waitingSince.clear()
-  lastAnswerAt = 0
+  outstanding.clear()
+  lastAnswerAt.clear()
 }

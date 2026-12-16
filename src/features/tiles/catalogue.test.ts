@@ -9,6 +9,7 @@ import {
   FIRST_CHECK_PATIENCE,
   postHeat,
   searchCatalogue,
+  shownTrending,
   tilesFromPosts,
   TRENDING_FIRST,
   TRENDING_LENGTH,
@@ -637,5 +638,45 @@ describe('searchCatalogue', () => {
   it('wants every word, and finds nothing for none', () => {
     expect(searchCatalogue(tiles, 'pong doom')).toEqual([])
     expect(searchCatalogue(tiles, '   ')).toEqual([])
+  })
+})
+
+const SHOWN_LIST = [
+  {uri: 'at://did:plc:a/ing.dasl.masl/x', title: 'X', description: ''},
+] as TrendingTile[]
+const SHOWN_DAY = 24 * 3600e3
+
+describe('shownTrending', () => {
+  const base = {isPending: false, isFetching: false}
+
+  it('shows a list made within the day', () => {
+    expect(
+      shownTrending({
+        ...base,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 1e3,
+      }),
+    ).toEqual({data: SHOWN_LIST, isWaiting: false})
+  })
+
+  it('waits rather than show a list too old while a new one is made', () => {
+    expect(
+      shownTrending({
+        ...base,
+        isFetching: true,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 2 * SHOWN_DAY,
+      }),
+    ).toEqual({data: undefined, isWaiting: true})
+  })
+
+  it('does not fall back to a list too old once making a new one failed', () => {
+    expect(
+      shownTrending({
+        ...base,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 2 * SHOWN_DAY,
+      }),
+    ).toEqual({data: undefined, isWaiting: false})
   })
 })

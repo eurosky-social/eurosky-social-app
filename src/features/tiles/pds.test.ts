@@ -152,4 +152,35 @@ describe('isTilePdsDown', () => {
     await readFromPds(PDS, () => Promise.resolve('record'))
     expect(await isTilePdsDown(ALICE)).toBe(false)
   })
+
+  it('does not take a PDS that answers one read for down while another of its reads is slow', async () => {
+    void readFromPds(PDS, never)
+    await jest.advanceTimersByTimeAsync(1e3)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await readFromPds(PDS, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(3e3)
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
+
+  it('keeps waiting on a read that is still out when another to the same PDS ends', async () => {
+    void readFromPds(PDS, never)
+    await jest.advanceTimersByTimeAsync(500)
+    const failed = readFromPds(PDS, offline(100)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(100)
+    await failed
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(3e3)
+    // The first read is still unanswered, while another PDS answers.
+    expect(await isTilePdsDown(ALICE)).toBe(true)
+  })
+
+  it('does not mark a PDS down for a failed read when it answered another', async () => {
+    const failed = readFromPds(PDS, offline(1e3)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(500)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await readFromPds(PDS, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(500)
+    await failed
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
 })
