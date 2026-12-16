@@ -1,5 +1,7 @@
 import {
   forgetTilePds,
+  isTilePdsDown,
+  readFromPds,
   resolveTilePds,
   resolveTileRepo,
   TileRepoGoneError,
@@ -94,5 +96,91 @@ describe('resolveTileRepo', () => {
       pds: 'https://x.test',
     })
     expect(mockResolveDidAndPds).toHaveBeenCalledWith('alice.test')
+  })
+})
+
+describe('isTilePdsDown', () => {
+  const PDS = `https://pds.test/${ALICE}`
+  const OTHER = 'https://pds.test/did:plc:bob'
+  const never = () => new Promise<never>(() => {})
+  const offline = (ms: number) => () =>
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('offline')), ms),
+    )
+
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => jest.useRealTimers())
+
+  it('says so of one that leaves a read unanswered while another answers', async () => {
+    void readFromPds(PDS, never)
+    await jest.advanceTimersByTimeAsync(1e3)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+    await jest.advanceTimersByTimeAsync(2e3)
+    expect(await isTilePdsDown(ALICE)).toBe(true)
+    expect(await isTilePdsDown('did:plc:bob')).toBe(false)
+  })
+
+  it('remembers a read that failed for a couple of minutes', async () => {
+    const failed = readFromPds(PDS, offline(1e3)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(500)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(500)
+    await failed
+    expect(await isTilePdsDown(ALICE)).toBe(true)
+    await jest.advanceTimersByTimeAsync(2 * 60e3)
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
+
+  it('says it of none when there is no network', async () => {
+    const all = [PDS, OTHER].map(pds =>
+      readFromPds(pds, offline(5e3)).catch(() => {}),
+    )
+    await jest.advanceTimersByTimeAsync(3e3)
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+    await jest.advanceTimersByTimeAsync(2e3)
+    await Promise.all(all)
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
+
+  it('takes it back once the PDS answers', async () => {
+    const failed = readFromPds(PDS, offline(1e3)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(500)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(500)
+    await failed
+    await readFromPds(PDS, () => Promise.resolve('record'))
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
+
+  it('does not take a PDS that answers one read for down while another of its reads is slow', async () => {
+    void readFromPds(PDS, never)
+    await jest.advanceTimersByTimeAsync(1e3)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await readFromPds(PDS, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(3e3)
+    expect(await isTilePdsDown(ALICE)).toBe(false)
+  })
+
+  it('keeps waiting on a read that is still out when another to the same PDS ends', async () => {
+    void readFromPds(PDS, never)
+    await jest.advanceTimersByTimeAsync(500)
+    const failed = readFromPds(PDS, offline(100)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(100)
+    await failed
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(3e3)
+    // The first read is still unanswered, while another PDS answers.
+    expect(await isTilePdsDown(ALICE)).toBe(true)
+  })
+
+  it('does not mark a PDS down for a failed read when it answered another', async () => {
+    const failed = readFromPds(PDS, offline(1e3)).catch(() => {})
+    await jest.advanceTimersByTimeAsync(500)
+    await readFromPds(OTHER, () => Promise.resolve('record'))
+    await readFromPds(PDS, () => Promise.resolve('record'))
+    await jest.advanceTimersByTimeAsync(500)
+    await failed
+    expect(await isTilePdsDown(ALICE)).toBe(false)
   })
 })

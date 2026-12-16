@@ -7,7 +7,7 @@ import {TILES_AVAILABLE, TilesUnavailableError} from './availability'
 import {TILE_COLLECTION} from './constants'
 import {canonicalTileUri, parseTileUri} from './detect'
 import {type TileManifest, tileScreenshotUrl} from './manifest'
-import {resolveTileRepo} from './pds'
+import {readFromPds, resolveTileRepo} from './pds'
 import {type TileRef} from './record'
 import {makeTileThumb} from './thumb'
 
@@ -43,11 +43,13 @@ export async function fetchTileRecord(uri: string): Promise<TileRecord> {
   if (!parsed) throw new NotATileError(uri)
   const {did, pds} = await resolveTileRepo(parsed.repo)
   const client = createServiceClient(pds)
-  const record = await client.call(com.atproto.repo.getRecord, {
-    repo: did as AtIdentifierString,
-    collection: TILE_COLLECTION,
-    rkey: parsed.rkey,
-  })
+  const record = await readFromPds(pds, () =>
+    client.call(com.atproto.repo.getRecord, {
+      repo: did as AtIdentifierString,
+      collection: TILE_COLLECTION,
+      rkey: parsed.rkey,
+    }),
+  )
   const manifest = (record.value as {tile?: TileManifest} | undefined)?.tile
   if (!manifest || typeof manifest !== 'object' || !manifest.resources) {
     throw new NotATileError(uri)

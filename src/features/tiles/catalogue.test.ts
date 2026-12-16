@@ -2,13 +2,18 @@ import {QueryClient} from '@tanstack/react-query'
 
 import {type app} from '#/lexicons'
 import {
+  CHECK_PATIENCE,
   fetchTileCatalogue,
   fetchTileCategory,
   fetchTrendingTiles,
+  FIRST_CHECK_PATIENCE,
   postHeat,
   searchCatalogue,
+  shownTrending,
   tilesFromPosts,
+  TRENDING_FIRST,
   TRENDING_LENGTH,
+  type TrendingTile,
   trendingTiles,
 } from './catalogue'
 
@@ -42,6 +47,7 @@ jest.mock('./pds', () => ({
   get TileRepoGoneError() {
     return MockTileRepoGoneError
   },
+  isTilePdsDown: (did: string) => Promise.resolve(mockPdsDown.has(did)),
 }))
 jest.mock('./resolve', () => ({
   // Read when it is used: this runs before the class above exists.
@@ -56,6 +62,10 @@ jest.mock('./resolve', () => ({
 const mockUnlisted = new Set<string>()
 const mockGone = new Set<string>()
 const mockDown = new Set<string>()
+/* Tiles whose PDS takes this many milliseconds to hand over the record. */
+const mockSlow = new Map<string, number>()
+/* Authors whose PDS is known not to be answering. */
+const mockPdsDown = new Set<string>()
 /* Tiles whose author's DID no longer resolves. */
 const mockNoRepo = new Set<string>()
 const mockRecordsRead: string[] = []
@@ -69,6 +79,12 @@ jest.mock('./installs', () => ({
       }
       if (mockNoRepo.has(uri)) {
         return Promise.reject(new MockTileRepoGoneError(uri))
+      }
+      const slow = mockSlow.get(uri)
+      if (slow) {
+        return new Promise(resolve =>
+          setTimeout(() => resolve({ref: {uri}}), slow),
+        )
       }
       return mockDown.has(uri)
         ? Promise.reject(new Error('offline'))
@@ -90,6 +106,8 @@ beforeEach(() => {
   mockUnlisted.clear()
   mockGone.clear()
   mockDown.clear()
+  mockSlow.clear()
+  mockPdsDown.clear()
   mockNoRepo.clear()
   mockRecordsRead.length = 0
 })
@@ -309,8 +327,14 @@ const queryClient = () =>
 
 describe('fetchTrendingTiles', () => {
   type Client = Parameters<typeof fetchTrendingTiles>[1]
-  const trending = async (client: unknown, qc = queryClient()) =>
-    (await fetchTrendingTiles(qc, client as Client, HIDDEN)).map(t => t.uri)
+  const trending = async (
+    client: unknown,
+    qc = queryClient(),
+    onFirst?: (tiles: TrendingTile[]) => void,
+  ) =>
+    (await fetchTrendingTiles(qc, client as Client, HIDDEN, onFirst)).map(
+      t => t.uri,
+    )
 
   it('leaves out what may not be listed', async () => {
     mockUnlisted.add(DOOM)
@@ -337,6 +361,21 @@ describe('fetchTrendingTiles', () => {
     expect(mockRecordsRead.length).toBe(TRENDING_LENGTH)
   })
 
+  it('does not ask a PDS that is known to be down', async () => {
+    mockPdsDown.add('did:plc:author2')
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    expect(await trending(client)).toEqual([PONG])
+    expect(mockRecordsRead).toEqual([PONG])
+  })
+
+  it('lists a tile of a PDS that is down when its record is at hand', async () => {
+    mockPdsDown.add('did:plc:author2')
+    const qc = queryClient()
+    qc.setQueryData(['tile-record', DOOM], {ref: {uri: DOOM}})
+    const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+    expect(await trending(client, qc)).toEqual([DOOM, PONG])
+  })
+
   it('is an error, not an empty list, when nothing could be checked', async () => {
     mockDown.add(DOOM)
     mockUnreachable.add('did:plc:author1')
@@ -348,6 +387,73 @@ describe('fetchTrendingTiles', () => {
     mockDown.add(DOOM)
     const client = appView([recent(DOOM, 50), recent(PONG, 5)])
     expect(await trending(client)).toEqual([PONG])
+  })
+
+  describe('with a PDS that is slow to answer', () => {
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => jest.useRealTimers())
+
+    it('goes on without it', async () => {
+      mockSlow.set(DOOM, 60e3)
+      const client = appView([recent(DOOM, 50), recent(PONG, 5)])
+      const list = trending(client)
+      await jest.advanceTimersByTimeAsync(FIRST_CHECK_PATIENCE + CHECK_PATIENCE)
+      expect(await list).toEqual([PONG])
+    })
+
+    it('gives its place to the next tile', async () => {
+      const tiles = Array.from(
+        {length: TRENDING_LENGTH + 1},
+        (_, i) => `at://did:plc:author${i}/ing.dasl.masl/tile`,
+      )
+      mockSlow.set(tiles[0], 60e3)
+      const client = appView(tiles.map((tile, i) => recent(tile, 100 - i)))
+      const list = trending(client)
+      await jest.advanceTimersByTimeAsync(FIRST_CHECK_PATIENCE + CHECK_PATIENCE)
+      expect(await list).toEqual(tiles.slice(1))
+    })
+
+    it('hands over the first ones without waiting for the rest', async () => {
+      const tiles = Array.from(
+        {length: TRENDING_LENGTH},
+        (_, i) => `at://did:plc:author${i}/ing.dasl.masl/tile`,
+      )
+      mockSlow.set(tiles[TRENDING_FIRST], 60e3)
+      const client = appView(tiles.map((tile, i) => recent(tile, 100 - i)))
+      const onFirst = jest.fn()
+      const list = trending(client, queryClient(), onFirst)
+      // No patience is called for: those ahead of the slow one are known.
+      await jest.advanceTimersByTimeAsync(1)
+      expect(onFirst.mock.calls).toEqual([
+        [
+          tiles
+            .slice(0, TRENDING_FIRST)
+            .map(uri => expect.objectContaining({uri})),
+        ],
+      ])
+      await jest.advanceTimersByTimeAsync(CHECK_PATIENCE)
+      expect(await list).toEqual(tiles.filter(t => t !== tiles[TRENDING_FIRST]))
+    })
+
+    it('puts a tile that was late for the first ones after them', async () => {
+      const tiles = Array.from(
+        {length: TRENDING_FIRST + 1},
+        (_, i) => `at://did:plc:author${i}/ing.dasl.masl/tile`,
+      )
+      mockSlow.set(tiles[0], FIRST_CHECK_PATIENCE + 100)
+      const client = appView(tiles.map((tile, i) => recent(tile, 100 - i)))
+      const list = trending(client)
+      await jest.advanceTimersByTimeAsync(FIRST_CHECK_PATIENCE + 100)
+      expect(await list).toEqual([...tiles.slice(1), tiles[0]])
+    })
+
+    it('waits for it when there is nothing else to list', async () => {
+      mockSlow.set(DOOM, CHECK_PATIENCE * 2)
+      const client = appView([recent(DOOM, 50)])
+      const list = trending(client)
+      await jest.advanceTimersByTimeAsync(CHECK_PATIENCE * 2)
+      expect(await list).toEqual([DOOM])
+    })
   })
 
   it('asks by the domain: operator, which both app views take, and that way alone', async () => {
@@ -532,5 +638,45 @@ describe('searchCatalogue', () => {
   it('wants every word, and finds nothing for none', () => {
     expect(searchCatalogue(tiles, 'pong doom')).toEqual([])
     expect(searchCatalogue(tiles, '   ')).toEqual([])
+  })
+})
+
+const SHOWN_LIST = [
+  {uri: 'at://did:plc:a/ing.dasl.masl/x', title: 'X', description: ''},
+] as TrendingTile[]
+const SHOWN_DAY = 24 * 3600e3
+
+describe('shownTrending', () => {
+  const base = {isPending: false, isFetching: false}
+
+  it('shows a list made within the day', () => {
+    expect(
+      shownTrending({
+        ...base,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 1e3,
+      }),
+    ).toEqual({data: SHOWN_LIST, isWaiting: false})
+  })
+
+  it('waits rather than show a list too old while a new one is made', () => {
+    expect(
+      shownTrending({
+        ...base,
+        isFetching: true,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 2 * SHOWN_DAY,
+      }),
+    ).toEqual({data: undefined, isWaiting: true})
+  })
+
+  it('does not fall back to a list too old once making a new one failed', () => {
+    expect(
+      shownTrending({
+        ...base,
+        data: SHOWN_LIST,
+        dataUpdatedAt: Date.now() - 2 * SHOWN_DAY,
+      }),
+    ).toEqual({data: undefined, isWaiting: false})
   })
 })

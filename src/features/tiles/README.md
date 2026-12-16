@@ -233,6 +233,20 @@ and so does the Apps tab.
   is older than the oldest post read, with `until:` among the words. Trending
   does not need the app view's order: it works out its own from the posts
   of the week.
+- **A slow PDS does not hold up a list.** A tile's record is read from its
+  author's own PDS, and one that does not answer takes ten seconds or more
+  to fail. A check that takes longer than `CHECK_PATIENCE` gives up its
+  place to the next tile, and its own is left out if it is still not done
+  when the rest are. The late ones are waited for only when nothing else
+  can be listed. A PDS that left a read unanswered, while another answered,
+  is not asked again by a list for two minutes (`isTilePdsDown` in
+  `pds.ts`); opening a tile always asks.
+- **Trending shows what it has.** Its first six are checked by themselves
+  and shown as soon as they are known, and the rest are added behind them.
+  The finished list is saved on the device, names and descriptions only, so
+  the next visit within a day starts with it while a new one is made. What
+  a saved list names is not trusted for that: the author is checked again
+  when a tile is played.
 - **Trending** is narrower than search on purpose. It is the dozen tiles
   doing best right now among those that may be listed (`tileIsListable`):
   a tile needs an icon of its own, and must not be one the curation hides,
