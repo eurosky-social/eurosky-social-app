@@ -246,31 +246,56 @@ describe('trendingTiles', () => {
   })
 })
 
+type SearchCall = {q: string; domain?: string; cursor?: string}
+
 /*
- * An app view that answers a search for tile posts with these. One that
- * does not honour the `domain` parameter answers it with posts of other
- * kinds, or, when `silent`, with none at all.
+ * An app view that answers a search for tile posts with these. Asked a way
+ * it does not understand (the `domain:` operator among the words, or the
+ * `domain` parameter), it answers with posts of other kinds, or, when
+ * `silent`, with none at all, or, when `refuses` names that way, with an
+ * error. One that `refusesCursors` hands out a cursor and then will not
+ * take it, and answers `until:` among the words with `older`.
  */
 function appView(
   posts: PostView[],
   {
+    honoursOperator = true,
     honoursParam = true,
     silent = false,
+    refuses,
     cursor,
-  }: {honoursParam?: boolean; silent?: boolean; cursor?: string} = {},
+    refusesCursors = false,
+    older = [],
+  }: {
+    honoursOperator?: boolean
+    honoursParam?: boolean
+    silent?: boolean
+    refuses?: 'operator' | 'param'
+    cursor?: string
+    refusesCursors?: boolean
+    older?: PostView[]
+  } = {},
 ) {
   const junk = silent ? [] : [post(undefined, {title: 'Not a tile'})]
-  const calls: {q: string; domain?: string; cursor?: string}[] = []
+  const calls: SearchCall[] = []
   return {
     calls,
-    call: (
-      _method: unknown,
-      params: {q: string; domain?: string; cursor?: string},
-    ) => {
+    call: (_method: unknown, params: SearchCall) => {
       calls.push({q: params.q, domain: params.domain, cursor: params.cursor})
       const byOperator = params.q.includes('domain:tiles.mu.social')
-      const found = byOperator || (params.domain && honoursParam)
-      return Promise.resolve({posts: found ? posts : junk, cursor})
+      if (refuses === (byOperator ? 'operator' : 'param')) {
+        return Promise.reject(new Error('refused'))
+      }
+      if (params.cursor && refusesCursors) {
+        return Promise.reject(new Error('Invalid cursor format'))
+      }
+      const found =
+        (byOperator && honoursOperator) || (params.domain && honoursParam)
+      if (!found) return Promise.resolve({posts: junk, cursor})
+      if (params.q.includes(' until:')) {
+        return Promise.resolve({posts: older, cursor})
+      }
+      return Promise.resolve({posts, cursor})
     },
   }
 }
@@ -325,36 +350,83 @@ describe('fetchTrendingTiles', () => {
     expect(await trending(client)).toEqual([PONG])
   })
 
-  it('asks by the domain: operator when the domain parameter is ignored', async () => {
+  it('asks by the domain: operator, which both app views take, and that way alone', async () => {
+    const client = appView([recent(PONG, 5)], {honoursParam: false})
+    expect(await trending(client)).toEqual([PONG])
+    expect(client.calls.length).toBeGreaterThan(0)
+    expect(
+      client.calls.every(c => c.q === 'domain:tiles.mu.social' && !c.domain),
+    ).toBe(true)
+  })
+
+  it('asks by the domain parameter when the operator is not understood', async () => {
     const client = appView([recent(PONG, 5)], {
-      honoursParam: false,
+      honoursOperator: false,
       cursor: 'more',
     })
     expect(await trending(client)).toEqual([PONG])
-    expect(client.calls.some(c => c.q === 'domain:tiles.mu.social')).toBe(true)
+    expect(client.calls.some(c => c.q === '*' && !!c.domain)).toBe(true)
     // An answer with no tile in it is not read past its first page.
-    expect(client.calls.filter(c => c.domain && c.cursor)).toEqual([])
+    expect(client.calls.filter(c => !c.domain && c.cursor)).toEqual([])
   })
 
   it('asks the other way when the first answer is empty', async () => {
     const client = appView([recent(PONG, 5)], {
-      honoursParam: false,
+      honoursOperator: false,
       silent: true,
     })
     expect(await trending(client)).toEqual([PONG])
   })
 
-  it('remembers what one app view takes for that app view only', async () => {
-    const eurosky = appView([recent(PONG, 5)], {honoursParam: false})
-    await trending(eurosky)
-    eurosky.calls.length = 0
-    await trending(eurosky)
-    // The form that worked is asked first from then on, and alone.
-    expect(eurosky.calls.every(c => !c.domain)).toBe(true)
+  it('asks the other way when the first could not be asked', async () => {
+    const client = appView([recent(PONG, 5)], {refuses: 'operator'})
+    expect(await trending(client)).toEqual([PONG])
+  })
 
-    const bluesky = appView([recent(DOOM, 5)])
-    expect(await trending(bluesky)).toEqual([DOOM])
-    expect(bluesky.calls.every(c => c.domain)).toBe(true)
+  it('is an error, not an empty list, when one way failed and the other found no tiles', async () => {
+    const client = appView([recent(PONG, 5)], {
+      refuses: 'operator',
+      honoursParam: false,
+    })
+    await expect(trending(client)).rejects.toThrow('refused')
+  })
+
+  it('remembers what one app view takes for that app view only', async () => {
+    const other = appView([recent(PONG, 5)], {honoursOperator: false})
+    await trending(other)
+    other.calls.length = 0
+    await trending(other)
+    // The form that worked is asked first from then on, and alone.
+    expect(other.calls.every(c => !!c.domain)).toBe(true)
+
+    const eurosky = appView([recent(DOOM, 5)], {honoursParam: false})
+    expect(await trending(eurosky)).toEqual([DOOM])
+    expect(eurosky.calls.every(c => !c.domain)).toBe(true)
+  })
+
+  it('reads on by date when the app view refuses its own cursor', async () => {
+    const at = new Date(Date.now() - 3600e3).toISOString()
+    const client = appView([post(PONG, {likes: 5, at})], {
+      honoursParam: false,
+      cursor: '100',
+      refusesCursors: true,
+      older: [recent(DOOM, 50)],
+    })
+    // Both pages count: the tile of the second one does best.
+    expect(await trending(client)).toEqual([DOOM, PONG])
+    expect(client.calls.map(c => c.q)).toContain(
+      `domain:tiles.mu.social until:${at}`,
+    )
+  })
+
+  it('keeps the first page when no further one can be had', async () => {
+    const client = appView([recent(PONG, 5)], {
+      honoursParam: false,
+      cursor: '100',
+      refusesCursors: true,
+      older: [],
+    })
+    expect(await trending(client)).toEqual([PONG])
   })
 
   it('is an error when the posts cannot be searched', async () => {

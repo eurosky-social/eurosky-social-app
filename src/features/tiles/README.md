@@ -55,7 +55,10 @@ running tile instead of following the link.
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
 | `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
+| `looks.ts` | the name and icon each installed tile had last time, kept on this device |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
+| `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account |
+| `components/OfficialMinis.tsx` | the "mu official" section of the Minis tab |
 | `components/TileCatalogue.tsx` | the lists of the Minis tab: search results, and the cards of Trending and of a category |
 | `components/TileActions.tsx` | the row of labelled buttons: install or uninstall, post, copy link |
 | `thumb(.web).ts` | the card thumbnail; the web build composites the play button |
@@ -206,6 +209,11 @@ and so does the Apps tab.
   served as `image/svg+xml`, and blobs often are not; and an SVG drawn as an
   image runs no script and loads nothing. A tile whose record is gone shows
   as unavailable and can still be uninstalled from its sheet.
+- **Your minis keep their looks.** The name and icon of an installed tile
+  are noted on the device when its record is read (`looks.ts`), and its row
+  starts with them the next time. With none noted it goes by the name on
+  the tile's posts. A tile whose PDS is down keeps its name and is dimmed;
+  "Unavailable" is for one that is gone, or that nothing is known of.
 - **Search** finds every tile by a verified author that has been posted. It
   is worked out from posts and nothing else (`catalogue.ts`). A tile post's
   card links through the tiles host, so the app view's post search, asked
@@ -218,15 +226,21 @@ and so does the Apps tab.
   of the rest of the tab. Posts made before cards linked through the tiles
   host are not found this way, and a build with no tiles host has neither
   search nor Trending.
-- **App views name the host differently.** Bluesky's takes the search's
-  `domain` parameter with any words, `*` included. Eurosky's ignores the
-  parameter when the words are `*` and answers with posts of every kind,
-  but honours `domain:<host>` among the words. `fetchTilePosts` asks the
-  form that worked last for that app view and, when the first page of the
-  answer has posts but no tile among them, the other one; an empty answer
-  is also asked the other way when every tile post was asked for, or while
-  it is not known which form the app view takes. So moving to another app
-  view does not empty the tab without an error.
+- **App views answer the search differently.** Bluesky's and Eurosky's
+  both take `domain:<host>` among the words searched for, so that is what
+  `fetchTilePosts` asks first. Bluesky's also takes the search's `domain`
+  parameter; Eurosky's ignores it and answers with posts of every kind
+  (which for `*` takes it five seconds), so the parameter is only the second
+  way, for an app view that does not read the words that way. It is asked
+  when the first answer could not be had, has posts but no tile among them,
+  or is empty where that says little (every tile post was asked for, or it
+  is not yet known which form the app view takes). The form that worked is
+  remembered for that app view. Eurosky's also ignores the order asked for
+  (its answers come latest first) and hands out a cursor it then refuses, so
+  a page after the first is asked for by date when its cursor fails: what
+  is older than the oldest post read, with `until:` among the words. Trending
+  does not need the app view's order: it works out its own from the posts
+  of the week.
 - **Trending** is narrower than search on purpose. It is the dozen tiles
   doing best right now among those that may be listed (`tileIsListable`):
   a tile needs an icon of its own, and must not be one the curation hides,
@@ -256,6 +270,17 @@ and so does the Apps tab.
   translates the category ids it
   knows (`games`, `entertainment`, `music-art`, `tools`, `learn`) and shows any other
   by the name its record gives it.
+- **mu official**, directly under Trending, holds the tiles mu publishes
+  from its own account (`official.ts`, `components/OfficialMinis.tsx`): the
+  advent calendar (`mu advent`, to be taken off the list after Christmas),
+  and Breathe with the mu cat, Bubble Wrap, Rake the Sand and Kirigami
+  Snowflake, made in the `mu-tiles` repository. The list is short and kept
+  by hand in code: nothing a person, a post or a record supplies can add to
+  it. Each has the card and the info sheet every tile has, so it can be
+  installed and posted. The list holds the key of its record (`rkey`), and
+  one without a key has not been published yet and is not shown. The
+  section is not there when it would be empty. A search does not look
+  through official minis.
 - **What loads when.** Nothing on the tab waits for more than it needs.
   The installed tiles and a search do not wait for the curation; the tile
   posts are asked for as the tab opens, and Trending is worked out from

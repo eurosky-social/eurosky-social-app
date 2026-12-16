@@ -83,6 +83,15 @@ export type Device = {
    */
   tilesOpened?: Record<string, number>
   /**
+   * EUROSKY: the name and icon each installed tile had when its record was
+   * last read, by at-URI, so that the Minis tab can show it before its
+   * author's PDS has answered - see `#/features/tiles/looks`.
+   */
+  tilesLooks?: Record<
+    string,
+    {name: string; icon?: {url: string; svg: boolean}}
+  >
+  /**
    * Dismiss state for the policy update feed banner. Device-scoped rather than
    * NUX-backed so dismissing is synchronous and works offline - see
    * `#/components/PolicyUpdateBanner`.
