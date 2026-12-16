@@ -3,6 +3,8 @@ import {
   groupByOutlet,
   matchesFilter,
   outletsByArticles,
+  outletsForFigures,
+  uniqueArticles,
 } from '../coverage'
 import {article} from './fixtures'
 
@@ -63,5 +65,50 @@ describe('outletsByArticles', () => {
       by('b', 'https://3'),
     ])
     expect(outlets.map(o => o.key)).toEqual(['b', 'a'])
+  })
+})
+
+describe('outletsForFigures', () => {
+  const withDid = (slug: string, uri: string, province: string | null = null) =>
+    article({
+      uri,
+      province,
+      outlet: {slug, did: `did:plc:${slug}`, name: slug, country: 'de'},
+    })
+
+  it('puts followed outlets first, then regional ones, then by articles', () => {
+    const outlets = outletsForFigures(
+      [
+        withDid('big', 'https://1'),
+        withDid('big', 'https://2'),
+        withDid('big', 'https://3'),
+        withDid('local', 'https://4', 'de-by'),
+        withDid('followed', 'https://5'),
+        withDid('mid', 'https://6'),
+        withDid('mid', 'https://7'),
+      ],
+      did => did === 'did:plc:followed',
+    )
+    expect(outlets.map(o => o.key)).toEqual(['followed', 'local', 'big', 'mid'])
+  })
+
+  it('keeps the order outlets first appear in on a tie', () => {
+    const outlets = outletsForFigures([
+      withDid('first', 'https://1'),
+      withDid('second', 'https://2'),
+    ])
+    expect(outlets.map(o => o.key)).toEqual(['first', 'second'])
+  })
+})
+
+describe('uniqueArticles', () => {
+  it('keeps each article once, by URL', () => {
+    expect(
+      uniqueArticles([
+        by('a', 'https://1'),
+        by('b', 'https://2'),
+        by('a', 'https://1'),
+      ]).map(a => a.uri),
+    ).toEqual(['https://1', 'https://2'])
   })
 })

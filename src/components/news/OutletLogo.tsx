@@ -15,10 +15,14 @@ const OutletAvatarsContext = createContext<ReadonlyMap<string, string>>(
   new Map(),
 )
 
+/** DIDs of the outlets whose Bluesky accounts the reader follows. */
+const OutletFollowsContext = createContext<ReadonlySet<string>>(new Set())
+
 /**
  * Looks up the Bluesky avatars of the given outlets' accounts once, for every
- * `OutletLogo` below. Outlets without an account show their initial. Avatars
- * an outer provider already has are kept and not looked up again.
+ * `OutletLogo` below, and which of them the reader follows
+ * (`useFollowedOutlets`). Outlets without an account show their initial.
+ * Avatars an outer provider already has are kept and not looked up again.
  */
 export function OutletAvatarsProvider({
   articles,
@@ -28,6 +32,7 @@ export function OutletAvatarsProvider({
   children: React.ReactNode
 }) {
   const known = useContext(OutletAvatarsContext)
+  const knownFollows = useContext(OutletFollowsContext)
   const dids = [
     ...new Set(
       articles
@@ -39,12 +44,16 @@ export function OutletAvatarsProvider({
     batches: chunk(dids, PROFILES_BATCH_SIZE),
   })
   const avatars = new Map(known)
+  const follows = new Set(knownFollows)
   for (const profile of profiles) {
     if (profile.avatar) avatars.set(profile.did, profile.avatar)
+    if (profile.viewer?.following) follows.add(profile.did)
   }
   return (
     <OutletAvatarsContext.Provider value={avatars}>
-      {children}
+      <OutletFollowsContext.Provider value={follows}>
+        {children}
+      </OutletFollowsContext.Provider>
     </OutletAvatarsContext.Provider>
   )
 }
@@ -60,6 +69,14 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 
 /** For the design preview: avatars given directly. */
 export const OutletAvatarsPreviewProvider = OutletAvatarsContext.Provider
+
+/** For the design preview: followed outlets given directly. */
+export const OutletFollowsPreviewProvider = OutletFollowsContext.Provider
+
+/** DIDs of the outlets on the page whose accounts the reader follows. */
+export function useFollowedOutlets() {
+  return useContext(OutletFollowsContext)
+}
 
 /**
  * An outlet's mark: its Bluesky avatar, else its initial on a quiet tile.

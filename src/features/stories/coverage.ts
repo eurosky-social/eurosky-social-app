@@ -90,3 +90,42 @@ export function outletsByArticles(
     (x, y) => y.articles.length - x.articles.length,
   )
 }
+
+/**
+ * The story's outlets in the order its figures show them: ones the reader
+ * follows on Bluesky first, then regional outlets, so smaller and local
+ * coverage is not crowded out by the biggest names, then the rest by
+ * articles, most first. Ties keep the order the outlets first appear in.
+ */
+export function outletsForFigures(
+  articles: readonly DutchArticle[],
+  isFollowed: (did: string) => boolean = () => false,
+): OutletGroup[] {
+  const rank = (group: OutletGroup) =>
+    group.outlet?.did && isFollowed(group.outlet.did)
+      ? 0
+      : group.articles.some(article => !!article.province)
+        ? 1
+        : 2
+  return groupByOutlet(articles)
+    .map((group, index) => ({group, index, rank: rank(group)}))
+    .sort(
+      (x, y) =>
+        x.rank - y.rank ||
+        y.group.articles.length - x.group.articles.length ||
+        x.index - y.index,
+    )
+    .map(({group}) => group)
+}
+
+/** Each article once, by URL, in the order given. */
+export function uniqueArticles(
+  articles: readonly DutchArticle[],
+): DutchArticle[] {
+  const seen = new Set<string>()
+  return articles.filter(article => {
+    if (seen.has(article.uri)) return false
+    seen.add(article.uri)
+    return true
+  })
+}

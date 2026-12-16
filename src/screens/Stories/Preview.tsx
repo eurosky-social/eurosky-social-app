@@ -10,7 +10,10 @@ import {
 } from '#/screens/Story/StoryBody'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
-import {OutletAvatarsPreviewProvider} from '#/components/news/OutletLogo'
+import {
+  OutletAvatarsPreviewProvider,
+  OutletFollowsPreviewProvider,
+} from '#/components/news/OutletLogo'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {Text} from '#/components/Typography'
 import {DutchApiError} from '#/features/news/dutch/errors'
@@ -24,13 +27,8 @@ import {
 } from '#/features/stories/components/StoryConversation'
 import {StoryStats} from '#/features/stories/components/StoryStats'
 import {hasVideo, publisherDids} from '#/features/stories/conversation'
-import {matchesFilter} from '#/features/stories/coverage'
 import {buildStoryGroups} from '#/features/stories/groups'
-import {
-  isReadable,
-  isReadablePost,
-  readableStory,
-} from '#/features/stories/language'
+import {isReadablePost, readableStory} from '#/features/stories/language'
 import {storyHref} from '#/features/stories/links'
 import {
   PREVIEW_ARCHIVED_STORY,
@@ -44,11 +42,7 @@ import {
   PREVIEW_MODERATION_OPTS,
   PREVIEW_POSTS,
 } from '#/features/stories/preview/posts'
-import {
-  eventArticles,
-  storyTimeline,
-  toStoryTopLine,
-} from '#/features/stories/storyPage'
+import {eventArticles, storyTimeline} from '#/features/stories/storyPage'
 import {StoriesItem, storyGroupItems} from './StoriesItems'
 
 /*
@@ -56,13 +50,22 @@ import {StoriesItem, storyGroupItems} from './StoriesItems'
  * reviewing designs without a news API session. Debug-only strings, so not
  * translated. Registered for development builds only.
  */
-const PREVIEW_TOP = toStoryTopLine(PREVIEW_STORY_PAGE, ['en'])
 const PREVIEW_ARTICLES = PREVIEW_STORY_PAGE.events.flatMap(eventArticles)
 /** The preview reader reads English only. */
 const PREVIEW_LANGUAGES = ['en']
 const PREVIEW_READABLE =
   readableStory(PREVIEW_STORY_PAGE, PREVIEW_LANGUAGES) ?? PREVIEW_STORY_PAGE
 const PREVIEW_READABLE_ARTICLES = PREVIEW_READABLE.events.flatMap(eventArticles)
+/** Two of the readable story's outlets, as if the reader followed them. */
+const PREVIEW_FOLLOWED_OUTLETS = new Set(
+  [
+    ...new Set(
+      PREVIEW_READABLE_ARTICLES.flatMap(article =>
+        article.outlet?.did ? [article.outlet.did] : [],
+      ),
+    ),
+  ].slice(-2),
+)
 
 export function StoriesPreviewScreen() {
   const all = [...PREVIEW_STORIES, ...PREVIEW_MORE_STORIES]
@@ -164,43 +167,24 @@ export function StoriesPreviewScreen() {
               <Section title="Story page: not covered in the reader's languages">
                 <StoryNotInYourLanguages />
               </Section>
-              <Section title="Story figures: Outlets tab">
+              <Section title="Story figures: an English reader">
                 <StoryStats
-                  top={PREVIEW_TOP}
-                  timeline={storyTimeline(PREVIEW_STORY_PAGE.events)}
-                  articles={PREVIEW_ARTICLES}
-                  filter={null}
-                  onFilter={() => {}}
-                  initialTab="outlets"
+                  articles={PREVIEW_READABLE_ARTICLES}
+                  timeline={storyTimeline(PREVIEW_READABLE.events)}
                 />
               </Section>
-              <Section title="Story figures: Countries tab, France chosen">
-                <StoryStats
-                  top={PREVIEW_TOP}
-                  timeline={storyTimeline(PREVIEW_STORY_PAGE.events)}
-                  articles={PREVIEW_ARTICLES}
-                  filter={{kind: 'country', code: 'fr'}}
-                  onFilter={() => {}}
-                  initialTab="countries"
-                />
+              <Section title="Story figures: the reader follows two of the outlets">
+                <OutletFollowsPreviewProvider value={PREVIEW_FOLLOWED_OUTLETS}>
+                  <StoryStats
+                    articles={PREVIEW_READABLE_ARTICLES}
+                    timeline={storyTimeline(PREVIEW_READABLE.events)}
+                  />
+                </OutletFollowsPreviewProvider>
               </Section>
-              <Section title="Story figures: Languages tab">
+              <Section title="Story figures: no language filter (every language)">
                 <StoryStats
-                  top={PREVIEW_TOP}
-                  timeline={storyTimeline(PREVIEW_STORY_PAGE.events)}
                   articles={PREVIEW_ARTICLES}
-                  filter={null}
-                  onFilter={() => {}}
-                  initialTab="languages"
-                  isYours={row =>
-                    row.kind === 'language' &&
-                    isReadable(row.code, PREVIEW_LANGUAGES)
-                  }
-                  canFilter={row =>
-                    PREVIEW_READABLE_ARTICLES.some(article =>
-                      matchesFilter(article, row),
-                    )
-                  }
+                  timeline={storyTimeline(PREVIEW_STORY_PAGE.events)}
                 />
               </Section>
               <Section title="Coverage filtered to France (one event)">
