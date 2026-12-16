@@ -3,19 +3,29 @@ import {render} from '@testing-library/react-native'
 
 import {type State} from '#/lib/routes/types'
 import {
+  CalendarOne_Filled_Corner0_Rounded,
+  CalendarOne_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Calendar'
+import {
+  Clock_Filled_Corner0_Rounded,
+  Clock_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Clock'
+import {
   HomeOpen_Filled_Corner0_Rounded,
   HomeOpen_Stroke2_Corner0_Rounded,
 } from '#/components/icons/Home'
+import {
+  Library_Filled_Corner0_Rounded,
+  Library_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Library'
 import {
   Newspaper_Filled_Corner2_Rounded,
   Newspaper_Stroke2_Corner2_Rounded,
 } from '#/components/icons/Newspaper'
 import {
-  Publications_Filled_Corner2_Rounded,
-  Publications_Stroke2_Corner2_Rounded,
-} from '#/components/icons/Publications'
-import {SquareBehindSquare4_Stroke2_Corner0_Rounded} from '#/components/icons/Square'
-import {VideoClip_Filled_Corner0_Rounded} from '#/components/icons/VideoClip'
+  TvMinimalPlay_Filled_Corner0_Rounded,
+  TvMinimalPlay_Stroke2_Corner0_Rounded,
+} from '#/components/icons/TvMinimalPlay'
 import {NAVIGATION_IDS} from '#/config/navigation'
 import {getProduct} from '#/config/product'
 import {getNavigationDestinations} from './destinations'
@@ -58,15 +68,25 @@ it('defines every allowed ID once with shared page metadata', () => {
 
 it('uses news icons for news destinations and preserves social Home icons', () => {
   const news = getNavigationDestinations({newsV2: true}, getProduct('news'))
-  expect(news.latest.icons).toEqual({
+  expect(news.home.icons).toEqual({
+    inactive: CalendarOne_Stroke2_Corner0_Rounded,
+    active: CalendarOne_Filled_Corner0_Rounded,
+  })
+  expect(news.stories.icons).toEqual({
     inactive: Newspaper_Stroke2_Corner2_Rounded,
     active: Newspaper_Filled_Corner2_Rounded,
   })
-  expect(news.shorts.icons.active).toBe(VideoClip_Filled_Corner0_Rounded)
-  expect(news.shorts.icons.active).not.toBe(news.shorts.icons.inactive)
+  expect(news.shorts.icons).toEqual({
+    inactive: TvMinimalPlay_Stroke2_Corner0_Rounded,
+    active: TvMinimalPlay_Filled_Corner0_Rounded,
+  })
   expect(news.publisher.icons).toEqual({
-    inactive: Publications_Stroke2_Corner2_Rounded,
-    active: Publications_Filled_Corner2_Rounded,
+    inactive: Library_Stroke2_Corner0_Rounded,
+    active: Library_Filled_Corner0_Rounded,
+  })
+  expect(news.latest.icons).toEqual({
+    inactive: Clock_Stroke2_Corner0_Rounded,
+    active: Clock_Filled_Corner0_Rounded,
   })
   const social = getNavigationDestinations({newsV2: true}, getProduct('social'))
   expect(social.home.icons).toEqual({
@@ -339,11 +359,11 @@ describe('news navigation (#5)', () => {
 
   it('names the news destinations for readers', () => {
     expect(newsDestinations.home.label.message).toBe('Today')
-    expect(newsDestinations.stories.label.message).toBe('Stories')
+    expect(newsDestinations.stories.label.message).toBe('News')
     expect(newsDestinations.publisher.label.message).toBe('Publications')
     expect(newsDestinations.publisher.href).toBe('/publications')
     expect(newsDestinations.profile.label.message).toBe('You')
-    expect(newsDestinations.shorts.label.message).toBe('Watch')
+    expect(newsDestinations.shorts.label.message).toBe('Videos')
     expect(newsDestinations.shorts).toMatchObject({
       href: '/watch',
       target: {name: 'Watch'},
@@ -356,9 +376,6 @@ describe('news navigation (#5)', () => {
       href: '/stories',
       target: {name: 'Stories'},
     })
-    expect(newsDestinations.stories.icons.inactive).toBe(
-      SquareBehindSquare4_Stroke2_Corner0_Rounded,
-    )
     expect(newsDestinations.following).toMatchObject({href: '/following'})
     expect(newsDestinations.latest).toMatchObject({href: '/latest'})
     expect(newsDestinations.following.public).toBeFalsy()

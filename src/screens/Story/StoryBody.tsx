@@ -288,12 +288,12 @@ export function StoryNotInYourLanguages() {
       </Text>
       <Link
         to="/stories"
-        label={l`Go to Stories`}
+        label={l`Go to News`}
         color="secondary"
         size="small"
         style={[a.self_start]}>
         <ButtonText>
-          <Trans>Go to Stories</Trans>
+          <Trans>Go to News</Trans>
         </ButtonText>
       </Link>
     </View>

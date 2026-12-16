@@ -167,7 +167,7 @@ it.each(['native', 'web'] as const)(
 )
 
 it.each(['native', 'web'] as const)(
-  'shows Today, Stories, Watch, Publications and You in the news %s bottom bar',
+  'shows Today, News, Videos, Publications and You in the news %s bottom bar',
   platform => {
     jest.replaceProperty(PRODUCT, 'id', 'news')
     jest.replaceProperty(PRODUCT, 'navigation', getProduct('news').navigation)
@@ -175,10 +175,10 @@ it.each(['native', 'web'] as const)(
     expect(
       screen
         .getAllByLabelText(
-          /^(Today|Stories|Following|Publications|You|Latest|Watch|Saved|Profile|Settings)$/,
+          /^(Today|News|Following|Publications|You|Latest|Videos|Saved|Profile|Settings)$/,
         )
         .map(node => node.props.accessibilityLabel ?? node.props['aria-label']),
-    ).toEqual(['Today', 'Stories', 'Watch', 'Publications', 'You'])
+    ).toEqual(['Today', 'News', 'Videos', 'Publications', 'You'])
     expect(screen.queryByLabelText('Profile')).toBeNull()
     expect(screen.queryByLabelText('Settings')).toBeNull()
     expect(screen.queryByLabelText('Search')).toBeNull()

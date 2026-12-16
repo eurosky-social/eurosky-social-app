@@ -20,6 +20,14 @@ import {
   BulletList_Filled_Corner0_Rounded as ListFilled,
   BulletList_Stroke2_Corner0_Rounded as List,
 } from '#/components/icons/BulletList'
+import {
+  CalendarOne_Filled_Corner0_Rounded as TodayFilled,
+  CalendarOne_Stroke2_Corner0_Rounded as Today,
+} from '#/components/icons/Calendar'
+import {
+  Clock_Filled_Corner0_Rounded as LatestFilled,
+  Clock_Stroke2_Corner0_Rounded as Latest,
+} from '#/components/icons/Clock'
 import {type Props as IconProps} from '#/components/icons/common'
 import {Earth_Stroke2_Corner0_Rounded as Earth} from '#/components/icons/Earth'
 import {
@@ -30,6 +38,10 @@ import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
   HomeOpen_Stroke2_Corner0_Rounded as Home,
 } from '#/components/icons/Home'
+import {
+  Library_Filled_Corner0_Rounded as PublicationsFilled,
+  Library_Stroke2_Corner0_Rounded as Publications,
+} from '#/components/icons/Library'
 import {
   MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as SearchFilled,
   MagnifyingGlass_Stroke2_Corner0_Rounded as Search,
@@ -44,15 +56,13 @@ import {
 } from '#/components/icons/Newspaper'
 import {PersonCheck_Stroke2_Corner0_Rounded as Following} from '#/components/icons/Person'
 import {
-  Publications_Filled_Corner2_Rounded as PublicationsFilled,
-  Publications_Stroke2_Corner2_Rounded as Publications,
-} from '#/components/icons/Publications'
-import {
   SettingsGear2_Filled_Corner0_Rounded as SettingsFilled,
   SettingsGear2_Stroke2_Corner0_Rounded as Settings,
 } from '#/components/icons/Settings'
-import {Sparkle_Stroke2_Corner0_Rounded as Discover} from '#/components/icons/Sparkle'
-import {SquareBehindSquare4_Stroke2_Corner0_Rounded as Stories} from '#/components/icons/Square'
+import {
+  TvMinimalPlay_Filled_Corner0_Rounded as VideosFilled,
+  TvMinimalPlay_Stroke2_Corner0_Rounded as Videos,
+} from '#/components/icons/TvMinimalPlay'
 import {
   UserCircle_Filled_Corner0_Rounded as ProfileFilled,
   UserCircle_Stroke2_Corner0_Rounded as Profile,
@@ -107,7 +117,7 @@ export function getNavigationDestinations(
       routes: ['Home'],
       icons:
         product.id === 'news'
-          ? {inactive: Discover, active: Discover}
+          ? {inactive: Today, active: TodayFilled}
           : {inactive: Home, active: HomeFilled},
       metricItem: 'home',
       tab: 'Home',
@@ -116,13 +126,12 @@ export function getNavigationDestinations(
     stories: {
       id: 'stories',
       label: msg({
-        message: 'Stories',
+        message: 'News',
         context: 'news app navigation: the big news stories',
       }),
       href: '/stories',
       routes: ['Stories', 'StoriesGroup'],
-      /* Placeholder icon: a story is a stack of coverage. */
-      icons: {inactive: Stories, active: Stories},
+      icons: {inactive: News, active: NewsFilled},
       metricItem: 'stories',
       target: {name: 'Stories', params: undefined},
     },
@@ -146,7 +155,11 @@ export function getNavigationDestinations(
           : msg({message: 'News', context: 'all news stories, latest first'}),
       href: '/latest',
       routes: ['LatestNews'],
-      icons: {inactive: News, active: NewsFilled},
+      /* News is the big stories in the news app, so Latest has its own icon. */
+      icons:
+        product.id === 'news'
+          ? {inactive: Latest, active: LatestFilled}
+          : {inactive: News, active: NewsFilled},
       metricItem: 'latest',
       public: true,
       target: {name: 'LatestNews', params: undefined},
@@ -187,7 +200,7 @@ export function getNavigationDestinations(
       target: {name: 'PublisherDirectory', params: undefined},
     },
     /*
-     * The news app's Watch: a video front page, with the shorts player and
+     * The news app's Videos: a video front page, with the shorts player and
      * video pages under it. The social app keeps Shorts.
      */
     shorts:
@@ -195,12 +208,12 @@ export function getNavigationDestinations(
         ? {
             id: 'shorts',
             label: msg({
-              message: 'Watch',
+              message: 'Videos',
               context: 'news app navigation: videos',
             }),
             href: '/watch',
             routes: ['Watch', 'WatchShelf', 'WatchVideo', 'Shorts'],
-            icons: {inactive: Video, active: VideoFilled},
+            icons: {inactive: Videos, active: VideosFilled},
             metricItem: 'shorts',
             public: true,
             target: {name: 'Watch', params: undefined},

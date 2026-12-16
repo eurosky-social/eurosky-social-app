@@ -568,7 +568,7 @@ export function TodayScreen() {
     return (
       <View testID="todaySection-watch">
         <SectionHeading
-          title={l({message: 'Watch', context: 'Today section: videos'})}
+          title={l({message: 'Videos', context: 'Today section: videos'})}
         />
         <View style={[{gap: 20}]}>
           {rows.map(row => (
@@ -590,11 +590,11 @@ export function TodayScreen() {
           <Link
             testID="todayWatchMore"
             to="/watch"
-            label={l`See more on Watch`}
+            label={l`See more videos`}
             color="secondary"
             size="small">
             <ButtonText>
-              <Trans>More on Watch</Trans>
+              <Trans>More videos</Trans>
             </ButtonText>
           </Link>
         </View>

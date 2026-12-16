@@ -53,7 +53,11 @@ export function ShortsScreen({
   const {t: l} = useLingui()
   const navigation = useNavigation<NavigationProp>()
   const news = PRODUCT.id === 'news'
-  useSetTitle(news ? l`Watch` : l`Shorts`)
+  useSetTitle(
+    news
+      ? l({message: 'Videos', context: 'news app navigation: videos'})
+      : l`Shorts`,
+  )
   const initialPostUri = route.params?.initialPostUri
   const shelf = route.params?.shelf
   /* In the news app /shorts on its own is Watch. */
@@ -500,11 +504,11 @@ function ShortsEnd({scope}: {scope: 'shelf' | 'all'}) {
         <Link
           testID="shortsEndBack"
           to="/watch"
-          label={l`Back to Watch`}
+          label={l`Back to Videos`}
           color="primary"
           size="large">
           <ButtonText>
-            <Trans>Back to Watch</Trans>
+            <Trans>Back to Videos</Trans>
           </ButtonText>
         </Link>
         {scope === 'shelf' && (

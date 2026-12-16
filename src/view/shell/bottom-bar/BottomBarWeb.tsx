@@ -32,6 +32,10 @@ import {
   Bell_Stroke2_Corner0_Rounded as Bell,
 } from '#/components/icons/Bell'
 import {
+  CalendarOne_Filled_Corner0_Rounded as TodayFilled,
+  CalendarOne_Stroke2_Corner0_Rounded as Today,
+} from '#/components/icons/Calendar'
+import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
   HomeOpen_Stoke2_Corner0_Rounded as Home,
 } from '#/components/icons/HomeOpen'
@@ -43,7 +47,6 @@ import {
   Message_Stroke2_Corner0_Rounded as Message,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
 } from '#/components/icons/Message'
-import {Sparkle_Stroke2_Corner0_Rounded as Discover} from '#/components/icons/Sparkle'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
@@ -159,7 +162,9 @@ export function BottomBarWeb() {
                 {({isActive}) => {
                   const Icon =
                     PRODUCT.id === 'news'
-                      ? Discover
+                      ? isActive
+                        ? TodayFilled
+                        : Today
                       : isActive
                         ? HomeFilled
                         : Home

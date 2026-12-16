@@ -39,7 +39,7 @@ const THEMES_PER_STEP = 2
 export function StoriesScreen() {
   const {t: l} = useLingui()
   const title = l({
-    message: 'Stories',
+    message: 'News',
     context: 'news app navigation: the big news stories',
   })
   useSetTitle(title)

@@ -1210,6 +1210,34 @@
     "Zap_Stroke2_Corner0_Rounded": {
       "icon": "zap",
       "variant": "outline"
+    },
+    "CalendarOne_Stroke2_Corner0_Rounded": {
+      "icon": "calendar-1",
+      "variant": "outline"
+    },
+    "CalendarOne_Filled_Corner0_Rounded": {
+      "icon": "calendar-1",
+      "variant": "filled"
+    },
+    "TvMinimalPlay_Stroke2_Corner0_Rounded": {
+      "icon": "tv-minimal-play",
+      "variant": "outline"
+    },
+    "TvMinimalPlay_Filled_Corner0_Rounded": {
+      "icon": "tv-minimal-play",
+      "variant": "filled"
+    },
+    "Library_Stroke2_Corner0_Rounded": {
+      "icon": "library",
+      "variant": "outline"
+    },
+    "Library_Filled_Corner0_Rounded": {
+      "icon": "library",
+      "variant": "filled"
+    },
+    "Clock_Filled_Corner0_Rounded": {
+      "icon": "clock",
+      "variant": "filled"
     }
   },
   "embedIcons": [

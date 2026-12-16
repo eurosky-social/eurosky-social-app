@@ -25,7 +25,7 @@ import {useWatch, type WatchItem} from '#/features/watch/useWatch'
  */
 export function WatchScreen() {
   const {t: l} = useLingui()
-  useSetTitle(l({message: 'Watch', context: 'news app navigation: videos'}))
+  useSetTitle(l({message: 'Videos', context: 'news app navigation: videos'}))
   const surfaces = useNewsSurfaces()
   const {plan, home, isLoading, isError, updatedAt, refetch} = useWatch()
   const shelfTitle = useShelfTitle()
@@ -75,7 +75,7 @@ export function WatchScreen() {
         <SectionStack testID="watchPage">
           <PageHeader
             title={l({
-              message: 'Watch',
+              message: 'Videos',
               context: 'news app navigation: videos',
             })}
             description={l`Video from the publications on Mu News: what people are watching, and what’s new from the titles and places you follow.`}

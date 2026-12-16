@@ -77,9 +77,9 @@ export function WatchShelfScreen({
           <PageHeader
             back={{
               to: '/watch',
-              label: l`Back to Watch`,
+              label: l`Back to Videos`,
               text: l({
-                message: 'Watch',
+                message: 'Videos',
                 context: 'news app navigation: videos',
               }),
             }}

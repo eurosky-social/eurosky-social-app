@@ -320,7 +320,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{
           title: title(
             msg({
-              message: 'Stories',
+              message: 'News',
               context: 'news app navigation: the big news stories',
             }),
           ),
@@ -333,7 +333,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{
           title: title(
             msg({
-              message: 'Stories',
+              message: 'News',
               context: 'news app navigation: the big news stories',
             }),
           ),
@@ -387,7 +387,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Shorts"
         getComponent={() => ShortsScreen}
         options={{
-          title: title(PRODUCT.id === 'news' ? msg`Watch` : msg`Shorts`),
+          title: title(
+            PRODUCT.id === 'news'
+              ? msg({message: 'Videos', context: 'news app navigation: videos'})
+              : msg`Shorts`,
+          ),
         }}
       />
       <Stack.Screen
@@ -395,7 +399,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => WatchScreen}
         options={{
           title: title(
-            msg({message: 'Watch', context: 'news app navigation: videos'}),
+            msg({message: 'Videos', context: 'news app navigation: videos'}),
           ),
         }}
       />
@@ -404,7 +408,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => WatchShelfScreen}
         options={{
           title: title(
-            msg({message: 'Watch', context: 'news app navigation: videos'}),
+            msg({message: 'Videos', context: 'news app navigation: videos'}),
           ),
         }}
       />
