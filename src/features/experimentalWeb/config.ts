@@ -12,3 +12,9 @@ import {IS_WEB} from '#/env'
  */
 export const EXPERIMENTAL_WEB_ENABLED: boolean =
   IS_WEB && process.env.EXPO_PUBLIC_EXPERIMENTAL_WEB === 'true'
+
+/**
+ * Where the experimental web build lives. A link to a page only that build
+ * has (`/journeys`, `/weather`) points here: the main site has no such page.
+ */
+export const EXPERIMENTAL_WEB_ORIGIN = 'https://e.mu.social'

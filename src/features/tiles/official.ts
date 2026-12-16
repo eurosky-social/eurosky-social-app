@@ -6,6 +6,7 @@ import {
   JOURNEYS_ENABLED,
   WEATHER_ENABLED,
 } from '#/features/embeddedMinis/config'
+import {EXPERIMENTAL_WEB_ORIGIN} from '#/features/experimentalWeb/config'
 import {router} from '#/routes'
 import {TILES_AVAILABLE} from './availability'
 import {canonicalTileUri} from './detect'
@@ -202,6 +203,17 @@ export function listedOfficialMinis(): OfficialMini[] {
 export function hostedMiniUrl(id: string): string | undefined {
   const mini = listedOfficialMinis().find(m => m.id === id)
   return mini?.kind === 'hosted' ? mini.url : undefined
+}
+
+/**
+ * The link to give out for an official mini that is not a tile: a hosted
+ * one's own address, or the page of a screen in the experimental web build,
+ * the only build that has those pages.
+ */
+export function officialMiniShareUrl(mini: AppMini): string {
+  return mini.kind === 'hosted'
+    ? mini.url
+    : `${EXPERIMENTAL_WEB_ORIGIN}${mini.path}`
 }
 
 /** The host a hosted mini lives on, to show under its name. */

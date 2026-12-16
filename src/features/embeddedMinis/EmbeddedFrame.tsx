@@ -9,7 +9,6 @@ export function EmbeddedFrame(_props: {
   title: string
   height: string
   onLoad: () => void
-  onError: () => void
 }): React.ReactNode {
   return null
 }

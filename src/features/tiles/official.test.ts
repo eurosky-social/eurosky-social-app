@@ -196,5 +196,30 @@ describe('hostedMiniHost', () => {
   })
 })
 
+describe('officialMiniShareUrl', () => {
+  const {OFFICIAL_MINIS, officialMiniShareUrl} = load()
+  const byId = (id: string) => {
+    const mini = OFFICIAL_MINIS.find(m => m.id === id)
+    if (!mini || mini.kind === 'tile') throw new Error(id)
+    return mini
+  }
+
+  it.each([
+    ['journeys', 'https://e.mu.social/journeys'],
+    ['weather', 'https://e.mu.social/weather'],
+  ])(
+    'gives %s on the experimental web build, which has its page',
+    (id, url) => {
+      expect(officialMiniShareUrl(byId(id))).toBe(url)
+    },
+  )
+
+  it('gives a hosted mini its own address', () => {
+    expect(officialMiniShareUrl(byId('unpacked'))).toBe(
+      'https://unpacked.mu.social',
+    )
+  })
+})
+
 // A module of its own, so that its names are not shared with other tests.
 export {}

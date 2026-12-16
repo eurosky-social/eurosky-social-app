@@ -1,5 +1,6 @@
 import {useSyncExternalStore} from 'react'
 
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {device} from '#/storage'
 import {type AppMini, listedOfficialMinis, type OfficialMini} from './official'
 
@@ -60,11 +61,21 @@ function subscribe(listener: () => void) {
   }
 }
 
+const NONE: AppMini[] = []
+
 /**
  * The official minis added, as this build lists them: one that the build
  * no longer shows is left out, and comes back if it is shown again.
+ *
+ * Outside the experimental web build there are none to add, and nothing is
+ * read or subscribed to. The switch is fixed for the life of the bundle, so
+ * the choice is made once and the hooks called never change.
  */
-export function useAddedOfficialMinis(): AppMini[] {
+export const useAddedOfficialMinis: () => AppMini[] = EXPERIMENTAL_WEB_ENABLED
+  ? useAddedOfficialMinisFromDevice
+  : () => NONE
+
+function useAddedOfficialMinisFromDevice(): AppMini[] {
   const ids = useSyncExternalStore(
     subscribe,
     addedOfficialMiniIds,

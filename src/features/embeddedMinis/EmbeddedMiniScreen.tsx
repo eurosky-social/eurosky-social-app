@@ -1,18 +1,18 @@
 import {useState} from 'react'
 import {View} from 'react-native'
-import {Trans, useLingui} from '@lingui/react/macro'
+import {useLingui} from '@lingui/react/macro'
 
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {atoms as a, useBreakpoints} from '#/alf'
+import {Button, ButtonIcon} from '#/components/Button'
+import {ArrowRotateClockwise_Stroke2_Corner0_Rounded as ReloadIcon} from '#/components/icons/ArrowRotate'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/SquareArrowTopRight'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
-import {Text} from '#/components/Typography'
 import {EMBEDDED_MINIS, type EmbeddedMiniId} from './config'
 import {EmbeddedFrame} from './EmbeddedFrame'
 
@@ -41,17 +41,20 @@ export function WeatherScreen({}: NativeStackScreenProps<
 /**
  * An embedded mini as a screen: the app's header, and under it the mini
  * itself in a frame (`EmbeddedFrame`). The header's button opens the mini at
- * its own address, in a new tab. Web only, in the experimental web build
+ * its own address, in a new tab; the other loads the frame afresh. Web only, in the experimental web build
  * (`config.ts`).
  */
 function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
   const mini = EMBEDDED_MINIS[id]
   const openLink = useOpenLink()
-  const t = useTheme()
   const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
-  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
-  // Bumped by "Try again", so the frame mounts afresh.
+  const [loading, setLoading] = useState(true)
+  /*
+   * Bumped by the reload button, so the frame mounts afresh. A frame gives
+   * no sign that its page failed to load, so reloading is left to the
+   * person rather than offered on an error that is never seen.
+   */
   const [attempt, setAttempt] = useState(0)
   /*
    * The mini scrolls inside its frame, so the frame takes exactly the
@@ -68,7 +71,19 @@ function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
         <Layout.Header.Content>
           <Layout.Header.TitleText>{name}</Layout.Header.TitleText>
         </Layout.Header.Content>
-        <Layout.Header.Slot>
+        <View style={[a.flex_row, a.gap_xs]}>
+          <Button
+            testID="embeddedMiniReloadBtn"
+            label={l`Reload ${name}`}
+            size="small"
+            color="secondary"
+            shape="round"
+            onPress={() => {
+              setLoading(true)
+              setAttempt(n => n + 1)
+            }}>
+            <ButtonIcon icon={ReloadIcon} />
+          </Button>
           <Button
             testID="embeddedMiniOpenOutsideBtn"
             label={l`Open ${name} in a new tab`}
@@ -78,52 +93,25 @@ function EmbeddedMiniScreen({id, name}: {id: EmbeddedMiniId; name: string}) {
             onPress={() => void openLink(mini.url, true)}>
             <ButtonIcon icon={LeaveIcon} />
           </Button>
-        </Layout.Header.Slot>
+        </View>
       </Layout.Header.Outer>
       <Layout.Center style={[a.flex_1]}>
-        {state === 'error' ? (
-          <View style={[a.p_2xl, a.gap_md, a.align_center]}>
-            <Text
-              style={[
-                a.text_md,
-                a.text_center,
-                a.leading_snug,
-                t.atoms.text_contrast_medium,
-              ]}>
-              <Trans>{name} could not be loaded.</Trans>
-            </Text>
-            <Button
-              label={l`Try again`}
-              size="small"
-              color="secondary"
-              onPress={() => {
-                setState('loading')
-                setAttempt(n => n + 1)
-              }}>
-              <ButtonText>
-                <Trans>Try again</Trans>
-              </ButtonText>
-            </Button>
-          </View>
-        ) : (
-          <View style={[a.flex_1, {height}]}>
-            <EmbeddedFrame
-              key={attempt}
-              mini={mini}
-              title={name}
-              height={height}
-              onLoad={() => setState('ready')}
-              onError={() => setState('error')}
-            />
-            {state === 'loading' ? (
-              <View
-                pointerEvents="none"
-                style={[a.absolute, a.inset_0, a.align_center, a.pt_5xl]}>
-                <Loader size="lg" />
-              </View>
-            ) : null}
-          </View>
-        )}
+        <View style={[a.flex_1, {height}]}>
+          <EmbeddedFrame
+            key={attempt}
+            mini={mini}
+            title={name}
+            height={height}
+            onLoad={() => setLoading(false)}
+          />
+          {loading ? (
+            <View
+              pointerEvents="none"
+              style={[a.absolute, a.inset_0, a.align_center, a.pt_5xl]}>
+              <Loader size="lg" />
+            </View>
+          ) : null}
+        </View>
       </Layout.Center>
     </Layout.Screen>
   )

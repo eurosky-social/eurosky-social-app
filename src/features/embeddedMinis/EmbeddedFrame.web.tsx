@@ -19,7 +19,6 @@ export function EmbeddedFrame({
   /** A CSS length: the room under the header. */
   height: string
   onLoad: () => void
-  onError: () => void
 }) {
   const t = useTheme()
   return (

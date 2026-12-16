@@ -6,7 +6,6 @@ import {useNavigation} from '@react-navigation/native'
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {type NavigationProp} from '#/lib/routes/types'
 import {shareUrl} from '#/lib/sharing'
-import {toShareUrl} from '#/lib/strings/url-helpers'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -25,6 +24,7 @@ import {
   hostedMiniUrl,
   listedOfficialMinis,
   type OfficialMiniGlyph,
+  officialMiniShareUrl,
   officialTileUri,
   type TileMini,
 } from '../official'
@@ -288,8 +288,7 @@ function OfficialMiniInfo({mini}: {mini: AppMini}) {
     }
   }
 
-  const share = () =>
-    void shareUrl(mini.kind === 'hosted' ? mini.url : toShareUrl(mini.path))
+  const share = () => void shareUrl(officialMiniShareUrl(mini))
 
   return (
     <Dialog.ScrollableInner
