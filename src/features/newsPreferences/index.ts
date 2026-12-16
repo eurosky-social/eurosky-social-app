@@ -7,7 +7,6 @@ import {
 } from '#/features/newsFeed/state/prefs'
 import {account, useStorage} from '#/storage'
 import {fromAccount, hasNewsChoices, toAccount} from './account'
-import {useDevPersona} from './devPersonas'
 import {DEFAULT_NEWS_PREFERENCES, type NewsPreferences} from './types'
 
 export * from './types'
@@ -41,9 +40,7 @@ export function useNewsPreferences() {
   const {mutate: saveToAccount} = useNewsFeedPrefsMutation()
   const remote = signedIn ? accountPrefs.data : undefined
   const onAccount = hasNewsChoices(remote) ? fromAccount(remote!) : undefined
-  /* DEV ONLY: a test persona replaces the reader's preferences (devPersonas.tsx). */
-  const persona = useDevPersona()
-  const preferences = persona ?? onAccount ?? onDevice
+  const preferences = onAccount ?? onDevice
 
   /*
    * Choices made on this device before they moved to the account: copy them
@@ -71,7 +68,6 @@ export function useNewsPreferences() {
   })
 
   const save = (next: NewsPreferences) => {
-    if (persona) return // DEV ONLY: never save a test persona
     setStored(next)
     if (signedIn) saveToAccount(toAccount(next, accountPrefs.data))
   }
