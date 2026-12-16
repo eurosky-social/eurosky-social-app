@@ -96,9 +96,9 @@ export function PolicyUpdateBanner() {
               </InlineLinkText>
               , separate from Eurosky’s. They cover new features such as
               Weather, Journeys and Podcasts, which will be available first in
-              an experimental desktop version of {BRAND.name}, and explain your
-              choice of where {BRAND.name} gets its posts from. Both take effect
-              on {effectiveDate}.
+              an experimental web version of {BRAND.name} at e.mu.social, and
+              explain your choice of where {BRAND.name} gets its posts from.
+              Both take effect on {effectiveDate}.
             </Trans>{' '}
             {canAgree ? (
               <Trans>If you agree now, they apply to you from today.</Trans>
