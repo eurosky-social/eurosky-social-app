@@ -14,7 +14,7 @@ import {createQueryKey} from '#/state/queries/util'
 import {useMaybePdsClient} from '#/state/session'
 import {com} from '#/lexicons'
 import {parseThreadStoryId} from './adapt'
-import {DutchApiError} from './errors'
+import {DutchApiError, DutchTimeoutError} from './errors'
 
 export {DutchApiError}
 import {
@@ -609,6 +609,35 @@ function tokenLifetimeMs(bearerToken: string): number {
  * One read of the consumer API, authenticated with an atproto service-auth JWT
  * (which works the same on OAuth and app-password sessions).
  *
+ * The time limit covers the whole read - the request, a retry after a 401 and
+ * the body - and the request is cancelled when it passes, so the service stops
+ * working on an answer no one will read. A limit on the response headers
+ * alone left a slow body loading for ever.
+ */
+export function fetchDutchApi<T>(
+  client: Client,
+  url: string,
+  {
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  }: {
+    /**
+     * How long the read may take before it fails with a `DutchTimeoutError`.
+     * Longer for reads a page can't show without, as a slow answer beats
+     * none: the service does the work either way.
+     */
+    timeoutMs?: number
+  } = {},
+): Promise<T> {
+  const controller = new AbortController()
+  return withTimeout(
+    readDutchApi<T>(client, url, controller.signal),
+    `Reading ${url.replace(DUTCH_API_URL, '')}`,
+    timeoutMs,
+    () => controller.abort(),
+  )
+}
+
+/**
  * A 401 is retried once with a freshly minted token, in case the reused one
  * was rejected (revoked, or the service's clock running ahead of the PDS's).
  *
@@ -617,14 +646,15 @@ function tokenLifetimeMs(bearerToken: string): number {
  * following it would only surface later as a parse or CORS failure. See
  * ./README.md "Access".
  */
-export async function fetchDutchApi<T>(
+async function readDutchApi<T>(
   client: Client,
   url: string,
+  signal: AbortSignal,
 ): Promise<T> {
-  let res = await requestDutchApi(client, url)
+  let res = await requestDutchApi(client, url, signal)
   if (res.status === 401) {
     cachedTokens.delete(client)
-    res = await requestDutchApi(client, url)
+    res = await requestDutchApi(client, url, signal)
   }
 
   /*
@@ -663,16 +693,23 @@ export async function fetchDutchApi<T>(
  */
 const REQUEST_TIMEOUT_MS = 10_000
 
-/** Rejects, naming the step, if `promise` takes longer than the limit. */
-function withTimeout<T>(promise: Promise<T>, step: string): Promise<T> {
+/**
+ * Rejects, naming the step, if `promise` takes longer than the limit, after
+ * calling `onTimeout` to cancel what is still running.
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  step: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  onTimeout?: () => void,
+): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () =>
-        reject(
-          new Error(`${step} took longer than ${REQUEST_TIMEOUT_MS / 1000}s`),
-        ),
-      REQUEST_TIMEOUT_MS,
-    )
+    const timer = setTimeout(() => {
+      reject(
+        new DutchTimeoutError(`${step} took longer than ${timeoutMs / 1000}s`),
+      )
+      onTimeout?.()
+    }, timeoutMs)
     promise.then(
       value => {
         clearTimeout(timer)
@@ -686,13 +723,15 @@ function withTimeout<T>(promise: Promise<T>, step: string): Promise<T> {
   })
 }
 
-async function requestDutchApi(client: Client, url: string): Promise<Response> {
+async function requestDutchApi(
+  client: Client,
+  url: string,
+  signal: AbortSignal,
+): Promise<Response> {
   const authorization = await bearer(client)
-  return withTimeout(
-    fetch(url, {
-      headers: {accept: 'application/json', authorization},
-      redirect: 'manual',
-    }),
-    `Fetching ${url.replace(DUTCH_API_URL, '')}`,
-  )
+  return fetch(url, {
+    headers: {accept: 'application/json', authorization},
+    redirect: 'manual',
+    signal,
+  })
 }

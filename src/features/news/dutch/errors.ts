@@ -9,3 +9,6 @@ export class DutchApiError extends Error {
     this.detail = detail
   }
 }
+
+/** A step of a news service read that took longer than its limit. */
+export class DutchTimeoutError extends Error {}

@@ -1,4 +1,4 @@
-import {DutchApiError} from '#/features/news/dutch/errors'
+import {DutchApiError, DutchTimeoutError} from '#/features/news/dutch/errors'
 
 /**
  * The news service refuses a signed-in reader whose account is hosted on a
@@ -21,10 +21,13 @@ export function isNewsBadRequestError(error: unknown): boolean {
 
 /**
  * Retry a failed read twice, but not one the service refused, rejected or
- * does not have: asking again changes nothing.
+ * does not have: asking again changes nothing. Nor one that timed out: the
+ * service is still working on it, and asking again only adds to the load
+ * that made it slow.
  */
 export function retryNewsRead(failureCount: number, error: unknown): boolean {
   return (
+    !(error instanceof DutchTimeoutError) &&
     !isNewsAccessError(error) &&
     !isNewsNotFoundError(error) &&
     !isNewsBadRequestError(error) &&
