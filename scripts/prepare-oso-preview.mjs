@@ -35,6 +35,8 @@ const merged = {
     accents: override.colors.accents,
   },
   oauth: {...base.oauth, ...override.oauth},
+  // Oso is web-only: its host must not vouch for the Mu app (assetlinks.json).
+  android: {...base.android, sha256CertFingerprints: []},
   decorations: {...base.decorations, ...override.decorations},
 }
 fs.writeFileSync(config, JSON.stringify(merged, null, 2) + '\n')

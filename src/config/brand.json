@@ -4,6 +4,11 @@
   "name": "mu",
   "hosts": ["mu.social"],
   "socialHandle": "",
+  "android": {
+    "$comment": "The Android app that opens links to hosts. sha256CertFingerprints = the certificates its installs are signed with (Play app signing key, and the EAS upload key for directly installed APKs); the web build publishes them as /.well-known/assetlinks.json. Empty publishes nothing, and Android then leaves links in the browser. See docs/RELEASE_PROVISIONING.md, Android app links.",
+    "package": "social.mu.app",
+    "sha256CertFingerprints": []
+  },
   "colors": {
     "neutral": {
       "contrast_0": "#FFFFFF",

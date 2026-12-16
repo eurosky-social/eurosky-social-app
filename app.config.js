@@ -33,7 +33,7 @@ const GOOGLE_SERVICES_FILE = (() => {
  * with the in-app adapters, the web codegen and the Workers. Native chrome
  * renders before any per-user accent is known, so it uses the shipped default
  * accent.
- * @type {{name: string, hosts: string[], socialHandle: string, colors: {accents: Record<string, Record<string, string>>, defaultAccent: string}}}
+ * @type {{name: string, hosts: string[], socialHandle: string, colors: {accents: Record<string, Record<string, string>>, defaultAccent: string}, android: {package: string, sha256CertFingerprints: string[]}}}
  */
 const brand = require('./src/config/brand.json')
 const brandMeta = brand
@@ -254,7 +254,7 @@ module.exports = function (_config) {
           backgroundColor: BRAND_ACCENT.primary_500,
         },
         googleServicesFile: GOOGLE_SERVICES_FILE,
-        package: 'social.mu.app',
+        package: brand.android.package,
         /*
          * Uploads use the system picker; saves only write app-created media.
          * Block permissions also contributed by native libraries/config plugins.
@@ -269,13 +269,39 @@ module.exports = function (_config) {
           'android.permission.ACCESS_MEDIA_LOCATION',
           'android.permission.ACCESS_FINE_LOCATION',
         ],
-        /*
-         * Lets users opt in to opening bsky.app links here via Android's
-         * "Open by default" settings. bsky.app's assetlinks.json doesn't list
-         * this app, so the filter is unverified (no autoVerify) and Android
-         * never makes it the default on its own.
-         */
         intentFilters: [
+          /*
+           * EUROSKY: links to our own hosts open in the app. Android only
+           * does so once it has verified the claim against the host's
+           * /.well-known/assetlinks.json, which the web build writes from
+           * brand.json (scripts/gen-assetlinks.js).
+           *
+           * The bare root is left to the browser (the pattern needs
+           * something after the slash): web sign-in comes back to
+           * https://<host>/?code=..., and the app taking that redirect would
+           * break signing in to the site on a phone that has the app.
+           */
+          {
+            action: 'VIEW',
+            autoVerify: true,
+            data: brand.hosts.map(host => ({
+              scheme: 'https',
+              host,
+              pathPattern: '/..*',
+            })),
+            category: ['BROWSABLE', 'DEFAULT'],
+          },
+          /*
+           * Lets users opt in to opening bsky.app links here via Android's
+           * "Open by default" settings. bsky.app's assetlinks.json doesn't
+           * list this app, so the filter is unverified (no autoVerify) and
+           * Android never makes it the default on its own.
+           *
+           * Android 11 and older verify every host of every filter together,
+           * so there this unverifiable host keeps ours from being verified
+           * too: links to our hosts offer the app in the "Open with" chooser
+           * instead of opening it directly. Android 12+ verifies per host.
+           */
           {
             action: 'VIEW',
             data: [{scheme: 'https', host: 'bsky.app'}],

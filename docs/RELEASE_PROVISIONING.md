@@ -174,6 +174,46 @@ had **zero** stored Google service-account keys. Nothing was uploaded to Play.
 Provision the key above, then rerun this command. Public/open testing remains a
 separate Play Console rollout after its store and policy requirements are met.
 
+### Android app links
+
+A link to `https://mu.social/...` opens in the app once Android has verified
+the app's claim on the host. Two halves, both driven by `src/config/brand.json`:
+
+- The app claims every host in `hosts` with an `autoVerify` intent filter
+  (`app.config.js`, `android.intentFilters`). A change needs a native build.
+- The web build publishes `/.well-known/assetlinks.json` on the host
+  (`scripts/gen-assetlinks.js`), naming `android.package` and the certificates
+  in `android.sha256CertFingerprints`. A change needs a web deploy.
+
+List the SHA-256 fingerprint of **every** certificate an install can be signed
+with, or links stay in the browser for those installs:
+
+- The Play app signing key, for installs from Google Play: in Play Console,
+  Mu's App integrity page, under App signing ("App signing key certificate").
+- The EAS upload key, for directly installed APKs: `pnpm dlx eas-cli@latest
+  credentials -p android` prints it, as does `apksigner verify --print-certs`
+  on a release APK.
+
+The bare root (`https://mu.social/`) is deliberately not claimed: web sign-in
+redirects back to it, and the app must not take that redirect. On Android 11
+and older the unverified `bsky.app` filter keeps `mu.social` from being
+verified as well (those versions verify all hosts together), so links offer the
+app in the "Open with" chooser there.
+
+Check a deploy, then a device:
+
+```bash
+curl -s 'https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://mu.social&relation=delegate_permission/common.handle_all_urls'
+adb shell pm verify-app-links --re-verify social.mu.app
+adb shell pm get-app-links social.mu.app   # mu.social: verified
+adb shell am start -a android.intent.action.VIEW -d https://mu.social/search
+```
+
+Android verifies at install time, so an app installed before the file was live
+stays unverified until it is updated, reinstalled or re-verified as above.
+
+iOS universal links are not set up (see Deferred).
+
 ## 4. Firebase (Android push / FCM)
 
 Configured; not yet confirmed by a push arriving on a device.
@@ -339,9 +379,11 @@ the name differently, update those paths in
   real Bluesky app on-device but touches many files — separate pass.
 - **App Clip**: removed from the v1 native targets and smart-banner metadata.
   Restore it only after Mu owns the required web association and provisioning.
-- **Universal links / Associated Domains**: removed for v1 because Bluesky's
-  AASA and Android asset-links files do not authorize Mu. Point these at a
-  Mu-controlled domain and host the association files before restoring them.
+- **Universal links / Associated Domains (iOS)**: removed for v1 because
+  Bluesky's AASA does not authorize Mu. Host
+  `/.well-known/apple-app-site-association` on mu.social (served as JSON; it
+  has no file extension) and restore `associatedDomains` before enabling.
+  Android is done: see "Android app links" above.
 - **OTA updates**: disabled, with no update URL or signing certificate embedded.
   Stand up a Mu-controlled update service and signing key before restoring the
   config or enabling `bundle-deploy-eas-update.yml`.

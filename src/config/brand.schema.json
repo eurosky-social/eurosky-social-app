@@ -22,6 +22,27 @@
       "type": "string",
       "description": "X/Twitter @handle for twitter:site. Empty omits the tag."
     },
+    "android": {
+      "type": "object",
+      "required": ["package", "sha256CertFingerprints"],
+      "additionalProperties": false,
+      "description": "The Android app, and what lets it open links to hosts (Android App Links).",
+      "properties": {
+        "$comment": {"type": "string"},
+        "package": {
+          "type": "string",
+          "description": "Android application id (app.config.js android.package)."
+        },
+        "sha256CertFingerprints": {
+          "type": "array",
+          "description": "SHA-256 fingerprints of every certificate that signs an install of the app (colon-separated upper-case hex, as Play Console and keytool print them). The web build writes them to /.well-known/assetlinks.json on each host; Android opens links to hosts in the app only when the installed app's certificate is listed. Empty writes no file.",
+          "items": {
+            "type": "string",
+            "pattern": "^([0-9A-F]{2}:){31}[0-9A-F]{2}$"
+          }
+        }
+      }
+    },
     "colors": {
       "type": "object",
       "required": ["neutral", "accents", "defaultAccent"],
