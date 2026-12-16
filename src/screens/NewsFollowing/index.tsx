@@ -10,17 +10,12 @@ export function NewsFollowingScreen() {
   const title = l`Following`
   useSetTitle(title)
   return (
-    <Layout.Screen testID="newsFollowingScreen">
+    <Layout.Screen testID="newsFollowingScreen" noCenterBorders>
       <FollowingNews
-        header={
-          <Layout.Header.Outer>
-            <Layout.Header.MenuButton />
-            <Layout.Header.Content>
-              <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
-            </Layout.Header.Content>
-            <Layout.Header.Slot />
-          </Layout.Header.Outer>
-        }
+        header={{
+          title,
+          description: l`Stories from the publications you follow: the top stories first, then the latest.`,
+        }}
       />
     </Layout.Screen>
   )

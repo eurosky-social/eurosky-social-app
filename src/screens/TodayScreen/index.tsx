@@ -13,6 +13,7 @@ import {useDialogControl} from '#/components/Dialog'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {
+  pageSpacing,
   Section,
   SectionColumn,
   SectionHeading,
@@ -617,8 +618,8 @@ export function TodayScreen() {
     )
   }
 
-  /* The header leads straight into Top stories: half the usual gap. */
-  const headerGap = sectionGap / 2
+  /* The same gap under the header as every other news page. */
+  const headerGap = pageSpacing(pageWidth).sectionGap
   const main = (
     <View style={[a.flex_1, {gap: sectionGap}]}>
       <TodayWelcome
@@ -706,10 +707,7 @@ export function TodayScreen() {
       <Layout.Content
         webPageScroll
         style={{backgroundColor: surfaces.page}}
-        contentContainerStyle={[
-          {paddingTop: pageWidth < 600 ? 32 : 56},
-          a.pb_5xl,
-        ]}>
+        contentContainerStyle={[a.pb_5xl]}>
         <View
           onLayout={(e: LayoutChangeEvent) =>
             setPageWidth(Math.round(e.nativeEvent.layout.width))

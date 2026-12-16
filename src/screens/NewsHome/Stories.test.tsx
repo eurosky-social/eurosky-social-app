@@ -8,6 +8,21 @@ jest.mock('#/components/Layout', () => ({
   Content: (require('react-native') as typeof import('react-native')).View,
 }))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
+jest.mock('#/components/news/PageHeader', () => ({PageHeader: () => null}))
+jest.mock('#/components/news/section', () => ({
+  PAGE_CONTENT_WIDTH: 1400,
+  SectionColumn: ({children}: {children: React.ReactNode}) => children,
+  useSectionPagePadding: () => 16,
+}))
+jest.mock('#/features/product/layout/usePageGeometry', () => ({
+  usePageGeometry: () => ({width: 1200}),
+}))
+jest.mock('#/features/newsCards/FrontPage/BoxGrid', () => ({CELL_PADDING: 20}))
+jest.mock('#/features/newsCards/FrontPage/useFrontPageColumns', () => ({
+  FrontPageWidth: (require('react') as typeof import('react')).createContext(
+    undefined,
+  ),
+}))
 jest.mock('#/lib/hooks/useInfiniteScroll', () => ({
   useInfiniteScroll: () => ({sentinel: null}),
 }))

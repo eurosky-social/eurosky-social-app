@@ -8,6 +8,7 @@ import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
+import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {ShareButton} from '#/features/stories/components/ShareButton'
@@ -78,13 +79,7 @@ export function StoryScreen({route, navigation}: Props) {
       testID="storyScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>{l`Story`}</Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+      <BackBar title={l`Story`} />
       <Layout.Content>
         <View style={[a.pt_lg, a.pb_5xl]}>
           <StoriesWidth>

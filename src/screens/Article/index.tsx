@@ -6,6 +6,7 @@ import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
+import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {toArticlePage} from '#/features/stories/articlePage'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
@@ -47,13 +48,7 @@ export function ArticleScreen({route}: Props) {
       testID="articleScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>{l`Article`}</Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+      <BackBar title={l`Article`} />
       <Layout.Content>
         <View style={[a.pt_lg, a.pb_5xl]}>
           <StoriesWidth>

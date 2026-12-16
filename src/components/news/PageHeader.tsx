@@ -3,18 +3,27 @@ import {useLingui} from '@lingui/react/macro'
 
 import {dateDiff, useGetTimeAgo} from '#/lib/hooks/useTimeAgo'
 import {useTickEveryMinute} from '#/state/shell/tick-every-minute'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
+import {ArrowLeft_Stroke2_Corner0_Rounded as ArrowLeft} from '#/components/icons/Arrow'
+import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 
 /**
  * The top of every main news page (Today, Stories, Watch, Publications,
- * Saved), like a newspaper's section front: a date line, the page name set
- * large, and a sentence on what the page holds. Pages add only what they
- * need through the slots: an edition or other note on the date line, an
- * action beside it, an aside beside the page name (under it on phones) and
- * something below, such as a search box. It scrolls away with the page.
+ * Following, Saved, Latest), like a newspaper's section front: a date line,
+ * the page name set large, and a sentence on what the page holds. Pages add
+ * only what they need through the slots: an edition or other note on the
+ * date line, an action beside it, an aside beside the page name (under it on
+ * phones) and something below, such as a search box. It scrolls away with
+ * the page.
  *
- * Pages one level down keep the slim back bar instead.
+ * Every page's header is the same size and sits at the same height, so the
+ * page name never jumps when moving between pages: the date line is always
+ * one line, and an action on it never makes it taller.
+ *
+ * A page one level down that keeps this header (All publications) passes
+ * `back`, which takes the date line's place. Other pages one level down keep
+ * the slim back bar instead.
  */
 export function PageHeader({
   title,
@@ -23,6 +32,7 @@ export function PageHeader({
   updatedAt,
   action,
   aside,
+  back,
   children,
   now,
   topSpace = true,
@@ -37,13 +47,16 @@ export function PageHeader({
   dateNote?: string
   /**
    * When the page's content last loaded, shown as “Updated 4 minutes ago”
-   * on the date line. Left out until the first load.
+   * on the date line from tablet width up. Left out until the first load,
+   * and on phones, where it would push the date line onto a second line.
    */
   updatedAt?: number
   /** Beside the date line, such as Today's Edit button. */
   action?: React.ReactNode
   /** Beside the page name on wider screens and under it on phones. */
   aside?: React.ReactNode
+  /** A link back to the page above, in place of the date line. */
+  back?: {to: string; label: string; text: string}
   /** Under the description, such as a search box. */
   children?: React.ReactNode
   /** The date to show. Defaults to the current time. */
@@ -62,13 +75,15 @@ export function PageHeader({
   const tick = useTickEveryMinute(updatedAt !== undefined)
   const timeAgo = useGetTimeAgo()
   const today = now ?? new Date(tick || Date.now())
-  const date = i18n.date(today, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  })
+  /* Short on phones, so the date line and an action fit on one line. */
+  const date = i18n.date(
+    today,
+    gtMobile
+      ? {weekday: 'long', day: 'numeric', month: 'long'}
+      : {weekday: 'short', day: 'numeric', month: 'short'},
+  )
   const updated =
-    updatedAt === undefined
+    updatedAt === undefined || !gtMobile
       ? undefined
       : isRecent(updatedAt, today)
         ? l({message: 'Updated just now', context: 'news page header'})
@@ -77,6 +92,13 @@ export function PageHeader({
             context: 'news page header, e.g. Updated 4 minutes ago',
           })
   const dateLine = [date, dateNote, updated].filter(Boolean).join(' · ')
+  const lineStyle = [
+    a.text_md,
+    a.leading_snug,
+    a.font_medium,
+    t.atoms.text_contrast_medium,
+    {letterSpacing: 0.1},
+  ]
 
   return (
     <View
@@ -86,18 +108,48 @@ export function PageHeader({
         topSpace && {paddingTop: gtMobile ? 56 : 32},
         style,
       ]}>
-      <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_xs]}>
-        <Text
-          testID={`${testID}-date`}
-          style={[
-            a.text_md,
-            a.font_medium,
-            t.atoms.text_contrast_medium,
-            {letterSpacing: 0.1},
-          ]}>
-          {dateLine}
-        </Text>
-        {action}
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        {back ? (
+          <Link
+            testID={`${testID}-back`}
+            to={back.to}
+            label={back.label}
+            style={[a.flex_row, a.align_center, a.gap_xs]}>
+            {({hovered, pressed}) => (
+              <>
+                <ArrowLeft
+                  size="sm"
+                  fill={t.atoms.text_contrast_medium.color}
+                />
+                <Text
+                  style={[
+                    lineStyle,
+                    (hovered || pressed) && [
+                      t.atoms.text,
+                      web({textDecorationLine: 'underline'}),
+                    ],
+                  ]}>
+                  {back.text}
+                </Text>
+              </>
+            )}
+          </Link>
+        ) : (
+          <Text
+            testID={`${testID}-date`}
+            numberOfLines={1}
+            style={[a.flex_shrink, lineStyle]}>
+            {dateLine}
+          </Text>
+        )}
+        {action && (
+          /*
+           * No height of its own: the action is centred on the date line and
+           * its touch target reaches past it, so the page name below starts
+           * where it does on every other page.
+           */
+          <View style={[a.justify_center, {height: 0}]}>{action}</View>
+        )}
       </View>
       <View
         style={[

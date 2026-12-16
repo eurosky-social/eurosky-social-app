@@ -8,45 +8,35 @@ jest.mock('#/lib/hooks/useSetTitle', () => ({
   useSetTitle: (title: string) => mockTitle(title),
 }))
 jest.mock('#/components/Layout', () => {
-  const {View, Text} = require('react-native') as typeof import('react-native')
-  const pass = ({children}: React.PropsWithChildren<{}>) => (
-    <View>{children}</View>
-  )
+  const {View} = require('react-native') as typeof import('react-native')
   return {
-    Screen: pass,
-    Header: {
-      Outer: pass,
-      Content: pass,
-      Slot: pass,
-      MenuButton: () => null,
-      TitleText: ({children}: React.PropsWithChildren<{}>) => (
-        <Text testID="pageTitle">{children}</Text>
-      ),
-    },
+    Screen: ({children}: React.PropsWithChildren<{}>) => (
+      <View>{children}</View>
+    ),
   }
 })
 jest.mock('#/screens/NewsHome/Stories', () => ({
-  NewsStories: ({mode, header}: {mode: string; header: React.ReactNode}) => {
-    const {View} = require('react-native') as typeof import('react-native')
+  NewsStories: ({mode, header}: {mode: string; header: {title: string}}) => {
+    const {Text} = require('react-native') as typeof import('react-native')
     return (
-      <View testID="newsStories" accessibilityHint={mode}>
-        {header}
-      </View>
+      <Text testID="newsStories" accessibilityHint={mode}>
+        {header.title}
+      </Text>
     )
   },
 }))
 
 const mockTitle = jest.fn()
 
-it('titles the page News and shows every story in latest mode', () => {
+it('titles the page Latest, like its menu item, and shows every story in latest mode', () => {
   i18n.loadAndActivate({locale: 'en', messages: {}})
   render(
     <I18nProvider i18n={i18n}>
       <NewsLatestScreen />
     </I18nProvider>,
   )
-  expect(mockTitle).toHaveBeenCalledWith('News')
-  expect(screen.getByTestId('pageTitle')).toHaveTextContent('News')
+  expect(mockTitle).toHaveBeenCalledWith('Latest')
+  expect(screen.getByTestId('newsStories')).toHaveTextContent('Latest')
   expect(screen.getByTestId('newsStories').props.accessibilityHint).toBe(
     'latest',
   )

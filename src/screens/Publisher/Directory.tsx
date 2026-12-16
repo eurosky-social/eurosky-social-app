@@ -69,7 +69,6 @@ export function PublisherDirectoryScreen() {
   const {t: l, i18n} = useLingui()
   const surfaces = useNewsSurfaces()
   /* The page's width, for a smaller top margin on phones. */
-  const [pageWidth, setPageWidth] = useState(0)
   useSetTitle(l({message: 'Publications', context: 'news app navigation'}))
   const registry = usePublisherRegistry()
   const themeName = useThemeName()
@@ -325,11 +324,8 @@ export function PublisherDirectoryScreen() {
           setAdding(false)
         }}
         style={{backgroundColor: surfaces.page}}
-        contentContainerStyle={[
-          {paddingTop: pageWidth > 0 && pageWidth < 600 ? 32 : 56},
-          a.pb_4xl,
-        ]}>
-        <View onLayout={e => setPageWidth(e.nativeEvent.layout.width)}>
+        contentContainerStyle={[a.pb_4xl]}>
+        <View>
           <SectionStack testID="publisherDirectoryList">
             <DirectoryHeader
               updatedAt={updatedAt}
@@ -442,7 +438,6 @@ function DirectoryHeader({
   const {gtMobile} = useBreakpoints()
   return (
     <PageHeader
-      topSpace={false}
       title={l({message: 'Publications', context: 'news app navigation'})}
       description={l`The newsrooms publishing on Mu News, from city papers to Europe’s broadcasters. Follow them to see their stories first.`}
       updatedAt={updatedAt}>

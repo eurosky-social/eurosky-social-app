@@ -8,27 +8,17 @@ jest.mock('#/lib/hooks/useSetTitle', () => ({
   useSetTitle: (title: string) => mockTitle(title),
 }))
 jest.mock('#/components/Layout', () => {
-  const {View, Text} = require('react-native') as typeof import('react-native')
-  const pass = ({children}: React.PropsWithChildren<{}>) => (
-    <View>{children}</View>
-  )
+  const {View} = require('react-native') as typeof import('react-native')
   return {
-    Screen: pass,
-    Header: {
-      Outer: pass,
-      Content: pass,
-      Slot: pass,
-      MenuButton: () => null,
-      TitleText: ({children}: React.PropsWithChildren<{}>) => (
-        <Text testID="pageTitle">{children}</Text>
-      ),
-    },
+    Screen: ({children}: React.PropsWithChildren<{}>) => (
+      <View>{children}</View>
+    ),
   }
 })
 jest.mock('#/screens/NewsHome/Following', () => ({
-  FollowingNews: ({header}: {header: React.ReactNode}) => {
-    const {View} = require('react-native') as typeof import('react-native')
-    return <View testID="followingNews">{header}</View>
+  FollowingNews: ({header}: {header: {title: string}}) => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text testID="followingNews">{header.title}</Text>
   },
 }))
 
@@ -42,6 +32,5 @@ it('titles the page Following and shows the followed publishers', () => {
     </I18nProvider>,
   )
   expect(mockTitle).toHaveBeenCalledWith('Following')
-  expect(screen.getByTestId('pageTitle')).toHaveTextContent('Following')
-  expect(screen.getByTestId('followingNews')).toBeTruthy()
+  expect(screen.getByTestId('followingNews')).toHaveTextContent('Following')
 })

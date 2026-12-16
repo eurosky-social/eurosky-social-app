@@ -36,6 +36,7 @@ import {CircleQuestion_Stroke2_Corner2_Rounded as QuestionIcon} from '#/componen
 import * as Layout from '#/components/Layout'
 import {ListFooter} from '#/components/Lists'
 import {PageHeader} from '#/components/news/PageHeader'
+import {SectionColumn} from '#/components/news/section'
 import {PostFeedSkeleton} from '#/components/PostFeedSkeleton'
 import * as Skele from '#/components/Skeleton'
 import * as toast from '#/components/Toast'
@@ -46,6 +47,7 @@ import {IS_IOS} from '#/env'
 import {Article} from '#/features/articles/Article'
 import {articleFromPost} from '#/features/articles/articles'
 import {PublisherByline} from '#/features/publishers/Byline'
+import {STORY_COLUMN_MAX_WIDTH} from '#/features/publishers/postPage/parts'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -62,7 +64,9 @@ export function BookmarksScreen({}: Props) {
   )
 
   return (
-    <Layout.Screen testID="bookmarksScreen">
+    <Layout.Screen
+      testID="bookmarksScreen"
+      noCenterBorders={PRODUCT.id === 'news'}>
       {/* News opens on the shared page header, inside the list. */}
       {PRODUCT.id !== 'news' && (
         <Layout.Header.Outer>
@@ -209,7 +213,7 @@ function BookmarksInner() {
       onEndReachedThreshold={4}
       ListHeaderComponent={
         PRODUCT.id === 'news' ? (
-          <View style={[a.px_lg, a.pb_2xl]}>
+          <SectionColumn spaced>
             <PageHeader
               title={_(msg({message: 'Saved', context: 'news page header'}))}
               description={_(
@@ -217,7 +221,7 @@ function BookmarksInner() {
               )}
               updatedAt={dataUpdatedAt || undefined}
             />
-          </View>
+          </SectionColumn>
         ) : undefined
       }
       onItemSeen={(item: ListItem) => {
@@ -378,7 +382,7 @@ function NewsBookmarkArticle({
   return (
     <View
       style={[
-        a.p_lg,
+        a.py_lg,
         !hideTopBorder && a.border_t,
         t.atoms.border_contrast_low,
       ]}>
@@ -420,6 +424,21 @@ function BookmarksEmpty() {
 }
 
 function renderItem({item, index}: {item: ListItem; index: number}) {
+  if (PRODUCT.id !== 'news') return renderRow(item, index)
+  /*
+   * In the page column every news page shares, as a reading list at the
+   * story column's width, lined up with the page header.
+   */
+  return (
+    <SectionColumn>
+      <View style={[{maxWidth: STORY_COLUMN_MAX_WIDTH}]}>
+        {renderRow(item, index)}
+      </View>
+    </SectionColumn>
+  )
+}
+
+function renderRow(item: ListItem, index: number) {
   switch (item.type) {
     case 'loading': {
       return <PostFeedSkeleton />

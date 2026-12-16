@@ -8,6 +8,8 @@ export {
   type SlotSize,
 } from './plan'
 export {
+  PAGE_CONTENT_WIDTH,
+  pageSpacing,
   Section,
   type SectionAction,
   SectionBand,

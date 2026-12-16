@@ -10,6 +10,8 @@ import {Button, ButtonText} from '#/components/Button'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {PageHeader} from '#/components/news/PageHeader'
+import {SectionColumn} from '#/components/news/section'
 import * as ProfileCard from '#/components/ProfileCard'
 import {Text} from '#/components/Typography'
 import {discoverPublisherDids} from '#/features/publishers/discover'
@@ -24,7 +26,12 @@ import {NewsStories} from './Stories'
  * following any of them works. Waits for the registry and for every batch:
  * the selection is the feed's identity, and must not grow as answers arrive.
  */
-export function FollowingNews({header}: {header: React.ReactNode}) {
+export function FollowingNews({
+  header,
+}: {
+  /** The page's name and what it holds, for the shared news page header. */
+  header?: {title: string; description?: string}
+}) {
   const {t: l} = useLingui()
   const opts = useModerationOpts()
   const registry = usePublisherRegistry()
@@ -59,58 +66,64 @@ export function FollowingNews({header}: {header: React.ReactNode}) {
     : []
   return (
     <Layout.Content webPageScroll contentContainerStyle={[a.pb_4xl]}>
-      {header}
-      <View testID="followingPublishersEmpty" style={[a.p_lg, a.gap_lg]}>
-        {isPending || !opts ? (
-          <Loader size="lg" />
-        ) : query.isError ? (
-          <>
-            <Text>
-              <Trans>Couldn’t load publishers.</Trans>
-            </Text>
-            <Button
-              label={l`Try again`}
-              color="secondary"
-              size="small"
-              onPress={() => void query.refetch()}>
-              <ButtonText>
-                <Trans>Try again</Trans>
-              </ButtonText>
-            </Button>
-          </>
-        ) : (
-          <>
-            <Text>
-              <Trans>Follow publishers to see their stories here.</Trans>
-            </Text>
-            {suggestions.map(profile => (
-              <ProfileCard.Header key={profile.did}>
-                <ProfileCard.Avatar
-                  profile={profile}
-                  moderationOpts={opts}
-                  disabledPreview
-                />
-                <ProfileCard.NameAndHandle
-                  profile={profile}
-                  moderationOpts={opts}
-                />
-                <PublisherFollowButton
-                  profile={profile}
-                  moderationOpts={opts}
-                />
-              </ProfileCard.Header>
-            ))}
-            <Link
-              to={{screen: 'PublisherDirectory'}}
-              label={l`See all`}
-              style={[a.self_start, a.py_sm]}>
-              <Text style={[a.text_sm, a.font_semi_bold]}>
-                <Trans>See all</Trans>
+      {header && (
+        <SectionColumn spaced>
+          <PageHeader title={header.title} description={header.description} />
+        </SectionColumn>
+      )}
+      <SectionColumn>
+        <View testID="followingPublishersEmpty" style={[a.gap_lg]}>
+          {isPending || !opts ? (
+            <Loader size="lg" />
+          ) : query.isError ? (
+            <>
+              <Text>
+                <Trans>Couldn’t load publishers.</Trans>
               </Text>
-            </Link>
-          </>
-        )}
-      </View>
+              <Button
+                label={l`Try again`}
+                color="secondary"
+                size="small"
+                onPress={() => void query.refetch()}>
+                <ButtonText>
+                  <Trans>Try again</Trans>
+                </ButtonText>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Text>
+                <Trans>Follow publishers to see their stories here.</Trans>
+              </Text>
+              {suggestions.map(profile => (
+                <ProfileCard.Header key={profile.did}>
+                  <ProfileCard.Avatar
+                    profile={profile}
+                    moderationOpts={opts}
+                    disabledPreview
+                  />
+                  <ProfileCard.NameAndHandle
+                    profile={profile}
+                    moderationOpts={opts}
+                  />
+                  <PublisherFollowButton
+                    profile={profile}
+                    moderationOpts={opts}
+                  />
+                </ProfileCard.Header>
+              ))}
+              <Link
+                to={{screen: 'PublisherDirectory'}}
+                label={l`See all`}
+                style={[a.self_start, a.py_sm]}>
+                <Text style={[a.text_sm, a.font_semi_bold]}>
+                  <Trans>See all</Trans>
+                </Text>
+              </Link>
+            </>
+          )}
+        </View>
+      </SectionColumn>
     </Layout.Content>
   )
 }

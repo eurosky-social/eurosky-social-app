@@ -6,6 +6,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {List} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
+import {BackBar} from '#/components/news/BackBar'
 import {
   Section,
   SectionColumn,
@@ -113,13 +114,7 @@ export function StoriesGroupScreen({route}: Props) {
       testID="storiesGroupScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+      <BackBar title={title} />
       <List
         data={items}
         keyExtractor={(item: Item) => item.key}

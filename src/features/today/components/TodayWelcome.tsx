@@ -65,7 +65,6 @@ export function TodayWelcome({
   return (
     <PageHeader
       testID="todayWelcome"
-      topSpace={false}
       style={style}
       title={headline}
       description={welcome}

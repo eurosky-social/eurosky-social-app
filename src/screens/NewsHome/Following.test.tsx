@@ -94,7 +94,7 @@ beforeEach(() => {
 function root() {
   return (
     <I18nProvider i18n={i18n}>
-      <FollowingNews header={null} />
+      <FollowingNews />
     </I18nProvider>
   )
 }

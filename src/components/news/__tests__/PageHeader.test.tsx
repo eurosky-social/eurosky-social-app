@@ -5,10 +5,29 @@ import {render} from '@testing-library/react-native'
 
 import {PageHeader} from '../PageHeader'
 
+const mockBreakpoints = {gtMobile: true}
 jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({})}),
   useTheme: () => ({atoms: new Proxy({}, {get: () => ({})})}),
-  useBreakpoints: () => ({gtMobile: true}),
+  useBreakpoints: () => mockBreakpoints,
+  web: () => ({}),
+}))
+jest.mock('#/components/icons/Arrow', () => ({
+  ArrowLeft_Stroke2_Corner0_Rounded: () => null,
+}))
+jest.mock('#/components/Link', () => ({
+  Link: ({
+    children,
+    testID,
+  }: {
+    children: (state: {hovered: boolean; pressed: boolean}) => React.ReactNode
+    testID?: string
+  }) => {
+    const {View} = require('react-native') as typeof import('react-native')
+    return (
+      <View testID={testID}>{children({hovered: false, pressed: false})}</View>
+    )
+  },
 }))
 jest.mock('#/components/Typography', () => ({
   Text: jest.requireActual<typeof import('react-native')>('react-native').Text,
@@ -30,6 +49,10 @@ function renderHeader(props: Partial<React.ComponentProps<typeof PageHeader>>) {
 }
 
 describe('PageHeader', () => {
+  afterEach(() => {
+    mockBreakpoints.gtMobile = true
+  })
+
   it('shows the date line, the page name and the description', () => {
     const {getByTestId} = renderHeader({
       description: 'Video from the publications on Mu News.',
@@ -83,5 +106,24 @@ describe('PageHeader', () => {
     expect(getByText('Edit')).toBeTruthy()
     expect(getByText('12°')).toBeTruthy()
     expect(getByText('Search publications')).toBeTruthy()
+  })
+
+  it('keeps the date line to one short line on phones', () => {
+    mockBreakpoints.gtMobile = false
+    const {getByTestId} = renderHeader({
+      dateNote: 'Morning edition',
+      updatedAt: NOW.getTime() - 4 * 60_000,
+    })
+    expect(getByTestId('newsPageHeader-date')).toHaveTextContent(
+      'Tue 15 Dec · Morning edition',
+    )
+  })
+
+  it('puts a way back in place of the date line', () => {
+    const {getByTestId, queryByTestId} = renderHeader({
+      back: {to: '/publications', label: 'Back', text: 'Publications'},
+    })
+    expect(getByTestId('newsPageHeader-back')).toHaveTextContent('Publications')
+    expect(queryByTestId('newsPageHeader-date')).toBeNull()
   })
 })

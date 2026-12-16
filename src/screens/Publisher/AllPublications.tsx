@@ -18,13 +18,12 @@ import {
   useKindLabel,
   usePublicationProfiles,
 } from '#/screens/Publisher/components/covers'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {atoms as a, useBreakpoints} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
 import {SearchInput} from '#/components/forms/SearchInput'
-import {ArrowLeft_Stroke2_Corner0_Rounded as ArrowLeft} from '#/components/icons/Arrow'
 import * as Layout from '#/components/Layout'
-import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {PageHeader} from '#/components/news/PageHeader'
 import {Section, SectionStack, useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
@@ -66,7 +65,6 @@ export function AllPublicationsScreen({route}: Props) {
   const navigation = useNavigation<NavigationProp>()
   const surfaces = useNewsSurfaces()
   const kindLabel = useKindLabel()
-  const [pageWidth, setPageWidth] = useState(0)
   useSetTitle(l`All publications`)
   const registry = usePublisherRegistry()
   const params = route.params ?? {}
@@ -164,36 +162,44 @@ export function AllPublicationsScreen({route}: Props) {
           setAdding(false)
         }}
         style={{backgroundColor: surfaces.page}}
-        contentContainerStyle={[
-          {paddingTop: pageWidth > 0 && pageWidth < 600 ? 24 : 40},
-          a.pb_4xl,
-        ]}>
-        <View onLayout={e => setPageWidth(e.nativeEvent.layout.width)}>
+        contentContainerStyle={[a.pb_4xl]}>
+        <View>
           <SectionStack testID="allPublicationsList">
-            <PageHeader count={matching.length} />
-            <Filters
-              query={query}
-              onQuery={value => {
-                setQuery(value)
-                setCount(PAGE_SIZE)
-                setAdding(false)
+            <PageHeader
+              back={{
+                to: '/publications',
+                label: l`Back to Publications`,
+                text: l({
+                  message: 'Publications',
+                  context: 'news app navigation',
+                }),
               }}
-              kinds={kinds}
-              kind={kind}
-              onKind={value => setFilter('kind', value)}
-              countries={countries}
-              country={country}
-              onCountry={value => setFilter('country', value)}
-              languages={languages}
-              showLanguages={
-                languages.length > 1 ||
-                registry.publishers.some(
-                  p => !!p.language && !isReadable(p.language, newsLanguages),
-                )
-              }
-              language={language}
-              onLanguage={value => setFilter('language', value)}
-            />
+              title={l`All publications`}
+              description={l`${matching.length} publications, A to Z`}>
+              <Filters
+                query={query}
+                onQuery={value => {
+                  setQuery(value)
+                  setCount(PAGE_SIZE)
+                  setAdding(false)
+                }}
+                kinds={kinds}
+                kind={kind}
+                onKind={value => setFilter('kind', value)}
+                countries={countries}
+                country={country}
+                onCountry={value => setFilter('country', value)}
+                languages={languages}
+                showLanguages={
+                  languages.length > 1 ||
+                  registry.publishers.some(
+                    p => !!p.language && !isReadable(p.language, newsLanguages),
+                  )
+                }
+                language={language}
+                onLanguage={value => setFilter('language', value)}
+              />
+            </PageHeader>
             {isError && (
               <View style={[a.align_center, a.gap_md]}>
                 <Text>
@@ -243,48 +249,6 @@ export function AllPublicationsScreen({route}: Props) {
         {sentinel}
       </Layout.Content>
     </Layout.Screen>
-  )
-}
-
-/** A way back to Publications, the page's title and how many it lists. */
-function PageHeader({count}: {count: number}) {
-  const {t: l} = useLingui()
-  const t = useTheme()
-  const {gtMobile} = useBreakpoints()
-  return (
-    <View style={[a.align_start, {gap: 12}]}>
-      <Link
-        testID="allPublicationsBack"
-        to="/publications"
-        label={l`Back to Publications`}
-        color="secondary"
-        size="small">
-        <ButtonIcon icon={ArrowLeft} />
-        <ButtonText>
-          <Trans context="news app navigation">Publications</Trans>
-        </ButtonText>
-      </Link>
-      <View style={[{gap: 8}]}>
-        <Text
-          accessibilityRole="header"
-          style={[
-            {fontWeight: '800'},
-            gtMobile
-              ? {fontSize: 56, lineHeight: 60, letterSpacing: -1.4}
-              : {fontSize: 40, lineHeight: 44, letterSpacing: -1},
-            t.atoms.text,
-          ]}>
-          <Trans>All publications</Trans>
-        </Text>
-        <Text
-          style={[
-            {fontSize: 18, lineHeight: 26},
-            t.atoms.text_contrast_medium,
-          ]}>
-          <Trans>{count} publications, A to Z</Trans>
-        </Text>
-      </View>
-    </View>
   )
 }
 

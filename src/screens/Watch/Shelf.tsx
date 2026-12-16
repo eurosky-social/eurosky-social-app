@@ -7,11 +7,11 @@ import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Layout from '#/components/Layout'
-import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {PageHeader} from '#/components/news/PageHeader'
 import {SectionStack, useNewsSurfaces} from '#/components/news/section'
 import {type VideoCardData} from '#/components/news/types'
 import {VideoCard} from '#/components/news/VideoCard'
@@ -31,7 +31,6 @@ const PAGE = 12
 export function WatchShelfScreen({
   route,
 }: NativeStackScreenProps<CommonNavigatorParams, 'WatchShelf'>) {
-  const t = useTheme()
   const {t: l} = useLingui()
   const surfaces = useNewsSurfaces()
   const id = isWatchShelf(route.params.shelf) ? route.params.shelf : 'latest'
@@ -75,21 +74,17 @@ export function WatchShelfScreen({
         style={{backgroundColor: surfaces.page}}
         contentContainerStyle={[a.pb_4xl]}>
         <SectionStack testID={`watchShelfPage-${id}`}>
-          <View style={[a.gap_sm, a.pt_2xl]}>
-            <Link to="/watch" label={l`Back to Watch`} style={[a.self_start]}>
-              <Text style={[a.text_md, t.atoms.text_contrast_medium]}>
-                <Trans context="news app navigation: videos">Watch</Trans>
-              </Text>
-            </Link>
-            <Text
-              accessibilityRole="header"
-              style={[
-                {fontWeight: '800', fontSize: 40, lineHeight: 44},
-                t.atoms.text,
-              ]}>
-              {title}
-            </Text>
-          </View>
+          <PageHeader
+            back={{
+              to: '/watch',
+              label: l`Back to Watch`,
+              text: l({
+                message: 'Watch',
+                context: 'news app navigation: videos',
+              }),
+            }}
+            title={title}
+          />
           <View
             onLayout={e => setWidth(e.nativeEvent.layout.width)}
             style={[{gap: 32}]}>

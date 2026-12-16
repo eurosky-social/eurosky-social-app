@@ -139,6 +139,9 @@
         "TodaySettings": {
           "contentWidth": "wide"
         },
+        "Bookmarks": {
+          "contentWidth": "wide"
+        },
         "PostThread": {
           "contentWidth": "wide"
         },

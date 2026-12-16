@@ -1,6 +1,6 @@
 import {ActivityIndicator, View} from 'react-native'
 import {moderatePost} from '@bsky/sdk/moderation'
-import {Trans, useLingui} from '@lingui/react/macro'
+import {useLingui} from '@lingui/react/macro'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {
@@ -12,6 +12,7 @@ import {POST_TOMBSTONE, usePostShadow} from '#/state/cache/post-shadow'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
+import {BackBar} from '#/components/news/BackBar'
 import {useNewsSurfaces} from '#/components/news/surfaces'
 import {Text} from '#/components/Typography'
 import {StoriesWidth} from '#/features/stories/components/StoriesWidth'
@@ -56,15 +57,7 @@ export function WatchVideoScreen({
       testID="watchVideoScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans context="video page header">Video</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+      <BackBar title={l({message: 'Video', context: 'video page header'})} />
       <Layout.Content>
         <View style={[a.pt_lg, a.pb_5xl]}>
           <StoriesWidth>

@@ -22,8 +22,11 @@ import {
 /** The page padding a shelf bleeds into, set by `SectionStack`. */
 const PagePadding = createContext(0)
 
-/** Content width of the stack, before any section has measured itself. */
-const STACK_MAX_WIDTH = 1400
+/**
+ * The widest content of every news page, inside its side padding: the one
+ * container width the pages share.
+ */
+export const PAGE_CONTENT_WIDTH = 1400
 
 /**
  * A news page's column of sections: tinted, padded for its width, up to
@@ -50,7 +53,7 @@ export function SectionStack({
           style={[
             a.w_full,
             {
-              maxWidth: STACK_MAX_WIDTH + 2 * spacing.pagePadding,
+              maxWidth: PAGE_CONTENT_WIDTH + 2 * spacing.pagePadding,
               alignSelf: 'center',
               paddingHorizontal: spacing.pagePadding,
               gap: spacing.sectionGap,
@@ -87,7 +90,7 @@ export function SectionColumn({
           style={[
             a.w_full,
             {
-              maxWidth: STACK_MAX_WIDTH + 2 * spacing.pagePadding,
+              maxWidth: PAGE_CONTENT_WIDTH + 2 * spacing.pagePadding,
               alignSelf: 'center',
               paddingHorizontal: spacing.pagePadding,
               paddingBottom: spaced ? spacing.sectionGap : 0,
@@ -134,6 +137,15 @@ export function SectionBand({
 /** The page padding around the current section column. */
 export function useSectionPagePadding() {
   return use(PagePadding)
+}
+
+/**
+ * The page padding and section spacing for a page of this width: what
+ * `SectionStack` and `SectionColumn` use, for pages that space their own
+ * blocks, so every page's header sits the same distance above its content.
+ */
+export function pageSpacing(width: number) {
+  return SPACING[widthClassFor(width)]
 }
 
 /** Measures a view's width, starting from a guess so the first frame lays out. */
@@ -208,7 +220,7 @@ export function Section<T>({
 }) {
   const window = useWindowDimensions()
   const {width, onLayout} = useMeasuredWidth(
-    Math.min(window.width - 32, STACK_MAX_WIDTH),
+    Math.min(window.width - 32, PAGE_CONTENT_WIDTH),
   )
   const capped =
     layout === 'coverGrid' && wholeRowsNear
@@ -609,7 +621,7 @@ export function SectionColumns<T>({
 }) {
   const window = useWindowDimensions()
   const {width, onLayout} = useMeasuredWidth(
-    Math.min(window.width - 32, STACK_MAX_WIDTH),
+    Math.min(window.width - 32, PAGE_CONTENT_WIDTH),
   )
   const widthClass = widthClassFor(width)
   const {gap} = SPACING[widthClass]
