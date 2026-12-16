@@ -1,0 +1,14 @@
+import {IS_WEB} from '#/env'
+
+/**
+ * EUROSKY: build-time switch for the experimental web build (e.mu.social,
+ * `.github/environments/experimental.env`). Off unless a web build sets
+ * `EXPO_PUBLIC_EXPERIMENTAL_WEB=true`; always off in the native apps,
+ * whatever the setting.
+ *
+ * Everything it gates stays out of production, staging and the phone
+ * builds: hosted minis, pinned minis, the floating mini window and the
+ * changes to the side menu and the right column that come with them.
+ */
+export const EXPERIMENTAL_WEB_ENABLED: boolean =
+  IS_WEB && process.env.EXPO_PUBLIC_EXPERIMENTAL_WEB === 'true'

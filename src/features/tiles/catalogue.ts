@@ -392,7 +392,7 @@ function keep<T>(
  * directory), rather than that nobody could be asked (offline, a timeout, a
  * rate limit, a server error).
  */
-function isTileGone(e: unknown): boolean {
+export function isTileGone(e: unknown): boolean {
   if (
     e instanceof NotATileError ||
     e instanceof TileRepoGoneError ||

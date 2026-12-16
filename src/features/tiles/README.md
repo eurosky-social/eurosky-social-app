@@ -55,6 +55,7 @@ running tile instead of following the link.
 | `inset.ts` | native: where an embed sits in its post, so that a running tile can spread across it |
 | `catalogue.ts` | the tiles that have been posted: search, the trending tiles and how they are ordered, and the check on a category's tiles |
 | `curation.ts` | the categories of the Minis tab, picked by hand, and what Trending leaves out: the admin repo's `social.mu.tiles.curation` record, or `curation.default.json` |
+| `looks.ts` | the name and icon each installed tile had last time, kept on this device |
 | `recent.ts` | when each tile was last opened on this device, which orders the installed ones |
 | `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account |
 | `components/OfficialMinis.tsx` | the "mu official" section of the Minis tab |
@@ -208,6 +209,11 @@ and so does the Apps tab.
   served as `image/svg+xml`, and blobs often are not; and an SVG drawn as an
   image runs no script and loads nothing. A tile whose record is gone shows
   as unavailable and can still be uninstalled from its sheet.
+- **Your minis keep their looks.** The name and icon of an installed tile
+  are noted on the device when its record is read (`looks.ts`), and its row
+  starts with them the next time. With none noted it goes by the name on
+  the tile's posts. A tile whose PDS is down keeps its name and is dimmed;
+  "Unavailable" is for one that is gone, or that nothing is known of.
 - **Search** finds every tile by a verified author that has been posted. It
   is worked out from posts and nothing else (`catalogue.ts`). A tile post's
   card links through the tiles host, so the app view's post search, asked

@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {ScrollView, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -21,8 +21,10 @@ import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useTileAuthor} from '../author'
 import {
+  isTileGone,
   MIN_SEARCH_LENGTH,
   TILE_POSTS_DOMAIN,
+  tilesFromPosts,
   useCataloguePostsQuery,
 } from '../catalogue'
 import {OfficialMinisSection} from '../components/OfficialMinis'
@@ -45,6 +47,7 @@ import {
   useTileRecordQuery,
 } from '../installs'
 import {makeTileAppLink} from '../links'
+import {noteTileLook, type TileLook, tileLooks, tileShortName} from '../looks'
 import {byRecentUse, tilesOpenedAt} from '../recent'
 
 const ICON_SIZE = 48
@@ -310,6 +313,12 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
    * page a tile was opened on.
    */
   const focused = useIsScreenFocused()
+  // What each looked like last time, for the rows whose record is not here yet.
+  const [looks] = useState(tileLooks)
+  const {data: posts} = useCataloguePostsQuery()
+  const posted = new Map(
+    tilesFromPosts(posts ?? []).map(tile => [tile.uri as string, tile.title]),
+  )
   const [opened, setOpened] = useState(tilesOpenedAt)
   const [wasFocused, setWasFocused] = useState(focused)
   if (focused !== wasFocused) {
@@ -374,6 +383,8 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
           <InstalledTile
             key={install.tile.uri}
             install={install}
+            look={looks[install.tile.uri]}
+            posted={posted.get(install.tile.uri)}
             width={tileColumnWidth(columns)}
             onPreview={onPreview}
           />
@@ -401,13 +412,23 @@ function InstalledTiles({onPreview}: {onPreview: (uri: string) => void}) {
  * row opens the tile, as an installed one is there to be played; the button
  * at its end opens the info sheet, where it can be posted, shared and
  * uninstalled.
+ *
+ * Until its record has been read the row shows how the tile looked last
+ * time, or else the name its posts give it. One whose record cannot be read
+ * keeps that and is dimmed; one that is gone says it is unavailable.
  */
 function InstalledTile({
   install,
+  look,
+  posted,
   width,
   onPreview,
 }: {
   install: TileInstall
+  /** How it looked when its record was last read on this device. */
+  look?: TileLook
+  /** Its name on the cards of the posts that carry it. */
+  posted?: string
   width: `${number}%`
   onPreview: (uri: string) => void
 }) {
@@ -415,14 +436,20 @@ function InstalledTile({
   const {t: l} = useLingui()
   const {
     data: record,
+    error,
     isError,
     isLoading,
   } = useTileRecordQuery(install.tile.uri)
+  useEffect(() => {
+    if (record) noteTileLook(install.tile.uri, record)
+  }, [record, install.tile.uri])
   const author = useTileAuthor(install.tile)
   // An install always names a tile by DID: `parseTileInstall` sees to it.
   const parsed = parseTileUri(install.tile.uri)!
-  const manifest = record?.manifest
-  const name = manifest?.short_name || manifest?.name || l`Mini`
+  const known = record ? tileShortName(record.manifest) : look?.name || posted
+  const isUnavailable = isError && (!known || isTileGone(error))
+  const isNameless = isLoading && !known
+  const name = isUnavailable ? l`Unavailable` : known || l`Mini`
   const handle = author?.profile.handle
 
   return (
@@ -436,8 +463,9 @@ function InstalledTile({
           <View style={[a.flex_1, a.flex_row, a.align_center, a.gap_sm]}>
             <TileIcon
               record={record}
+              saved={isUnavailable ? undefined : look?.icon}
               author={author}
-              loading={isLoading}
+              loading={isLoading && !look}
               size={ICON_SIZE}
               style={[
                 (hovered || pressed) && t.atoms.border_contrast_high,
@@ -445,7 +473,7 @@ function InstalledTile({
               ]}
             />
             <View style={[a.flex_1]}>
-              {isLoading ? (
+              {isNameless ? (
                 /*
                  * A bar where the name will be, rather than a stand-in word
                  * repeated down the list while the records are read.
@@ -467,7 +495,7 @@ function InstalledTile({
                     a.leading_snug,
                     isError && t.atoms.text_contrast_medium,
                   ]}>
-                  {isError ? l`Unavailable` : name}
+                  {name}
                 </Text>
               )}
               {handle ? (
