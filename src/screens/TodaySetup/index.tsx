@@ -10,6 +10,8 @@ import {
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
 import {bskyTitle} from '#/lib/strings/headings'
+import {useProfileQuery} from '#/state/queries/profile'
+import {useSession} from '#/state/session'
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {BrandLogo} from '#/components/icons/BrandLogo'
@@ -34,6 +36,7 @@ import {
   placeSections,
 } from '#/features/newsPreferences/today'
 import {type NewsPreferences} from '#/features/newsPreferences/types'
+import {greetingName} from '#/features/today/edition'
 import {requestReveal} from '#/features/today/reveal'
 import {reset as resetNavigation} from '#/Navigation'
 import {
@@ -42,7 +45,6 @@ import {
   ChecklistPanel,
   type ChecklistStatus,
 } from './Checklist'
-import {NameStep} from './NameStep'
 import {StepHeader} from './StepHeader'
 import {TopicsStep} from './TopicsStep'
 
@@ -55,13 +57,7 @@ const MIN_TOPICS = 3
 /** Enough newsrooms that no single one dominates. */
 const MIN_PUBLICATIONS = 5
 
-const STEPS = [
-  'welcome',
-  'places',
-  'languages',
-  'topics',
-  'publications',
-] as const
+const STEPS = ['places', 'languages', 'topics', 'publications'] as const
 type Step = (typeof STEPS)[number]
 
 /** The route, for platforms where the shell does not take it over. */
@@ -72,9 +68,9 @@ export function TodaySetupScreen({}: Props) {
 }
 
 /**
- * The first run, taking over the whole window: the reader's name, then one
- * page each for places, languages, topics and publications, with a
- * checklist beside them that fills as they go. Every page can be skipped.
+ * The first run, taking over the whole window: one page each for places,
+ * languages, topics and publications, with a checklist beside them that
+ * fills as they go. Every page can be skipped.
  * Then a short preparing moment, and Today with a welcome.
  */
 export function TodaySetupFlow() {
@@ -90,7 +86,11 @@ export function TodaySetupFlow() {
   const surfaces = useNewsSurfaces()
   const {gtMobile, gtTablet} = useBreakpoints()
   const {preferences, update} = useNewsPreferences()
-  const [step, setStep] = useState<Step>('welcome')
+  const {currentAccount} = useSession()
+  const profile = useProfileQuery({did: currentAccount?.did})
+  /* The checklist greets the reader by their display name. */
+  const name = greetingName(profile.data?.displayName)
+  const [step, setStep] = useState<Step>('places')
   /* Counted here, not on the page, so the checklist is right from the start. */
   const {follows} = usePublisherSuggestions(preferences)
   const [preparing, setPreparing] = useState<NewsPreferences | null>(null)
@@ -118,7 +118,6 @@ export function TodaySetupFlow() {
    * a reload. Nothing is chosen for the reader: every field starts empty.
    */
   const chosen: Record<Step, number> = {
-    welcome: 0,
     places: preferences.places.length,
     languages: preferences.languages.length,
     topics: preferences.topics.length,
@@ -126,7 +125,6 @@ export function TodaySetupFlow() {
   }
   /* What each step needs before leaving it asks nothing. */
   const stepAnswered: Record<Step, boolean> = {
-    welcome: true,
     places: chosen.places > 0,
     /* One language is enough: there is no minimum beyond that. */
     languages: chosen.languages > 0,
@@ -139,15 +137,12 @@ export function TodaySetupFlow() {
     languages: stepAnswered.languages,
     topics: chosen.topics > 0,
     publishers: follows > 0,
-    name: preferences.name !== undefined,
   }
   const names = sectionNames(preferences)
   const change = update
 
   const index = STEPS.indexOf(step)
-  const [seenWelcome, setSeenWelcome] = useState(false)
   const go = (to: Step) => {
-    if (step === 'welcome') setSeenWelcome(true)
     setStep(to)
     scroller.current?.scrollTo({y: 0, animated: false})
   }
@@ -158,10 +153,10 @@ export function TodaySetupFlow() {
   }
   /*
    * Leaving a step with nothing chosen asks first, with a reason that step
-   * matters to the reader. The name step is optional and never asks.
+   * matters to the reader.
    */
   const [leavingTo, setLeavingTo] = useState<Step | undefined>()
-  const needsConfirm = step !== 'welcome' && !stepAnswered[step]
+  const needsConfirm = !stepAnswered[step]
   const next = () => {
     if (needsConfirm) {
       setLeavingTo(undefined)
@@ -206,12 +201,6 @@ export function TodaySetupFlow() {
    * Waiting: anything else, including steps jumped over.
    */
   const status = (key: Step): ChecklistStatus => {
-    if (key === 'welcome')
-      return preferences.name !== undefined || seenWelcome
-        ? 'done'
-        : key === step
-          ? 'active'
-          : 'waiting'
     if (chosen[key] > 0 && (stepAnswered[key] || decided[key] === 'kept'))
       return 'done'
     if (key === step || chosen[key] > 0) return 'active'
@@ -236,10 +225,6 @@ export function TodaySetupFlow() {
 
   const page = (() => {
     switch (step) {
-      case 'welcome':
-        return (
-          <NameStep preferences={preferences} update={update} onSubmit={next} />
-        )
       case 'places':
         return (
           <>
@@ -302,7 +287,7 @@ export function TodaySetupFlow() {
       inDrawer={inDrawer}
       step={step}
       onBack={index > 0 ? () => go(STEPS[index - 1]) : undefined}
-      onSkip={step === 'welcome' || !stepAnswered[step] ? skip : undefined}
+      onSkip={!stepAnswered[step] ? skip : undefined}
       onNext={next}
     />
   )
@@ -355,7 +340,7 @@ export function TodaySetupFlow() {
                 items={checklist}
                 current={step}
                 sections={names}
-                name={preferences.name}
+                name={name}
                 onJump={jump}>
                 {bar(true)}
               </ChecklistDrawer>
@@ -368,7 +353,7 @@ export function TodaySetupFlow() {
               items={checklist}
               current={step}
               sections={names}
-              name={preferences.name}
+              name={name}
               onJump={jump}
             />
           </View>
@@ -611,10 +596,6 @@ function useChecklist({
     done: status(key) === 'done',
   })
   return [
-    item(
-      'welcome',
-      l({message: 'Introductions', context: 'onboarding checklist'}),
-    ),
     item('places', l`Locations`),
     item('languages', l`Languages`),
     item('topics', l`Topics`),

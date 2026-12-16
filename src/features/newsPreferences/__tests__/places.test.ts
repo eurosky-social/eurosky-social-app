@@ -128,8 +128,8 @@ describe('placeSections', () => {
 
   it('measures progress from the answers', () => {
     expect(progressOf({})).toBe(6)
-    expect(progressOf({home: true, topics: true})).toBe(44)
-    expect(choseNothing({name: true})).toBe(true)
+    expect(progressOf({home: true, topics: true})).toBe(48)
+    expect(choseNothing({})).toBe(true)
     expect(choseNothing({topics: true})).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import {type DutchThread} from '#/features/news/dutch/types'
-import {editionAt, firstName} from '../edition'
+import {editionAt, greetingName} from '../edition'
 import {
   countriesOfPlaces,
   fittingCount,
@@ -66,11 +66,11 @@ describe('editionAt', () => {
   })
 })
 
-describe('firstName', () => {
-  it('takes the first word', () => {
-    expect(firstName('  Barry Prendergast ')).toBe('Barry')
-    expect(firstName('')).toBeUndefined()
-    expect(firstName(undefined)).toBeUndefined()
+describe('greetingName', () => {
+  it('takes the whole display name', () => {
+    expect(greetingName('  Barry   Prendergast ')).toBe('Barry Prendergast')
+    expect(greetingName('  ')).toBeUndefined()
+    expect(greetingName(undefined)).toBeUndefined()
   })
 })
 

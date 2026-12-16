@@ -21,7 +21,7 @@ export function TodayWelcome({
   style,
 }: {
   style?: StyleProp<ViewStyle>
-  /** The reader's first name; the greeting stands alone without one. */
+  /** The reader's display name; the greeting stands alone without one. */
   name?: string
   edition: Edition
   now: Date

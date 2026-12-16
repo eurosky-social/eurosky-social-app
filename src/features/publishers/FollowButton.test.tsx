@@ -30,6 +30,10 @@ jest.mock('#/components/ProfileBadges', () => ({}))
 jest.mock('#/components/RichText', () => ({}))
 jest.mock('#/components/Typography', () => ({}))
 jest.mock('#/components/Toast', () => ({show: jest.fn()}))
+const mockLanguageOffer = jest.fn((_props: {did: string}) => null)
+jest.mock('#/features/publishers/LanguageOffer', () => ({
+  LanguageOffer: (props: {did: string}) => mockLanguageOffer(props),
+}))
 
 const mockFollow = jest.fn(() => Promise.resolve())
 const mockUnfollow = jest.fn(() => Promise.resolve())
@@ -66,6 +70,10 @@ it('uses Follow and Following with the existing follow/unfollow actions', async 
   })
   expect(mockFollow).toHaveBeenCalledTimes(1)
   expect(mockUnfollow).not.toHaveBeenCalled()
+  /* Following asks whether to add the publication's language, if needed. */
+  expect(mockLanguageOffer).toHaveBeenCalledWith(
+    expect.objectContaining({did: 'did:plc:publisher'}),
+  )
   screen.rerender(
     root(
       <PublisherFollowButton

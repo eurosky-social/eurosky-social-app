@@ -27,8 +27,7 @@ import {useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 
-export type ChecklistKey =
-  'welcome' | 'places' | 'languages' | 'topics' | 'publications'
+export type ChecklistKey = 'places' | 'languages' | 'topics' | 'publications'
 
 export type ChecklistStatus = 'waiting' | 'active' | 'done' | 'skipped'
 
@@ -159,6 +158,7 @@ function ChecklistHeader({
             {l({message: 'YOUR NEWS', context: 'checklist label, upper case'})}
           </Text>
           <Text
+            emoji
             accessibilityRole="header"
             style={[
               compact ? a.text_lg : a.text_xl,

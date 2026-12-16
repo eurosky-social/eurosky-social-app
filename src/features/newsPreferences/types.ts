@@ -6,6 +6,7 @@
  * Union), `c:<continent>`, or an ISO 3166-1 alpha-2 country code in lower
  * case. Topics are the news service's theme slugs. Followed publications are
  * real Bluesky follows of their accounts, so they are not stored here.
+ * `account.ts` says how all of this is saved on the account.
  */
 export type NewsPreferences = {
   /** Where the reader lives: a country code, or none yet. */
@@ -16,11 +17,10 @@ export type NewsPreferences = {
   languages: string[]
   /** Theme slugs the reader wants more of. */
   topics: string[]
-  /**
-   * The name to greet the reader by. Undefined: use the first word of the
-   * profile's display name. Empty: greet without a name.
+  /*
+   * No name: Today greets the reader by their Bluesky display name
+   * (EUR-847).
    */
-  name?: string
   /**
    * How the first run ended: `done` after choosing something, `skipped` when
    * the reader went to Today without choosing anything. Undefined until then.

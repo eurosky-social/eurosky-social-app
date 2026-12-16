@@ -1,4 +1,4 @@
-import type zod from 'zod'
+import {z} from 'zod'
 
 import {type BaseNux} from '#/state/queries/nuxs/types'
 
@@ -18,6 +18,10 @@ export enum Nux {
   GroupChatsAnnouncement = 'GroupChatsAnnouncement',
   InviteFriendsAnnouncement = 'InviteFriendsAnnouncement',
   MuForYouFeedAnnouncement = 'MuForYouFeedAnnouncement',
+  /** Mu News: the first run (news setup) ended, finished or skipped. */
+  NewsSetup = 'NewsSetup',
+  /** Mu News: the welcome on the reader's first Today has been seen. */
+  NewsTodayWelcome = 'NewsTodayWelcome',
 
   /*
    * Blocking announcements. New IDs are required for each new announcement.
@@ -92,9 +96,20 @@ export type AppNux = BaseNux<
       id: Nux.MuForYouFeedAnnouncement
       data: undefined
     }
+  | {
+      id: Nux.NewsSetup
+      data: z.infer<typeof newsSetupData> | undefined
+    }
+  | {
+      id: Nux.NewsTodayWelcome
+      data: undefined
+    }
 >
 
-export const NuxSchemas: Record<Nux, zod.ZodObject<any> | undefined> = {
+/** How news setup ended: `skipped` when the reader chose nothing. */
+const newsSetupData = z.object({ended: z.enum(['done', 'skipped'])})
+
+export const NuxSchemas: Record<Nux, z.ZodObject<any> | undefined> = {
   [Nux.NeueTypography]: undefined,
   [Nux.ExploreInterestsCard]: undefined,
   [Nux.InitialVerificationAnnouncement]: undefined,
@@ -111,4 +126,6 @@ export const NuxSchemas: Record<Nux, zod.ZodObject<any> | undefined> = {
   [Nux.GroupChatsAnnouncement]: undefined,
   [Nux.InviteFriendsAnnouncement]: undefined,
   [Nux.MuForYouFeedAnnouncement]: undefined,
+  [Nux.NewsSetup]: newsSetupData,
+  [Nux.NewsTodayWelcome]: undefined,
 }

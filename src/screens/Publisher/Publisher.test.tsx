@@ -24,6 +24,9 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }))
 jest.mock('#/lib/hooks/useSetTitle', () => ({useSetTitle: jest.fn()}))
+jest.mock('#/features/publishers/LanguageOffer', () => ({
+  LanguageOffer: () => null,
+}))
 jest.mock('#/state/cache/profile-shadow', () => ({
   useProfileShadow: (value: unknown) => value,
   useMaybeProfileShadow: (value: unknown) => value,

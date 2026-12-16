@@ -21,12 +21,11 @@ export function placeSections(preferences: NewsPreferences): string[] {
 
 /** Weights of each answer in the “nearly ready” progress, out of 100. */
 const WEIGHTS = {
-  home: 24,
-  places: 14,
-  languages: 14,
-  topics: 20,
-  publishers: 20,
-  name: 8,
+  home: 26,
+  places: 15,
+  languages: 15,
+  topics: 22,
+  publishers: 22,
 } as const
 
 export type AnsweredKey = keyof typeof WEIGHTS

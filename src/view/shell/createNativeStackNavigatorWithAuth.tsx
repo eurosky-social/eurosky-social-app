@@ -39,7 +39,9 @@ import {SignupQueued} from '#/screens/SignupQueued'
 import {TodaySetupFlow} from '#/screens/TodaySetup'
 import {atoms as a, useLayoutBreakpoints} from '#/alf'
 import {PolicyUpdateOverlay} from '#/components/PolicyUpdateOverlay'
+import {PRODUCT} from '#/config/product'
 import {IS_NATIVE, IS_WEB} from '#/env'
+import {useNewsFirstRun} from '#/features/newsPreferences/firstRun'
 import {PageLayoutProvider} from '#/features/product/layout/context'
 import {isProductRouteAvailable} from '#/features/product/routes'
 import {BottomBarWeb} from './bottom-bar/BottomBarWeb'
@@ -121,6 +123,7 @@ function NativeStackNavigator({
   const activeDescriptor = descriptors[activeRoute.key]
   const activeRouteRequiresAuth = activeDescriptor.options.requireAuth ?? false
   const onboardingState = useOnboardingState()
+  const newsFirstRun = useNewsFirstRun()
   const {showLoggedOut} = useLoggedOutView()
   const {setShowLoggedOut} = useLoggedOutViewControls()
   const {isMobile} = useWebMediaQueries()
@@ -142,14 +145,23 @@ function NativeStackNavigator({
   if (showLoggedOut) {
     return <LoggedOut onDismiss={() => setShowLoggedOut(false)} />
   }
-  if (onboardingState.isActive) {
+  /* The news app has its own first run, news setup, below. */
+  if (onboardingState.isActive && PRODUCT.id !== 'news') {
     return <Onboarding />
   }
   /*
-   * Setting up Today takes over the whole window, like onboarding: no
-   * navigation, nothing else to look at.
+   * The app never waits on the account read: while it is on its way the
+   * reader sees the app, and setup opens if the read says it is not done.
    */
-  if (hasSession && activeRoute.name === 'TodaySetup') {
+  /*
+   * Setting up Today takes over the whole window, like onboarding: no
+   * navigation, nothing else to look at. It runs for every account that has
+   * not been through it, and when opened on purpose.
+   */
+  if (
+    hasSession &&
+    (newsFirstRun === 'setup' || activeRoute.name === 'TodaySetup')
+  ) {
     return (
       <NavigationContent>
         <TodaySetupFlow />

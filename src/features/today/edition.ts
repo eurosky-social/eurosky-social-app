@@ -44,8 +44,10 @@ export function editionAt(now: Date): Edition {
   return {kind, dayPart, next}
 }
 
-/** The first word of a display name, for a personal greeting. */
-export function firstName(displayName: string | undefined | null) {
-  const name = displayName?.trim().split(/\s+/)[0]
-  return name || undefined
+/**
+ * The name to greet the reader by: their whole Bluesky display name, with
+ * stray spaces tidied. Undefined without one, so the greeting stands alone.
+ */
+export function greetingName(displayName: string | undefined | null) {
+  return displayName?.trim().replace(/\s+/g, ' ') || undefined
 }

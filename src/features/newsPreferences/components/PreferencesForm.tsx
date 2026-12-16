@@ -3,15 +3,12 @@ import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {useLanguagePrefs} from '#/state/preferences/languages'
-import {useProfileQuery} from '#/state/queries/profile'
-import {useSession} from '#/state/session'
 import {
   PublisherCover,
   usePublicationProfiles,
 } from '#/screens/Publisher/components/covers'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import * as TextField from '#/components/forms/TextField'
 import {Check_Stroke2_Corner0_Rounded as Check} from '#/components/icons/Check'
 import {PinLocation_Stroke2_Corner0_Rounded as PinLocation} from '#/components/icons/PinLocation'
 import {PlusLarge_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
@@ -20,7 +17,6 @@ import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {useDutchThemesQuery} from '#/features/news/dutch/queries'
 import {usePublisherRegistry} from '#/features/publishers/registry'
-import {firstName} from '#/features/today/edition'
 import {useGeolocation} from '#/geolocation'
 import {locateCountry, type LocateResult} from '../locate'
 import {usePlaceNames} from '../names'
@@ -47,12 +43,11 @@ export type Answered = {
   languages: boolean
   topics: boolean
   publishers: boolean
-  name: boolean
 }
 
 /**
  * Every news preference as a column of questions: where you live, other
- * places, news languages, topics, publications and your name. Onboarding,
+ * places, news languages, topics and publications. Onboarding,
  * the “What's in your Today” sheet and Settings all show this. Each change
  * saves at once and is described to `onAnnounce`, so the page can say what
  * it did to Today.
@@ -71,13 +66,6 @@ export function PreferencesForm({
   const t = useTheme()
   const announce = onAnnounce ?? (() => {})
   const questions = [
-    <NameQuestion
-      key="name"
-      plain
-      preferences={preferences}
-      update={update}
-      answered={answered?.name}
-    />,
     <HomeQuestion
       key="home"
       plain
@@ -605,41 +593,6 @@ export function PublishersQuestion({
           )}
         </>
       )}
-    </QuestionCard>
-  )
-}
-
-export function NameQuestion({
-  preferences,
-  update,
-  answered,
-  bare,
-  plain,
-}: Omit<QuestionProps, 'announce'>) {
-  const {t: l} = useLingui()
-  const {currentAccount} = useSession()
-  const profile = useProfileQuery({did: currentAccount?.did})
-  const fallback = firstName(profile.data?.displayName) ?? ''
-  return (
-    <QuestionCard
-      testID="newsPrefs-name"
-      title={l`What should we call you?`}
-      hint={l`We greet you by name at the top of your news.`}
-      answered={answered}
-      bare={bare}
-      plain={plain}
-      optional>
-      <TextField.Root>
-        <TextField.Input
-          testID="newsPrefs-name-input"
-          label={l`Your name`}
-          placeholder={l`Leave empty for a plain greeting`}
-          value={preferences.name ?? fallback}
-          onChangeText={name => update({name: name.slice(0, 40)})}
-          autoComplete="given-name"
-          maxLength={40}
-        />
-      </TextField.Root>
     </QuestionCard>
   )
 }
