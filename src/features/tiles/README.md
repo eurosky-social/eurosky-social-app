@@ -508,6 +508,14 @@ Two things the native builds need:
   removes the app's WebView cookies each time a tile's WebView starts (the
   other WebViews' too: embedded players, the sign-up captcha).
 
+A drag that starts in a running tile is the tile's. It does not scroll the feed
+or pull the drawer out, so the page is scrolled from beside the tile. Android
+gets this from a gesture (`ownTouches` in `TilePlayer`). On iOS the gesture
+library only honors that for native controls, so there `OwnTouchesView`
+(`modules/expo-bluesky-swiss-army`) does it, which takes a native build. A
+tile's own `touch-action: none` does not stop a native list. Calling
+`preventDefault` on its touches does, but only if the page answers in time.
+
 Neither native app could be built here (no Xcode, no Android SDK), so the native
 path is typechecked and its pure parts tested, and the host page itself is
 tested end to end in Chromium in its own package; it has not been run on a
