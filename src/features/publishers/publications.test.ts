@@ -120,6 +120,31 @@ describe('publicationSections', () => {
     expect(ids(recommended[0].publishers)).toHaveLength(4)
   })
 
+  it('puts titles from every other place the reader follows in one row, after home', () => {
+    const {recommended} = publicationSections({
+      publishers: [
+        ...all,
+        ...['d1', 'd2'].map(id =>
+          publisher(id, {country: 'dk', language: 'da'}),
+        ),
+      ],
+      followers,
+      country: 'at',
+      places: ['DE', 'at', 'dk'],
+      languages: ['de', 'da'],
+    })
+    expect(recommended.map(s => s.key).slice(0, 2)).toEqual([
+      'home-at',
+      'places',
+    ])
+    const places = recommended.find(s => s.key === 'places')!
+    expect(places.group).toEqual({type: 'places'})
+    expect(places.size).toBe('small')
+    expect(new Set(places.publishers.map(p => p.country))).toEqual(
+      new Set(['de', 'dk']),
+    )
+  })
+
   it('leaves out the home row when the country has too few titles', () => {
     const {recommended} = publicationSections({
       publishers: all,
@@ -159,7 +184,7 @@ describe('publicationSections', () => {
       publishers: all,
       followers,
       country: 'at',
-      languages: ['de'],
+      languages: ['de', 'fr', 'it', 'es', 'nl', 'pl'],
     })
     const keys = popular.map(s => s.key)
     expect(keys).toContain('kind-broadcaster')
@@ -176,7 +201,7 @@ describe('publicationSections', () => {
       publishers: all,
       followers,
       country: 'at',
-      languages: ['de'],
+      languages: ['de', 'nl', 'pl'],
     })
     const inGerman = recommended.find(s => s.key === 'readerLanguage-de')!
     expect(inGerman.publishers.every(p => p.country !== 'at')).toBe(true)
@@ -206,19 +231,24 @@ describe('publicationSections', () => {
     expect(trending.publishers[0].id).toBe('i-pl')
   })
 
-  it('offers a language the reader doesn’t read in, a different one by day', () => {
-    const many = ['x1', 'x2', 'x3', 'y1', 'y2', 'y3'].map(id =>
-      publisher(id, {language: id[0] === 'x' ? 'fr' : 'it'}),
+  it('leaves titles in languages the reader doesn’t read out of every row', () => {
+    const unknown = ['u1', 'u2', 'u3'].map(id =>
+      publisher(id, {country: 'at', kind: 'magazine'}),
     )
-    const pick = (day: number) =>
-      publicationSections({
-        publishers: many,
-        followers: new Map(),
-        languages: ['de'],
-        day,
-      }).popular.find(s => s.group.type === 'language')?.key
-    expect(pick(0)).toBe('language-fr')
-    expect(pick(1)).toBe('language-it')
+    const {recommended, popular} = publicationSections({
+      publishers: [...all, ...unknown],
+      followers,
+      country: 'at',
+      languages: ['de'],
+      topics: ['climate'],
+    })
+    const shown = [...recommended, ...popular].flatMap(s => s.publishers)
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.every(p => !p.language || p.language === 'de')).toBe(true)
+    /* Titles with no known language stay. */
+    expect(ids(shown)).toContain('u1')
+    /* Only one broadcaster writes in German: too few for a row. */
+    expect(popular.map(s => s.key)).not.toContain('kind-broadcaster')
   })
 
   it('caps rows and has no Most followed row before counts load', () => {

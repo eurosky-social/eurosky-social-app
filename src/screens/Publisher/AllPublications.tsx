@@ -28,6 +28,7 @@ import {Loader} from '#/components/Loader'
 import {Section, SectionStack, useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {
   byName,
   matchesSearch,
@@ -36,6 +37,7 @@ import {
   publicationKind,
 } from '#/features/publishers/publications'
 import {usePublisherRegistry} from '#/features/publishers/registry'
+import {isReadable} from '#/features/stories/language'
 
 /**
  * Covers in a page. Profiles and pictures load a page at a time, as the
@@ -43,13 +45,17 @@ import {usePublisherRegistry} from '#/features/publishers/registry'
  * three hundred titles or three thousand.
  */
 const PAGE_SIZE = 24
+/** The language filter's default: the reader's own news languages. */
+const YOURS = 'yours'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'PublicationsAll'>
 
 /**
  * Every publication, A to Z, with search and filters for kind, country and
  * language. The filters live in the address, so a filtered list can be
- * linked to; each Publications row's “See all” opens it filtered.
+ * linked to; each Publications row's “See all” opens it filtered. The
+ * language filter starts on the reader's own languages, as every row on
+ * Publications does, and can be set to all of them.
  *
  * HOOK(outlets, EUR-797): the whole registry is filtered and searched on the
  * device. Move search and paging to the news service once it has thousands
@@ -70,7 +76,8 @@ export function AllPublicationsScreen({route}: Props) {
     ? params.kind!
     : ALL
   const country = params.country?.toLowerCase() ?? ALL
-  const language = params.language ?? ALL
+  const language = params.language ?? YOURS
+  const newsLanguages = useNewsLanguages()
   const [count, setCount] = useState(PAGE_SIZE)
   /* Native: a page was added and the list has not reported its new height. */
   const [adding, setAdding] = useState(false)
@@ -99,7 +106,11 @@ export function AllPublicationsScreen({route}: Props) {
       publisher =>
         (kind === ALL || publicationKind(publisher) === kind) &&
         (country === ALL || publisher.country?.toLowerCase() === country) &&
-        (language === ALL || publisher.language === language) &&
+        (language === ALL ||
+          (language === YOURS
+            ? !publisher.language ||
+              isReadable(publisher.language, newsLanguages)
+            : publisher.language === language)) &&
         matchesSearch(publisher, query),
     ),
     i18n.locale,
@@ -116,9 +127,11 @@ export function AllPublicationsScreen({route}: Props) {
   const setFilter = (key: 'kind' | 'country' | 'language', value: string) => {
     setCount(PAGE_SIZE)
     setAdding(false)
+    /* No language in the address means the reader's own, so “all” is kept. */
+    const unset = key === 'language' ? YOURS : ALL
     navigation.setParams({
       ...params,
-      [key]: value === ALL ? undefined : value,
+      [key]: value === unset ? undefined : value,
     })
   }
 
@@ -172,6 +185,12 @@ export function AllPublicationsScreen({route}: Props) {
               country={country}
               onCountry={value => setFilter('country', value)}
               languages={languages}
+              showLanguages={
+                languages.length > 1 ||
+                registry.publishers.some(
+                  p => !!p.language && !isReadable(p.language, newsLanguages),
+                )
+              }
               language={language}
               onLanguage={value => setFilter('language', value)}
             />
@@ -282,6 +301,7 @@ function Filters({
   country,
   onCountry,
   languages,
+  showLanguages,
   language,
   onLanguage,
 }: {
@@ -294,6 +314,8 @@ function Filters({
   country: string
   onCountry: (value: string) => void
   languages: Option[]
+  /** Whether the language filter would change anything. */
+  showLanguages: boolean
   language: string
   onLanguage: (value: string) => void
 }) {
@@ -331,11 +353,11 @@ function Filters({
             onChange={onCountry}
           />
         )}
-        {languages.length > 1 && (
+        {showLanguages && (
           <FilterSelect
             label={l`Filter by language`}
             allLabel={l`All languages`}
-            items={languages}
+            items={[{value: YOURS, label: l`Your languages`}, ...languages]}
             value={language}
             onChange={onLanguage}
           />

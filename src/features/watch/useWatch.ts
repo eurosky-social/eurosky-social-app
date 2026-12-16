@@ -1,19 +1,20 @@
 import {useEffect, useState} from 'react'
 
 import {deviceLocales} from '#/locale/deviceLocales'
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {usePostFeedQuery} from '#/state/queries/post-feed'
 import {usePublicationProfiles} from '#/screens/Publisher/components/covers'
 import {type PostArticle} from '#/features/articles/articles'
 import {articleModeration} from '#/features/articles/moderation'
 import {useNewsPreferences} from '#/features/newsPreferences'
+import {useExcludedPublications} from '#/features/newsPreferences/excluded'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {articlesFromPublisherFeed} from '#/features/publishers/articles'
 import {publisherFeedDescriptor} from '#/features/publishers/feedDescriptor'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {useDeviceLocation} from '#/features/today/location'
-import {countryCode, newsLanguages} from '#/features/today/personalise'
+import {countryCode} from '#/features/today/personalise'
 import {countriesOfPlaces} from '#/features/today/plan'
 import {planWatch, type WatchPlan, type WatchReader} from './plan'
 import {toWatchVideo, type WatchVideo} from './videos'
@@ -32,7 +33,8 @@ const UPLOAD_PAGES = 3
 /**
  * Everything Watch shows, planned for the reader: their followed
  * publications, places and languages from onboarding, or their device's
- * country and languages when they have none (signed out, or setup skipped).
+ * country and their Bluesky or device languages when they have none (signed
+ * out, or setup skipped).
  * Today's Watch section reads the same plan.
  */
 export function useWatch() {
@@ -42,8 +44,10 @@ export function useWatch() {
     registry.publishers,
     registry.pending ? [] : publisherProfileBatches(registry),
   )
+  /* Publications unticked in Mu Social stay off Watch (Barry, 2026-12-16). */
+  const excluded = useExcludedPublications()
   const followedDids = registry.publishers
-    .filter(p => followed.has(p.did))
+    .filter(p => followed.has(p.did) && !excluded.has(p.did))
     .map(p => p.did)
 
   const {preferences} = useNewsPreferences()
@@ -54,12 +58,8 @@ export function useWatch() {
     deviceLocales.find(locale => !!locale.regionCode)?.regionCode ?? undefined,
   )
   const home = countryCode(preferences.home) ?? here ?? deviceCountry
-  const {contentLanguages} = useLanguagePrefs()
-  const languages = newsLanguages(
-    onboarded && preferences.languages.length > 0
-      ? preferences.languages
-      : contentLanguages,
-  )
+  /* The same news languages as Stories and the story page. */
+  const languages = useNewsLanguages()
 
   const uploads = usePostFeedQuery(publisherFeedDescriptor('videos'))
   const followedUploads = usePostFeedQuery(
@@ -106,6 +106,7 @@ export function useWatch() {
     home,
     places: countriesOfPlaces(preferences.places, home),
     languages,
+    excluded,
     publication: did => {
       const publisher = registry.findByDid(did)
       return publisher

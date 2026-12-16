@@ -19,6 +19,13 @@ jest.mock('#/features/articles/moderation', () => ({
 }))
 jest.mock('#/features/publishers/articles', () => ({
   articlesFromPublisherFeed: () => mockArticles,
+  isReadableArticle: () => true,
+}))
+jest.mock('#/features/newsPreferences/languages', () => ({
+  useNewsLanguages: () => ['en'],
+}))
+jest.mock('#/features/newsPreferences/excluded', () => ({
+  useExcludedPublications: () => new Set(),
 }))
 jest.mock('#/state/queries/post-feed', () => ({
   usePostFeedQuery: () => mockFeed,

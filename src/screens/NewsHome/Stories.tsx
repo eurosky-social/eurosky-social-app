@@ -14,7 +14,12 @@ import {articleModeration} from '#/features/articles/moderation'
 import {FrontPageSkeleton} from '#/features/newsCards/FrontPage'
 import {SectionedFrontPage} from '#/features/newsCards/FrontPage/SectionedFrontPage'
 import {SECTION_WINDOW} from '#/features/newsCards/sections'
-import {articlesFromPublisherFeed} from '#/features/publishers/articles'
+import {useExcludedPublications} from '#/features/newsPreferences/excluded'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {
+  articlesFromPublisherFeed,
+  isReadableArticle,
+} from '#/features/publishers/articles'
 import {publisherFeedDescriptor} from '#/features/publishers/feedDescriptor'
 import {HomeShortsRow} from './ShortsRow'
 
@@ -34,6 +39,13 @@ export function NewsStories({
 }) {
   const {t: l} = useLingui()
   const opts = useModerationOpts()
+  const languages = useNewsLanguages()
+  /*
+   * Publications unticked in Mu Social stay off Latest (Barry, 2026-12-16),
+   * but not off Following: following one is a choice made here.
+   */
+  const unticked = useExcludedPublications()
+  const excluded = mode === 'following' ? new Set<string>() : unticked
   const feed = usePostFeedQuery(
     publisherFeedDescriptor('articles', publisherDids),
   )
@@ -41,10 +53,16 @@ export function NewsStories({
   /*
    * Not tied to registry updates: a feed's sources are in the registry it was
    * asked from, and rebuilding the stories would re-render every card.
+   * Languages are a filter: posts the reader can't read are left out.
    */
   const articles = articlesFromPublisherFeed(
     feed.data?.pages.flatMap(page => page.slices) ?? [],
-  ).filter(article => !articleModeration(article, opts).filter)
+  ).filter(
+    article =>
+      !articleModeration(article, opts).filter &&
+      (excluded.size === 0 || !excluded.has(article.item.post.author.did)) &&
+      isReadableArticle(article, languages),
+  )
   /*
    * Discover builds its sections from the first 60 stories, so ask for the
    * second page straight away instead of waiting for the reader to scroll.

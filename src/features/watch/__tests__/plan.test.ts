@@ -1,6 +1,7 @@
 import {type VideoCardData} from '#/components/news/types'
 import {
   engagement,
+  isWatchable,
   planWatch,
   rankForReader,
   readerScore,
@@ -104,6 +105,39 @@ describe('readerScore', () => {
   })
 })
 
+describe('isWatchable', () => {
+  it("goes by the post's language, else the publication's", () => {
+    const r = reader({languages: ['en']})
+    expect(
+      isWatchable(video('a', {did: 'did:plc:fr', language: 'en'}), r),
+    ).toBe(true)
+    expect(
+      isWatchable(video('b', {did: 'did:plc:gb', language: 'fr'}), r),
+    ).toBe(false)
+    expect(isWatchable(video('c', {did: 'did:plc:fr'}), r)).toBe(false)
+  })
+
+  it('keeps a video with no known language', () => {
+    expect(isWatchable(video('a'), reader())).toBe(true)
+  })
+
+  it('keeps everything when the reader has no languages', () => {
+    expect(
+      isWatchable(video('a', {did: 'did:plc:fr'}), reader({languages: []})),
+    ).toBe(true)
+  })
+
+  it('never shows a video from a publication the reader unticked', () => {
+    const r = reader({languages: ['en'], excluded: new Set(['did:plc:gb'])})
+    expect(
+      isWatchable(video('a', {did: 'did:plc:gb', language: 'en'}), r),
+    ).toBe(false)
+    expect(
+      isWatchable(video('b', {did: 'did:plc:fr', language: 'en'}), r),
+    ).toBe(true)
+  })
+})
+
 describe('rankForReader', () => {
   it("puts the reader's choices first and the newest first among equals", () => {
     const ranked = rankForReader(
@@ -153,7 +187,10 @@ describe('planWatch', () => {
     ]
     const plan = planWatch(
       items,
-      reader({followed: new Set(['did:plc:fr', 'did:plc:gb'])}),
+      reader({
+        followed: new Set(['did:plc:fr', 'did:plc:gb']),
+        languages: ['en', 'fr'],
+      }),
       NOW,
     )
     const shown = [
@@ -202,10 +239,33 @@ describe('planWatch', () => {
         video('lead', {did: 'did:plc:gb', likes: 200}),
         video('paris', {did: 'did:plc:fr', hoursAgo: 30}),
       ],
-      reader({places: ['fr']}),
+      reader({places: ['fr'], languages: ['en', 'fr']}),
       NOW,
     )
     expect(plan2.shelves.find(s => s.id === 'place')?.videos).toHaveLength(1)
+  })
+
+  it('leaves out videos in languages the reader does not read', () => {
+    const plan = planWatch(
+      [
+        video('english', {did: 'did:plc:gb'}),
+        video('french', {did: 'did:plc:fr', likes: 500}),
+        video('tagged', {did: 'did:plc:gb', language: 'de', likes: 500}),
+        video('unknown', {hoursAgo: 2}),
+        video('short', {did: 'did:plc:fr', kind: 'short'}),
+      ],
+      reader({followed: new Set(['did:plc:fr'])}),
+      NOW,
+    )
+    const shown = [
+      plan.lead?.card.key,
+      ...plan.shelves.flatMap(s => s.all.map(v => v.card.key)),
+    ]
+    expect(shown).toContain('english')
+    expect(shown).toContain('unknown')
+    expect(shown).not.toContain('french')
+    expect(shown).not.toContain('tagged')
+    expect(shown).not.toContain('short')
   })
 
   it('caps shelves', () => {

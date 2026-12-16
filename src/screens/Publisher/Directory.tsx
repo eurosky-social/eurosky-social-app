@@ -6,7 +6,6 @@ import {useInfiniteScroll} from '#/lib/hooks/useInfiniteScroll'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {deviceLocales} from '#/locale/deviceLocales'
 import {codeToLanguageName, regionName} from '#/locale/helpers'
-import {useLanguagePrefs} from '#/state/preferences/languages'
 import {
   PublisherCover,
   usePublicationProfiles,
@@ -29,6 +28,9 @@ import {
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
 import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
+import {useNewsPreferences} from '#/features/newsPreferences'
+import {useExcludedPublications} from '#/features/newsPreferences/excluded'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {
   byFollowers,
@@ -41,7 +43,8 @@ import {
   type Publisher,
   usePublisherRegistry,
 } from '#/features/publishers/registry'
-import {TODAY_TOPIC_COUNT} from '#/features/today/plan'
+import {countryCode, knownTopics} from '#/features/today/personalise'
+import {countriesOfPlaces, TODAY_TOPIC_COUNT} from '#/features/today/plan'
 
 /** Search results at first, and added near the end of the list. */
 const PAGE_SIZE = 24
@@ -97,27 +100,44 @@ export function PublisherDirectoryScreen() {
   )
 
   /*
-   * HOOK(onboarding, EUR-790): the reader's choices stand in from the
-   * device and from Bluesky, as on Today. Use the home country (EUR-777),
-   * news languages (EUR-781) and topics (EUR-782) chosen in onboarding.
+   * The reader's choices from news setup. Without them: the device's
+   * country, the news languages' own fallbacks, and the busiest topics.
    */
-  const country = deviceLocales[0]?.regionCode?.toLowerCase() ?? undefined
-  const {contentLanguages} = useLanguagePrefs()
+  const {preferences} = useNewsPreferences()
+  const country =
+    countryCode(preferences.home) ??
+    deviceLocales[0]?.regionCode?.toLowerCase() ??
+    undefined
+  /* The EU and continents count as their countries; Global adds none. */
+  const places = countriesOfPlaces(preferences.places, country)
+  const languages = useNewsLanguages()
   const themesQuery = useDutchThemesQuery()
-  const topics = themesQuery.themes
-    .filter(theme => (theme.counts.stories ?? 0) > 0)
-    .filter(theme => !theme.slug.includes('sport'))
-    .sort((x, y) => (y.counts.stories ?? 0) - (x.counts.stories ?? 0))
-    .slice(0, TODAY_TOPIC_COUNT)
-    .map(theme => theme.slug)
+  const chosenTopics = knownTopics(
+    preferences.topics,
+    themesQuery.themes.map(theme => theme.slug),
+  )
+  const topics = chosenTopics.length
+    ? chosenTopics
+    : themesQuery.themes
+        .filter(theme => (theme.counts.stories ?? 0) > 0)
+        .filter(theme => !theme.slug.includes('sport'))
+        .sort((x, y) => (y.counts.stories ?? 0) - (x.counts.stories ?? 0))
+        .slice(0, TODAY_TOPIC_COUNT)
+        .map(theme => theme.slug)
 
   const searching = query.trim().length > 0
+  /*
+   * Publications unticked in Mu Social stay out of the rows, but search and
+   * the full list still find them (Barry, 2026-12-16).
+   */
+  const excluded = useExcludedPublications()
   const {recommended, popular} = publicationSections({
-    publishers: visible,
+    publishers: visible.filter(publisher => !excluded.has(publisher.did)),
     followers,
     followed,
     country,
-    languages: contentLanguages,
+    places,
+    languages,
     topics,
     day,
   })
@@ -150,6 +170,15 @@ export function PublisherDirectoryScreen() {
   ): {title: string; description?: string; filter?: Record<string, string>} => {
     const group = s.group
     switch (group.type) {
+      case 'places':
+        return {
+          title: l({
+            message: 'From places you follow',
+            comment:
+              'Publications row: titles from the other places the reader follows',
+          }),
+          description: l`One from each place in turn`,
+        }
       case 'home': {
         const name = regionName(group.country.toUpperCase(), i18n.locale)
         return {
@@ -188,18 +217,6 @@ export function PublisherDirectoryScreen() {
           specialist: l`Business, tech and sport`,
         }
         return {title: titles[group.kind], filter: {kind: group.kind}}
-      }
-      case 'language': {
-        const name = codeToLanguageName(group.language, i18n.locale)
-        return {
-          title: l({
-            message: `Also in ${name}`,
-            comment:
-              'Publications row: titles in a language the reader may not read',
-          }),
-          description: l`A different language each day`,
-          filter: {language: group.language},
-        }
       }
       case 'readerLanguage': {
         const name = codeToLanguageName(group.language, i18n.locale)

@@ -1,3 +1,4 @@
+import {isReadable} from '#/features/stories/language'
 import {type WatchVideo} from './videos'
 
 /**
@@ -5,7 +6,8 @@ import {type WatchVideo} from './videos'
  * order, each video once on the page, in the first shelf that wants it.
  * Mostly shared, gently tuned: the publications the reader follows, their
  * places (through the publication's country) and their languages lift a
- * video; Trending is the same for everyone.
+ * video; Trending is the same for everyone. Languages are also a filter:
+ * a video in a language the reader does not read is left out.
  *
  * HOOK(topics, EUR-804): topics do not shape Watch until video carries topic
  * tags (EUR-580).
@@ -47,6 +49,8 @@ export type WatchReader = {
   languages: readonly string[]
   /** A publication's country and language, by DID. */
   publication: (did: string) => {country?: string; language?: string} | null
+  /** Publications the reader unticked in Mu Social, by DID: never shown. */
+  excluded?: ReadonlySet<string>
 }
 
 export type WatchShelf<T extends WatchVideo> = {
@@ -104,6 +108,18 @@ export function readerScore(video: WatchVideo, reader: WatchReader) {
   )
 }
 
+/**
+ * Whether the reader can follow a video: its post's language, else its
+ * publication's, is one of theirs. A video with neither stays, since the
+ * tags are only a loose guide and a video may need few words. Never one from
+ * a publication the reader unticked in Mu Social.
+ */
+export function isWatchable(video: WatchVideo, reader: WatchReader) {
+  if (reader.excluded?.has(video.did)) return false
+  const language = video.language ?? reader.publication(video.did)?.language
+  return !language || isReadable(language, reader.languages)
+}
+
 function newestFirst<T extends WatchVideo>(a: T, b: T) {
   return Date.parse(b.at) - Date.parse(a.at)
 }
@@ -139,7 +155,7 @@ export function planWatch<T extends WatchVideo>(
   reader: WatchReader,
   now: number,
 ): WatchPlan<T> {
-  const videos = unique(input)
+  const videos = unique(input).filter(v => isWatchable(v, reader))
   const landscape = videos.filter(v => v.kind === 'video')
   const fresh = (v: T) => age(v, now) <= FRESH_WINDOW
   const ranked = rankForReader(landscape, reader, now)

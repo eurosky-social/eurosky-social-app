@@ -5,11 +5,15 @@ import {type Publisher} from './registry'
  * How the Publications page groups publishers into rows. It has two halves,
  * on the same model of the reader's choices as onboarding (EUR-778):
  *
- * - Recommended for you: from the reader's home country, news languages,
- *   topics and the publications they follow.
+ * - Recommended for you: from the reader's home country, the other
+ *   countries they follow, news languages, topics and the publications they
+ *   follow.
  * - Popular and trending: the most followed and the busiest today, then the
  *   range of what's there, so readers find kinds of publications and
  *   countries they would not have looked for.
+ *
+ * Languages are a filter on both halves: a title in a language the reader
+ * doesn't read is in no row. Search and the full list still find every title.
  *
  * Publishers are the news service's customers, so nothing here ranks one
  * above another by choice. Every row comes from a fact about the publishers,
@@ -67,10 +71,11 @@ export function publicationReach(publisher: Pick<Publisher, 'kind'>) {
 
 export type PublicationGroup =
   | {type: 'home'; country: string}
+  /** Titles from every other place the reader follows, in one row. */
+  | {type: 'places'}
   | {type: 'topic'; theme: string}
   | {type: 'similar'}
   | {type: 'kind'; kind: Exclude<PublicationKind, 'national' | 'local'>}
-  | {type: 'language'; language: string}
   /** Titles in one of the reader's languages, from other countries. */
   | {type: 'readerLanguage'; language: string}
   /** Local and regional titles in the reader's languages, beyond home. */
@@ -110,6 +115,11 @@ type Input = {
   followed?: ReadonlySet<string>
   /** The reader's home country (ISO 3166-1 alpha-2), if known. */
   country?: string
+  /**
+   * Every other country the reader follows (ISO 3166-1 alpha-2), the EU and
+   * continents as their countries.
+   */
+  places?: readonly string[]
   /** The reader's news languages (ISO 639-1), first first. */
   languages?: readonly string[]
   /** The reader's topics (theme slugs), in their order. */
@@ -181,13 +191,19 @@ export function publicationSections({
   followers,
   followed = new Set(),
   country,
+  places = [],
   languages = [],
   topics = [],
   day = 0,
 }: Input): PublicationSections {
   const home = country?.toLowerCase()
   const readerLanguages = [...new Set(languages.map(primary))]
-  const ranked = byFollowers(publishers, followers)
+  /* A title with no known language stays rather than vanish on a guess. */
+  const readable = (p: Publisher) =>
+    readerLanguages.length === 0 ||
+    !p.language ||
+    readerLanguages.includes(primary(p.language))
+  const ranked = byFollowers(publishers.filter(readable), followers)
   const writesIn = (p: Publisher, code: string) =>
     !!p.language && primary(p.language) === code
   /*
@@ -213,49 +229,51 @@ export function publicationSections({
     list.length >= MIN_SECTION_SIZE
       ? [{key, group, size, publishers: finish(list)}]
       : []
-  /*
-   * Rows for you keep to the reader's languages, unless that leaves too few
-   * to make a row.
-   */
-  const inLanguages = (list: readonly Publisher[]) => {
-    if (readerLanguages.length === 0) return list
-    const kept = list.filter(
-      p => !!p.language && readerLanguages.includes(primary(p.language)),
-    )
-    return kept.length >= MIN_SECTION_SIZE ? kept : list
-  }
-
   /* Recommended for you */
-  const fromHome = home
-    ? rotate(
-        ranked.filter(p => p.country?.toLowerCase() === home),
-        day,
-      )
-    : []
+  /* A country's titles, local and regional first. */
+  const fromCountry = (code: string) => {
+    const list = rotate(
+      ranked.filter(p => p.country?.toLowerCase() === code),
+      day,
+    )
+    return [
+      ...list.filter(p => publicationKind(p) === 'local'),
+      ...list.filter(p => publicationKind(p) !== 'local'),
+    ]
+  }
   const homeRow = row(
     `home-${home}`,
     {type: 'home', country: home ?? ''},
     'medium',
-    [
-      ...fromHome.filter(p => publicationKind(p) === 'local'),
-      ...fromHome.filter(p => publicationKind(p) !== 'local'),
-    ],
+    home ? fromCountry(home) : [],
+  )
+  /* Every other place the reader follows in one row, as Today does. */
+  const otherPlaces = new Set(
+    places.map(place => place.toLowerCase()).filter(place => place !== home),
+  )
+  const placesRow = row(
+    'places',
+    {type: 'places'},
+    'small',
+    acrossCountries(
+      rotate(
+        ranked.filter(p => otherPlaces.has(p.country?.toLowerCase() ?? '')),
+        day,
+      ),
+      home,
+    ),
   )
 
-  const topicRows = topics
-    .slice(0, MAX_TOPIC_SECTIONS)
-    .flatMap(theme =>
-      row(
-        `topic-${theme}`,
-        {type: 'topic', theme},
-        'small',
-        inLanguages(
-          ranked
-            .filter(p => themeShare(p, theme) > 0)
-            .sort((x, y) => themeShare(y, theme) - themeShare(x, theme)),
-        ),
-      ),
-    )
+  const topicRows = topics.slice(0, MAX_TOPIC_SECTIONS).flatMap(theme =>
+    row(
+      `topic-${theme}`,
+      {type: 'topic', theme},
+      'small',
+      ranked
+        .filter(p => themeShare(p, theme) > 0)
+        .sort((x, y) => themeShare(y, theme) - themeShare(x, theme)),
+    ),
+  )
 
   /* Same kind of publication, in the same language, as ones they follow. */
   const followedPublishers = ranked.filter(p => followed.has(p.did))
@@ -301,12 +319,9 @@ export function publicationSections({
     'small',
     acrossCountries(
       rotate(
-        inLanguages(
-          ranked.filter(
-            p =>
-              publicationKind(p) === 'local' &&
-              p.country?.toLowerCase() !== home,
-          ),
+        ranked.filter(
+          p =>
+            publicationKind(p) === 'local' && p.country?.toLowerCase() !== home,
         ),
         day,
       ),
@@ -319,10 +334,8 @@ export function publicationSections({
     {type: 'niche'},
     'small',
     rotate(
-      inLanguages(
-        ranked.filter(p =>
-          ['investigative', 'specialist'].includes(publicationKind(p)),
-        ),
+      ranked.filter(p =>
+        ['investigative', 'specialist'].includes(publicationKind(p)),
       ),
       day,
     ),
@@ -330,6 +343,7 @@ export function publicationSections({
 
   const recommended = [
     ...homeRow,
+    ...placesRow,
     ...topicRows,
     ...readerLanguageRows,
     ...localElsewhereRow,
@@ -365,34 +379,6 @@ export function publicationSections({
       acrossCountries(rotate(ofKind(kind), day), home),
     )
 
-  /* A language the reader doesn't read in yet, a different one each day. */
-  const otherLanguages = [
-    ...new Set(ranked.flatMap(p => (p.language ? [primary(p.language)] : []))),
-  ]
-    .filter(code => !readerLanguages.includes(code))
-    .filter(
-      code =>
-        ranked.filter(p => p.language && primary(p.language) === code).length >=
-        MIN_SECTION_SIZE,
-    )
-    .sort()
-  const otherLanguage = rotate(otherLanguages, day)[0]
-  /* A function, so it dedupes after the rows above it on the page. */
-  const languageRow = () =>
-    otherLanguage
-      ? row(
-          `language-${otherLanguage}`,
-          {type: 'language', language: otherLanguage},
-          'small',
-          rotate(
-            ranked.filter(
-              p => p.language && primary(p.language) === otherLanguage,
-            ),
-            day,
-          ),
-        )
-      : []
-
   return {
     recommended,
     popular: [
@@ -403,7 +389,6 @@ export function publicationSections({
       ...kindRow('international'),
       ...kindRow('magazine'),
       ...kindRow('specialist'),
-      ...languageRow(),
     ],
   }
 }

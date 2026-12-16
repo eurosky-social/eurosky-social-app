@@ -5,6 +5,8 @@ import {STALE} from '#/state/queries'
 import {usePostQuotesQuery} from '#/state/queries/post-quotes'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {isReadablePost} from '#/features/stories/language'
 import {app, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -44,9 +46,11 @@ export function useWatchVideoQuery({uri}: {uri: string}) {
 
 /**
  * The video page's conversation: replies and quotes together, newest
- * first, each post once.
+ * first, each post once, and only posts in the reader's languages, as on
+ * the story page.
  */
 export function useWatchVideoConversation(uri: string | undefined) {
+  const languages = useNewsLanguages()
   const thread = useWatchVideoQuery({uri: uri ?? ''})
   const quotes = usePostQuotesQuery(thread.data?.post.uri, {
     quoteSort: 'latest',
@@ -57,6 +61,7 @@ export function useWatchVideoConversation(uri: string | undefined) {
     ...(quotes.data?.pages.flatMap(page => page.posts) ?? []),
   ]
     .filter(post => !seen.has(post.uri) && !!seen.add(post.uri))
+    .filter(post => isReadablePost(post, languages))
     .sort((x, y) => y.indexedAt.localeCompare(x.indexedAt))
   return {
     posts: thread.data ? posts : undefined,
