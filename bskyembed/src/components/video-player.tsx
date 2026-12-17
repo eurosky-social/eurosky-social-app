@@ -4,7 +4,7 @@ import {app} from '@bsky/sdk/lexicons'
 import {h} from 'preact'
 import {useEffect, useRef, useState} from 'preact/hooks'
 
-import playIcon from '../../assets/play_filled_corner0_rounded.svg'
+import {Play} from '#/icons/Phosphor'
 
 export default function VideoPlayer({
   content,
@@ -85,7 +85,7 @@ export default function VideoPlayer({
           }}
           className="absolute inset-0 flex items-center justify-center rounded-xl">
           <div className="size-24 rounded-full bg-black/50 flex items-center justify-center">
-            <img src={playIcon} alt="" className="object-cover size-3/5" />
+            <Play size={58} className="text-white" />
           </div>
         </button>
       )}

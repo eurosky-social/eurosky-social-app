@@ -55,9 +55,8 @@ export const document = {
   title: 'The art of looking closely: a whole world hiding in plain sight',
   description:
     'A walk around the neighborhood reveals a whole world hiding in plain sight.',
-  image: Asset.fromModule(
-    require('../../../../assets/images/welcome-modal-bg.jpg'),
-  ).uri as `${string}:${string}`,
+  image: Asset.fromModule(require('../../../../public/og-image.jpg'))
+    .uri as `${string}:${string}`,
   createdAt: '2026-01-15T12:00:00.000Z',
   readingTime: 5,
   viewer: {knownLikers: likers, knownLikerCount: 5},
