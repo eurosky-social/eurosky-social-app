@@ -570,12 +570,13 @@ This is a first step, and it is the web's:
 - **The author is still checked.** A tile in a space runs only if its
   author, the account whose repo in the space holds it, is verified, as for
   a public tile. Whose space it is plays no part.
-- **Opening one says who is asking.** To be let in, the viewer's PDS vouches
-  for them to the space's host, and anyone can write an address that names
-  any space. So an account that would be vouched for is told so, and opens
-  the tile with a button; nothing is asked for before. Someone signed out,
-  or signed in with a password, is asked for as anyone and is shown no such
-  step.
+- **Opening one says who is asking, and the page does not ask first.** To
+  be let in, the viewer's PDS vouches for them to the space's host, and
+  anyone can write an address that names any space. The page opens the tile
+  as it opens any other, so following a link to one names the account to
+  that host. What stands in the way is the author check: nothing is asked of
+  a space for a tile whose author is not verified. Someone signed out, or
+  signed in with a password, is asked for as anyone.
 
 What is left out, on purpose:
 

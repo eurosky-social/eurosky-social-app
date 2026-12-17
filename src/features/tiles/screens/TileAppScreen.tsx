@@ -203,12 +203,13 @@ function TileApp({
   /*
    * Being let into a space means showing it who is asking: the viewer's own
    * server vouches for them to whoever hosts the space, and the address of
-   * a tile can name any space at all. So an account that would be vouched
-   * for is told, and opens the tile itself. Someone who is not signed in
-   * that way is asked for as anyone would be, and is shown nothing first.
+   * a tile can name any space at all. The page does not ask first: a tile
+   * in a space opens like any other, once its author is known to be
+   * verified. So a link to such a page can have the account that follows it
+   * named to the host of a space the link chose, by a verified author's
+   * tile. Someone who is not signed in through their hosting provider is
+   * asked for as anyone would be.
    */
-  const [opened, setOpened] = useState(false)
-  const mustOpen = inSpace && viewer.kind === 'oauth' && !opened
 
   /*
    * Whether the author is verified is asked every time the page is opened,
@@ -270,29 +271,6 @@ function TileApp({
           <NoticeText>
             <Trans>
               This mini can't be played here: its author isn't verified.
-            </Trans>
-          </NoticeText>
-        </Notice>
-      ) : mustOpen ? (
-        <Notice
-          action={
-            <Button
-              testID="tileOpenInSpaceBtn"
-              label={l`Open ${title}`}
-              size="small"
-              color="primary"
-              onPress={() => setOpened(true)}>
-              <ButtonText>
-                <Trans context="action: open a mini that is in a space">
-                  Open
-                </Trans>
-              </ButtonText>
-            </Button>
-          }>
-          <NoticeText>
-            <Trans>
-              This mini is in a space. Opening it tells whoever runs that space
-              which account you are.
             </Trans>
           </NoticeText>
         </Notice>
