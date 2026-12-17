@@ -303,13 +303,13 @@ importers:
         version: 1.7.0(@atproto/lex@0.3.8)
       '@dasl/tile-host':
         specifier: ^4.0.0
-        version: 4.0.1(supports-color@8.1.1)
+        version: 4.0.0(supports-color@8.1.1)
       '@dasl/tile-lexicon':
         specifier: ^4.1.0
-        version: 4.2.0
+        version: 4.1.0
       '@dasl/tile-loader':
         specifier: ^5.1.0
-        version: 5.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))
+        version: 5.1.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))
       '@emoji-mart/data':
         specifier: ^1.2.1
         version: 1.2.1
@@ -778,7 +778,7 @@ importers:
         version: 4.14.2
       '@dasl/tile-server':
         specifier: ^4.4.0
-        version: 4.5.0(supports-color@8.1.1)
+        version: 4.4.0(supports-color@8.1.1)
       '@eloqnt/cli':
         specifier: 0.6.26
         version: 0.6.26
@@ -945,8 +945,8 @@ packages:
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
 
-  '@atcute/car@6.2.0':
-    resolution: {integrity: sha512-l/O15TVPhbj/WMvV4iAaf7H+pwcqr9oGgrHx/Dm1y7m58dDPIHSyscqpuumA+J5z+PEdUWRYdTqKkUXzYm+Lew==}
+  '@atcute/car@6.1.1':
+    resolution: {integrity: sha512-M1r0L7tOiUgnUVz23BJIvd3G0I/alK7Ur/ORF4ZHynEG9bMwadGvcSArzYlPWkLYA+17AjCQS/bO2PNzJ2yY1A==}
     peerDependencies:
       '@atcute/cbor': ^2.0.0
       '@atcute/cid': ^2.0.0
@@ -965,8 +965,8 @@ packages:
   '@atcute/uint8array@1.2.1':
     resolution: {integrity: sha512-qsDY5lKIutT5FJeVOD3Au0OxqRJjEd5UKm4z7zM0kMQFX4vMKfBIEmBMDAEUpwZXlpxkvGhVZ1PEu67BG9o8cw==}
 
-  '@atcute/varint@2.0.3':
-    resolution: {integrity: sha512-z+tnyZvNvdDLzfXP2ufY40stWeYBh5U7xs5LKWljSDtL2XenJHDXOBk1suQ8PTibW3Sk0yAejt14YY6VDP8PhA==}
+  '@atcute/varint@2.0.2':
+    resolution: {integrity: sha512-/+hS1juMgnmf6eL6lICUkTw7wcGTo3I+Q0L1PI521mUz77rGSC6nXAUNKtvm2wYJpuWdEGq+GILGoYkOArn0TQ==}
 
   '@atproto-labs/did-resolver@0.2.6':
     resolution: {integrity: sha512-2K1bC04nI2fmgNcvof+yA28IhGlpWn2JKYlPa7To9JTKI45FINCGkQSGiL2nyXlyzDJJ34fZ1aq6/IRFIOIiqg==}
@@ -2017,28 +2017,17 @@ packages:
     resolution: {integrity: sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==}
     engines: {node: '>=18'}
 
-  '@dasl/tile-host@4.0.1':
-    resolution: {integrity: sha512-SYeBkDmfEp7acUXJiynMeaHs/NpDwRGwHRAkDp0fhgpDYXojnZnK2/5UX/tsjg38x/c5Y3r2xHcCnz3jmK316g==}
+  '@dasl/tile-host@4.0.0':
+    resolution: {integrity: sha512-RzlhdrhuiwB0YlSJyntcIyddreIigiWvEe7GW91YoIwFgHa0SqAJtprAXYPPZlBEe2jEtfFfZPgmnYipjYDNTw==}
 
-  '@dasl/tile-lexicon@4.2.0':
-    resolution: {integrity: sha512-gLZ78gDTSzRTpXeS7stv/DC4/eW9Zm3iw5kIKW6eHlAmgiUT6/EnevLuQfMkPThUF00cxxz/bf8elyiwrTEi6Q==}
+  '@dasl/tile-lexicon@4.1.0':
+    resolution: {integrity: sha512-PCJ3eFBbN49+W7UbDda3oJLHwxQc9TeYrL49eAw+gbN390+qrh/oLaIfjBHSWINwdReFy2FIWXVB9miJdj5lUA==}
 
-  '@dasl/tile-loader@5.2.0':
-    resolution: {integrity: sha512-Pv1eilLYK687OrOSwrg/DgdYSoHuJr49taKMPm6oAKm1phQJA4PCCaAQo/tyOiVR2ZIwlf3aTv5/7hYm/4x5og==}
-    peerDependencies:
-      '@atproto/crypto': ^0.5.9
-      '@atproto/lex-space': ^0.1.0
-      '@atproto/space': ^0.1.0
-    peerDependenciesMeta:
-      '@atproto/crypto':
-        optional: true
-      '@atproto/lex-space':
-        optional: true
-      '@atproto/space':
-        optional: true
+  '@dasl/tile-loader@5.1.0':
+    resolution: {integrity: sha512-qDWJjTBdojEXzZGShG+3AW2RvJg2gAlHVjfXWO3SIO36bj4R+HNBx3umApcFt3IYkalpteotpcCza7j9rWz0vg==}
 
-  '@dasl/tile-server@4.5.0':
-    resolution: {integrity: sha512-WRKJJky00t3S0w4/71j8muDMQVbYR+UcR1Dn4k705yTbpBI5igiuZTP/b1dTLo7MuARJ1JA0hnjOUjUHQ0ts8Q==}
+  '@dasl/tile-server@4.4.0':
+    resolution: {integrity: sha512-iVImhQeEAR8jDivSvPaJA21TWNy3ocUrTcyXTCvwik1iVGd+KWokRnXmN2vodq2iDWPgZ/N7W3I2JuaXnCy55A==}
     hasBin: true
 
   '@eloqnt/cli@0.6.26':
@@ -8744,8 +8733,8 @@ packages:
     resolution: {integrity: sha512-6YHEFRL9mfgcAvql/XhwTvf5jKcOiiupt2FiJxHkiX1z4j7WL8J/jRHYLluORvc1XxB5rV20KoeK00gVJamspg==}
     engines: {node: '>=0.6'}
 
-  qs@6.17.2:
-    resolution: {integrity: sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==}
+  qs@6.17.1:
+    resolution: {integrity: sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA==}
     engines: {node: '>=0.6'}
 
   query-string@7.1.3:
@@ -10324,12 +10313,12 @@ snapshots:
       '@csstools/css-tokenizer': 3.0.4
       lru-cache: 10.4.3
 
-  '@atcute/car@6.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
+  '@atcute/car@6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
     dependencies:
       '@atcute/cbor': 2.3.8(@atcute/cid@2.5.0)
       '@atcute/cid': 2.5.0
       '@atcute/uint8array': 1.2.1
-      '@atcute/varint': 2.0.3
+      '@atcute/varint': 2.0.2
 
   '@atcute/cbor@2.3.8(@atcute/cid@2.5.0)':
     dependencies:
@@ -10348,7 +10337,7 @@ snapshots:
 
   '@atcute/uint8array@1.2.1': {}
 
-  '@atcute/varint@2.0.3': {}
+  '@atcute/varint@2.0.2': {}
 
   '@atproto-labs/did-resolver@0.2.6':
     dependencies:
@@ -11714,29 +11703,29 @@ snapshots:
 
   '@csstools/css-tokenizer@3.0.4': {}
 
-  '@dasl/tile-host@4.0.1(supports-color@8.1.1)':
+  '@dasl/tile-host@4.0.0(supports-color@8.1.1)':
     dependencies:
-      '@dasl/tile-lexicon': 4.2.0
+      '@dasl/tile-lexicon': 4.1.0
       express: 5.3.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
-  '@dasl/tile-lexicon@4.2.0': {}
+  '@dasl/tile-lexicon@4.1.0': {}
 
-  '@dasl/tile-loader@5.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))':
+  '@dasl/tile-loader@5.1.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))':
     dependencies:
-      '@atcute/car': 6.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
+      '@atcute/car': 6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
       '@atcute/cid': 2.5.0
-      '@dasl/tile-lexicon': 4.2.0
+      '@dasl/tile-lexicon': 4.1.0
       jszip: 3.10.2
       mime: 4.1.2
       smol-toml: 1.9.1
     transitivePeerDependencies:
       - '@atcute/cbor'
 
-  '@dasl/tile-server@4.5.0(supports-color@8.1.1)':
+  '@dasl/tile-server@4.4.0(supports-color@8.1.1)':
     dependencies:
-      '@dasl/tile-lexicon': 4.2.0
+      '@dasl/tile-lexicon': 4.1.0
       express: 5.3.0(supports-color@8.1.1)
       nanoid: 5.1.11
     transitivePeerDependencies:
@@ -15493,7 +15482,7 @@ snapshots:
       http-errors: 2.0.1
       iconv-lite: 0.7.3
       on-finished: 2.4.1
-      qs: 6.17.2
+      qs: 6.17.1
       raw-body: 3.0.2
       type-is: 2.1.0
     transitivePeerDependencies:
@@ -16860,7 +16849,7 @@ snapshots:
       once: 1.4.0
       parseurl: 1.3.3
       proxy-addr: 2.0.8
-      qs: 6.17.2
+      qs: 6.17.1
       range-parser: 1.2.1
       router: 2.3.0(supports-color@8.1.1)
       send: 1.2.1(supports-color@8.1.1)
@@ -19205,7 +19194,7 @@ snapshots:
     dependencies:
       side-channel: 1.1.0
 
-  qs@6.17.2:
+  qs@6.17.1:
     dependencies:
       es-define-property: 1.0.1
       side-channel: 1.1.1
