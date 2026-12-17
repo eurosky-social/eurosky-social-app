@@ -39,7 +39,7 @@ it('preserves social defaults independently for each surface', () => {
 })
 
 it.each(['sidebar', 'drawer'] as const)(
-  'puts the five news slots then the secondary links in the news %s',
+  'puts only the five news slots in the news %s',
   surface => {
     expect(getProduct('news').navigation[surface]).toEqual([
       'home',
@@ -47,8 +47,6 @@ it.each(['sidebar', 'drawer'] as const)(
       'shorts',
       'publisher',
       'profile',
-      'following',
-      'latest',
     ])
   },
 )
@@ -69,8 +67,8 @@ it.each(['bottomBar', 'nativeBottomBar'] as const)(
 
 it('exposes only public news destinations in signed-out navigation', () => {
   const news = getProduct('news').navigation
-  expect(news.signedOutSidebar).toEqual(['home', 'shorts', 'latest'])
-  expect(news.signedOutDrawer).toEqual(['home', 'shorts', 'latest'])
+  expect(news.signedOutSidebar).toEqual(['home', 'shorts'])
+  expect(news.signedOutDrawer).toEqual(['home', 'shorts'])
 })
 
 it('supports adding and reordering existing destinations on mobile', () => {

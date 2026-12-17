@@ -59,18 +59,14 @@
         "stories",
         "shorts",
         "publisher",
-        "profile",
-        "following",
-        "latest"
+        "profile"
       ],
       "drawer": [
         "home",
         "stories",
         "shorts",
         "publisher",
-        "profile",
-        "following",
-        "latest"
+        "profile"
       ],
       "bottomBar": [
         "home",
@@ -81,18 +77,12 @@
       ],
       "signedOutSidebar": [
         "home",
-        "shorts",
-        "latest"
+        "shorts"
       ],
       "signedOutDrawer": [
         "home",
-        "shorts",
-        "latest"
-      ],
-      "groups": {
-        "following": "secondary",
-        "latest": "secondary"
-      }
+        "shorts"
+      ]
     },
     "layout": {
       "leftNav": "pinned",

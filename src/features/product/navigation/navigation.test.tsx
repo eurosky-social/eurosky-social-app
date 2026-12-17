@@ -328,28 +328,26 @@ describe('news navigation (#5)', () => {
     }).map(destination => destination.id)
 
   it.each(['sidebar', 'drawer'] as const)(
-    'puts the five slots then Following and Latest in the signed-in %s',
+    'puts only the five slots in the signed-in %s',
     surface => {
-      /* Saved lives on You, so it has no place of its own (EUR-765). */
+      /*
+       * Saved lives on You, so it has no place of its own (EUR-765).
+       * Following and Latest are tabs of News, so neither has one either.
+       */
       expect(ids(true, surface)).toEqual([
         'home',
         'stories',
         'shorts',
         'publisher',
         'profile',
-        'following',
-        'latest',
       ])
-      expect(news.navigation.groups).toEqual({
-        following: 'secondary',
-        latest: 'secondary',
-      })
+      expect(news.navigation.groups).toBeUndefined()
     },
   )
 
   it('shows signed-out readers only public destinations', () => {
-    expect(ids(false, 'sidebar')).toEqual(['home', 'shorts', 'latest'])
-    expect(ids(false, 'drawer')).toEqual(['home', 'shorts', 'latest'])
+    expect(ids(false, 'sidebar')).toEqual(['home', 'shorts'])
+    expect(ids(false, 'drawer')).toEqual(['home', 'shorts'])
   })
 
   it('puts Today, Stories, Watch, Publications and You in the bottom bar', () => {
@@ -406,22 +404,21 @@ describe('news navigation (#5)', () => {
 describe('navigation groups', () => {
   const news = getProduct('news')
   const newsDestinations = getNavigationDestinations({newsV2: false}, news)
-  const sidebar = selectNavigation(
-    news.navigation,
-    'sidebar',
-    newsDestinations,
-    {
-      hasSession: true,
-      atmosphereEnabled: false,
-      messagingEnabled: false,
-    },
-  )
+  /* No product groups its menu now, so this one stands in. */
+  const grouped = {
+    ...news.navigation,
+    sidebar: [...news.navigation.sidebar, 'latest'],
+    groups: {latest: 'secondary'},
+  } satisfies typeof news.navigation
+  const sidebar = selectNavigation(grouped, 'sidebar', newsDestinations, {
+    hasSession: true,
+    atmosphereEnabled: false,
+    messagingEnabled: false,
+  })
 
   it('starts a group where the configured group changes', () => {
     expect(
-      sidebar.map((_, index) =>
-        groupStartingAt(sidebar, index, news.navigation),
-      ),
+      sidebar.map((_, index) => groupStartingAt(sidebar, index, grouped)),
     ).toEqual([
       undefined,
       undefined,
@@ -433,12 +430,12 @@ describe('navigation groups', () => {
     ])
   })
 
-  it('marks only Following and Latest as secondary', () => {
+  it('marks only Latest as secondary', () => {
     expect(
       sidebar
-        .filter(item => isSecondaryDestination(item, news.navigation))
+        .filter(item => isSecondaryDestination(item, grouped))
         .map(item => item.id),
-    ).toEqual(['following', 'latest'])
+    ).toEqual(['latest'])
   })
 
   it('has no groups for the social product', () => {
@@ -464,6 +461,6 @@ describe('navigation groups', () => {
         renderItem={destination => <Text>{destination.id}</Text>}
       />,
     )
-    expect(screen.getByText('before following')).toBeTruthy()
+    expect(screen.getByText('before latest')).toBeTruthy()
   })
 })
