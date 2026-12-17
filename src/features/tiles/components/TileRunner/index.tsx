@@ -5,6 +5,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {atoms as a} from '#/alf'
 import {useOpenTileLink} from '../../actions'
 import {TILE_APP_CHROME} from '../../constants'
+import {type TileManifest} from '../../manifest'
 import {tileHeight, tileLimits, type TileSizing} from '../../sizing'
 import {TilePlayer} from '../TilePlayer'
 
@@ -34,7 +35,9 @@ export function TileRunner({
   chrome?: number
   /** A height it has to fill exactly, where it runs in a box of that size. */
   fill?: number
-  onError: (message: string) => void
+  onError: (message: string, error?: unknown) => void
+  /** The web's: there the runner reads the tile's record itself. */
+  onLoaded?: (manifest: TileManifest) => void
 }) {
   const openTileLink = useOpenTileLink()
   const [width, setWidth] = useState(0)

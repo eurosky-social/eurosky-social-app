@@ -64,6 +64,12 @@ describe('parseTileInstall', () => {
     expect(at('at://did:plc:author/app.bsky.feed.post/abc')).toBe(undefined)
     expect(at('at://robin.berjon.com/ing.dasl.masl/bad')).toBe(undefined)
     expect(at('https://example.com/')).toBe(undefined)
+    // An install record is public: a tile in a space is not installed.
+    expect(
+      at(
+        'at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games/did:plc:author/ing.dasl.masl/bad',
+      ),
+    ).toBe(undefined)
     expect(at(undefined)).toBe(undefined)
     expect(parseTileInstall(INSTALL, null)).toBe(undefined)
     expect(parseTileInstall(INSTALL, {subject: TILE})).toBe(undefined)

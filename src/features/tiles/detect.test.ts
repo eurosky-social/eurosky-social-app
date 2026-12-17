@@ -1,14 +1,21 @@
 import {
   findTileUris,
+  isSpaceTileUri,
   isTileUri,
+  parseSpaceTileUri,
   parseTileUri,
+  spaceTileUriFromInput,
   takeTileUri,
+  tileUriDid,
   tileUriFromInput,
   withoutTileUri,
 } from './detect'
 
 const DID = 'did:plc:izttpdp3l6vss5crelt5kcux'
 const URI = `at://${DID}/ing.dasl.masl/3mcjwwoqjqs2v`
+// The same author's tile of the same key, in a space of someone else's.
+const SPACE = 'at:space/did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games'
+const SPACE_URI = `${SPACE}/${DID}/ing.dasl.masl/3mcjwwoqjqs2v`
 
 describe('parseTileUri', () => {
   it('parses a tile at-URI with a DID repo', () => {
@@ -135,5 +142,64 @@ describe('withoutTileUri', () => {
 
   it('returns the text untouched when the address is not in it', () => {
     expect(withoutTileUri('Nothing to see', URI)).toBe('Nothing to see')
+  })
+})
+
+describe('parseSpaceTileUri', () => {
+  it('parses the address of a tile in a space', () => {
+    expect(parseSpaceTileUri(`  ${SPACE_URI}\n`)).toEqual({
+      uri: SPACE_URI,
+      space: SPACE,
+      repo: DID,
+      rkey: '3mcjwwoqjqs2v',
+    })
+    expect(isSpaceTileUri(SPACE_URI)).toBe(true)
+  })
+
+  it('takes a space of any type, and an author by did:web', () => {
+    const uri =
+      'at:space/did:web:example.com/com.example.forum/3k2a/did:web:author.example/ing.dasl.masl/bad'
+    expect(parseSpaceTileUri(uri)?.repo).toBe('did:web:author.example')
+  })
+
+  it('refuses a space by itself, another collection, and handles', () => {
+    for (const not of [
+      SPACE,
+      `${SPACE}/${DID}/app.bsky.feed.post/3mcjwwoqjqs2v`,
+      `${SPACE}/robin.berjon.com/ing.dasl.masl/3mcjwwoqjqs2v`,
+      `at:space/robin.berjon.com/ing.dasl.tiles/games/${DID}/ing.dasl.masl/x`,
+      `${SPACE_URI}/more`,
+      `${SPACE_URI}?cid=bafy`,
+      URI,
+      'https://mu.social/',
+      '',
+    ]) {
+      expect(parseSpaceTileUri(not)).toBe(undefined)
+      expect(isSpaceTileUri(not)).toBe(false)
+    }
+  })
+})
+
+describe('a tile in a space, where a public tile is looked for', () => {
+  it('is no public tile: its parts are never read as one', () => {
+    expect(parseTileUri(SPACE_URI)).toBe(undefined)
+    expect(isTileUri(SPACE_URI)).toBe(false)
+  })
+
+  it('makes no pointer mu acts on', () => {
+    expect(tileUriDid(URI)).toBe(DID)
+    expect(tileUriDid(SPACE_URI)).toBe(undefined)
+  })
+
+  it('is not taken out of text on its way into a post', () => {
+    expect(findTileUris(`Play ${SPACE_URI} with me`)).toEqual([])
+    expect(takeTileUri(`Play ${SPACE_URI} with me`)).toBeUndefined()
+  })
+
+  it('is told apart from no address at all in a field', () => {
+    expect(tileUriFromInput(SPACE_URI)).toBe(undefined)
+    expect(spaceTileUriFromInput(` <${SPACE_URI}>. `)).toBe(SPACE_URI)
+    expect(spaceTileUriFromInput(URI)).toBe(undefined)
+    expect(spaceTileUriFromInput('hello')).toBe(undefined)
   })
 })

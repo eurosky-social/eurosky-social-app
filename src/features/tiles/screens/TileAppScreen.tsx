@@ -23,12 +23,19 @@ import {TileActions} from '../components/TileActions'
 import {TileAuthorRow} from '../components/TileAuthor'
 import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
+import {parseSpaceTileUri} from '../detect'
 import {useIsScreenFocused} from '../focus'
 import {useTileRecordQuery} from '../installs'
 import {tileUriFromAppRoute} from '../links'
+import {type TileManifest} from '../manifest'
 import {useTilesPolicy} from '../policy'
 import {noteTileOpened} from '../recent'
-import {type TileRecord} from '../resolve'
+import {
+  isTileForbidden,
+  SPACE_TILES_SUPPORTED,
+  type TileViewer,
+  useTileViewer,
+} from '../space'
 
 /** The author row's height: its 42px avatar and the padding around it. */
 const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
@@ -45,17 +52,101 @@ const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
  * The same rules decide whether the tile runs as in a post: not while tiles
  * are paused, and only if its author is one of our verified accounts, which
  * is checked afresh every time the page is opened.
+ *
+ * With `?space=<authority>/<type>/<key>` the page is that of a tile in a
+ * space (`space.ts`), which only those the space lets in can read.
  */
 export function TileAppScreen({
   route,
 }: NativeStackScreenProps<CommonNavigatorParams, 'TileApp'>) {
+  const {name, rkey, space} = route.params
+  const uri = tileUriFromAppRoute(name, rkey, space)
+  return space === undefined ? (
+    <PublicTilePage uri={uri} />
+  ) : (
+    <SpaceTilePage uri={uri} />
+  )
+}
+
+function PublicTilePage({uri}: {uri: string}) {
   const {t: l} = useLingui()
-  const {name, rkey} = route.params
-  const uri = tileUriFromAppRoute(name, rkey)
   const {data: record, isLoading, isError} = useTileRecordQuery(uri)
   const title = record?.manifest.name || record?.manifest.short_name || l`Mini`
   useSetTitle(record ? title : undefined)
 
+  return (
+    <TilePage title={title}>
+      {isLoading ? (
+        <View style={[a.p_2xl, a.align_center]}>
+          <Loader size="lg" />
+        </View>
+      ) : isError || !record ? (
+        <NotFoundNotice />
+      ) : (
+        <TileApp
+          key={record.ref.uri}
+          uri={record.ref.uri}
+          title={title}
+          description={record.manifest.description}
+        />
+      )}
+    </TilePage>
+  )
+}
+
+/**
+ * The page of a tile in a space. Nothing of such a tile is public, so
+ * nothing is read ahead of running it: what the page says of the tile (its
+ * name, its description) is what the loader read, once it was let in.
+ *
+ * It has no row of actions and no invitation. An install record and a post
+ * are public, and would say of a tile in a space what its space keeps to
+ * those it lets in; and the invitation asks to be returned to this page
+ * after signing in, by a path that cannot carry the space.
+ *
+ * iOS and Android cannot run one yet (`SPACE_TILES_SUPPORTED`), and say so.
+ */
+function SpaceTilePage({uri}: {uri: string}) {
+  const {t: l} = useLingui()
+  const tile = parseSpaceTileUri(uri)
+  const [manifest, setManifest] = useState<TileManifest | undefined>()
+  const title = manifest?.name || manifest?.short_name || l`Mini`
+  useSetTitle(manifest ? title : undefined)
+
+  return (
+    <TilePage title={title}>
+      {!tile ? (
+        <NotFoundNotice />
+      ) : !SPACE_TILES_SUPPORTED ? (
+        <Notice>
+          <NoticeText>
+            <Trans>
+              This mini is in a space, and minis in spaces can't be opened in
+              the app yet. It opens on the web.
+            </Trans>
+          </NoticeText>
+        </Notice>
+      ) : (
+        <TileApp
+          key={tile.uri}
+          uri={tile.uri}
+          title={title}
+          description={manifest?.description}
+          inSpace
+          onLoaded={setManifest}
+        />
+      )}
+    </TilePage>
+  )
+}
+
+function TilePage({
+  title,
+  children,
+}: {
+  title: string
+  children: React.ReactNode
+}) {
   return (
     <Layout.Screen testID="tileAppScreen">
       <Layout.Header.Outer>
@@ -65,41 +156,60 @@ export function TileAppScreen({
         </Layout.Header.Content>
         <Layout.Header.Slot />
       </Layout.Header.Outer>
-      <Layout.Content>
-        {isLoading ? (
-          <View style={[a.p_2xl, a.align_center]}>
-            <Loader size="lg" />
-          </View>
-        ) : isError || !record ? (
-          <Notice>
-            <NoticeText>
-              <Trans>
-                This mini can't be found. Its author may have removed it.
-              </Trans>
-            </NoticeText>
-          </Notice>
-        ) : (
-          <TileApp key={record.ref.uri} record={record} title={title} />
-        )}
-      </Layout.Content>
+      <Layout.Content>{children}</Layout.Content>
     </Layout.Screen>
   )
 }
 
-function TileApp({record, title}: {record: TileRecord; title: string}) {
+function NotFoundNotice() {
+  return (
+    <Notice>
+      <NoticeText>
+        <Trans>This mini can't be found. Its author may have removed it.</Trans>
+      </NoticeText>
+    </Notice>
+  )
+}
+
+function TileApp({
+  uri,
+  title,
+  description,
+  inSpace = false,
+  onLoaded,
+}: {
+  /** The tile's address, its author a DID. */
+  uri: string
+  title: string
+  description?: unknown
+  /** The tile is in a space (`SpaceTilePage`). */
+  inSpace?: boolean
+  /** The runner read the tile's record (the web, see `TileRunner`). */
+  onLoaded?: (manifest: TileManifest) => void
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const appviewClient = useAppviewClient()
   const queryClient = useQueryClient()
   const policy = useTilesPolicy()
   const focused = useIsScreenFocused()
-  const uri = record.ref.uri
-  const author = useTileAuthor(record.ref)
+  const viewer = useTileViewer()
+  const author = useTileAuthor(uri)
   const postTile = usePostTile()
-  const description = record.manifest.description
-  const [error, setError] = useState(false)
+  // What went wrong, if something did: the viewer is not let in, or the rest.
+  const [error, setError] = useState<'forbidden' | 'failed' | undefined>()
   // Bumped by "Try again", so the runner mounts afresh.
   const [attempt, setAttempt] = useState(0)
+  /*
+   * Being let into a space means showing it who is asking: the viewer's own
+   * server vouches for them to whoever hosts the space, and the address of
+   * a tile can name any space at all. The page does not ask first: a tile
+   * in a space opens like any other, once its author is known to be
+   * verified. So a link to such a page can have the account that follows it
+   * named to the host of a space the link chose, by a verified author's
+   * tile. Someone who is not signed in through their hosting provider is
+   * asked for as anyone would be.
+   */
 
   /*
    * Whether the author is verified is asked every time the page is opened,
@@ -114,15 +224,23 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
   })
   const trusted = trust.isFetchedAfterMount ? trust.data : undefined
 
-  // Opening a tile is what the Minis tab orders the installed ones by.
+  /*
+   * Opening a tile is what the Minis tab orders the installed ones by. A
+   * tile in a space is never installed, and what was opened in one is not
+   * written down.
+   */
   const running = policy.enabled && trusted === true
   useEffect(() => {
-    if (running) noteTileOpened(uri)
-  }, [running, uri])
+    if (running && !inSpace) noteTileOpened(uri)
+  }, [running, inSpace, uri])
 
-  const onError = (message: string) => {
-    logger.warn('tiles: could not load tile', {safeMessage: message, uri})
-    setError(true)
+  const onError = (message: string, cause?: unknown) => {
+    // The address of a tile in a space is not for the logs.
+    logger.warn('tiles: could not load tile', {
+      safeMessage: message,
+      uri: inSpace ? 'at:space/…' : uri,
+    })
+    setError(isTileForbidden(cause) ? 'forbidden' : 'failed')
   }
 
   return (
@@ -164,7 +282,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
               size="small"
               color="secondary"
               onPress={() => {
-                setError(false)
+                setError(undefined)
                 setAttempt(n => n + 1)
               }}>
               <ButtonText>
@@ -172,9 +290,13 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
               </ButtonText>
             </Button>
           }>
-          <NoticeText>
-            <Trans>Could not load this mini.</Trans>
-          </NoticeText>
+          {error === 'forbidden' ? (
+            <NotLetInText viewer={viewer} />
+          ) : (
+            <NoticeText>
+              <Trans>Could not load this mini.</Trans>
+            </NoticeText>
+          )}
         </Notice>
       ) : !focused ? (
         /*
@@ -191,17 +313,25 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
           uri={uri}
           title={title}
           onError={onError}
+          onLoaded={onLoaded}
         />
       )}
 
-      {/* Under the tile, where a post has its controls. */}
-      <TileActions
-        uri={uri}
-        name={title}
-        handle={author?.profile.handle}
-        onPost={() => void postTile(uri)}
-        style={[a.px_lg, a.py_md]}
-      />
+      {/*
+       * Under the tile, where a post has its controls. Not for a tile in a
+       * space: an install and a post are public (`SpaceTilePage`).
+       */}
+      {inSpace ? (
+        <View style={[a.py_sm]} />
+      ) : (
+        <TileActions
+          uri={uri}
+          name={title}
+          handle={author?.profile.handle}
+          onPost={() => void postTile(uri)}
+          style={[a.px_lg, a.py_md]}
+        />
+      )}
       {typeof description === 'string' && description.trim() ? (
         <Text
           emoji
@@ -218,11 +348,45 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
       ) : null}
 
       {/* Someone who is not signed in is invited in, and asked nothing else. */}
-      <TileInvite
-        returnTo={`/app/${new AtUri(uri).rkey}`}
-        style={[a.mx_lg, a.mb_lg]}
-      />
+      {!inSpace && (
+        <TileInvite
+          returnTo={`/app/${new AtUri(uri).rkey}`}
+          style={[a.mx_lg, a.mb_lg]}
+        />
+      )}
     </View>
+  )
+}
+
+/**
+ * The viewer is not let into the space the tile is in, and what they can do
+ * about it, which depends on how they are signed in (`TileViewer`). A
+ * space's host does not say more than that: not whether the space exists,
+ * nor who is in it.
+ */
+function NotLetInText({viewer}: {viewer: TileViewer}) {
+  return (
+    <>
+      <NoticeText>
+        <Trans>You are not let into the space this mini is in.</Trans>
+      </NoticeText>
+      <NoticeText>
+        {viewer.kind === 'signed-out' ? (
+          <Trans>If you are in that space, sign in to open it.</Trans>
+        ) : viewer.kind === 'app-password' ? (
+          <Trans>
+            You are signed in with a password or an app password, which opens no
+            spaces. If you are in that space, sign out, then sign in again
+            through your hosting provider.
+          </Trans>
+        ) : (
+          <Trans>
+            If you are in that space, sign out and sign in again: a sign-in from
+            before mu asked for access to spaces does not have it.
+          </Trans>
+        )}
+      </NoticeText>
+    </>
   )
 }
 

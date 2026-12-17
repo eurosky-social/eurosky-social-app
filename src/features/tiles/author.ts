@@ -5,7 +5,7 @@ import {STALE} from '#/state/queries'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useMuVerificationQuery} from '#/state/queries/verification/useMuVerificationQuery'
 import {type app} from '#/lexicons'
-import {tileUriDid} from './detect'
+import {parseSpaceTileUri, tileUriDid} from './detect'
 import {fetchIsTrustedTileAuthor, isTrustedTileAuthor} from './permissions'
 import {type TileRef} from './record'
 
@@ -15,9 +15,14 @@ import {type TileRef} from './record'
  * far as mu is concerned, so it is never trusted (see `tileUriDid`). Every
  * pointer mu acts on is by DID: the ones in posts (`record.ts`), in install
  * records (`installs.ts`), and the ones `fetchTileRecord` hands back.
+ *
+ * A tile in a space has an author too: the account whose repo in the space
+ * holds it, which its address names by DID and never by handle. The space
+ * is whoever's it is; whether the tile may run is still asked of its author.
  */
 export function tileAuthorDid(tile: TileRef | string): string | undefined {
-  return tileUriDid(typeof tile === 'string' ? tile : tile.uri)
+  const uri = typeof tile === 'string' ? tile : tile.uri
+  return tileUriDid(uri) ?? parseSpaceTileUri(uri)?.repo
 }
 
 /**

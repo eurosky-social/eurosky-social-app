@@ -9,7 +9,7 @@ import * as TextField from '#/components/forms/TextField'
 import {Window_Stroke2_Corner2_Rounded as TileIcon} from '#/components/icons/Window'
 import {InlineLinkText} from '#/components/Link'
 import {Text} from '#/components/Typography'
-import {tileUriFromInput} from '../detect'
+import {spaceTileUriFromInput, tileUriFromInput} from '../detect'
 
 /** Where a curious clicker learns what a tile is. */
 const ABOUT_TILES_URL = 'https://dasl.ing/'
@@ -91,7 +91,11 @@ function DialogInner({
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
   const [input, setInput] = useState('')
-  const [invalid, setInvalid] = useState(false)
+  // Why what was typed is not taken: it is no tile's address, or it is the
+  // address of a tile in a space, which is not posted.
+  const [invalid, setInvalid] = useState<false | 'not-a-mini' | 'in-space'>(
+    false,
+  )
   const [busy, setBusy] = useState(false)
 
   const onChange = useCallback((text: string) => {
@@ -102,7 +106,7 @@ function DialogInner({
   const onSubmit = useCallback(async () => {
     const uri = tileUriFromInput(input)
     if (!uri) {
-      setInvalid(true)
+      setInvalid(spaceTileUriFromInput(input) ? 'in-space' : 'not-a-mini')
       return
     }
     setBusy(true)
@@ -147,7 +151,7 @@ function DialogInner({
           <TextField.LabelText nativeID="add-tile-input-label">
             <Trans>Mini address</Trans>
           </TextField.LabelText>
-          <TextField.Root isInvalid={invalid}>
+          <TextField.Root isInvalid={!!invalid}>
             <TextField.Icon icon={TileIcon} />
             <Dialog.Input
               testID="addTileInput"
@@ -172,10 +176,17 @@ function DialogInner({
                 a.mt_xs,
                 {color: t.palette.negative_500},
               ]}>
-              <Trans>
-                That is not the address of a mini. One starts with at:// and
-                names an ing.dasl.masl record.
-              </Trans>
+              {invalid === 'in-space' ? (
+                <Trans>
+                  That mini is in a space, where only some people can see it. A
+                  post is public, so it can't carry one.
+                </Trans>
+              ) : (
+                <Trans>
+                  That is not the address of a mini. One starts with at:// and
+                  names an ing.dasl.masl record.
+                </Trans>
+              )}
             </Text>
           )}
         </View>

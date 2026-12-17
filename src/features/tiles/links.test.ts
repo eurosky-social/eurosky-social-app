@@ -1,4 +1,5 @@
 import {router} from '#/routes'
+import {isTileUri, parseSpaceTileUri} from './detect'
 import {
   composeIntentFromLink,
   makeTileAppLink,
@@ -73,6 +74,53 @@ describe('the TileApp route', () => {
     }
   })
 
+  it('names a tile in a space by the space in its query', () => {
+    const space = 'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games'
+    const tile = `at:space/${space}/did:plc:a/ing.dasl.masl/bad`
+    // As it is typed, and with everything in it escaped.
+    for (const query of [space, encodeURIComponent(space)]) {
+      const [name, params] = router.matchPath(
+        `/did:plc:a/app/bad?space=${query}`,
+      )
+      expect(name).toBe('TileApp')
+      expect(params).toEqual({name: 'did:plc:a', rkey: 'bad', space})
+      expect(tileUriFromAppRoute(params.name, params.rkey, params.space)).toBe(
+        tile,
+      )
+      expect(parseSpaceTileUri(tile)?.space).toBe(`at:space/${space}`)
+    }
+    // What the navigator writes to the address bar reads back the same.
+    const written = router
+      .matchName('TileApp')!
+      .build({name: 'did:plc:a', rkey: 'bad', space})
+    expect(router.matchPath(written)).toEqual([
+      'TileApp',
+      {name: 'did:plc:a', rkey: 'bad', space},
+    ])
+  })
+
+  it('names no tile for a space that is none, and never the public one', () => {
+    for (const space of [
+      '',
+      'games',
+      'robin.berjon.com/ing.dasl.tiles/games',
+    ]) {
+      const uri = tileUriFromAppRoute('did:plc:a', 'bad', space)
+      expect(parseSpaceTileUri(uri)).toBe(undefined)
+      expect(isTileUri(uri)).toBe(false)
+    }
+    // An author by handle is no author in a space.
+    expect(
+      parseSpaceTileUri(
+        tileUriFromAppRoute(
+          'robin.berjon.com',
+          'bad',
+          'did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games',
+        ),
+      ),
+    ).toBe(undefined)
+  })
+
   it('leaves the routes that start with a word of their own alone', () => {
     expect(router.matchPath('/apps')[0]).toBe('Apps')
     expect(router.matchPath('/profile/robin.berjon.com/post/abc')[0]).toBe(
@@ -94,6 +142,17 @@ describe('tileUriFromAppLink', () => {
     expect(
       tileUriFromAppLink('https://mu.social/did%3Aplc%3Aa/app/3n3?ref=x#top'),
     ).toBe('at://did:plc:a/ing.dasl.masl/3n3')
+  })
+
+  it('is undefined for a link to a tile in a space', () => {
+    expect(
+      tileUriFromAppLink(
+        'https://mu.social/did:plc:a/app/3n3?space=did:plc:aaaaaaaaaaaaaaaaaaaaaaaa/ing.dasl.tiles/games',
+      ),
+    ).toBe(undefined)
+    expect(
+      tileUriFromAppLink('https://mu.social/did:plc:a/app/3n3?space='),
+    ).toBe(undefined)
   })
 
   it('reads back the link a tile is shared by', () => {

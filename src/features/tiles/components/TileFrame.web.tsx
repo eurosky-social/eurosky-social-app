@@ -43,6 +43,7 @@ export function TileFrame({
   height,
   limits,
   onAsk,
+  onLoadError,
 }: {
   tile: Tile
   /** The frame's accessible name. */
@@ -52,6 +53,13 @@ export function TileFrame({
   limits: SizeLimits
   /** The running tile asks for a height, in CSS pixels. */
   onAsk: (height: number) => void
+  /**
+   * Something of the tile could not be had, so it does not start: the
+   * `TileLoadError` that says why. Only a tile the AT loader made says this
+   * (one in a space, `spaceLoader.web.ts`): it fetches everything the tile
+   * lists once the tile is in its frame, and before it runs.
+   */
+  onLoadError?: (error: unknown) => void
 }) {
   const openTileLink = useOpenTileLink()
   /*
@@ -61,9 +69,11 @@ export function TileFrame({
    */
   const openTileLinkRef = useRef(openTileLink)
   const onAskRef = useRef(onAsk)
+  const onLoadErrorRef = useRef(onLoadError)
   useEffect(() => {
     openTileLinkRef.current = openTileLink
     onAskRef.current = onAsk
+    onLoadErrorRef.current = onLoadError
   })
   const hostRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -110,9 +120,15 @@ export function TileFrame({
         openTileLinkRef.current(url.href)
       },
     })
-    // `frame`: the runtime could not put the tile in its frame, in two tries.
+    /*
+     * `frame`: the runtime could not put the tile in its frame, in two tries.
+     * An `error` that carries one (`TileLoadErrorEvent`) is the loader's:
+     * the tile could not all be fetched, and was not started.
+     */
     const onError = (ev: Event) => {
       if ((ev as TileErrorEvent).reason === 'frame') setUnframed(tile)
+      const {error} = ev as Event & {error?: unknown}
+      if (error !== undefined) onLoadErrorRef.current?.(error)
     }
     tile.addEventListener('error', onError)
     return () => {
