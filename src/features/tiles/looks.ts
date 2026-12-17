@@ -1,4 +1,7 @@
+import {useEffect, useState} from 'react'
+
 import {device} from '#/storage'
+import {useTileRecordQuery} from './installs'
 import {tileIcon, type TileIconSource} from './manifest'
 import {type TileRecord} from './resolve'
 
@@ -62,5 +65,24 @@ export function noteTileLook(uri: string, record: TileRecord) {
     })
   } catch {
     // Storage that cannot be written only costs the head start.
+  }
+}
+
+/**
+ * A tile's record together with how it looked last time, for a place that
+ * shows its name and icon before the record is read, or when it cannot be.
+ */
+export function useTileLook(uri: string) {
+  const {data: record, isLoading} = useTileRecordQuery(uri)
+  const [look] = useState<TileLook | undefined>(() => tileLooks()[uri])
+  useEffect(() => {
+    if (record) noteTileLook(uri, record)
+  }, [record, uri])
+  return {
+    record,
+    isLoading,
+    icon: look?.icon,
+    /** Empty for a tile never seen on this device whose record is missing. */
+    name: (record && tileShortName(record.manifest)) || look?.name || '',
   }
 }

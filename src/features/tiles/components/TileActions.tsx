@@ -11,12 +11,13 @@ import {PaperPlane_Stroke2_Corner0_Rounded as PostIcon} from '#/components/icons
 import {Trash_Stroke2_Corner0_Rounded as UninstallIcon} from '#/components/icons/Trash'
 import {IS_WEB} from '#/env'
 import {shareTile, useTileInstallToggle} from '../actions'
+import {PinMiniButton} from './PinMiniButton'
 
 /**
  * What can be done with a tile besides playing it, as a row of small
  * buttons that each say what they do: install it (or uninstall it), write a
- * post that carries it, and take the link to its own page, to send to
- * someone. The same row sits in a tile's info sheet and under a tile
+ * post that carries it, pin it to the right column of a wide window, and
+ * take the link to its own page, to send to someone. The same row sits in a tile's info sheet and under a tile
  * running on its own page.
  *
  * The link is copied on the web and handed to the share sheet on a phone,
@@ -98,6 +99,7 @@ export function TileActions({
           </ButtonText>
         </Button>
       )}
+      {available && <PinMiniButton pinKey={uri} name={name} />}
       {available && (
         <Button
           testID="tileCopyLinkBtn"

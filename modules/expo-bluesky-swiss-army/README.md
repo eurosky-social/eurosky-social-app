@@ -13,6 +13,7 @@ This module consolidates several native features into a single Expo module:
 - **VisibilityView**: A native view component that tracks which view is currently visible on screen
 - **NotificationSettings**: iOS handler that routes the system "notification settings" intent into the app
 - **PixelArtImage**: iOS nearest-neighbor image renderer for bundled pet sprite sheets
+- **OwnTouchesView**: iOS view that keeps a drag inside it from scrolling what is around it
 
 ## Modules
 
@@ -177,6 +178,21 @@ variant. Layout and sprite-frame clipping remain in `PetSprite`.
 
 Other platforms retain the `expo-image` renderer; web uses CSS pixelated scaling.
 Adding this module requires regenerating the native project before building.
+
+### OwnTouchesView
+
+Import from `src/OwnTouchesView`. On iOS a drag that starts in the view does not
+move the list, the pager or the drawer it sits in, and what is inside gets its
+touches as usual. It is for content that handles drags itself but has no scroll
+view of its own to claim them, which is a mini in a WebView with scrolling
+turned off (`src/features/tiles/components/TilePlayer.tsx`).
+
+A gesture recognizer on the view recognizes every touch as it lands and prevents
+only the pan gestures of the views around it. Taps, React Native's touch
+handling and the swipe back from the edge of the screen are left alone.
+
+Android and web get a plain view. So does an iOS binary built without the
+module, so an OTA update is safe, but the fix itself needs a new native build.
 
 ### Native Layer
 

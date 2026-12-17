@@ -40,6 +40,10 @@ export type CommonNavigatorParams = {
   Apps: undefined
   /** EUROSKY: a tile running by itself; `name` is its author's handle or DID. */
   TileApp: {name: string; rkey: string}
+  /** EUROSKY: the public transport planner (`features/embeddedMinis`). */
+  Journeys: undefined
+  /** EUROSKY: the forecast for any town (`features/embeddedMinis`). */
+  Weather: undefined
   Frontpage: {name?: string; view?: 'conversation'}
   NewsExplore: undefined
   NewsOutlets: undefined

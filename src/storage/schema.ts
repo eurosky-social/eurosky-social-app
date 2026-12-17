@@ -1,3 +1,4 @@
+import {type PolicyAgreement} from '#/components/PolicyUpdateBanner/config'
 import {type ID as PolicyUpdate202508} from '#/components/PolicyUpdateOverlay/updates/202508/config'
 import {type SessionRecord} from '#/analytics/identifiers/session'
 import {type AppViewPreference} from '#/features/appView/types'
@@ -92,11 +93,33 @@ export type Device = {
     {name: string; icon?: {url: string; svg: boolean}}
   >
   /**
-   * Dismiss state for the policy update feed banner. Device-scoped rather than
-   * NUX-backed so dismissing is synchronous and works offline - see
-   * `#/components/PolicyUpdateBanner`.
+   * EUROSKY: the minis pinned to the right column of a wide window, in the
+   * order they are shown: a tile by its at-URI, an official mini as
+   * `official:<id>` - see `#/features/tiles/pinned`.
    */
-  policyUpdateBannerDismissed?: boolean
+  pinnedTiles?: string[]
+  /**
+   * EUROSKY: the official minis (Journeys, Weather and so on) someone has
+   * added to their own, by id - see `#/features/tiles/officialAdded`.
+   */
+  addedOfficialMinis?: string[]
+  /**
+   * EUROSKY: the parts of the right column someone has put away on this
+   * device - see `#/view/shell/desktop/columnParts`.
+   */
+  rightColumnHidden?: string[]
+  /**
+   * The version of the policies whose feed banner was last dismissed.
+   * Device-scoped rather than NUX-backed so dismissing is synchronous and works
+   * offline - see `#/components/PolicyUpdateBanner`.
+   */
+  policyUpdateBannerDismissedVersion?: string
+  /**
+   * EUROSKY: who has agreed to a version of the Privacy Policy and Terms before
+   * it took effect for everyone, by account DID - see
+   * `#/components/PolicyUpdateBanner/agreement`.
+   */
+  policyAgreements?: Record<string, PolicyAgreement>
   /** Device-wide override for public and authenticated AppView requests. */
   appViewOverride: AppViewPreference | undefined
   /** Device-wide image CDN base URL, replacing the build default. */

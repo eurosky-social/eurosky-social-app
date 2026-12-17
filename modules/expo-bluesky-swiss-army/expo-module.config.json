@@ -10,7 +10,8 @@
       "ExpoBlueskyNotificationSettingsModule",
       "ExpoBlueskyPixelArtImageModule",
       "ExpoBlueskyWidgetInfoModule",
-      "ExpoBlueskyInstagramStoryModule"
+      "ExpoBlueskyInstagramStoryModule",
+      "ExpoBlueskyOwnTouchesViewModule"
     ]
   },
   "android": {
