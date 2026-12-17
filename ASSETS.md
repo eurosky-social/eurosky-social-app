@@ -65,7 +65,8 @@ nominative-use basis or on permission from the mark owner.
 - `assets/icons/community/` — third-party services and support providers; rights holders are
   listed in [`assets/icons/community/README.md`](./assets/icons/community/README.md).
 - Inline vector path data in `src/components/ShareDialog/icons.tsx` — the Messages bubble
-  (Apple Inc.), the Snapchat ghost (Snap Inc.), and the Gmail logo (Google LLC).
+  (Apple Inc.), the Snapchat ghost (Snap Inc.), the Gmail logo (Google LLC), and the Instagram glyph (Meta Platforms).
+- `assets/images/share_instagram.png` - Meta Platforms.
 - `assets/nano-icons/` — generated fonts inherit the rights and restrictions of their source
   artwork, including the Apple, Android, and community service marks above.
 

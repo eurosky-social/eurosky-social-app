@@ -43,6 +43,7 @@ jest.mock('#/screens/PostThread/components/ThreadComposePrompt', () => ({
 jest.mock('#/state/cache/post-shadow', () => ({
   POST_TOMBSTONE: Symbol('tombstone'),
   usePostShadow: (post: unknown) => post,
+  getShadowedPostRecord: (_post: unknown, record: unknown) => record,
 }))
 jest.mock('#/state/queries/post', () => ({
   usePostLikeMutationQueue: () => [jest.fn(), jest.fn()],

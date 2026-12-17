@@ -54,9 +54,7 @@ async function getFile() {
  * seeded file is gone before the picker mock ever reads it.
  */
 async function getAndroidFile() {
-  const asset = Asset.fromModule(
-    require('../../../assets/images/welcome-modal-bg.jpg'),
-  )
+  const asset = Asset.fromModule(require('../../../public/og-image.jpg'))
   await asset.downloadAsync()
 
   const file = new File(asset.localUri!)
@@ -66,7 +64,7 @@ async function getAndroidFile() {
   }
 
   /*
-   * Dimensions of the bundled asset (assets/images/welcome-modal-bg.jpg). Only
+   * Dimensions of the bundled asset (public/og-image.jpg). Only
    * used for downstream aspect-ratio display; the actual bytes are read from
    * disk by compressIfNeeded.
    */
@@ -75,8 +73,8 @@ async function getAndroidFile() {
       path: file.uri,
       mime: 'image/jpeg',
       size: file.size,
-      width: 1432,
-      height: 1025,
+      width: asset.width ?? 2400,
+      height: asset.height ?? 1600,
     },
     IMAGE_SIZE_CONFIG_2K_1MB,
   )

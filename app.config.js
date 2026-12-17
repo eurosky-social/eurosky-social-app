@@ -134,7 +134,11 @@ module.exports = function (_config) {
           CADisableMinimumFrameDurationOnPhone: true,
           UIBackgroundModes: ['remote-notification'],
           NSUserActivityTypes: ['INSendMessageIntent'],
-          LSApplicationQueriesSchemes: SHARE_PLATFORM_QUERIES.iosSchemes,
+          LSApplicationQueriesSchemes: [
+            ...SHARE_PLATFORM_QUERIES.iosSchemes,
+            // Sharing a post to Instagram Stories
+            'instagram-stories',
+          ],
           NSCameraUsageDescription:
             'Used for profile pictures, posts, and other kinds of content.',
           NSPhotoLibraryAddUsageDescription:
@@ -379,17 +383,6 @@ module.exports = function (_config) {
          */
         './plugins/withAndroidStylesSystemBarsPlugin.js',
         ['expo-navigation-bar', {enforceContrast: false}],
-        /*
-         * Expo runs Gradle mods in reverse registration order. Keep Bitdrift
-         * before Sentry so its plugins block is prepended after Sentry's apply
-         * statement and remains at the top, as required by Gradle.
-         */
-        [
-          '@bitdrift/react-native',
-          {
-            networkInstrumentation: true,
-          },
-        ],
         ...(USE_SENTRY
           ? [
               /** @type {[string, any]} */ ([

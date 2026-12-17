@@ -82,6 +82,8 @@ export const router = new Router<AllNavigatableRoutes>({
   PostMoment: '/profile/:name/post/:rkey/moment/:t',
   // Eurosky: a video's insights for its author
   PostInsights: '/profile/:name/post/:rkey/insights',
+  PostImage: '/profile/:name/post/:rkey/image',
+  PostEditHistory: '/profile/:name/post/:rkey/edit-history',
   CustomFeed: '/profile/:name/feed/:rkey',
   CustomFeedLikedBy: '/profile/:name/feed/:rkey/liked-by',
   ProfileLabelerLikedBy: '/profile/:name/labeler/liked-by',

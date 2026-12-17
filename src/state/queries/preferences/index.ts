@@ -14,6 +14,7 @@ import {
   setAdultContentEnabled,
   setContentLabelPref,
   setFeedViewPrefs,
+  setHidePostViewCounts,
   setThreadViewPrefs,
   setVerificationPrefs,
   updateMutedWord,
@@ -483,6 +484,18 @@ export function useSetActiveProgressGuideMutation() {
       await queryClient.invalidateQueries({
         queryKey: preferencesQueryKey,
       })
+    },
+  })
+}
+
+export function useSetHidePostViewCountsMutation() {
+  const queryClient = useQueryClient()
+  const client = usePdsClient()
+
+  return useMutation({
+    mutationFn: async (hidePostViewCounts: boolean) => {
+      await client.call(setHidePostViewCounts, hidePostViewCounts)
+      await queryClient.invalidateQueries({queryKey: preferencesQueryKey})
     },
   })
 }
