@@ -131,7 +131,7 @@ export function SectionsPreviewScreen() {
                 accentIndex={section.accentIndex}
                 actions={
                   section.actions
-                    ? [{label: 'More', text: 'More', to: '/stories'}]
+                    ? [{label: 'More', text: 'More', to: '/news'}]
                     : []
                 }
               />

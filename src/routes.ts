@@ -37,9 +37,14 @@ export const router = new Router<AllNavigatableRoutes>({
   You: '/you',
   YouPublications: '/you/publications',
   YouPeople: '/you/people',
-  Following: '/following',
+  /*
+   * The News page's tabs. `/stories` and `/following` were their own pages
+   * before, and are kept so shared links still open.
+   */
+  Following: ['/news/following', '/following'],
+  NewsLocal: '/news/local',
   LatestNews: '/latest',
-  Stories: '/stories',
+  Stories: ['/news/stories', '/stories'],
   StoriesGroup: '/stories/more/:group',
   Story: '/stories/:key',
   Article: '/article',

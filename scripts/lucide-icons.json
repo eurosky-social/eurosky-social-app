@@ -1238,6 +1238,14 @@
     "Clock_Filled_Corner0_Rounded": {
       "icon": "clock",
       "variant": "filled"
+    },
+    "MapPinned_Stroke2_Corner0_Rounded": {
+      "icon": "map-pinned",
+      "variant": "outline"
+    },
+    "BuildingComplexPlus_Stroke2_Corner0_Rounded": {
+      "icon": "building-complex-plus",
+      "variant": "outline"
     }
   },
   "embedIcons": [

@@ -47,7 +47,7 @@ export function RecentlyReadBlock() {
           testID="youRecentlyReadEmpty"
           text={l`Articles, stories and videos you open will show here.`}
           action={{
-            to: '/stories',
+            to: '/news',
             label: l`Go to News`,
             text: l({message: 'Go to News', context: 'You page'}),
           }}

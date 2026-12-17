@@ -379,10 +379,15 @@ describe('news navigation (#5)', () => {
     )
     expect(newsDestinations.latest.label.message).toBe('Latest')
     expect(newsDestinations.stories).toMatchObject({
-      href: '/stories',
+      href: '/news',
       target: {name: 'Stories'},
     })
-    expect(newsDestinations.following).toMatchObject({href: '/following'})
+    expect(newsDestinations.stories.routes).toEqual(
+      expect.arrayContaining(['Stories', 'NewsLocal', 'Following']),
+    )
+    expect(newsDestinations.following).toMatchObject({
+      href: '/news/following',
+    })
     expect(newsDestinations.latest).toMatchObject({href: '/latest'})
     expect(newsDestinations.following.public).toBeFalsy()
     expect(newsDestinations.stories.public).toBeFalsy()

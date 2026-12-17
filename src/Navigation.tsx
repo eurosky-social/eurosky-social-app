@@ -108,7 +108,7 @@ import {ModerationInboxNoticeDetailsScreen} from '#/screens/ModerationInbox/Noti
 import {ModerationInboxReportDetailsScreen} from '#/screens/ModerationInbox/Report'
 import {ModerationInboxSettingsScreen} from '#/screens/ModerationInbox/Settings'
 import {Screen as ModerationInteractionSettings} from '#/screens/ModerationInteractionSettings'
-import {NewsFollowingScreen} from '#/screens/NewsFollowing'
+import {NewsFollowingScreen, NewsLocalScreen} from '#/screens/News'
 import {NewsLatestScreen} from '#/screens/NewsLatest'
 import {NotificationsScreen} from '#/screens/Notifications'
 import {NotificationsActivityListScreen} from '#/screens/Notifications/ActivityList'
@@ -247,7 +247,12 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="NewsFeed"
         getComponent={() =>
-          NEWS_V2_ENABLED ? NewsFeedScreen : LegacyNewsFeedScreen
+          /* In Mu News, `/news` is the News page, on its Top stories tab. */
+          PRODUCT.id === 'news'
+            ? StoriesScreen
+            : NEWS_V2_ENABLED
+              ? NewsFeedScreen
+              : LegacyNewsFeedScreen
         }
         options={{title: title(msg`News`), requireAuth: true}}
       />
@@ -373,6 +378,16 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Following"
         getComponent={() => NewsFollowingScreen}
         options={{title: title(msg`Following`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="NewsLocal"
+        getComponent={() => NewsLocalScreen}
+        options={{
+          title: title(
+            msg({message: 'Local news', context: 'news page tab title'}),
+          ),
+          requireAuth: true,
+        }}
       />
       <Stack.Screen
         name="LatestNews"

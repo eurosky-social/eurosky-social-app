@@ -129,8 +129,9 @@ export function getNavigationDestinations(
         message: 'News',
         context: 'news app navigation: the big news stories',
       }),
-      href: '/stories',
-      routes: ['Stories', 'StoriesGroup'],
+      href: '/news',
+      /* The News page and its tabs: Top stories, Local and Following. */
+      routes: ['Stories', 'StoriesGroup', 'NewsFeed', 'NewsLocal', 'Following'],
       icons: {inactive: News, active: NewsFilled},
       metricItem: 'stories',
       target: {name: 'Stories', params: undefined},
@@ -138,7 +139,7 @@ export function getNavigationDestinations(
     following: {
       id: 'following',
       label: msg`Following`,
-      href: '/following',
+      href: product.id === 'news' ? '/news/following' : '/following',
       routes: ['Following'],
       icons: {inactive: Following, active: Following},
       metricItem: 'following',

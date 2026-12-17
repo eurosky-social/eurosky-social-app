@@ -68,7 +68,7 @@ export function TodayEnd({
       <View
         style={[a.flex_row, a.flex_wrap, a.justify_center, a.gap_sm, a.pt_lg]}>
         <EndLink
-          to="/stories"
+          to="/news"
           label={l`Go to News`}
           text={l({message: 'News', context: 'Today end link'})}
         />

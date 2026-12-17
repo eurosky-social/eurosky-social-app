@@ -54,6 +54,8 @@ export type CommonNavigatorParams = {
   /** Every journalist and desk the reader follows. */
   YouPeople: undefined
   Following: undefined
+  /** The News page's Local tab: the latest from the reader's places. */
+  NewsLocal: undefined
   LatestNews: undefined
   Stories: undefined
   /** One Stories group as a full list: `biggest`, `discussed` or a theme slug. */

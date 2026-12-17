@@ -3,6 +3,7 @@ import {useLingui} from '@lingui/react/macro'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {List} from '#/view/com/util/List'
+import {NewsTabs} from '#/screens/News/Tabs'
 import {atoms as a} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {PageHeader} from '#/components/news/PageHeader'
@@ -170,8 +171,9 @@ export function StoriesScreen() {
             <PageHeader
               title={title}
               description={l`The biggest stories right now, with the coverage from every publication reporting them, then the most discussed and the news by topic.`}
-              updatedAt={biggest.dataUpdatedAt || undefined}
-            />
+              updatedAt={biggest.dataUpdatedAt || undefined}>
+              <NewsTabs active="stories" />
+            </PageHeader>
           </SectionColumn>
         }
         style={[{backgroundColor: surfaces.page}]}

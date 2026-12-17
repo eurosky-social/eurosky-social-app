@@ -287,7 +287,7 @@ export function StoryNotInYourLanguages() {
         </Trans>
       </Text>
       <Link
-        to="/stories"
+        to="/news"
         label={l`Go to News`}
         color="secondary"
         size="small"

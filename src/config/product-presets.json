@@ -109,6 +109,12 @@
         "Following": {
           "contentWidth": "wide"
         },
+        "NewsLocal": {
+          "contentWidth": "wide"
+        },
+        "NewsFeed": {
+          "contentWidth": "wide"
+        },
         "Start": {
           "contentWidth": "wide"
         },
