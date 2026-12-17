@@ -2,8 +2,8 @@ import {isDidString} from '@atproto/lex'
 import {PlatformInfo} from '@bsky.app/expo-bluesky-swiss-army'
 import {z} from 'zod'
 
-import {deviceLanguageCodes, deviceLocales} from '#/locale/deviceLocales'
-import {findSupportedAppLanguage} from '#/locale/helpers'
+import {deviceLanguageCodes} from '#/locale/deviceLocales'
+import {AppLanguage} from '#/locale/languages'
 import {logger} from '#/logger'
 
 const externalEmbedOptions = ['show', 'hide'] as const
@@ -183,6 +183,13 @@ const schema = z.object({
 })
 export type Schema = z.infer<typeof schema>
 
+const DEFAULT_APP_LANGUAGE = AppLanguage.pt_BR
+const DEFAULT_LANGUAGE_CODE = 'pt'
+
+function unique(codes: string[]): string[] {
+  return [...new Set(codes)]
+}
+
 export const defaults: Schema = {
   colorMode: 'system',
   darkTheme: 'dim',
@@ -196,18 +203,23 @@ export const defaults: Schema = {
   reminders: {
     lastEmailConfirm: undefined,
   },
+  /*
+   * This fork speaks Brazilian Portuguese by default, whatever the device
+   * says. The device's languages stay in the content and post-language lists
+   * after it, and people can still pick another language in Settings.
+   */
   languagePrefs: {
-    primaryLanguage: deviceLanguageCodes[0] || 'en',
-    contentLanguages: deviceLanguageCodes || [],
-    postLanguage: deviceLanguageCodes[0] || 'en',
-    postLanguageHistory: (deviceLanguageCodes || [])
-      .concat(['en', 'ja', 'pt', 'de'])
-      .slice(0, 6),
-    // try full language tag first, then fallback to language code
-    appLanguage: findSupportedAppLanguage([
-      deviceLocales.at(0)?.languageTag,
-      deviceLanguageCodes[0],
-    ]),
+    primaryLanguage: DEFAULT_LANGUAGE_CODE,
+    contentLanguages: unique([DEFAULT_LANGUAGE_CODE, ...deviceLanguageCodes]),
+    postLanguage: DEFAULT_LANGUAGE_CODE,
+    postLanguageHistory: unique([
+      DEFAULT_LANGUAGE_CODE,
+      ...deviceLanguageCodes,
+      'en',
+      'ja',
+      'de',
+    ]).slice(0, 6),
+    appLanguage: DEFAULT_APP_LANGUAGE,
   },
   requireAltTextEnabled: false,
   largeAltBadgeEnabled: false,
