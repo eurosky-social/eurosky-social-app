@@ -162,7 +162,9 @@ jobs:
         run: |
           pnpm install
           pnpm intl:build
-          pnpm build-web
+          # Reinstalling dependencies can remove generated worklets. Use a fresh
+          # Metro cache so the base build regenerates them instead of reusing PR transforms.
+          TMPDIR="$(mktemp -d)" pnpm build-web
           node scripts/measure-web-bundle.js --allow-missing --json > base-bundle-size.json
 
       - name: ％ Get diff
