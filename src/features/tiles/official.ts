@@ -12,7 +12,7 @@ import {TILES_AVAILABLE} from './availability'
 import {canonicalTileUri} from './detect'
 
 /**
- * The minis of the "mu official" section of the Minis tab: what mu makes
+ * The minis of the "anil official" section of the Minis tab: what mu makes
  * and runs itself. There are three kinds.
  *
  * A tile mini is an ordinary tile, published from mu's own account, and has
@@ -142,14 +142,14 @@ export const OFFICIAL_MINIS: readonly OfficialMini[] = [
   {
     kind: 'tile',
     id: 'advent',
-    name: 'mu advent',
+    name: 'anil advent',
     description: msg`Open a new door every day until 24 December.`,
     rkey: '3n3mp4jg26k2v',
   },
   {
     kind: 'tile',
     id: 'breathe',
-    name: msg`Breathe with the mu cat`,
+    name: msg`Breathe with the anil cat`,
     description: msg`Follow the dot and breathe along with the cat, for a minute or for as long as you like.`,
     rkey: '3n4qe3bv6g224',
   },

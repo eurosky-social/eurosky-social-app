@@ -2,8 +2,8 @@
 
 package main
 
-const brandName = "mu"
-const brandHost = "mu.social"
-const brandHomeURL = "https://mu.social"
-const brandSocialCardURL = "https://mu.social/static/social-card-default-gradient.png"
+const brandName = "anil"
+const brandHost = "anil.mycopunk.it"
+const brandHomeURL = "https://anil.mycopunk.it"
+const brandSocialCardURL = "https://anil.mycopunk.it/static/social-card-default-gradient.png"
 const brandEmbedService = "https://embed.bsky.app"

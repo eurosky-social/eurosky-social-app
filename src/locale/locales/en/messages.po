@@ -3893,8 +3893,8 @@ msgid "Breaking site rules"
 msgstr ""
 
 #: src/features/tiles/official.ts:54
-msgid "Breathe with the mu cat"
-msgstr "Breathe with the mu cat"
+msgid "Breathe with the anil cat"
+msgstr "Breathe with the anil cat"
 
 #: src/screens/Settings/PetCompanionSettings.tsx:176
 msgid "Breed"
@@ -6590,8 +6590,8 @@ msgid "Discover New Feeds"
 msgstr ""
 
 #: src/features/muForYouFeed/index.tsx:65
-msgid "Discover posts picked for you based on your interests. Add Mu’s personalized feed as your first pinned feed?"
-msgstr "Discover posts picked for you based on your interests. Add Mu’s personalized feed as your first pinned feed?"
+msgid "Discover posts picked for you based on your interests. Add anil’s personalized feed as your first pinned feed?"
+msgstr "Discover posts picked for you based on your interests. Add anil’s personalized feed as your first pinned feed?"
 
 #: src/components/Dialog/index.tsx:606
 #: src/components/PolicyUpdateBanner/index.tsx:88
@@ -11721,21 +11721,21 @@ msgid "Movies"
 msgstr ""
 
 #: src/components/Gallery/Storybook.tsx:251
-msgid "Mu app icon with no ratio on record"
-msgstr "Mu app icon with no ratio on record"
+msgid "anil app icon with no ratio on record"
+msgstr "anil app icon with no ratio on record"
 
 #: src/features/tiles/screens/AppsScreen.tsx:185
 msgctxt "heading: minis made and run by mu itself"
-msgid "mu official"
-msgstr "mu official"
+msgid "anil official"
+msgstr "anil official"
 
 #: src/components/Gallery/Storybook.tsx:238
-msgid "Mu splash artwork"
-msgstr "Mu splash artwork"
+msgid "anil splash artwork"
+msgstr "anil splash artwork"
 
 #: src/screens/Takendown.tsx:220
-msgid "mu Terms of Service"
-msgstr "mu Terms of Service"
+msgid "anil Terms of Service"
+msgstr "anil Terms of Service"
 
 #: src/lib/interests.ts:72
 msgid "Music"
@@ -20297,8 +20297,8 @@ msgstr "Try it"
 
 #: src/features/muForYouFeed/index.tsx:57
 #: src/features/muForYouFeed/index.tsx:62
-msgid "Try Mu’s For You feed"
-msgstr "Try Mu’s For You feed"
+msgid "Try anil’s For You feed"
+msgstr "Try anil’s For You feed"
 
 #: src/lib/interests.ts:81
 msgid "TV"
@@ -22637,8 +22637,8 @@ msgid "You must be at least 13 years old to use {0}."
 msgstr "You must be at least 13 years old to use {0}."
 
 #: src/components/dialogs/BirthDateSettings.tsx:209
-msgid "You must be at least 13 years old to use mu. Read our <0>Terms of Service</0> for more information."
-msgstr "You must be at least 13 years old to use mu. Read our <0>Terms of Service</0> for more information."
+msgid "You must be at least 13 years old to use anil. Read our <0>Terms of Service</0> for more information."
+msgstr "You must be at least 13 years old to use anil. Read our <0>Terms of Service</0> for more information."
 
 #: src/components/StarterPack/ProfileStarterPacks.tsx:362
 msgid "You must be following at least seven other people to generate a Starter Pack."
@@ -22983,8 +22983,8 @@ msgid "Your account repository, containing all public data records, can be downl
 msgstr ""
 
 #: src/screens/Takendown.tsx:217
-msgid "Your account was found to be in violation of the <0>mu Terms of Service</0>. You have been sent an email outlining the specific violation and suspension period, if applicable. You can appeal this decision if you believe it was made in error."
-msgstr "Your account was found to be in violation of the <0>mu Terms of Service</0>. You have been sent an email outlining the specific violation and suspension period, if applicable. You can appeal this decision if you believe it was made in error."
+msgid "Your account was found to be in violation of the <0>anil Terms of Service</0>. You have been sent an email outlining the specific violation and suspension period, if applicable. You can appeal this decision if you believe it was made in error."
+msgstr "Your account was found to be in violation of the <0>anil Terms of Service</0>. You have been sent an email outlining the specific violation and suspension period, if applicable. You can appeal this decision if you believe it was made in error."
 
 #: src/screens/ModerationInbox/components/hooks/useActionedSubjectLabels.ts:60
 #: src/screens/ModerationInbox/components/YourAccountRow.tsx:89

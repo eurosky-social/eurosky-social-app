@@ -7,7 +7,7 @@ import {
 describe('serviceForCollection', () => {
   it('maps known namespaces to their service', () => {
     expect(serviceForCollection('app.bsky.feed.post').name).toBe('Bluesky')
-    expect(serviceForCollection('social.mu.newsFeedPrefs').name).toBe('Mu')
+    expect(serviceForCollection('social.mu.newsFeedPrefs').name).toBe('anil')
     expect(serviceForCollection('sh.tangled.repo').name).toBe('Tangled')
     expect(serviceForCollection('social.grain.actor.profile').name).toBe(
       'Grain',
@@ -39,7 +39,7 @@ describe('groupByService', () => {
       {nsid: 'app.bsky.feed.post', count: 20},
     ])
 
-    expect(result.map(s => s.name)).toEqual(['Bluesky', 'Mu'])
+    expect(result.map(s => s.name)).toEqual(['Bluesky', 'anil'])
     expect(result[0].total).toBe(1020)
     expect(result[0].collections.map(c => c.nsid)).toEqual([
       'app.bsky.feed.like',

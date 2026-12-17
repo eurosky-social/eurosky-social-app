@@ -54,17 +54,17 @@ export function MuForYouFeedAnnouncement() {
       nativeOptions={{preventExpansion: true, preventDismiss: isPending}}>
       <Dialog.Handle />
       <Dialog.ScrollableInner
-        label={l`Try Mu’s For You feed`}
+        label={l`Try anil’s For You feed`}
         style={[web({maxWidth: 440})]}>
         <View style={[a.gap_xl]}>
           <View style={[a.gap_md]}>
             <Text style={[a.text_2xl, a.font_bold]}>
-              <Trans>Try Mu’s For You feed</Trans>
+              <Trans>Try anil’s For You feed</Trans>
             </Text>
             <Text style={[a.text_md, a.leading_snug]}>
               <Trans>
-                Discover posts picked for you based on your interests. Add Mu’s
-                personalized feed as your first pinned feed?
+                Discover posts picked for you based on your interests. Add
+                anil’s personalized feed as your first pinned feed?
               </Trans>
             </Text>
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>

@@ -235,7 +235,7 @@ function ImageAdapter() {
     {
       thumb: asUri(kawaii),
       fullsize: asUri(kawaii),
-      alt: l`Mu splash artwork`,
+      alt: l`anil splash artwork`,
       // Landscape wider than the carousel allows, so it's cropped
       aspectRatio: {width: 1920, height: 1080},
     },
@@ -248,7 +248,7 @@ function ImageAdapter() {
     {
       thumb: asUri(kawaiiSmol),
       fullsize: asUri(kawaiiSmol),
-      alt: l`Mu app icon with no ratio on record`,
+      alt: l`anil app icon with no ratio on record`,
       // No ratio: starts square, then learns it from the loaded thumbnail
       aspectRatio: undefined,
     },

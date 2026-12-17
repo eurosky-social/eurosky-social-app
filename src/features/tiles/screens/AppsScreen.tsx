@@ -71,7 +71,7 @@ const CHIPS_HEIGHT = 33 + a.pt_md.paddingTop
  * of chips. With no category chosen the tab shows, in turn: the tiles the
  * account has installed, the one used last first, each opening on a page of
  * its own (`TileAppScreen`); the trending tiles; mu's own minis, under
- * "mu official" (`../official.ts`); and the first two rows of every
+ * "anil official" (`../official.ts`); and the first two rows of every
  * category, each with a button that leads to the rest. Choosing a category
  * shows the whole of it and nothing else.
  *
@@ -190,7 +190,7 @@ export function AppsScreen(
                       heading={
                         <SectionTitleText>
                           <Trans context="heading: minis made and run by mu itself">
-                            mu official
+                            anil official
                           </Trans>
                         </SectionTitleText>
                       }
@@ -460,7 +460,7 @@ function AddedOfficialMini({
               numberOfLines={1}
               style={[a.text_xs, a.leading_snug, t.atoms.text_contrast_medium]}>
               <Trans context="heading: minis made and run by mu itself">
-                mu official
+                anil official
               </Trans>
             </Text>
           </View>

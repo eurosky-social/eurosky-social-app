@@ -207,7 +207,7 @@ function BirthdayInner({
       {isUnder13 && (
         <Admonition type="error">
           <Trans>
-            You must be at least 13 years old to use mu. Read our{' '}
+            You must be at least 13 years old to use anil. Read our{' '}
             <SimpleInlineLinkText
               to={BRAND.links.tos}
               label={l`Terms of Service`}>

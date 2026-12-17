@@ -102,7 +102,7 @@ module.exports = function (_config) {
   return {
     expo: {
       version: VERSION,
-      name: 'mu',
+      name: brand.name,
       slug: 'mu-social',
       scheme: 'bluesky',
       // Expo org slug (the developer org, not the app's store brand). Must match

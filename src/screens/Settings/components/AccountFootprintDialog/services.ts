@@ -5,7 +5,7 @@
 const KNOWN_SERVICES: {prefix: string; name: string}[] = [
   {prefix: 'app.bsky', name: 'Bluesky'},
   {prefix: 'chat.bsky', name: 'Bluesky'},
-  {prefix: 'social.mu', name: 'Mu'},
+  {prefix: 'social.mu', name: 'anil'},
   {prefix: 'sh.tangled', name: 'Tangled'},
   {prefix: 'fyi.unravel.frontpage', name: 'Frontpage'},
   {prefix: 'com.whtwnd', name: 'WhiteWind'},

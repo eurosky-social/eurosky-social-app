@@ -39,7 +39,7 @@ import {tileColumnWidth, TileListCard, useTileColumns} from './TileCatalogue'
 import {WeatherGlyph} from './WeatherGlyph'
 
 /**
- * The official minis in the Minis tab (`../official.ts`): the "mu official"
+ * The official minis in the Minis tab (`../official.ts`): the "anil official"
  * section, its cards, and the sheet a card opens.
  *
  * One that is a tile has the card and the info sheet of any other tile. The
@@ -86,7 +86,7 @@ export function OfficialMiniIcon({mini, size}: {mini: AppMini; size: number}) {
 }
 
 /**
- * The "mu official" section: the official minis as cards, under the heading
+ * The "anil official" section: the official minis as cards, under the heading
  * it is given. Nothing at all, heading included, when there are none to
  * show, which is the case in a build that switches none of them on.
  */

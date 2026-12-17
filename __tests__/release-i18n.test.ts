@@ -23,7 +23,7 @@ describe('release catalog verification', () => {
       `),
     )
     expect(ids).toEqual(
-      expect.arrayContaining(['3cV6IT', 'HdT3r4', 'hmIfWE', 'omHhYx']),
+      expect.arrayContaining(['iEAuk3', 'h6cLDt', 'hmIfWE', 'omHhYx']),
     )
     // Includes the error message and the previously existing dismiss button.
     expect(ids).toHaveLength(6)

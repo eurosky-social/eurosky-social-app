@@ -283,7 +283,7 @@ function PinMenu({pinned}: {pinned: string[]}) {
           <>
             <Menu.LabelText>
               <Trans context="heading: minis made and run by mu itself">
-                mu official
+                anil official
               </Trans>
             </Menu.LabelText>
             <Menu.Group>
