@@ -1,6 +1,7 @@
-import {AtUri} from '@atproto/syntax'
+import {AtUri, toDatetimeString} from '@atproto/syntax'
 import {type RichText} from '@bsky/sdk/richtext'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
+import deepEqual from 'fast-deep-equal'
 
 import {resolveRT} from '#/lib/api'
 import {until} from '#/lib/async/until'
@@ -10,7 +11,6 @@ import {updatePostShadow} from '#/state/cache/post-shadow'
 import {useAppviewClient, usePdsClient} from '#/state/session'
 import {app, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {withEditMetadata} from './metadata'
 import {markEditUnconfirmed} from './unconfirmedEdits'
 import {
   withAddedSelfLabels,
@@ -92,7 +92,7 @@ export function useEditPostMutation() {
         facets = rt.facets?.length ? rt.facets : undefined
       }
 
-      const next: app.bsky.feed.post.Main = {
+      const record: app.bsky.feed.post.Main = {
         ...original,
         text,
         facets,
@@ -100,11 +100,21 @@ export function useEditPostMutation() {
         embed: withImageAltText(original.embed, alts),
         labels: withAddedSelfLabels(original, labels),
       }
-      if (!next.facets) delete next.facets
-      if (!next.langs) delete next.langs
-      if (!next.labels) delete next.labels
-      const record = withEditMetadata(original, next)
-      if (!record) return
+      if (!record.facets) delete record.facets
+      if (!record.langs) delete record.langs
+      if (!record.labels) delete record.labels
+      if (!record.embed) delete record.embed
+
+      // Resolving facets and trimming can turn a draft change into a no-op.
+      if (
+        original.text === record.text &&
+        deepEqual(original.facets ?? [], record.facets ?? []) &&
+        deepEqual(original.langs ?? [], record.langs ?? []) &&
+        deepEqual(original.embed, record.embed) &&
+        deepEqual(original.labels, record.labels)
+      ) {
+        return
+      }
 
       const {cid} = await pdsClient
         .call(com.atproto.repo.putRecord, {
@@ -148,7 +158,7 @@ export function useEditPostMutation() {
         edit: {
           cid,
           record,
-          editedAt: record.editedAt,
+          editedAt: toDatetimeString(new Date()),
           embed: withViewImageAltText(post.embed, alts),
         },
       })

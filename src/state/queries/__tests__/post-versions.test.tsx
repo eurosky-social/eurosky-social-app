@@ -18,7 +18,13 @@ const post = {
     $type: 'app.bsky.feed.post',
     text: 'after',
     createdAt: '2026-12-16T12:00:00Z',
-    editedAt: '2026-12-16T12:01:00Z',
+  },
+}
+const legacyPost = {
+  ...post,
+  record: {
+    ...post.record,
+    updatedAt: '2026-12-16T12:01:00Z',
     originalText: 'before',
   },
 }
@@ -36,34 +42,37 @@ function history() {
 
 beforeEach(() => mockCall.mockReset())
 
-it('uses getPosts only when the versions endpoint is unsupported', async () => {
-  mockCall
-    .mockRejectedValueOnce(
-      new XrpcResponseError(
-        getMain(app.bsky.feed.getPostVersions),
-        new Response(null, {status: 400}),
-        {encoding: 'application/json', body: {error: 'MethodNotImplemented'}},
-      ),
-    )
-    .mockResolvedValueOnce({posts: [post]})
-  const result = history()
-  await waitFor(() => expect(result.current.isSuccess).toBe(true))
-  expect(mockCall).toHaveBeenNthCalledWith(1, app.bsky.feed.getPostVersions, {
-    uri,
-  })
-  expect(mockCall).toHaveBeenNthCalledWith(2, app.bsky.feed.getPosts, {
-    uris: [uri],
-  })
-  expect(result.current.data?.versions.map(v => v.record.text)).toEqual([
-    'after',
-    'before',
-  ])
-})
+it.each([
+  {current: post, texts: ['after']},
+  {current: legacyPost, texts: ['after', 'before']},
+])(
+  'falls back to $texts when the versions endpoint is unsupported',
+  async ({current, texts}) => {
+    mockCall
+      .mockRejectedValueOnce(
+        new XrpcResponseError(
+          getMain(app.bsky.feed.getPostVersions),
+          new Response(null, {status: 400}),
+          {encoding: 'application/json', body: {error: 'MethodNotImplemented'}},
+        ),
+      )
+      .mockResolvedValueOnce({posts: [current]})
+    const result = history()
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(mockCall).toHaveBeenNthCalledWith(1, app.bsky.feed.getPostVersions, {
+      uri,
+    })
+    expect(mockCall).toHaveBeenNthCalledWith(2, app.bsky.feed.getPosts, {
+      uris: [uri],
+    })
+    expect(result.current.data?.versions.map(v => v.record.text)).toEqual(texts)
+  },
+)
 
 it('uses record history for a single version, then real versions when available', async () => {
-  const real = [post, {record: {text: 'server original'}}]
+  const real = [legacyPost, {record: {text: 'server original'}}]
   mockCall
-    .mockResolvedValueOnce({versions: [post]})
+    .mockResolvedValueOnce({versions: [legacyPost]})
     .mockResolvedValueOnce({versions: real})
   const result = history()
   await waitFor(() =>

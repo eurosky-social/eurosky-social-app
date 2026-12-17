@@ -1,12 +1,20 @@
-import {isDatetimeString, toDatetimeString} from '@atproto/syntax'
-import deepEqual from 'fast-deep-equal'
+import {isDatetimeString} from '@atproto/syntax'
 
 import {type app} from '#/lexicons'
 
-type Post = app.bsky.feed.post.Main
 type PostView = app.bsky.feed.defs.PostView
 
-/** AppView metadata wins over author-provided fields, including legacy edits. */
+/** Only the old delete-and-recreate editor stored both fields together. */
+function getLegacyEdit(record: unknown) {
+  const legacy = record as {updatedAt?: unknown; originalText?: unknown} | null
+  if (
+    isDatetimeString(legacy?.updatedAt) &&
+    typeof legacy.originalText === 'string'
+  ) {
+    return {updatedAt: legacy.updatedAt, originalText: legacy.originalText}
+  }
+}
+
 export function getEditedAt({
   editedAt,
   record,
@@ -14,56 +22,29 @@ export function getEditedAt({
   editedAt?: string
   record?: unknown
 }) {
-  if (isDatetimeString(editedAt)) return editedAt
-  if (!record || typeof record !== 'object') return
-  for (const key of ['editedAt', 'updatedAt'] as const) {
-    const value = (record as Record<string, unknown>)[key]
-    if (isDatetimeString(value)) return value
-  }
+  return isDatetimeString(editedAt)
+    ? editedAt
+    : getLegacyEdit(record)?.updatedAt
 }
 
-/** Compare the resolved fields before adding metadata: even a metadata-only write spends the edit. */
-export function withEditMetadata(original: Post, next: Post) {
-  if (
-    original.text === next.text &&
-    deepEqual(original.facets ?? [], next.facets ?? []) &&
-    deepEqual(original.langs ?? [], next.langs ?? []) &&
-    deepEqual(original.embed, next.embed) &&
-    deepEqual(original.labels, next.labels)
-  ) {
-    return
-  }
-  return {
-    ...next,
-    editedAt: toDatetimeString(new Date()),
-    originalText: original.text,
-  }
-}
-
-/** Reconstruct only text, not the current text's facet offsets or engagement. */
+/** Reconstruct only legacy text, not the current text's facet offsets or engagement. */
 export function withRecordHistory(versions: PostView[]): PostView[] {
   if (versions.length !== 1) return versions
   const [post] = versions
-  const editedAt = getEditedAt(post)
-  const record = post.record as Post & {originalText?: unknown}
-  if (
-    !editedAt ||
-    typeof record?.originalText !== 'string' ||
-    !isDatetimeString(record.createdAt)
-  ) {
-    return versions
-  }
+  const legacy = getLegacyEdit(post.record)
+  if (!legacy || !isDatetimeString(post.record.createdAt)) return versions
+
   const original: PostView = {
     uri: post.uri,
     author: post.author,
     cid: post.cid,
-    indexedAt: record.createdAt,
+    indexedAt: post.record.createdAt,
     labels: post.labels,
     record: {
       $type: 'app.bsky.feed.post',
-      createdAt: record.createdAt,
-      text: record.originalText,
+      createdAt: post.record.createdAt,
+      text: legacy.originalText,
     },
   }
-  return [{...post, editedAt}, original]
+  return [post, original]
 }
