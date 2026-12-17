@@ -70,7 +70,7 @@ export function PolicyUpdateBanner() {
         t.atoms.bg_contrast_25,
       ]}>
       <View style={[a.flex_row, a.align_start, a.gap_md, {paddingRight: 32}]}>
-        <CircleInfo size="lg" fill={t.palette.primary_500} />
+        <CircleInfo size="lg" fill={t.palette.primary_700} />
 
         <View style={[a.flex_1, a.gap_xs]}>
           <Text style={[a.text_sm, a.leading_snug, a.font_bold]}>

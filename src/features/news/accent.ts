@@ -13,11 +13,11 @@ const SHIFT_STEP = 5
  * `MAX_SHIFT` clears `MIN_CONTRAST`.
  */
 export function readableAccent(accent: string | undefined, t: Theme): string {
-  if (!accent) return t.palette.primary_500
+  if (!accent) return t.palette.primary_700
 
   const background = t.atoms.bg.backgroundColor
   if (utils.contrastRatio(accent, background) === null) {
-    return t.palette.primary_500
+    return t.palette.primary_700
   }
 
   // Shift away from the background: lighter on dark themes, darker on light.
@@ -33,7 +33,7 @@ export function readableAccent(accent: string | undefined, t: Theme): string {
     if (ratio !== null && ratio >= MIN_CONTRAST) return candidate
   }
 
-  return t.palette.primary_500
+  return t.palette.primary_700
 }
 
 function isDarkBackground(background: string): boolean {

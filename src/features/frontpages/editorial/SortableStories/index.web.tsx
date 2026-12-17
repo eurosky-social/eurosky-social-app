@@ -10,6 +10,7 @@ import {useLingui} from '@lingui/react/macro'
 import {createPortal} from 'react-dom'
 
 import {useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {DotGrid2x3_Stroke2_Corner0_Rounded as Grip} from '#/components/icons/DotGrid'
 import {Text} from '#/components/Typography'
 import {StoryTransitions} from './StoryTransitions'
@@ -304,7 +305,7 @@ export function SortableStories({
               pointerEvents: 'none',
               width: 240,
               padding: 12,
-              border: `2px solid ${t.palette.primary_500}`,
+              border: `2px solid ${t.palette.primary_700}`,
               borderRadius: 4,
               background: t.atoms.bg.backgroundColor,
               color: t.atoms.text.color,
@@ -359,7 +360,7 @@ export function SortableStory({uri, children}: SortableStoryProps) {
             left: 0,
             right: 0,
             ...(target.edge === 'before' ? {top: -10} : {bottom: -10}),
-            borderTop: `3px solid ${t.palette.primary_500}`,
+            borderTop: `3px solid ${t.palette.primary_700}`,
             pointerEvents: 'none',
             zIndex: 1,
           }}>
@@ -370,7 +371,7 @@ export function SortableStory({uri, children}: SortableStoryProps) {
               top: -10,
               padding: '2px 6px',
               borderRadius: 3,
-              color: t.palette.white,
+              color: onPrimary(t),
               background: t.palette.primary_500,
               fontSize: 12,
               lineHeight: '16px',
@@ -379,7 +380,7 @@ export function SortableStory({uri, children}: SortableStoryProps) {
               style={{
                 fontSize: 12,
                 lineHeight: 16,
-                color: t.palette.white,
+                color: onPrimary(t),
               }}>{l`Drop here`}</Text>
           </span>
         </div>

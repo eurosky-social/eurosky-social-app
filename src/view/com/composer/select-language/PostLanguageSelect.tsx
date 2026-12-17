@@ -206,7 +206,7 @@ function LanguageBtn({
       }}>
       {({pressed, hovered}) => {
         const color =
-          pressed || hovered ? t.palette.primary_300 : t.palette.primary_500
+          pressed || hovered ? t.palette.primary_300 : t.palette.primary_700
         return (
           <>
             <Animated.View

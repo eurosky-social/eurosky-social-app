@@ -57,7 +57,7 @@ export function Dot({active}: {active: boolean}) {
         a.rounded_full,
         {width: 8, height: 8},
         active
-          ? {backgroundColor: t.palette.primary_500}
+          ? {backgroundColor: t.palette.primary_700}
           : t.atoms.bg_contrast_50,
       ]}
     />

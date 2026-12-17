@@ -36,7 +36,7 @@ export function InsightsLink({
       style={[a.self_start, style]}
       onPress={() => openInsights(post.uri)}>
       <Text
-        style={[a.text_xs, a.font_semi_bold, {color: t.palette.primary_600}]}>
+        style={[a.text_xs, a.font_semi_bold, {color: t.palette.primary_700}]}>
         <Trans>Insights for your video</Trans>
       </Text>
     </Pressable>

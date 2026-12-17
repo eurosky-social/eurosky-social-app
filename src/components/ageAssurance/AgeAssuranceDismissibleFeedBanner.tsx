@@ -122,9 +122,9 @@ export function AgeAssuranceDismissibleFeedBanner() {
         <X
           width={20}
           fill={select(t.name, {
-            light: t.palette.primary_600,
-            dark: t.palette.primary_600,
-            dim: t.palette.primary_600,
+            light: t.palette.primary_700,
+            dark: t.palette.primary_700,
+            dim: t.palette.primary_700,
           })}
         />
       </Button>

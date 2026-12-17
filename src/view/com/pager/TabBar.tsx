@@ -374,7 +374,7 @@ export function TabBar({
                   bottom: 0,
                   right: 0,
                   borderBottomWidth: 2,
-                  borderColor: t.palette.primary_500,
+                  borderColor: t.palette.primary_700,
                 },
               ]}
             />

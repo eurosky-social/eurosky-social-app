@@ -748,7 +748,7 @@ function CommentRow({
                 style={[
                   a.text_xs,
                   a.font_bold,
-                  {color: t.palette.primary_600},
+                  {color: t.palette.primary_700},
                 ]}>
                 <Trans comment="Badge next to a reply by the person who posted the video">
                   Host
@@ -885,12 +885,12 @@ function TimeChip({
           paddingVertical: small ? 2 : 4,
         },
       ]}>
-      <PlayIcon size="xs" fill={t.palette.primary_600} />
+      <PlayIcon size="xs" fill={t.palette.primary_700} />
       <Text
         style={[
           small ? a.text_xs : a.text_sm,
           a.font_bold,
-          {color: t.palette.primary_600, fontVariant: ['tabular-nums']},
+          {color: t.palette.primary_700, fontVariant: ['tabular-nums']},
         ]}>
         {children}
       </Text>

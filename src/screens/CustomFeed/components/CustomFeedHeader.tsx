@@ -356,7 +356,7 @@ export function CustomFeedHeader({
                           color="secondary">
                           <PinFilledIcon
                             size="lg"
-                            fill={t.palette.primary_500}
+                            fill={t.palette.primary_700}
                           />
                         </Button>
                       )

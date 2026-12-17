@@ -10,6 +10,7 @@ import {useGetConvoForMembers} from '#/state/queries/messages/get-convo-for-memb
 import {useChatActorStatusQuery} from '#/state/queries/messages/get-status'
 import {FAB} from '#/view/com/util/fab/FAB'
 import {useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import * as Dialog from '#/components/Dialog'
 import {SearchablePeopleList} from '#/components/dialogs/SearchablePeopleList'
 import {InitiateChatFlow} from '#/components/dms/InitiateChatFlow'
@@ -157,7 +158,7 @@ export function NewChat({
         <FAB
           testID="newChatFAB"
           onPress={wrappedOnPress}
-          icon={<NewChatIcon size="lg" fill={t.palette.white} />}
+          icon={<NewChatIcon size="lg" fill={onPrimary(t)} />}
           accessibilityRole="button"
           accessibilityLabel={l`New chat`}
           accessibilityHint=""

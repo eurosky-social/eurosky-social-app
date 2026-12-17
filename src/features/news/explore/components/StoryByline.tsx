@@ -235,7 +235,7 @@ export function CoverageStack({
           a.flex_shrink,
           a.text_xs,
           a.font_bold,
-          {color: t.palette.primary_500},
+          {color: t.palette.primary_700},
         ]}>
         {text}
       </Text>

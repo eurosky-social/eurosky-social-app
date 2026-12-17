@@ -100,7 +100,7 @@ export function Avatar({
     : undefined
 
   const badgeColor = {
-    follow: t.palette.primary_500,
+    follow: t.palette.primary_700,
     conversation: CONVERSATION_PURPLE,
     activity: ACTIVITY_ORANGE,
     neutral: t.palette.contrast_500,
@@ -195,7 +195,7 @@ function GlyphIcon({glyph}: {glyph: Glyph}) {
     case 'repostViaRepost':
       return <RepostRepostIcon size="xl" fill={t.palette.positive_500} />
     case 'follow':
-      return <PersonPlusIcon size="xl" fill={t.palette.primary_500} />
+      return <PersonPlusIcon size="xl" fill={t.palette.primary_700} />
     case 'activity':
       return <BellRingingIcon size="xl" fill={ACTIVITY_ORANGE} />
   }

@@ -14,6 +14,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {HITSLOP_20} from '#/lib/constants'
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {GlassView, IS_GLASS_AVAILABLE} from '#/components/GlassView'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {ArrowTop_Stroke2_Corner0_Rounded as ArrowTopIcon} from '#/components/icons/Arrow'
@@ -206,7 +207,7 @@ export function NewPostsPill({
               pointerEvents="none"
               isInteractive
               glassEffectStyle="regular"
-              tintColor={t.palette.primary_500}
+              tintColor={t.palette.primary_700}
               style={[a.absolute, a.inset_0, a.rounded_full]}
               fallbackStyle={[
                 t.atoms.shadow_md,
@@ -225,7 +226,7 @@ export function NewPostsPill({
               {hasArrow && (
                 <ArrowTopIcon
                   size={presentation === 'facepile' ? 'sm' : 'xs'}
-                  fill={t.palette.white}
+                  fill={onPrimary(t)}
                   style={[a.z_10]}
                 />
               )}
@@ -257,7 +258,7 @@ export function NewPostsPill({
 function PillLabelText({children}: {children: React.ReactNode}) {
   const t = useTheme()
   return (
-    <Text style={[a.z_10, a.text_xs, a.font_bold, {color: t.palette.white}]}>
+    <Text style={[a.z_10, a.text_xs, a.font_bold, {color: onPrimary(t)}]}>
       {children}
     </Text>
   )

@@ -21,7 +21,7 @@ export function NewsroomMasthead({publisher}: {publisher: NewsroomPublisher}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
-  const accent = publisher.accent ?? t.palette.primary_500
+  const accent = publisher.accent ?? t.palette.primary_700
   // The masthead is the publisher's real Bluesky profile: a link out to it,
   // with their live avatar, name, and bio.
   const {data: profile} = useProfileQuery({did: publisher.did})

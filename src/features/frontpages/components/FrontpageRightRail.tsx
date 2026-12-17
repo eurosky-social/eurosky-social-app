@@ -299,19 +299,19 @@ function NewsModule({
                       : t.palette.primary_50,
                 },
               ]}>
-              <NewspaperIcon size="md" style={{color: t.palette.primary_600}} />
+              <NewspaperIcon size="md" style={{color: t.palette.primary_700}} />
               <Text
                 style={[
                   a.flex_1,
                   a.text_md,
                   a.font_bold,
-                  {color: t.palette.primary_600},
+                  {color: t.palette.primary_700},
                 ]}>
                 <Trans>Your News</Trans>
               </Text>
               <ChevronRightIcon
                 size="sm"
-                style={{color: t.palette.primary_500}}
+                style={{color: t.palette.primary_700}}
               />
             </View>
           )}

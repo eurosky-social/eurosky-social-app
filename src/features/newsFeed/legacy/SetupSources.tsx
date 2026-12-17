@@ -207,7 +207,7 @@ function SourceCard({
           @{source.handle}
         </Text>
         <Text
-          style={[a.text_sm, {color: t.palette.primary_500}]}
+          style={[a.text_sm, {color: t.palette.primary_700}]}
           numberOfLines={1}>
           {tags.join(' · ')}
         </Text>

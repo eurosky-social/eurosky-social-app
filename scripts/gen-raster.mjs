@@ -43,6 +43,20 @@ const BRAND = JSON.parse(
 const A = BRAND.colors.accents[BRAND.colors.defaultAccent]
 const N = BRAND.colors.neutral
 
+/*
+ * A bright accent (yellow) carries dark marks and is itself the tile; a dark
+ * accent keeps white marks on it and sits on its own light tint.
+ */
+const [R, G, B] = A.primary_500
+  .slice(1)
+  .match(/../g)
+  .map(c => parseInt(c, 16) / 255)
+  .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+const BRIGHT_ACCENT = 0.2126 * R + 0.7152 * G + 0.0722 * B > 0.4
+const ON_ACCENT = BRIGHT_ACCENT ? '#000000' : N.contrast_0
+const TILE_BG = BRIGHT_ACCENT ? A.primary_500 : A.primary_50
+const TILE_FG = BRIGHT_ACCENT ? '#000000' : A.primary_500
+
 const argv = process.argv.slice(2)
 const COMPOSE = argv.includes('--compose')
 const outIdx = argv.indexOf('--out')
@@ -160,8 +174,8 @@ if (fs.existsSync(iconSvgPath)) {
   const svg = compose('mark', {
     w: ICON_SIZE,
     h: ICON_SIZE,
-    bg: A.primary_50,
-    fg: A.primary_500,
+    bg: TILE_BG,
+    fg: TILE_FG,
     scale: 0.68,
   })
   write(ICON_MASTER, rasterize(svg, ICON_SIZE, ICON_SIZE))
@@ -182,7 +196,7 @@ if (fs.existsSync(ogSvgPath)) {
     w: OG_W,
     h: OG_H,
     bg: A.primary_500,
-    fg: N.contrast_0,
+    fg: ON_ACCENT,
     scale: 0.4,
   })
   const image = await Jimp.read(rasterize(svg, OG_W, OG_H))

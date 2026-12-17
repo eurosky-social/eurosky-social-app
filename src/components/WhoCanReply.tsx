@@ -134,8 +134,8 @@ export function WhoCanReply({
           const plainColor =
             IS_WEB && active
               ? t.scheme === 'dark'
-                ? t.palette.primary_600
-                : t.palette.primary_500
+                ? t.palette.primary_700
+                : t.palette.primary_700
               : isThreadAuthor
                 ? t.atoms.text.color
                 : t.atoms.text_contrast_medium.color
@@ -152,7 +152,7 @@ export function WhoCanReply({
                 <Icon
                   color={
                     isThreadAuthor
-                      ? t.palette.primary_500
+                      ? t.palette.primary_700
                       : t.palette.contrast_400
                   }
                   width={16}
@@ -166,7 +166,7 @@ export function WhoCanReply({
                   plain
                     ? {color: plainColor}
                     : isThreadAuthor
-                      ? {color: t.palette.primary_500}
+                      ? {color: t.palette.primary_700}
                       : t.atoms.text_contrast_medium,
                   !plain && active && web(a.underline),
                 ]}>
@@ -176,7 +176,7 @@ export function WhoCanReply({
               {isThreadAuthor && (
                 <TinyChevronDownIcon
                   width={8}
-                  fill={plain ? plainColor : t.palette.primary_500}
+                  fill={plain ? plainColor : t.palette.primary_700}
                 />
               )}
             </View>

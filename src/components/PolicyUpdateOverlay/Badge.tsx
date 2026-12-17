@@ -22,12 +22,12 @@ export function Badge() {
             backgroundColor: t.palette.primary_25,
           },
         ]}>
-        <Logo fill={t.palette.primary_600} width={14} />
+        <Logo fill={t.palette.primary_700} width={14} />
         <Text
           style={[
             a.font_semi_bold,
             {
-              color: t.palette.primary_600,
+              color: t.palette.primary_700,
             },
           ]}>
           <Trans>Announcement</Trans>

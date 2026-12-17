@@ -58,7 +58,7 @@ export function AboutAtmosphereDialog({
           <View style={[a.gap_xl]}>
             <Feature
               icon={PersonIcon}
-              color={t.palette.primary_500}
+              color={t.palette.primary_700}
               title={l`One account, many apps`}
               description={l`Use your Bluesky account to try apps for blogging, photos, livestreams and more. No starting over.`}
             />

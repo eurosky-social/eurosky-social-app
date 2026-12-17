@@ -34,6 +34,7 @@ import {
   useSaveMessageDraft,
 } from '#/state/messages/message-drafts'
 import {atoms as a, native, platform, tokens, useTheme, utils} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Composer, useComposerInternalApiRef} from '#/components/Composer'
 import {useMessageReplies} from '#/components/dms/MessageReplies'
 import * as EmojiPicker from '#/components/EmojiPicker'
@@ -290,7 +291,7 @@ export function MessageComposer({
                             state.focused ||
                             state.pressed ||
                             control.isOpen
-                              ? {color: t.palette.primary_500}
+                              ? {color: t.palette.primary_700}
                               : t.atoms.text_contrast_high
                           }
                         />
@@ -390,11 +391,11 @@ function SubmitButton({
         }}
       />
       {loading ? (
-        <Loader size="md" fill={t.palette.white} style={[a.mb_2xs]} />
+        <Loader size="md" fill={onPrimary(t)} style={[a.mb_2xs]} />
       ) : (
         <PaperPlaneIcon
           size="md"
-          fill={t.palette.white}
+          fill={onPrimary(t)}
           style={[a.relative, a.z_10, a.mb_2xs]}
         />
       )}

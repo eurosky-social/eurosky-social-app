@@ -160,7 +160,7 @@ function Card({
         }
       : {
           pieces: [lightPalette.primary_950, lightPalette.primary_700],
-          outerEyes: lightPalette.primary_500,
+          outerEyes: lightPalette.primary_700,
           innerEyes: lightPalette.primary_900,
         }
 

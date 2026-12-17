@@ -333,7 +333,7 @@ function LoadingBar() {
         style={[
           a.h_full,
           a.rounded_full,
-          {width: segmentWidth, backgroundColor: t.palette.primary_500},
+          {width: segmentWidth, backgroundColor: t.palette.primary_700},
           animatedStyle,
         ]}
       />
@@ -427,7 +427,7 @@ function CountRow({
     emphasis
       ? t.atoms.text
       : link
-        ? {color: t.palette.primary_500}
+        ? {color: t.palette.primary_700}
         : t.atoms.text_contrast_high,
     pressed && {opacity: 0.6},
   ]

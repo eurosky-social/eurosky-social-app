@@ -313,7 +313,7 @@ function ShareActionButton({
             ]}>
             <Icon
               width={ACTION_ICON_SIZE}
-              fill={action.active ? t.palette.primary_500 : t.atoms.text.color}
+              fill={action.active ? t.palette.primary_700 : t.atoms.text.color}
             />
           </View>
           <TileLabel>{action.label}</TileLabel>

@@ -25,7 +25,7 @@ export function FrontpageMasthead({frontpage}: {frontpage: Frontpage}) {
   const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
   const themeName = useThemeName()
-  const accent = frontpage.accent ?? t.palette.primary_500
+  const accent = frontpage.accent ?? t.palette.primary_700
   /*
    * Where the outlet has a Bluesky account, the masthead is its live profile:
    * avatar, name, bio, follow. Otherwise it is the outlet as the aggregator

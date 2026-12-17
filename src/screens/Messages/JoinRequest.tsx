@@ -90,7 +90,7 @@ export function JoinRequest({setScreenState}: Props) {
               joinLinkPreview,
             )) ? (
             <Wrapper>
-              <ChainLinkBrokenIcon fill={t.palette.primary_500} size="3xl" />
+              <ChainLinkBrokenIcon fill={t.palette.primary_700} size="3xl" />
               <Text
                 style={[
                   a.mb_sm,
@@ -245,7 +245,7 @@ function Wrapper({children}: React.PropsWithChildren<unknown>) {
     <>
       <LogomarkWithType
         width={136}
-        fill={t.palette.primary_500}
+        fill={t.palette.primary_700}
         style={[
           a.absolute,
           {

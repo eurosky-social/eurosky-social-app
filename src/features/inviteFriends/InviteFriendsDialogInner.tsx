@@ -256,7 +256,7 @@ export function InviteFriendsDialogInner({
               style={[
                 a.text_md,
                 a.font_semi_bold,
-                {color: t.palette.primary_500, lineHeight: 19.5},
+                {color: t.palette.primary_700, lineHeight: 19.5},
               ]}>
               {l`Copy`}
             </Text>

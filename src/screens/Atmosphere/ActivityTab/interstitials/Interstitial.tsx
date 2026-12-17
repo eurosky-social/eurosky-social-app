@@ -1,6 +1,7 @@
 import {View} from 'react-native'
 
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button} from '#/components/Button'
 import * as Gallery from '#/components/Gallery'
 import {ArrowRight_Stroke2_Corner0_Rounded as ArrowRightIcon} from '#/components/icons/Arrow'
@@ -58,7 +59,7 @@ export function InterstitialFrame({
               t.atoms.border_contrast_low,
               {height: PILL_HEIGHT, maxWidth: '100%'},
             ]}>
-            <Icon size="sm" fill={t.palette.primary_500} />
+            <Icon size="sm" fill={t.palette.primary_700} />
             <Text
               accessibilityRole="header"
               numberOfLines={1}
@@ -158,7 +159,7 @@ export function InterstitialViewMoreCard({
                   : t.palette.primary_500,
               },
             ]}>
-            <ArrowRightIcon size="md" fill={t.palette.white} />
+            <ArrowRightIcon size="md" fill={onPrimary(t)} />
           </View>
         </View>
       )}

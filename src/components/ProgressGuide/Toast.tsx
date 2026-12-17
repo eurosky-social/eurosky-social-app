@@ -159,7 +159,7 @@ export const ProgressGuideToast = forwardRef<
             accessibilityLabel={_(msg`Tap to dismiss`)}
             accessibilityHint="">
             <AnimatedCheck
-              fill={t.palette.primary_500}
+              fill={t.palette.primary_700}
               ref={animatedCheckRef}
             />
             <View>

@@ -115,7 +115,7 @@ export function PickerButton({
 }) {
   const t = useTheme()
   const {gtPhone} = useBreakpoints()
-  const color = {color: t.palette.primary_500}
+  const color = {color: t.palette.primary_700}
   return (
     <Button
       {...props}
@@ -154,7 +154,7 @@ export function PickerButton({
 
 function pillColors(t: ReturnType<typeof useTheme>) {
   return {
-    borderColor: t.palette.primary_500,
+    borderColor: t.palette.primary_700,
     backgroundColor: t.palette.primary_25,
   }
 }

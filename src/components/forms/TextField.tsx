@@ -126,7 +126,7 @@ export function useSharedInputStyles() {
     const focus: ViewStyle[] = [
       {
         backgroundColor: t.palette.primary_25,
-        borderColor: t.palette.primary_500,
+        borderColor: t.palette.primary_700,
       },
     ]
     const error: ViewStyle[] = [
@@ -328,7 +328,7 @@ export function Icon({icon: Comp}: {icon: React.ComponentType<SVGIconProps>}) {
     ]
     const focus: TextStyle[] = [
       {
-        color: t.palette.primary_500,
+        color: t.palette.primary_700,
       },
     ]
     const errorHover: TextStyle[] = [

@@ -226,9 +226,9 @@ function StoryCoverage({
           profiles={profiles}
         />
         {expanded ? (
-          <ChevronUpIcon size="xs" style={{color: t.palette.primary_500}} />
+          <ChevronUpIcon size="xs" style={{color: t.palette.primary_700}} />
         ) : (
-          <ChevronDownIcon size="xs" style={{color: t.palette.primary_500}} />
+          <ChevronDownIcon size="xs" style={{color: t.palette.primary_700}} />
         )}
       </Button>
       {expanded && (

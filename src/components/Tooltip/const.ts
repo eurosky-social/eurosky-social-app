@@ -20,7 +20,7 @@ export function getTooltipStyle(t: Theme, color: TooltipColor) {
   if (color === 'primary') {
     return {
       surface: t.palette.primary_50,
-      text: t.palette.primary_600,
+      text: t.palette.primary_700,
       border: {
         color: t.atoms.border_contrast_low.borderColor,
         width: 1,

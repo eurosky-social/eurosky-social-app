@@ -224,8 +224,8 @@ function ReorderItem({
         {borderTopWidth: 2, borderBottomWidth: 2, borderColor: 'transparent'},
         over &&
           (movingUp
-            ? {borderTopColor: t.palette.primary_500}
-            : {borderBottomColor: t.palette.primary_500}),
+            ? {borderTopColor: t.palette.primary_700}
+            : {borderBottomColor: t.palette.primary_700}),
         dragged === id && {opacity: 0.5},
       ]}>
       {children}

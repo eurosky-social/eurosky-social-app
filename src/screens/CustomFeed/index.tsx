@@ -32,6 +32,7 @@ import {FAB} from '#/view/com/util/fab/FAB'
 import {type ListRef} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
 import {HashtagWide_Stroke1_Corner0_Rounded as HashtagWideIcon} from '#/components/icons/Hashtag'
 import * as Layout from '#/components/Layout'
@@ -216,7 +217,7 @@ export function CustomFeedScreenInner({
             // EUROSKY: a topic's feed gives the new thread its topic.
             openComposer({logContext: 'Fab', startedFromFeed: feedInfo.uri})
           }
-          icon={<EditBigIcon size="lg" fill={t.palette.white} />}
+          icon={<EditBigIcon size="lg" fill={onPrimary(t)} />}
           accessibilityRole="button"
           accessibilityLabel={l`New post`}
           accessibilityHint=""

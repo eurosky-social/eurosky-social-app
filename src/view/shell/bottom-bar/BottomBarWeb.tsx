@@ -24,6 +24,7 @@ import {Link} from '#/view/com/util/Link'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {SwitchAccountDialog} from '#/components/dialogs/SwitchAccount'
@@ -355,11 +356,13 @@ const NavItem: React.FC<{
               other: '# unread items',
             })}`,
           )}>
-          <Text style={styles.notificationCountLabel}>{notificationCount}</Text>
+          <Text style={[styles.notificationCountLabel, {color: onPrimary(t)}]}>
+            {notificationCount}
+          </Text>
         </View>
       ) : hasNew ? (
         <View
-          style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_500}]}
+          style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_700}]}
         />
       ) : null}
     </Link>

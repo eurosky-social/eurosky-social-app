@@ -22,7 +22,7 @@ export function Dot({
           {
             height: 8,
             width: 8,
-            backgroundColor: t.palette.primary_500,
+            backgroundColor: t.palette.primary_700,
           },
         ]}
       />

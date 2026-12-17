@@ -442,7 +442,7 @@ function BaseChatItem({
 
   const markReadAction = {
     threshold: 120,
-    color: t.palette.primary_500,
+    color: t.palette.primary_700,
     icon: EnvelopeOpenIcon,
     action: () => {
       markAsRead({
@@ -607,7 +607,7 @@ function BaseChatItem({
                           {
                             backgroundColor: isDimStyle
                               ? t.palette.contrast_200
-                              : t.palette.primary_500,
+                              : t.palette.primary_700,
                             height: 8,
                             width: 8,
                             marginLeft: 6,

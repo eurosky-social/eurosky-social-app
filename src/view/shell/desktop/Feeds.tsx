@@ -14,6 +14,7 @@ import {
 import {useSelectedFeed, useSetSelectedFeed} from '#/state/shell/selected-feed'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme, web} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {FilterTimeline_Stroke2_Corner0_Rounded as FilterTimeline} from '#/components/icons/FilterTimeline'
 import {PlusSmall_Stroke2_Corner0_Rounded as Plus} from '#/components/icons/Plus'
@@ -216,10 +217,7 @@ function FeedItem({
               backgroundColor: t.palette.primary_500,
             },
           ]}>
-          <FilterTimeline
-            style={{width: 14, height: 14}}
-            fill={t.palette.white}
-          />
+          <FilterTimeline style={{width: 14, height: 14}} fill={onPrimary(t)} />
         </View>
       ) : (
         <UserAvatar

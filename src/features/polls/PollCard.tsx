@@ -119,7 +119,7 @@ export function PollCard({
                         },
                         focused && {
                           backgroundColor: t.palette.primary_25,
-                          borderColor: t.palette.primary_500,
+                          borderColor: t.palette.primary_700,
                         },
                       ]}>
                       <Text

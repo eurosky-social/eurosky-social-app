@@ -222,7 +222,7 @@ export function ComposerPrompt() {
                   style={{
                     color:
                       hovered || pressed || focused
-                        ? t.palette.primary_500
+                        ? t.palette.primary_700
                         : t.palette.contrast_300,
                   }}
                 />
@@ -244,7 +244,7 @@ export function ComposerPrompt() {
                 style={{
                   color:
                     hovered || pressed || focused
-                      ? t.palette.primary_500
+                      ? t.palette.primary_700
                       : t.palette.contrast_300,
                 }}
               />

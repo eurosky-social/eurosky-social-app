@@ -8,6 +8,7 @@ import {Trans} from '@lingui/react/macro'
 import {Logo} from '#/view/icons/Logo'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {LinearGradientBackground} from '#/components/LinearGradientBackground'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
@@ -53,7 +54,7 @@ export function QrCode({
               a.font_semi_bold,
               a.text_3xl,
               a.text_center,
-              {color: 'white'},
+              {color: onPrimary(t)},
             ]}>
             {record.name}
           </Text>
@@ -63,7 +64,7 @@ export function QrCode({
             style={[
               a.font_semi_bold,
               a.text_center,
-              {color: 'white', fontSize: 18},
+              {color: onPrimary(t), fontSize: 18},
             ]}>
             <Trans>Join the conversation</Trans>
           </Text>
@@ -77,7 +78,7 @@ export function QrCode({
               a.flex_row,
               a.align_center,
               a.font_semi_bold,
-              {color: 'white', fontSize: 18, gap: 6},
+              {color: onPrimary(t), fontSize: 18, gap: 6},
             ]}>
             <Trans>
               on
@@ -117,15 +118,15 @@ export function QrCodeInner({link}: {link: string}) {
         outerEyesOptions={{
           topLeft: {
             borderRadius: [12, 12, 0, 12],
-            color: t.palette.primary_500,
+            color: t.palette.primary_700,
           },
           topRight: {
             borderRadius: [12, 12, 12, 0],
-            color: t.palette.primary_500,
+            color: t.palette.primary_700,
           },
           bottomLeft: {
             borderRadius: [12, 0, 12, 12],
-            color: t.palette.primary_500,
+            color: t.palette.primary_700,
           },
         }}
         innerEyesOptions={{borderRadius: 3}}

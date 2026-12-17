@@ -245,12 +245,12 @@ function MoreLink({
             style={[
               a.text_sm,
               a.font_semi_bold,
-              {color: t.palette.primary_500},
+              {color: t.palette.primary_700},
               hovered && a.underline,
             ]}>
             {label}
           </Text>
-          <ArrowRightIcon size="sm" fill={t.palette.primary_500} />
+          <ArrowRightIcon size="sm" fill={t.palette.primary_700} />
         </>
       )}
     </Link>

@@ -27,6 +27,7 @@ import {FeedSourceCard} from '#/view/com/feeds/FeedSourceCard'
 import {NoFollowingFeed} from '#/screens/Feeds/NoFollowingFeed'
 import {NoSavedFeedsOfAnyType} from '#/screens/Feeds/NoSavedFeedsOfAnyType'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {SortableList} from '#/components/DraggableList'
@@ -650,7 +651,7 @@ function FollowingFeedCard() {
               height: 22,
             },
           ]}
-          fill={t.palette.white}
+          fill={onPrimary(t)}
         />
       </View>
       <View style={[a.flex_1, a.flex_row, a.gap_sm, a.align_center]}>

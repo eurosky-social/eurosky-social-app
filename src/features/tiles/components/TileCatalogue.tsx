@@ -122,7 +122,7 @@ function ByLine({author}: {author: TileAuthor | undefined}) {
       {author.trusted && (
         <VerificationCheck
           width={11}
-          fill={t.palette.primary_500}
+          fill={t.palette.primary_700}
           verifier={false}
         />
       )}
@@ -142,9 +142,9 @@ function InstallState({uri, name}: {uri: string; name: string}) {
   if (installed) {
     return (
       <View style={[a.flex_row, a.align_center, a.gap_2xs, {height: 25}]}>
-        <CheckIcon size="xs" fill={t.palette.primary_500} />
+        <CheckIcon size="xs" fill={t.palette.primary_700} />
         <Text
-          style={[a.text_xs, a.font_semi_bold, {color: t.palette.primary_500}]}>
+          style={[a.text_xs, a.font_semi_bold, {color: t.palette.primary_700}]}>
           <Trans context="state: this mini is among the user's own">
             Installed
           </Trans>

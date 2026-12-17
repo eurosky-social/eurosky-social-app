@@ -973,7 +973,7 @@ export function ItemRadio({selected}: {selected: boolean}) {
             a.absolute,
             a.rounded_full,
             {height: 14, width: 14},
-            selected ? {backgroundColor: t.palette.primary_500} : {},
+            selected ? {backgroundColor: t.palette.primary_700} : {},
           ]}
         />
       ) : null}

@@ -264,7 +264,7 @@ function SeeMoreButton({label, onPress}: {label: string; onPress: () => void}) {
             (hovered || pressed) && t.atoms.bg_contrast_25,
           ]}>
           <Text
-            style={[a.text_md, a.font_medium, {color: t.palette.primary_500}]}>
+            style={[a.text_md, a.font_medium, {color: t.palette.primary_700}]}>
             {label}
           </Text>
         </View>

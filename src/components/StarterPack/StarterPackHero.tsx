@@ -8,6 +8,7 @@ import {STALE} from '#/state/queries/index'
 import {useAppviewClient} from '#/state/session'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {LinearGradientBackground} from '#/components/LinearGradientBackground'
 import {Text} from '#/components/Typography'
 import {app} from '#/lexicons'
@@ -166,7 +167,7 @@ export function StarterPackHero({
             ]}>
             <Text
               style={{
-                color: 'white',
+                color: onPrimary(t),
                 fontSize: px(40),
                 fontWeight: '700',
                 textTransform: 'uppercase',
@@ -205,7 +206,7 @@ export function StarterPackHero({
               emoji
               numberOfLines={2}
               style={{
-                color: 'white',
+                color: onPrimary(t),
                 fontSize: px(isLongTitle ? 55 : 65),
                 fontWeight: '700',
                 textAlign: 'center',
@@ -223,7 +224,11 @@ export function StarterPackHero({
                 {marginTop: px(28), gap: px(14)},
               ]}>
               <Text
-                style={{color: 'white', fontSize: px(40), fontWeight: '700'}}>
+                style={{
+                  color: onPrimary(t),
+                  fontSize: px(40),
+                  fontWeight: '700',
+                }}>
                 <Trans comment="Precedes the app logo, e.g. 'on [mu]'">
                   on
                 </Trans>

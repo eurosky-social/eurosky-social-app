@@ -262,7 +262,7 @@ function Swatch({
         {width: SWATCH_SIZE + 12, height: SWATCH_SIZE + 12, paddingBottom: 2},
         selected
           ? {
-              borderColor: t.palette.primary_500,
+              borderColor: t.palette.primary_700,
               borderWidth: 2,
               backgroundColor: t.palette.primary_25,
             }
@@ -283,7 +283,7 @@ function SwatchLabel({
       style={[
         a.text_xs,
         selected
-          ? {color: t.palette.primary_500}
+          ? {color: t.palette.primary_700}
           : t.atoms.text_contrast_medium,
       ]}>
       {children}

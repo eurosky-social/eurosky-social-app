@@ -19,6 +19,7 @@ import {useMyLabelersQuery} from '#/state/queries/preferences'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useGutters, useTheme, web} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import * as Admonition from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
@@ -806,7 +807,7 @@ function StepTitle({
               t.atoms.text,
               {
                 color: active
-                  ? 'white'
+                  ? onPrimary(t)
                   : completed
                     ? t.palette.primary_700
                     : t.atoms.text_contrast_medium.color,

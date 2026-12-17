@@ -9,6 +9,7 @@ import {useLingui} from '@lingui/react/macro'
 
 import {HITSLOP_10, UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {atoms as a, useTheme, type ViewStyleProp} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import * as Button from '#/components/Button'
 import {ChevronRight_Stroke2_Corner0_Rounded as ChevronRightIcon} from '#/components/icons/Chevron'
 import {Link, type LinkProps} from '#/components/Link'
@@ -321,7 +322,7 @@ export function BadgeCount({count}: {count: number}) {
           a.text_xs,
           a.leading_tight,
           a.font_semi_bold,
-          {color: t.palette.white, fontVariant: ['tabular-nums']},
+          {color: onPrimary(t), fontVariant: ['tabular-nums']},
         ]}
         numberOfLines={1}>
         {count >= UNREAD_NOTIFICATION_CAP

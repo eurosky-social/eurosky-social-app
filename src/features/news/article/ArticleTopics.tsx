@@ -31,7 +31,7 @@ function TopicPill({topic, lead}: {topic: NewsTopic; lead: boolean}) {
   const globalLabelStrings = useGlobalLabelStrings()
   const def = getDefinition(labelDefs, topic.label)
   const name = getLabelStrings(i18n.locale, globalLabelStrings, def).name
-  const color = lead ? t.palette.primary_600 : t.atoms.text_contrast_high.color
+  const color = lead ? t.palette.primary_700 : t.atoms.text_contrast_high.color
 
   return (
     <View

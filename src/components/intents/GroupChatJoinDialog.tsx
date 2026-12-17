@@ -236,7 +236,7 @@ function GroupChatJoinDialogContent({code}: {code?: string}) {
   if (error) {
     return (
       <>
-        <ChainLinkBrokenIcon fill={t.palette.primary_500} size="3xl" />
+        <ChainLinkBrokenIcon fill={t.palette.primary_700} size="3xl" />
         <Text style={[a.text_center, a.text_lg, a.font_semi_bold]}>
           <Trans>This invite link is invalid</Trans>
         </Text>

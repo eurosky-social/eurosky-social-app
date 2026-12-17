@@ -153,7 +153,7 @@ function ArticleDiscussionInner({
                 style={[
                   a.text_sm,
                   a.font_bold,
-                  {color: t.palette.primary_500},
+                  {color: t.palette.primary_700},
                 ]}>
                 <Trans>Join the conversation</Trans>
               </Text>
@@ -172,7 +172,7 @@ function ArticleDiscussionInner({
                   a.font_bold,
                   canReply
                     ? t.atoms.text_contrast_medium
-                    : {color: t.palette.primary_500},
+                    : {color: t.palette.primary_700},
                 ]}>
                 <Trans>Open the thread</Trans>
               </Text>
@@ -185,7 +185,7 @@ function ArticleDiscussionInner({
           label={l`See all posts featuring this article`}
           style={[a.self_start]}>
           <Text
-            style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+            style={[a.text_sm, a.font_bold, {color: t.palette.primary_700}]}>
             {data.total > SHOWN ? (
               <Trans>
                 See all{' '}

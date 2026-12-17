@@ -538,7 +538,7 @@ function MutedWordRow({
                               a.text_xs,
                               a.leading_snug,
                               a.font_semi_bold,
-                              {color: t.palette.primary_500},
+                              {color: t.palette.primary_700},
                             ]}>
                             <Trans>Renew</Trans>
                           </Text>

@@ -135,7 +135,7 @@ function MoreFromFrontpage({
       <InlineLinkText
         to={frontpagePath(frontpage)}
         label={l`Open the frontpage`}
-        style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+        style={[a.text_sm, a.font_bold, {color: t.palette.primary_700}]}>
         {l`See the frontpage`}
       </InlineLinkText>
     </View>

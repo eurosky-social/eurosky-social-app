@@ -3,6 +3,7 @@ import {View} from 'react-native'
 import {Trans} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {ArrowRight_Stroke2_Corner0_Rounded as ArrowRight} from '#/components/icons/Arrow'
 import {Full as Logo} from '#/components/icons/Logo'
 import {VerifiedCheck} from '#/components/icons/VerifiedCheck'
@@ -47,20 +48,20 @@ export function VerificationAnnouncementIllustration() {
               backgroundColor: t.palette.primary_500,
             },
           ]}>
-          <Logo width={ICON_SIZE * 0.58} markFill="#FFFFFF" />
+          <Logo width={ICON_SIZE * 0.58} markFill={onPrimary(t)} />
         </View>
       </Step>
 
       <Arrow />
 
       <Step labelText={<Trans>Trusted Verifier</Trans>}>
-        <VerifierCheck width={ICON_SIZE} fill={t.palette.primary_500} />
+        <VerifierCheck width={ICON_SIZE} fill={t.palette.primary_700} />
       </Step>
 
       <Arrow />
 
       <Step labelText={<Trans>Verified Account</Trans>}>
-        <VerifiedCheck width={ICON_SIZE} fill={t.palette.primary_500} />
+        <VerifiedCheck width={ICON_SIZE} fill={t.palette.primary_700} />
       </Step>
     </View>
   )

@@ -37,6 +37,7 @@ import {formatCount} from '#/view/com/util/numeric/format'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {NavSignupCard} from '#/view/shell/NavSignupCard'
 import {atoms as a, tokens, useTheme, web} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {Divider} from '#/components/Divider'
@@ -166,7 +167,7 @@ let DrawerProfileCard = ({
               <ArrowShareRightIcon
                 width={16}
                 height={16}
-                fill={t.palette.primary_500}
+                fill={t.palette.primary_700}
               />
             </Pressable>
           )}
@@ -891,7 +892,7 @@ function MenuItem({
                       a.font_semi_bold,
                       {
                         fontVariant: ['tabular-nums'],
-                        color: t.palette.white,
+                        color: onPrimary(t),
                       },
                     ]}
                     numberOfLines={1}>

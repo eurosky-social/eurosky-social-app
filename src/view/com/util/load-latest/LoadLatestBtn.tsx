@@ -98,7 +98,7 @@ export function LoadLatestBtn({
           style={[
             a.z_10,
             showIndicator
-              ? {color: t.palette.primary_500}
+              ? {color: t.palette.primary_700}
               : t.atoms.text_contrast_medium,
           ]}
         />

@@ -21,6 +21,7 @@ import {FAB} from '#/view/com/util/fab/FAB'
 import {List} from '#/view/com/util/List'
 import {CustomFeedHeader} from '#/screens/CustomFeed/components/CustomFeedHeader'
 import {useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button, ButtonIcon} from '#/components/Button'
 import {ArrowOutOfBoxModified_Stroke2_Corner2_Rounded as ShareIcon} from '#/components/icons/ArrowOutOfBox'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
@@ -77,7 +78,7 @@ export function PostTopicScreen({
         <FAB
           testID="composeFAB"
           onPress={() => openComposer({logContext: 'Fab', topic: title})}
-          icon={<EditBigIcon size="lg" fill={t.palette.white} />}
+          icon={<EditBigIcon size="lg" fill={onPrimary(t)} />}
           accessibilityRole="button"
           accessibilityLabel={l`New post`}
           accessibilityHint=""

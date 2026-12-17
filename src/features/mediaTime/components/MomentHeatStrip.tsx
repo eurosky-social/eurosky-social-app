@@ -52,7 +52,7 @@ export function MomentHeatStrip({
               height: value > 0 ? Math.max(3, (value / max) * height) : 2,
               borderRadius: 1,
               backgroundColor: lit[i]
-                ? t.palette.primary_500
+                ? t.palette.primary_700
                 : t.palette.contrast_200,
             },
           ]}

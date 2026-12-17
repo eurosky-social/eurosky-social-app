@@ -191,7 +191,7 @@ function InterestOutlets({
         a.border,
         a.overflow_hidden,
         selected
-          ? {borderColor: t.palette.primary_500}
+          ? {borderColor: t.palette.primary_700}
           : t.atoms.border_contrast_low,
       ]}>
       <View

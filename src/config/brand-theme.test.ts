@@ -1,4 +1,5 @@
 import {buildThemes} from '#/alf/themes'
+import {onPrimary} from '#/alf/util/onPrimary'
 import brand from '#/config/brand.json'
 import {
   type AccentKey,
@@ -58,7 +59,7 @@ it('offers a full rainbow in spectrum order', () => {
     'purple',
     'pink',
   ])
-  expect(DEFAULT_ACCENT).toBe('pink')
+  expect(DEFAULT_ACCENT).toBe('yellow')
 })
 
 it.each(ACCENT_KEYS)('%s has a complete light-to-dark ALF ramp', key => {
@@ -82,7 +83,11 @@ it.each(
     lightness: LIGHTNESS_TARGETS[index],
   })),
 )('balances primary_$stop across all accent families', ({stop, lightness}) => {
-  for (const key of ACCENT_KEYS) {
+  /*
+   * Yellow is the brand color (#FFD200), far brighter than the shared curve:
+   * its primary_500 is a fill for dark text, and primary_700 is its text stop.
+   */
+  for (const key of ACCENT_KEYS.filter(k => k !== 'yellow')) {
     const actual = perceptualLightness(ACCENTS[key][`primary_${stop}`])
     // Allow for rounding sRGB channels to 8-bit hex values.
     expect(Math.abs(actual - lightness)).toBeLessThan(0.002)
@@ -107,7 +112,7 @@ it.each(ACCENT_KEYS)(
         mode === 'light' ? ACCENTS[key].primary_25 : ACCENTS[key].primary_975,
       )
       expect(theme.atoms.text_link.color).toBe(
-        mode === 'light' ? ACCENTS[key].primary_500 : ACCENTS[key].primary_400,
+        mode === 'light' ? ACCENTS[key].primary_700 : ACCENTS[key].primary_400,
       )
     }
   },
@@ -118,7 +123,7 @@ it.each(ACCENT_KEYS)(
   key => {
     const themes = buildThemes(key)
     expect(
-      contrast(ACCENTS[key].primary_500, '#FFFFFF'),
+      contrast(ACCENTS[key].primary_500, onPrimary(themes.light)),
     ).toBeGreaterThanOrEqual(4.5)
     for (const mode of ['light', 'dark', 'dim'] as const) {
       const theme = themes[mode]

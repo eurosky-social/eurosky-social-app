@@ -86,7 +86,7 @@ export function OTPInput({
                   borderWidth: 1,
                   borderRadius: 10,
                   borderColor: selected
-                    ? t.palette.primary_500
+                    ? t.palette.primary_700
                     : t.atoms.bg_contrast_50.backgroundColor,
                 },
               ]}>

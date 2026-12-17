@@ -56,7 +56,7 @@ export function InterestLogos({
         <PlaceIcon
           width={size - 6}
           height={size - 6}
-          style={{color: t.palette.primary_500}}
+          style={{color: t.palette.primary_700}}
         />
       </View>
       {shown.map(frontpage => (

@@ -268,7 +268,7 @@ function StripLabels({labels}: {labels: StripLabel[]}) {
                     : label.at > 0.93
                       ? 'right'
                       : 'center',
-                color: t.palette.primary_600,
+                color: t.palette.primary_700,
                 fontVariant: ['tabular-nums'],
               },
               place,
@@ -322,7 +322,7 @@ function WaitingRow({
           a.font_bold,
           {
             width: 52,
-            color: t.palette.primary_600,
+            color: t.palette.primary_700,
             fontVariant: ['tabular-nums'],
           },
         ]}>

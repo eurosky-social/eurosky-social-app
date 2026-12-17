@@ -24,7 +24,7 @@ export function CakeDayBadge({
     comment:
       'Label for a cake icon beside a profile name, not a personal birthday.',
   })
-  const icon = <CakeIcon width={width} fill={t.palette.primary_500} />
+  const icon = <CakeIcon width={width} fill={t.palette.primary_700} />
 
   if (!interactive) {
     return (

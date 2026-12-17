@@ -91,7 +91,7 @@ export function AccountSettingsScreen({}: Props) {
                   {currentAccount.email || <Trans>(no email)</Trans>}
                 </SettingsList.BadgeText>
                 {currentAccount.emailConfirmed && (
-                  <ShieldIcon fill={t.palette.primary_500} size="md" />
+                  <ShieldIcon fill={t.palette.primary_700} size="md" />
                 )}
               </>
             )}
@@ -114,13 +114,13 @@ export function AccountSettingsScreen({}: Props) {
               contentContainerStyle={[a.rounded_md, a.px_lg]}>
               <SettingsList.ItemIcon
                 icon={ShieldIcon}
-                color={t.palette.primary_500}
+                color={t.palette.primary_700}
               />
               <SettingsList.ItemText
-                style={[{color: t.palette.primary_500}, a.font_semi_bold]}>
+                style={[{color: t.palette.primary_700}, a.font_semi_bold]}>
                 <Trans>Verify your email</Trans>
               </SettingsList.ItemText>
-              <SettingsList.Chevron color={t.palette.primary_500} />
+              <SettingsList.Chevron color={t.palette.primary_700} />
             </SettingsList.PressableItem>
           )}
           <SettingsList.PressableItem

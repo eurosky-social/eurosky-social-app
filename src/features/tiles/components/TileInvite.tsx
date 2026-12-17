@@ -231,7 +231,7 @@ function Feature({
   const t = useTheme()
   return (
     <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-      <Icon size="sm" fill={t.palette.primary_500} />
+      <Icon size="sm" fill={t.palette.primary_700} />
       <Text style={[a.flex_1, a.text_sm, a.leading_snug]}>{label}</Text>
     </View>
   )

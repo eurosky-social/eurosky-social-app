@@ -2,31 +2,33 @@
   "$schema": "./brand.schema.json",
   "$comment": "Single source of truth for brand identity (everything a rebrand edits, except the logo SVGs in assets/brand/ and the OAuth signing keypair in oauth.public-jwks.json). Consumed by the app via the typed adapters src/config/brand.ts (identity/links/services), brand-theme.ts (colors) and oauth.ts (oauth), and directly by the Node build scripts, app.config.js and the Cloudflare Workers. Field docs live in brand.schema.json.",
   "name": "mu",
-  "hosts": ["mu.social"],
+  "hosts": [
+    "mu.social"
+  ],
   "socialHandle": "",
   "colors": {
     "neutral": {
       "contrast_0": "#FFFFFF",
-      "contrast_25": "#F7F7F2",
-      "contrast_50": "#EDEBE5",
-      "contrast_100": "#E0DED9",
-      "contrast_200": "#C5C4BF",
-      "contrast_300": "#ABAAA6",
-      "contrast_400": "#92918E",
-      "contrast_500": "#797876",
-      "contrast_600": "#62615F",
-      "contrast_700": "#4B4A49",
-      "contrast_800": "#353535",
-      "contrast_900": "#2A2A2A",
-      "contrast_950": "#212121",
-      "contrast_975": "#141414",
+      "contrast_25": "#F5F7FB",
+      "contrast_50": "#E9EBEF",
+      "contrast_100": "#DCDEE2",
+      "contrast_200": "#C2C4C8",
+      "contrast_300": "#A8AAAE",
+      "contrast_400": "#8F9195",
+      "contrast_500": "#76787C",
+      "contrast_600": "#5F6165",
+      "contrast_700": "#494A4E",
+      "contrast_800": "#333538",
+      "contrast_900": "#292A2D",
+      "contrast_950": "#202124",
+      "contrast_975": "#131417",
       "contrast_1000": "#000000"
     },
     "neutralSubduedOverrides": {
-      "contrast_900": "#242424",
-      "contrast_950": "#1F1F1F",
-      "contrast_975": "#1C1C1C",
-      "contrast_1000": "#1A1A1A"
+      "contrast_900": "#232427",
+      "contrast_950": "#1E1F22",
+      "contrast_975": "#1B1C1F",
+      "contrast_1000": "#191A1D"
     },
     "accents": {
       "red": {
@@ -60,19 +62,19 @@
         "primary_975": "#2A0B00"
       },
       "yellow": {
-        "primary_25": "#FDF7F1",
-        "primary_50": "#F8ECE0",
-        "primary_100": "#EFDAC3",
-        "primary_200": "#E6C49D",
-        "primary_300": "#DAAA73",
-        "primary_400": "#CD9145",
-        "primary_500": "#9D6300",
-        "primary_600": "#8A5600",
-        "primary_700": "#734700",
-        "primary_800": "#5E3900",
-        "primary_900": "#492B00",
-        "primary_950": "#351E00",
-        "primary_975": "#221201"
+        "primary_25": "#FFFACC",
+        "primary_50": "#FFF5B0",
+        "primary_100": "#FFEE8F",
+        "primary_200": "#FFE770",
+        "primary_300": "#FFDF4D",
+        "primary_400": "#FFD829",
+        "primary_500": "#FFD200",
+        "primary_600": "#E6B804",
+        "primary_700": "#796003",
+        "primary_800": "#5F4A00",
+        "primary_900": "#463600",
+        "primary_950": "#312500",
+        "primary_975": "#201700"
       },
       "green": {
         "primary_25": "#F3FBF5",
@@ -180,7 +182,7 @@
         "primary_975": "#29071D"
       }
     },
-    "defaultAccent": "pink"
+    "defaultAccent": "yellow"
   },
   "oauth": {
     "$comment": "scope = what NEW logins request (keep transitional-only so every PDS accepts it). declaredScope = superset advertised in client metadata (must cover step-ups like identity:handle AND any scope older cached bundles still request). See src/config/oauth.ts.",

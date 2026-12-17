@@ -51,6 +51,7 @@ import {
   nextSeenAt,
 } from '#/screens/Notifications/unread'
 import {atoms as a, useBreakpoints, useTheme, utils} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {ButtonIcon} from '#/components/Button'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
@@ -83,7 +84,7 @@ export function NotificationsScreen({}: Props) {
       <FAB
         testID="composeFAB"
         onPress={() => openComposer({logContext: 'Fab'})}
-        icon={<EditBigIcon size="lg" fill={t.palette.white} />}
+        icon={<EditBigIcon size="lg" fill={onPrimary(t)} />}
         accessibilityRole="button"
         accessibilityLabel={l({message: 'New post', context: 'action'})}
         accessibilityHint=""

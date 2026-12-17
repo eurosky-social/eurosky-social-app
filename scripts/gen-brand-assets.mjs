@@ -34,6 +34,20 @@ const LOGOS = JSON.parse(
 )
 const A = BRAND.colors.accents[BRAND.colors.defaultAccent]
 const N = BRAND.colors.neutral
+
+/*
+ * A bright accent (yellow) carries dark marks and is itself the tile; a dark
+ * accent keeps white marks on it and sits on its own light tint.
+ */
+const [R, G, B] = A.primary_500
+  .slice(1)
+  .match(/../g)
+  .map(c => parseInt(c, 16) / 255)
+  .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+const BRIGHT_ACCENT = 0.2126 * R + 0.7152 * G + 0.0722 * B > 0.4
+const ON_ACCENT = BRIGHT_ACCENT ? '#000000' : N.contrast_0
+const TILE_BG = BRIGHT_ACCENT ? A.primary_500 : A.primary_50
+const TILE_FG = BRIGHT_ACCENT ? '#000000' : A.primary_500
 const CHECK = process.argv.includes('--check')
 
 if (!A) {
@@ -66,7 +80,7 @@ function logoFor(...roles) {
 function staticLogo(...roles) {
   const logo = logoFor(...roles)
   return Buffer.from(
-    paint(logo.xml, A.primary_500).replace(
+    paint(logo.xml, BRIGHT_ACCENT ? '#000000' : A.primary_500).replace(
       /<svg\b/,
       '<svg data-generated-by="scripts/gen-brand-assets.mjs"',
     ) + '\n',
@@ -96,18 +110,21 @@ function composeLogo({w, h, role, background, foreground, scale}) {
 }
 
 const mark = logoFor('mark')
-const qrLogo = renderPng(paint(mark.xml, A.primary_500), {
-  mode: 'width',
-  value: 500,
-})
+const qrLogo = renderPng(
+  paint(mark.xml, BRIGHT_ACCENT ? '#000000' : A.primary_500),
+  {
+    mode: 'width',
+    value: 500,
+  },
+)
 
 const avatar = renderPng(
   composeLogo({
     w: 512,
     h: 512,
     role: ['mark'],
-    background: `<rect width="512" height="512" fill="${A.primary_50}"/>`,
-    foreground: A.primary_500,
+    background: `<rect width="512" height="512" fill="${TILE_BG}"/>`,
+    foreground: TILE_FG,
     scale: 0.64,
   }),
 )
@@ -118,7 +135,7 @@ const socialCard = renderPng(
     h: 630,
     role: ['lockup', 'wordmark', 'mark'],
     background: `<rect width="1200" height="630" fill="${A.primary_500}"/>`,
-    foreground: N.contrast_0,
+    foreground: ON_ACCENT,
     scale: 0.52,
   }),
 )
@@ -130,11 +147,11 @@ const gradientSocialCard = renderPng(
     role: ['lockup', 'wordmark', 'mark'],
     background:
       '<defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1">' +
-      `<stop offset="0" stop-color="${A.primary_700}"/>` +
+      `<stop offset="0" stop-color="${BRIGHT_ACCENT ? A.primary_600 : A.primary_700}"/>` +
       `<stop offset="1" stop-color="${A.primary_400}"/>` +
       '</linearGradient></defs>' +
       '<rect width="1200" height="630" fill="url(#brand-gradient)"/>',
-    foreground: N.contrast_0,
+    foreground: ON_ACCENT,
     scale: 0.52,
   }),
 )

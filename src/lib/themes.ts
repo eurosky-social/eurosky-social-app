@@ -4,6 +4,7 @@ import {type Theme as AlfTheme} from '@bsky.app/alf'
 import {darkPalette, dimPalette, lightPalette} from '#/alf/themes'
 import * as tokens from '#/alf/tokens'
 import {fontWeight} from '#/alf/tokens'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {colors} from './styles'
 import {type Theme} from './ThemeContext'
 
@@ -31,10 +32,10 @@ export function withAlfTheme(
       primary: {
         background: current.palette.primary_500,
         backgroundLight: current.palette.primary_600,
-        text: current.palette.white,
-        textLight: current.palette.white,
+        text: onPrimary(current),
+        textLight: onPrimary(current),
         textInverted: current.palette.primary_500,
-        link: current.palette.white,
+        link: onPrimary(current),
         border: current.palette.primary_700,
       },
     },
@@ -50,7 +51,7 @@ export const defaultTheme: Theme = {
       text: lightPalette.black,
       textLight: lightPalette.contrast_700,
       textInverted: lightPalette.white,
-      link: lightPalette.primary_500,
+      link: lightPalette.primary_700,
       border: lightPalette.contrast_100,
     },
     primary: {
@@ -332,7 +333,7 @@ export const darkTheme: Theme = {
       text: lightPalette.black,
       textLight: lightPalette.contrast_700,
       textInverted: darkPalette.white,
-      link: lightPalette.primary_500,
+      link: lightPalette.primary_700,
       border: lightPalette.contrast_100,
     },
   },

@@ -97,7 +97,7 @@ function PillButton({
         {height: PILL_HEIGHT, paddingHorizontal: 10, borderWidth: 1},
         muted
           ? [t.atoms.bg_contrast_50, {borderColor: 'transparent'}]
-          : {borderColor: t.palette.primary_500},
+          : {borderColor: t.palette.primary_700},
         disabled && {opacity: 0.5},
       ]}
       hoverStyle={
@@ -109,7 +109,7 @@ function PillButton({
         style={[
           a.text_xs,
           a.font_medium,
-          {color: muted ? t.palette.contrast_300 : t.palette.primary_600},
+          {color: muted ? t.palette.contrast_300 : t.palette.primary_700},
         ]}>
         {label}
       </Text>

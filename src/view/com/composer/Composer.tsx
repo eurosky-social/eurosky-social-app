@@ -3016,7 +3016,7 @@ function VideoUploadToolbar({state}: {state: VideoState}) {
         <Animated.View
           entering={ZoomIn.duration(300)}
           style={[a.align_center, a.justify_center, {height: 30, width: 30}]}>
-          <CircleCheckIcon size="lg" fill={t.palette.primary_500} />
+          <CircleCheckIcon size="lg" fill={t.palette.primary_700} />
         </Animated.View>
       ) : (
         <ProgressCircle
@@ -3026,7 +3026,7 @@ function VideoUploadToolbar({state}: {state: VideoState}) {
           color={
             state.status === 'error'
               ? t.palette.negative_500
-              : t.palette.primary_500
+              : t.palette.primary_700
           }
           progress={wheelProgress}
         />

@@ -27,7 +27,7 @@ export function WelcomeModal({control}: WelcomeModalProps) {
   const [isExiting, setIsExiting] = useState(false)
   const [signInLinkHovered, setSignInLinkHovered] = useState(false)
 
-  const linkColor = t.palette.primary_500
+  const linkColor = t.palette.primary_700
 
   const fadeOutAndClose = (callback?: () => void) => {
     setIsExiting(true)

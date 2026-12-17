@@ -88,10 +88,14 @@ export function applyFonts(
       delete style.fontWeight
       delete style.fontStyle
     } else {
-      // Web partner previews can ship a different theme font without changing
-      // the native font configuration or Mu's default.
+      /*
+       * The web theme font is Archivo, self-hosted from public/fonts/archivo
+       * and declared in public/index.html. Its italic is a face of the same
+       * family, so it needs no separate family name the way Inter does.
+       * Native keeps Inter.
+       */
       const themeFont = IS_WEB
-        ? process.env.EXPO_PUBLIC_THEME_FONT_FAMILY || 'InterVariable'
+        ? process.env.EXPO_PUBLIC_THEME_FONT_FAMILY || 'Archivo'
         : 'InterVariable'
       style.fontFamily = themeFont
 

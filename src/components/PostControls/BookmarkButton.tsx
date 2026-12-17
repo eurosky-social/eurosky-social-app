@@ -44,7 +44,7 @@ export const BookmarkButton = memo(function BookmarkButton({
       testID="postBookmarkBtn"
       big={big}
       active={isBookmarked}
-      activeColor={t.palette.primary_500}
+      activeColor={t.palette.primary_700}
       label={isBookmarked ? l`Remove from saved posts` : l`Add to saved posts`}
       onPress={() => requireAuth(toggleBookmark)}
       hitSlop={hitSlop}>

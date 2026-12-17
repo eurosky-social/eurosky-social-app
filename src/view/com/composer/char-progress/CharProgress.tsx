@@ -29,7 +29,7 @@ export function CharProgress({
   const maxLength = max || MAX_GRAPHEME_LENGTH
   const t = useTheme()
   const textColor = count > maxLength ? '#e60000' : t.atoms.text.color
-  const circleColor = count > maxLength ? '#e60000' : t.palette.primary_500
+  const circleColor = count > maxLength ? '#e60000' : t.palette.primary_700
   return (
     <View
       style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm, style]}>

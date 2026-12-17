@@ -68,7 +68,7 @@ export function useOpenLink({
               presentationStyle:
                 WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
               toolbarColor: t.atoms.bg.backgroundColor,
-              controlsColor: t.palette.primary_500,
+              controlsColor: t.palette.primary_700,
               createTask: false,
             }).catch(err => {
               if (__DEV__)

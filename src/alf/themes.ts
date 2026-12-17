@@ -9,10 +9,33 @@ import {
   buildPalettes,
 } from '#/config/brand-theme'
 
-const DEFAULT_THEMES = createThemes({
-  defaultPalette: BRAND_PALETTE,
-  subduedPalette: BRAND_SUBDUED_PALETTE,
-})
+/**
+ * A bright accent such as yellow cannot be read as text on a light ground, so
+ * the light theme takes its link color from primary_700, the stop every
+ * accent family keeps legible on white. Dark themes already use the lighter,
+ * inverted stops.
+ */
+function withReadableLinks(
+  t: ReturnType<typeof createThemes>,
+): ReturnType<typeof createThemes> {
+  return {
+    ...t,
+    light: {
+      ...t.light,
+      atoms: {
+        ...t.light.atoms,
+        text_link: {color: t.light.palette.primary_700},
+      },
+    },
+  }
+}
+
+const DEFAULT_THEMES = withReadableLinks(
+  createThemes({
+    defaultPalette: BRAND_PALETTE,
+    subduedPalette: BRAND_SUBDUED_PALETTE,
+  }),
+)
 
 export const themes = {
   lightPalette: DEFAULT_THEMES.light.palette,
@@ -32,7 +55,7 @@ export const themes = {
 export function buildThemes(accent: AccentKey): typeof themes {
   const {default: defaultPalette, subdued: subduedPalette} =
     buildPalettes(accent)
-  const t = createThemes({defaultPalette, subduedPalette})
+  const t = withReadableLinks(createThemes({defaultPalette, subduedPalette}))
   return {
     lightPalette: t.light.palette,
     darkPalette: t.dark.palette,

@@ -364,14 +364,14 @@ export function KeyboardShortcuts() {
     style.dataset.keyboardNavigationStyles = 'true'
     style.textContent = `
       [data-keyboard-navigation-selected="true"] {
-        outline: 2px solid ${t.palette.primary_500} !important;
+        outline: 2px solid ${t.palette.primary_700} !important;
         outline-offset: -2px !important;
         scroll-margin-top: 64px;
       }
     `
     document.head.appendChild(style)
     return () => style.remove()
-  }, [t.palette.primary_500])
+  }, [t.palette.primary_700])
 
   useEffect(() => {
     const consume = (event: KeyboardEvent) => {

@@ -56,7 +56,7 @@ export function MomentChips({
               style={[
                 a.text_xs,
                 a.font_semi_bold,
-                {color: t.palette.primary_600},
+                {color: t.palette.primary_700},
               ]}>
               {allLabel ?? <Trans>All moments</Trans>}
             </Text>

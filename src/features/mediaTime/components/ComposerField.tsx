@@ -106,7 +106,7 @@ export function ComposerField({
             style={[
               a.text_xs,
               a.font_bold,
-              {color: t.palette.primary_600, fontVariant: ['tabular-nums']},
+              {color: t.palette.primary_700, fontVariant: ['tabular-nums']},
             ]}>
             <Trans comment="Before a comment field: the second of the video the comment will be linked to, e.g. at 0:41">
               at {time}

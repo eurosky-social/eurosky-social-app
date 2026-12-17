@@ -111,7 +111,7 @@ export function Trigger({children, label}: TriggerProps) {
             borderWidth: 1,
             borderStyle: 'solid',
             borderColor: focused
-              ? t.palette.primary_500
+              ? t.palette.primary_700
               : t.palette.contrast_50,
           },
         ])}>

@@ -113,7 +113,7 @@ export function ColorPopover({
                       borderWidth: 2,
                       borderColor:
                         swatch === color
-                          ? t.palette.primary_500
+                          ? t.palette.primary_700
                           : 'transparent',
                     },
                   ]}>

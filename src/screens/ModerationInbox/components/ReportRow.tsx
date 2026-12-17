@@ -89,7 +89,7 @@ export function ReportRow({
           <View
             style={[
               a.rounded_full,
-              {height: 8, width: 8, backgroundColor: t.palette.primary_500},
+              {height: 8, width: 8, backgroundColor: t.palette.primary_700},
             ]}
           />
         ) : undefined}

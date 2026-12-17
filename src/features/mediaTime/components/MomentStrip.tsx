@@ -90,7 +90,7 @@ export function MomentStrip({
                       ? MIN_HEIGHT + (value / max) * (HEIGHT - MIN_HEIGHT)
                       : EMPTY_HEIGHT,
                   backgroundColor: inCurrent
-                    ? t.palette.primary_500
+                    ? t.palette.primary_700
                     : played
                       ? t.palette.primary_200
                       : t.palette.contrast_200,
@@ -111,7 +111,7 @@ export function MomentStrip({
           style={{
             width: `${position * 100}%`,
             height: 3,
-            backgroundColor: t.palette.primary_500,
+            backgroundColor: t.palette.primary_700,
           }}
         />
       </View>

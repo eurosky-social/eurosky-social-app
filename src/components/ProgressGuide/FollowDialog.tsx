@@ -687,7 +687,7 @@ function SearchInput({
       style={[a.flex_row, a.align_center, a.gap_sm, a.px_lg, a.py_xs]}>
       <SearchIcon
         size="md"
-        fill={interacted ? t.palette.primary_500 : t.palette.contrast_300}
+        fill={interacted ? t.palette.primary_700 : t.palette.contrast_300}
       />
       <TextInput
         placeholder={l`Search by name or interest`}

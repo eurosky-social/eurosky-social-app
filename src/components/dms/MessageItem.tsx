@@ -41,6 +41,7 @@ import {useSession} from '#/state/session'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, native, platform, tokens, useTheme, utils} from '#/alf'
 import {isOnlyEmoji} from '#/alf/typography'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button} from '#/components/Button'
 import {ActionsWrapper} from '#/components/dms/ActionsWrapper'
 import {useMessageDialogs} from '#/components/dms/MessageOverlays'
@@ -583,7 +584,7 @@ let MessageItem = ({
                         value={rt}
                         style={[
                           a.text_md,
-                          isFromSelf && {color: t.palette.white},
+                          isFromSelf && {color: onPrimary(t)},
                           // Emoji-only: add top leading to avoid clipping the
                           // glyph, then pull the bottom up by the same amount so
                           // the glyph bottom-aligns with the avatar instead of
@@ -903,12 +904,12 @@ function ReplyQuote({
       ? createSanitizedDisplayName(senderProfile)
       : null
 
-  const tintColor = isFromSelf ? t.palette.white : t.atoms.text.color
+  const tintColor = isFromSelf ? onPrimary(t) : t.atoms.text.color
   const subtleColor = isFromSelf
-    ? t.palette.white
+    ? onPrimary(t)
     : t.atoms.text_contrast_high.color
   const borderColor = isFromSelf
-    ? utils.alpha(t.palette.white, 0.5)
+    ? utils.alpha(onPrimary(t), 0.5)
     : t.atoms.border_contrast_high.borderColor
 
   let text: string

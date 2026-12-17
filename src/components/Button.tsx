@@ -22,6 +22,7 @@ import {
 } from 'react-native'
 
 import {atoms as a, flatten, select, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {type Props as SVGIconProps} from '#/components/icons/common'
 import {Text} from '#/components/Typography'
 
@@ -330,7 +331,7 @@ export const Button = forwardRef<React.ComponentRef<typeof View>, ButtonProps>(
 
             if (!disabled) {
               baseStyles.push(a.border, {
-                borderColor: t.palette.primary_500,
+                borderColor: t.palette.primary_700,
               })
               hoverStyles.push(a.border, {
                 backgroundColor: t.palette.primary_50,
@@ -626,11 +627,11 @@ export function useSharedButtonTextStyles() {
     if (variant === 'solid') {
       if (color === 'primary') {
         if (!disabled) {
-          baseStyles.push({color: t.palette.white})
+          baseStyles.push({color: onPrimary(t)})
         } else {
           baseStyles.push({
             color: select(t.name, {
-              light: t.palette.white,
+              light: t.palette.primary_700,
               dim: t.atoms.text_inverted.color,
               dark: t.atoms.text_inverted.color,
             }),
@@ -661,7 +662,7 @@ export function useSharedButtonTextStyles() {
       } else if (color === 'primary_subtle') {
         if (!disabled) {
           baseStyles.push({
-            color: t.palette.primary_600,
+            color: t.palette.primary_700,
           })
         } else {
           baseStyles.push({
@@ -687,16 +688,16 @@ export function useSharedButtonTextStyles() {
         if (variant === 'outline') {
           if (!disabled) {
             baseStyles.push({
-              color: t.palette.primary_600,
+              color: t.palette.primary_700,
             })
           } else {
-            baseStyles.push({color: t.palette.primary_600, opacity: 0.5})
+            baseStyles.push({color: t.palette.primary_700, opacity: 0.5})
           }
         } else if (variant === 'ghost') {
           if (!disabled) {
-            baseStyles.push({color: t.palette.primary_600})
+            baseStyles.push({color: t.palette.primary_700})
           } else {
-            baseStyles.push({color: t.palette.primary_600, opacity: 0.5})
+            baseStyles.push({color: t.palette.primary_700, opacity: 0.5})
           }
         }
       } else if (color === 'secondary') {

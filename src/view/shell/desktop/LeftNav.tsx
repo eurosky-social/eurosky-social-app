@@ -54,6 +54,7 @@ import {
   useTheme,
   web,
 } from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogControlProps} from '#/components/Dialog'
 import {
@@ -593,7 +594,7 @@ function NavItem({
                   top: '-10%',
                   left: count.length === 1 ? 12 : 8,
                   backgroundColor: t.palette.primary_500,
-                  color: t.palette.white,
+                  color: onPrimary(t),
                   lineHeight: a.text_sm.fontSize,
                   paddingHorizontal: 4,
                   paddingVertical: 1,
@@ -610,7 +611,7 @@ function NavItem({
               a.rounded_full,
               a.z_20,
               {
-                backgroundColor: t.palette.primary_500,
+                backgroundColor: t.palette.primary_700,
                 width: 8,
                 height: 8,
                 right: -2,

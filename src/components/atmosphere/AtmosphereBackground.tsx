@@ -41,7 +41,7 @@ export function AtmosphereGlowBackground({
   return (
     <BackgroundSvg>
       <Glow
-        color={t.palette.primary_500}
+        color={t.palette.primary_700}
         opacity={isLight ? 0.3 : 0.5}
         cx="0%"
         cy="0%"
@@ -73,7 +73,7 @@ export function AtmosphereSideGlowBackground({
   const t = useTheme()
   const glow = (
     <Glow
-      color={t.palette.primary_500}
+      color={t.palette.primary_700}
       opacity={t.name === 'light' ? 0.3 : 0.5}
       cx={variant === 'full' ? '50%' : '0%'}
       cy="50%"

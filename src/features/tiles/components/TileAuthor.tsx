@@ -74,7 +74,7 @@ export function TileAuthorLine({
         {author.trusted && (
           <VerificationCheck
             width={12}
-            fill={t.palette.primary_500}
+            fill={t.palette.primary_700}
             verifier={false}
           />
         )}

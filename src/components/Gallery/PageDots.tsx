@@ -105,7 +105,7 @@ function PageDot({
           width,
           height: DOT_SIZE,
           backgroundColor: active
-            ? t.palette.primary_500
+            ? t.palette.primary_700
             : hovered
               ? t.palette.contrast_300
               : t.palette.contrast_200,

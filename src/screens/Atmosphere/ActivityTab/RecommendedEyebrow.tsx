@@ -23,7 +23,7 @@ export function RecommendedEyebrow({
       testID="recommendedEyebrow"
       // The icon is about one line tall, so it sits on the first line if the text wraps.
       style={[a.flex_row, a.align_start, a.gap_xs]}>
-      <SparkleIcon size="sm" style={{color: t.palette.primary_500}} />
+      <SparkleIcon size="sm" style={{color: t.palette.primary_700}} />
       <Text
         style={[
           a.flex_1,

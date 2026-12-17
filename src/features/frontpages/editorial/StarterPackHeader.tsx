@@ -52,7 +52,7 @@ export function StarterPackHeader({
             a.gap_sm,
             {minWidth: 160},
           ]}>
-          <PeopleIcon width={32} height={32} fill={t.palette.primary_500} />
+          <PeopleIcon width={32} height={32} fill={t.palette.primary_700} />
           <View style={[a.flex_1, {minWidth: 0}]}>
             <Text emoji numberOfLines={2} style={[a.text_md, a.font_semi_bold]}>
               {pack.record.name}

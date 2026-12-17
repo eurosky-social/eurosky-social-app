@@ -111,5 +111,5 @@ export function EditedLabel({post}: {post: EditedPost}) {
 // WhoCanReply's hover blue. The dark palette is inverted, so primary_600 is
 // the lighter swatch.
 function getHoverBlue(t: ReturnType<typeof useTheme>) {
-  return t.scheme === 'dark' ? t.palette.primary_600 : t.palette.primary_500
+  return t.scheme === 'dark' ? t.palette.primary_700 : t.palette.primary_700
 }

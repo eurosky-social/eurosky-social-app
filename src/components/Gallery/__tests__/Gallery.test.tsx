@@ -50,7 +50,7 @@ jest.mock('#/alf', () => ({
   web: () => undefined,
   useTheme: () => ({
     palette: {
-      primary_500: 'blue',
+      primary_700: 'blue',
       contrast_200: 'gray',
       contrast_300: 'darkgray',
     },

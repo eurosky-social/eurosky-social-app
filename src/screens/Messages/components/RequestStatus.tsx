@@ -56,14 +56,14 @@ export function RequestStatus({
           hitSlop={HITSLOP_10}
           style={[a.flex_1, a.flex_row, a.align_center, a.p_lg]}
           onPress={onPress}>
-          <EnvelopeIcon size="md" fill={t.palette.primary_500} />
+          <EnvelopeIcon size="md" fill={t.palette.primary_700} />
           <Text
             style={[
               a.flex_1,
               a.ml_sm,
               a.text_sm,
               a.font_semi_bold,
-              {color: t.palette.primary_500},
+              {color: t.palette.primary_700},
             ]}>
             {count > JOIN_REQUESTS_THRESHOLD
               ? l({
@@ -84,7 +84,7 @@ export function RequestStatus({
           hitSlop={HITSLOP_10}
           onPress={onDismiss}
           style={[a.p_lg]}>
-          <CloseIcon size="md" fill={t.palette.primary_500} />
+          <CloseIcon size="md" fill={t.palette.primary_700} />
         </Pressable>
       </GlassView>
     </Animated.View>

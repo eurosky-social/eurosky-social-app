@@ -55,7 +55,7 @@ function TileInstallControl({
       testID="postTileInstallBtn"
       big={big}
       active={!!installed}
-      activeColor={t.palette.primary_500}
+      activeColor={t.palette.primary_700}
       label={installed ? l`Uninstall this mini` : l`Install this mini`}
       onPress={toggle}
       hitSlop={hitSlop}>

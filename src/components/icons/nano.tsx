@@ -198,7 +198,7 @@ export function withNanoGlyph(
 
     const resolvedFill = (fill ||
       StyleSheet.flatten(style)?.color ||
-      t.palette.primary_500) as ColorValue
+      t.palette.primary_700) as ColorValue
 
     /*
      * Icons historically accept text styles (to inherit `color`), but the

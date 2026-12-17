@@ -266,12 +266,12 @@ function useToastStyles({type}: {type: ToastType}) {
           dark: t.palette.primary_100,
         }),
         iconColor: select(t.name, {
-          light: t.palette.primary_600,
+          light: t.palette.primary_700,
           dim: t.palette.primary_700,
           dark: t.palette.primary_700,
         }),
         textColor: select(t.name, {
-          light: t.palette.primary_600,
+          light: t.palette.primary_700,
           dim: t.palette.primary_700,
           dark: t.palette.primary_700,
         }),

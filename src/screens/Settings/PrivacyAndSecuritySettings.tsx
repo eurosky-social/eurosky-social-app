@@ -57,7 +57,7 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
               icon={ShieldIcon}
               color={
                 currentAccount?.emailAuthFactor
-                  ? t.palette.primary_500
+                  ? t.palette.primary_700
                   : undefined
               }
             />

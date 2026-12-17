@@ -60,7 +60,7 @@ export function useCommonSVGProps(props: Props, defaultViewBox = '0 0 24 24') {
         : sizes.md
   const resolvedHeight =
     !size && height !== undefined ? Number(height) : resolvedWidth / ratio
-  let _fill = fill || style?.color || t.palette.primary_500
+  let _fill = fill || style?.color || t.palette.primary_700
   let gradientDef = null
 
   if (gradient && tokens.gradients[gradient]) {

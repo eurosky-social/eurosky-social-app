@@ -3,6 +3,7 @@ import {View} from 'react-native'
 import {Trans} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import * as Layout from '#/components/Layout'
 import {Text} from '#/components/Typography'
 
@@ -63,7 +64,7 @@ function StepDots({current}: {current: number}) {
                   a.font_bold,
                   {
                     color: active
-                      ? t.palette.white
+                      ? onPrimary(t)
                       : t.atoms.text_contrast_medium.color,
                   },
                 ]}>

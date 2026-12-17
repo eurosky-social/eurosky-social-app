@@ -121,12 +121,12 @@ export function ViewAllLink({
               a.text_md,
               a.leading_snug,
               a.font_medium,
-              {color: t.palette.primary_500},
+              {color: t.palette.primary_700},
               hovered && a.underline,
             ]}>
             <Trans>View all</Trans>
           </Text>
-          <ArrowRightIcon size="xs" fill={t.palette.primary_500} />
+          <ArrowRightIcon size="xs" fill={t.palette.primary_700} />
         </>
       )}
     </Link>

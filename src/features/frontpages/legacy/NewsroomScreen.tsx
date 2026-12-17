@@ -215,7 +215,7 @@ export function NewsroomScreen({route, navigation}: Props) {
               ]}>
               <NewsroomsIcon
                 size="lg"
-                style={{color: publisher.accent ?? t.palette.primary_500}}
+                style={{color: publisher.accent ?? t.palette.primary_700}}
               />
               <Text
                 emoji

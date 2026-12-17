@@ -17,9 +17,10 @@
  * ---------------------------------------------------------------------------
  * HOW THE LOOK IS CHOSEN
  *
- * Two swappable axes (from the mu brand kit, `mu-brandguidelines.pdf`):
- *   NEUTRAL  - the contrast_ (background -> text) ramp. Near-white base
- *              (#f7f7f2) up to ink (#212121); the clean monochrome UI.
+ * Two swappable axes (from the mu brand kit, `mu-brandguidelines.pdf`,
+ * recoloured for this fork):
+ *   NEUTRAL  - the contrast_ (background -> text) ramp. Cool greys at mu's
+ *              lightness steps, white (#ffffff) up to ink (#202124).
  *   ACCENT   - the primary_ ramp. Every themed affordance (buttons, links,
  *              toggles, focus rings, spinners) derives from this. The kit
  *              supplies pink / blue / orange; the picker extends these into
@@ -112,7 +113,14 @@ const muNeutralSubdued: ContrastRamp = {
  * for stops 25 through 975. The .55 anchor balances the picker swatches while
  * retaining WCAG AA contrast for white button text; _400 supplies brighter
  * dark-mode links. Chroma is reduced to fit sRGB without shifting lightness
- * or hue. Yellow stays warm amber and blue stays distinct from cyan.
+ * or hue. Blue stays distinct from cyan.
+ *
+ * Yellow is the exception and this fork's default: its _500 is the brand
+ * yellow #FFD200, far too bright for white text or for text on white. So a
+ * fill in primary_500 takes its content color from `onPrimary()`
+ * (`#/alf/util/onPrimary`), and the accent used as text, icon or outline on
+ * the page ground is primary_700, which every family keeps legible on white
+ * (and which the dark themes' inversion turns into a light tint).
  * `brand-theme.test.ts` guards lightness and contrast after hex quantization.
  * `DEFAULT_ACCENT` is what this build ships.
  */
@@ -154,18 +162,18 @@ export const BRAND_SUBDUED_PALETTE: Palette = defaultPalettes.subdued
 
 /**
  * Gradient overrides for `src/alf/tokens.ts`. Mostly decorative (avatar
- * fallbacks, occasional accent fills). The `primary` gradient is pink to
- * match the selected accent; the named gradients each stay within a single
+ * fallbacks, occasional accent fills). The `primary` gradient is yellow to
+ * match the default accent; the named gradients each stay within a single
  * brand family (pink / blue / orange) per the "don't mix colours" rule, while
  * giving default avatars some variety across the palette.
  */
 export const BRAND_GRADIENTS = {
   primary: {
     values: [
-      [0, '#FFBDF2'],
-      [1, '#DB4AA6'],
+      [0, '#FFE770'],
+      [1, '#FFD200'],
     ],
-    hover_value: '#E66AB9',
+    hover_value: '#FFDF4D',
   },
   sky: {
     values: [
@@ -176,10 +184,10 @@ export const BRAND_GRADIENTS = {
   },
   midnight: {
     values: [
-      [0, '#471A3D'],
-      [1, '#DB4AA6'],
+      [0, '#463600'],
+      [1, '#FFD200'],
     ],
-    hover_value: '#75295E',
+    hover_value: '#796003',
   },
   sunrise: {
     values: [
@@ -191,10 +199,10 @@ export const BRAND_GRADIENTS = {
   },
   sunset: {
     values: [
-      [0, '#DB4AA6'],
-      [1, '#FFBDF2'],
+      [0, '#FFD200'],
+      [1, '#FFE770'],
     ],
-    hover_value: '#E66AB9',
+    hover_value: '#FFDF4D',
   },
   summer: {
     values: [

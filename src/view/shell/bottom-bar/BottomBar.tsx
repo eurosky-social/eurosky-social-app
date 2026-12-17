@@ -30,6 +30,7 @@ import {useCloseAllActiveElements} from '#/state/util'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {Logotype} from '#/view/icons/Logotype'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import {Button, ButtonText} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {SwitchAccountDialog} from '#/components/dialogs/SwitchAccount'
@@ -424,14 +425,14 @@ function Btn({
             {backgroundColor: t.palette.primary_500},
           ]}>
           <Text
-            style={styles.notificationCountLabel}
+            style={[styles.notificationCountLabel, {color: onPrimary(t)}]}
             maxFontSizeMultiplier={1.5}>
             {notificationCount}
           </Text>
         </View>
       ) : hasNew ? (
         <View
-          style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_500}]}
+          style={[styles.hasNewBadge, {backgroundColor: t.palette.primary_700}]}
         />
       ) : null}
     </PressableScale>

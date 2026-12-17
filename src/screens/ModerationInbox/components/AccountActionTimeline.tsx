@@ -64,7 +64,7 @@ function AccountAction({
               ? {
                   width: 8,
                   height: 8,
-                  borderColor: t.palette.primary_500,
+                  borderColor: t.palette.primary_700,
                   borderWidth: 2,
                 }
               : {width: 8, height: 8, backgroundColor: t.palette.contrast_300},

@@ -572,7 +572,7 @@ function TransferProgress({
             {
               height: 8,
               width: `${percent}%`,
-              backgroundColor: t.palette.primary_500,
+              backgroundColor: t.palette.primary_700,
             },
           ]}
         />

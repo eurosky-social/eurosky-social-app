@@ -122,12 +122,12 @@ export function GroupChatsAnnouncement() {
         <View style={[a.px_xl, a.pt_2xl, a.gap_2xl]}>
           <View style={[a.align_center, a.gap_sm]}>
             <View style={[a.flex_row, a.align_center, a.gap_xs, {left: -6}]}>
-              <SparkleIcon fill={t.palette.primary_500} size="sm" />
+              <SparkleIcon fill={t.palette.primary_700} size="sm" />
               <Text
                 style={[
                   a.text_sm,
                   a.font_medium,
-                  {color: t.palette.primary_500},
+                  {color: t.palette.primary_700},
                 ]}>
                 <Trans context="nux-description">New</Trans>
               </Text>

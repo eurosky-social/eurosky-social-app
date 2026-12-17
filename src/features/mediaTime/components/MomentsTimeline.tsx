@@ -19,6 +19,7 @@ import {List, type ListMethods} from '#/view/com/util/List'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
+import {onPrimary} from '#/alf/util/onPrimary'
 import * as Toggle from '#/components/forms/Toggle'
 import {InlineLinkText} from '#/components/Link'
 import {Text} from '#/components/Typography'
@@ -435,7 +436,7 @@ function TimelineMoment({
     status === 'now'
       ? {
           backgroundColor: t.palette.primary_50,
-          borderColor: t.palette.primary_500,
+          borderColor: t.palette.primary_700,
         }
       : status === 'ahead'
         ? [t.atoms.border_contrast_low, {borderStyle: 'dashed'}]
@@ -448,7 +449,7 @@ function TimelineMoment({
           style={[
             a.text_sm,
             a.font_bold,
-            {color: t.palette.primary_600, fontVariant: ['tabular-nums']},
+            {color: t.palette.primary_700, fontVariant: ['tabular-nums']},
           ]}>
           {time}
         </Text>
@@ -466,7 +467,7 @@ function TimelineMoment({
                 a.text_xs,
                 a.font_semi_bold,
                 status === 'now'
-                  ? {color: t.palette.white}
+                  ? {color: onPrimary(t)}
                   : t.atoms.text_contrast_high,
               ]}>
               {tag}
@@ -494,7 +495,7 @@ function TimelineMoment({
               style={[
                 a.text_sm,
                 a.font_semi_bold,
-                {color: t.palette.primary_600},
+                {color: t.palette.primary_700},
               ]}>
               <Trans>Show</Trans>
             </Text>
@@ -578,7 +579,7 @@ function TimelineComment({
     status === 'now'
       ? {
           backgroundColor: t.palette.primary_50,
-          borderColor: t.palette.primary_500,
+          borderColor: t.palette.primary_700,
         }
       : status === 'ahead'
         ? [t.atoms.border_contrast_low, {borderStyle: 'dashed'}]
@@ -601,7 +602,7 @@ function TimelineComment({
             color:
               status === 'ahead'
                 ? t.palette.contrast_500
-                : t.palette.primary_600,
+                : t.palette.primary_700,
           },
         ]}>
         {time}
@@ -630,7 +631,7 @@ function TimelineComment({
                 style={[
                   a.text_sm,
                   a.font_semi_bold,
-                  {color: t.palette.primary_600},
+                  {color: t.palette.primary_700},
                 ]}>
                 <Trans>Show</Trans>
               </Text>
@@ -668,7 +669,7 @@ function TimelineComment({
         style={cardStyle}>
         {forming ? (
           <Text
-            style={[a.text_xs, a.font_bold, {color: t.palette.primary_600}]}>
+            style={[a.text_xs, a.font_bold, {color: t.palette.primary_700}]}>
             {l({
               message: `Forming a moment · ${forming.count} comments around ${formatMediaTime(forming.aroundSeconds)} · one more makes it`,
               comment:
