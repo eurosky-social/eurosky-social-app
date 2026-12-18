@@ -1,6 +1,5 @@
 import {useEffect, useState} from 'react'
 
-import {deviceLocales} from '#/locale/deviceLocales'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {usePostFeedQuery} from '#/state/queries/post-feed'
 import {usePublicationProfiles} from '#/screens/Publisher/components/covers'
@@ -9,12 +8,11 @@ import {articleModeration} from '#/features/articles/moderation'
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {useExcludedPublications} from '#/features/newsPreferences/excluded'
 import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {placeSections} from '#/features/newsPreferences/today'
 import {articlesFromPublisherFeed} from '#/features/publishers/articles'
 import {publisherFeedDescriptor} from '#/features/publishers/feedDescriptor'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
-import {useDeviceLocation} from '#/features/today/location'
-import {countryCode} from '#/features/today/personalise'
 import {countriesOfPlaces} from '#/features/today/plan'
 import {planWatch, type WatchPlan, type WatchReader} from './plan'
 import {toWatchVideo, type WatchVideo} from './videos'
@@ -52,12 +50,11 @@ export function useWatch() {
 
   const {preferences} = useNewsPreferences()
   const onboarded = !!preferences.onboarded
-  const {location} = useDeviceLocation()
-  const here = location.status === 'found' ? location.country : undefined
-  const deviceCountry = countryCode(
-    deviceLocales.find(locale => !!locale.regionCode)?.regionCode ?? undefined,
-  )
-  const home = countryCode(preferences.home) ?? here ?? deviceCountry
+  /*
+   * Only the places the reader follows lift videos: not where they are, nor
+   * a guess from the device (Barry, 2026-12-18).
+   */
+  const localPlaces = placeSections(preferences)
   /* The same news languages as Stories and the story page. */
   const languages = useNewsLanguages()
 
@@ -103,8 +100,7 @@ export function useWatch() {
 
   const reader: WatchReader = {
     followed: new Set(followedDids),
-    home,
-    places: countriesOfPlaces(preferences.places, home),
+    places: countriesOfPlaces(preferences.places),
     languages,
     excluded,
     publication: did => {
@@ -120,8 +116,8 @@ export function useWatch() {
 
   return {
     plan,
-    /** The reader's home country, chosen or from the device. */
-    home,
+    /** The one place the reader follows, to name the place shelf after. */
+    place: localPlaces.length === 1 ? localPlaces[0] : undefined,
     onboarded,
     isLoading: uploads.isPending || !opts,
     isError: uploads.isError && items.length === 0,

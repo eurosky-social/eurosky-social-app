@@ -24,6 +24,7 @@ import {type VideoCardData} from '#/components/news/types'
 import {VideoCard} from '#/components/news/VideoCard'
 import {Text} from '#/components/Typography'
 import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
+import {useNewsLocation} from '#/features/newsLocation'
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {PreferencesSheet} from '#/features/newsPreferences/components/PreferencesSheet'
 import {
@@ -32,17 +33,16 @@ import {
 } from '#/features/newsPreferences/excluded'
 import {useNewsLanguages} from '#/features/newsPreferences/languages'
 import {usePlaceNames} from '#/features/newsPreferences/names'
+import {placeSections} from '#/features/newsPreferences/today'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {type StoryCardModel, toStoryCardModel} from '#/features/stories/card'
 import {StoriesError} from '#/features/stories/components/StoriesMessage'
-import {regionName} from '#/features/stories/components/StoryStats'
 import {isNewsAccessError} from '#/features/stories/errors'
 import {withoutPublications} from '#/features/stories/excluded'
 import {readableListStories} from '#/features/stories/readableList'
 import {useWaitedTooLong} from '#/features/stories/slow'
 import {AudioCard} from '#/features/today/components/AudioCard'
-import {LocationPrompt} from '#/features/today/components/LocationPrompt'
 import {SportResults} from '#/features/today/components/SportResults'
 import {TodayEnd} from '#/features/today/components/TodayEnd'
 import {TodayReveal} from '#/features/today/components/TodayReveal'
@@ -54,11 +54,10 @@ import {
 import {TodayStorySlot} from '#/features/today/components/TodayStorySlot'
 import {TodayWelcome} from '#/features/today/components/TodayWelcome'
 import {WeatherCard} from '#/features/today/components/WeatherCard'
+import {WeatherOffer} from '#/features/today/components/WeatherOffer'
 import {useFollowedDiscussers} from '#/features/today/discussing'
 import {editionAt, greetingName} from '#/features/today/edition'
-import {useDeviceLocation} from '#/features/today/location'
 import {
-  countryCode,
   knownOutlets,
   knownTopics,
   newsLanguages,
@@ -105,7 +104,7 @@ const DECIDING_WAIT_MS = 5_000
  */
 export function TodayScreen() {
   const t = useTheme()
-  const {t: l, i18n} = useLingui()
+  const {t: l} = useLingui()
   useSetTitle(l({message: 'Today', context: 'news app navigation'}))
   const surfaces = useNewsSurfaces()
   const window = useWindowDimensions()
@@ -113,13 +112,16 @@ export function TodayScreen() {
   const {preferences, update} = useNewsPreferences()
   const onboarded = !!preferences.onboarded
   /*
-   * Local news is for where the reader lives, or where they are when they
-   * have not said and let the app use their location. Neither: no local
-   * news, and an offer to use the location instead.
+   * Where the reader is, when they shared it: only for the weather (Barry,
+   * 2026-12-18). Local news comes from the places they follow.
    */
-  const {location, ask: askLocation} = useDeviceLocation()
-  const here = location.status === 'found' ? location.country : undefined
-  const country = countryCode(preferences.home) ?? here
+  const {
+    location,
+    country: here,
+    share: shareLocation,
+    offerClosed: locationOfferClosed,
+    closeOffer: closeLocationOffer,
+  } = useNewsLocation()
   const [now] = useState(() => new Date())
   const edition = editionAt(now)
   /*
@@ -201,8 +203,10 @@ export function TodayScreen() {
   const topicSlugs = ownTopics.length
     ? ownTopics
     : others.slice(0, TODAY_TOPIC_COUNT).map(theme => theme.slug)
-  /* Every other place the reader follows, as countries, in one section. */
-  const placeCountries = countriesOfPlaces(preferences.places, country)
+  /* Every place the reader follows, as countries, in one local section. */
+  const placeCountries = countriesOfPlaces(preferences.places)
+  /* Named after the place when there is one, as the reader named it. */
+  const localPlaces = placeSections(preferences)
   /* Least covered first: the themes furthest from what usually leads. */
   const differentSlugs = others
     .filter(theme => !preferences.topics.includes(theme.slug))
@@ -219,9 +223,6 @@ export function TodayScreen() {
    */
   const lists: TodayListParams[] = [
     {sort: 'burst', days: 1, limit: 40, lang, boost},
-    ...(country
-      ? [{sort: 'burst' as const, country, days: 2, limit: 20, lang, boost}]
-      : []),
     ...(placeCountries.length
       ? [
           {
@@ -308,7 +309,6 @@ export function TodayScreen() {
         excluded,
       ),
   )
-  const place = country ? afterTop.shift() : []
   const placesList = placeCountries.length ? afterTop.shift() : []
   const publicationsList = boost ? afterTop.shift() : []
   const [discussed, ...rest] = afterTop
@@ -327,8 +327,6 @@ export function TodayScreen() {
   const plan = ready
     ? planTodayEdition({
         top,
-        place: place ?? [],
-        country,
         publications: publicationsList ?? [],
         places: placeCountries.length
           ? {countries: placeCountries, stories: placesList ?? []}
@@ -381,21 +379,25 @@ export function TodayScreen() {
   const sectionGap = pageWidth < 600 ? 56 : pageWidth < 960 ? 80 : 96
   /*
    * HOOK(weather, EUR-774): sample weather, placed in the capital of the
-   * country the reader is in, and only when they let the app use their
-   * location. Replace with a forecast for that position; null hides it.
+   * country of the location the reader shared, and only then. Replace with a
+   * forecast that sends the weather service only the nearest town's name,
+   * never the position or anything about the account (Barry, 2026-12-18).
+   * Null hides it.
    */
   const weather = SHOW_TODAY_SAMPLES && here ? sampleWeatherFor(here) : null
+  /* The offer to share, until the reader shares, is blocked, or closes it. */
+  const offerLocation =
+    !locationOfferClosed &&
+    (location.status === 'none' || location.status === 'asking')
 
   const title = (id: TodaySectionId) => {
     switch (id.kind) {
       case 'top':
         return l({message: 'Top stories', context: 'Today section'})
-      case 'place':
-        return id.country === 'eu'
-          ? placeName('eu')
-          : regionName(id.country, i18n.locale)
       case 'places':
-        return l({message: 'Places you follow', context: 'Today section'})
+        return localPlaces.length === 1
+          ? placeName(localPlaces[0])
+          : l({message: 'Places you follow', context: 'Today section'})
       case 'publications':
         return l({
           message: 'From publications you follow',
@@ -473,25 +475,14 @@ export function TodayScreen() {
           node: storySection(id, section.stories, 'priority'),
         })
         break
-      case 'place':
-        blocks.push({
-          key: `place-${id.country}`,
-          node: (
-            <View>
-              <SectionHeading
-                title={title(id)}
-                description={l`News from where you live`}
-              />
-              {storySection(id, section.stories, 'leadList', {heading: false})}
-            </View>
-          ),
-        })
-        break
       case 'places':
         blocks.push({
           key: 'places',
           node: storySection(id, section.stories, 'leadList', {
-            description: l`News from the other places you follow`,
+            description:
+              localPlaces.length === 1
+                ? l`News from the place you follow`
+                : l`News from the places you follow`,
           }),
         })
         break
@@ -632,12 +623,13 @@ export function TodayScreen() {
         onChangeToday={stories.available ? openPreferences : undefined}
         aside={
           weather ? (
-            <WeatherCard weather={weather} now={now} compact />
-          ) : stories.available &&
-            (location.status === 'askable' || location.status === 'asking') ? (
-            <LocationPrompt
-              onAsk={() => void askLocation()}
+            <WeatherCard weather={weather} now={now} />
+          ) : stories.available && offerLocation ? (
+            <WeatherOffer
               asking={location.status === 'asking'}
+              note={location.status === 'none' ? location.note : undefined}
+              onShare={() => void shareLocation()}
+              onClose={closeLocationOffer}
             />
           ) : undefined
         }

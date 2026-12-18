@@ -1,12 +1,16 @@
 import {useLingui} from '@lingui/react/macro'
 
-import {regionName} from '#/features/stories/components/StoryStats'
+import {usePlaceNames} from '#/features/newsPreferences/names'
 import {type WatchShelfId} from './plan'
 
-/** Each Watch shelf's title, also its See all page's title. */
+/**
+ * Each Watch shelf's title, also its See all page's title. `place` is the
+ * one place the reader follows, when there is one.
+ */
 export function useShelfTitle() {
-  const {t: l, i18n} = useLingui()
-  return (id: WatchShelfId, home?: string) => {
+  const {t: l} = useLingui()
+  const {placeName} = usePlaceNames()
+  return (id: WatchShelfId, place?: string) => {
     switch (id) {
       case 'trending':
         return l({message: 'Trending', context: 'Watch shelf: videos'})
@@ -18,10 +22,10 @@ export function useShelfTitle() {
       case 'shorts':
         return l({message: 'Shorts', context: 'Watch shelf: vertical videos'})
       case 'place':
-        return home
+        return place
           ? l({
-              message: `From ${regionName(home, i18n.locale)}`,
-              comment: 'Watch shelf: videos from publications in a country',
+              message: `From ${placeName(place)}`,
+              comment: 'Watch shelf: videos from publications in a place',
             })
           : l({message: 'From your places', context: 'Watch shelf: videos'})
       case 'latest':

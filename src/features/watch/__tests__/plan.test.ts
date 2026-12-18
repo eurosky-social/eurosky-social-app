@@ -62,8 +62,7 @@ const publications: Record<string, {country?: string; language?: string}> = {
 function reader(overrides: Partial<WatchReader> = {}): WatchReader {
   return {
     followed: new Set(),
-    home: 'gb',
-    places: [],
+    places: ['gb'],
     languages: ['en'],
     publication: did => publications[did] ?? null,
     ...overrides,
@@ -89,11 +88,11 @@ describe('engagement and trending', () => {
 })
 
 describe('readerScore', () => {
-  it('lifts followed publications most, then home, then places, then language', () => {
-    const r = reader({followed: new Set(['did:plc:us']), places: ['fr']})
+  it('lifts followed publications most, then places, then language', () => {
+    const r = reader({followed: new Set(['did:plc:us']), places: ['gb', 'fr']})
     expect(readerScore(video('us', {did: 'did:plc:us'}), r)).toBe(4 + 1)
     expect(readerScore(video('gb', {did: 'did:plc:gb'}), r)).toBe(2 + 1)
-    expect(readerScore(video('fr', {did: 'did:plc:fr'}), r)).toBe(1.5)
+    expect(readerScore(video('fr', {did: 'did:plc:fr'}), r)).toBe(2)
     expect(readerScore(video('x', {did: 'did:plc:unknown'}), r)).toBe(0)
   })
 
@@ -230,7 +229,7 @@ describe('planWatch', () => {
         video('lead', {did: 'did:plc:us', likes: 200}),
         video('paris', {did: 'did:plc:fr', hoursAgo: 30}),
       ],
-      reader({home: 'fr', languages: ['fr']}),
+      reader({places: ['fr'], languages: ['fr']}),
       NOW,
     )
     expect(plan.lead?.card.key).toBe('paris')
@@ -239,7 +238,7 @@ describe('planWatch', () => {
         video('lead', {did: 'did:plc:gb', likes: 200}),
         video('paris', {did: 'did:plc:fr', hoursAgo: 30}),
       ],
-      reader({places: ['fr'], languages: ['en', 'fr']}),
+      reader({places: ['gb', 'fr'], languages: ['en', 'fr']}),
       NOW,
     )
     expect(plan2.shelves.find(s => s.id === 'place')?.videos).toHaveLength(1)

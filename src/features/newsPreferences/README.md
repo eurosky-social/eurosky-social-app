@@ -25,7 +25,7 @@ two shapes:
 
 | Here | On the account |
 | --- | --- |
-| `home` | The interest with the id `home`, holding that one country |
+| The first place, if it was the old home | The interest with the id `home`, holding that one country. It is kept only while that country is still a place, and never written new (Barry, 2026-12-18) |
 | A country in `places` | An interest holding that country, with a random id, as the news tab makes them |
 | `eu`, `g`, `c:<continent>` in `places` | An interest with a fixed id: `eu`, or the UN M49 code (`001` for Global, `150` Europe, `002` Africa, `142` Asia, `003` North America, `005` South America, `009` Oceania). The EU and continents hold their countries; Global holds none, which the news tab reads as everywhere |
 | `languages` | `languages` |
@@ -99,11 +99,14 @@ setup in place of the app.
 
 ## How Today uses them
 
-- **Home** is the Your place section and boosts local stories in Top stories.
-- **Other places** each get a section after Your place. Countries are filtered
-  by the news service; the EU is filtered on the device from the day's
-  stories. Global and continents are saved but add no section until the news
-  service can filter by region (`HOOK(onboarding, EUR-777)`).
+- **Places** make one local section, named after the place when there is one
+  and "Places you follow" when there are more, and lift their stories in Top
+  stories. Countries are filtered by the news service; the EU is filtered on
+  the device from the day's stories. There is no home any more: "Where do you
+  live?" was dropped, and an old home became the first place. The reader's
+  shared location (`src/features/newsLocation`) is only for the weather and to
+  suggest a country here. Global and continents are saved but add no section
+  until the news service can filter by region (`HOOK(onboarding, EUR-777)`).
 - **Languages** are sent as `lang`, so each story leads with an article the
   reader can read. Before the first run, Today uses Bluesky's content languages.
 - **Topics** each get a section, all of them. Before the reader chooses, Today

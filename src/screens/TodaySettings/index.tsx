@@ -55,7 +55,6 @@ export function TodaySettingsScreen({}: Props) {
             preferences={preferences}
             update={update}
             answered={{
-              home: !!preferences.home,
               topics: preferences.topics.length > 0,
             }}
           />

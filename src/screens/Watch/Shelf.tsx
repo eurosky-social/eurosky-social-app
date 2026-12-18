@@ -34,9 +34,9 @@ export function WatchShelfScreen({
   const {t: l} = useLingui()
   const surfaces = useNewsSurfaces()
   const id = isWatchShelf(route.params.shelf) ? route.params.shelf : 'latest'
-  const {plan, home, isLoading} = useWatch()
+  const {plan, place, isLoading} = useWatch()
   const shelfTitle = useShelfTitle()
-  const title = shelfTitle(id, home)
+  const title = shelfTitle(id, place)
   useSetTitle(title)
   const [count, setCount] = useState(PAGE)
   const [width, setWidth] = useState(0)

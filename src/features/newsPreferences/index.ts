@@ -24,6 +24,18 @@ export * from './types'
 /** Storage scope for a reader who is not signed in. */
 const SIGNED_OUT = 'pwi'
 
+/**
+ * Choices saved on this device before "Where do you live?" went
+ * (2026-12-18) may still hold `home`: it becomes the first place.
+ */
+function withoutHome(
+  stored: (NewsPreferences & {home?: string}) | undefined,
+): NewsPreferences {
+  const {home, ...rest} = {...DEFAULT_NEWS_PREFERENCES, ...stored}
+  if (!home || rest.places.includes(home)) return rest
+  return {...rest, places: [home, ...rest.places]}
+}
+
 /*
  * Accounts whose old fields were moved, or whose device copy was copied up,
  * in this session: every screen using the preferences runs the same check,
@@ -51,10 +63,7 @@ export function useNewsPreferences() {
     did ?? SIGNED_OUT,
     'newsPreferences',
   ])
-  const onDevice: NewsPreferences = {
-    ...DEFAULT_NEWS_PREFERENCES,
-    ...stored,
-  }
+  const onDevice = withoutHome(stored)
   const accountPrefs = useNewsFeedPrefsQuery()
   const {mutate: saveToAccount} = useNewsFeedPrefsMutation()
   const {nuxs} = useAccountNuxs()

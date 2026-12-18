@@ -9,109 +9,76 @@ import {Text} from '#/components/Typography'
 import {type SampleWeather, type WeatherCondition} from '../sample'
 
 /**
- * The weather where the reader lives: now, today's high and low, and the
- * next few hours. `compact` sits in Today's header: a card under the
- * greeting on phones, a slim strip beside it on wider screens. Sample data
- * until EUR-774.
+ * The weather where the reader shared their location, in Today's header:
+ * now first, then the next hours, so it reads in time order left to right.
+ * Beside the greeting on wider screens, no taller than the date line and
+ * greeting together. On tablets and phones only now, under the greeting
+ * (Barry, 2026-12-18). Sample data until EUR-774.
  */
 export function WeatherCard({
   weather,
   now,
-  compact = false,
 }: {
   weather: SampleWeather
   now: Date
-  compact?: boolean
 }) {
   const t = useTheme()
   const {t: l, i18n} = useLingui()
   const surfaces = useNewsSurfaces()
   const condition = useConditionName()
-  const {gtMobile, gtTablet} = useBreakpoints()
-  const hours = weather.hours.map(h => {
-    const at = new Date(now)
-    at.setMinutes(0, 0, 0)
-    at.setHours(at.getHours() + h.hour)
-    return {
-      ...h,
-      label: h.hour === 0 ? l`Now` : i18n.date(at, {hour: 'numeric'}),
-    }
-  })
+  const {gtTablet} = useBreakpoints()
+  const hours = weather.hours
+    .filter(h => h.hour > 0)
+    .slice(0, 4)
+    .map(h => {
+      const at = new Date(now)
+      at.setMinutes(0, 0, 0)
+      at.setHours(at.getHours() + h.hour)
+      return {...h, label: i18n.date(at, {hour: 'numeric'})}
+    })
   const label = l`Weather in ${weather.place}: ${weather.temperature} degrees, ${condition(weather.condition)}. High ${weather.high}, low ${weather.low}.`
-  if (compact && gtMobile) {
-    return (
-      <View
-        testID="todayWeather"
-        accessible
-        accessibilityHint=""
-        accessibilityLabel={label}
-        style={[
-          a.flex_row,
-          a.align_center,
-          {
-            gap: 20,
-            paddingVertical: 12,
-            paddingHorizontal: 18,
-            borderRadius: 18,
-            backgroundColor: surfaces.card,
-          },
-        ]}>
-        {gtTablet && (
-          <>
-            <View style={[a.flex_row, {gap: 18}]}>
-              {hours.slice(1).map(h => (
-                <View
-                  key={h.hour}
-                  style={[a.align_center, a.gap_2xs, {minWidth: 32}]}>
-                  <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                    {h.label}
-                  </Text>
-                  <WeatherGlyph condition={h.condition} size={20} />
-                  <Text style={[a.text_xs, a.font_medium, t.atoms.text]}>
-                    {`${h.temperature}°`}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View
-              style={[
-                a.self_stretch,
-                {
-                  width: 1,
-                  backgroundColor: t.atoms.border_contrast_low.borderColor,
-                },
-              ]}
-            />
-          </>
-        )}
-        <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-          <WeatherGlyph condition={weather.condition} size={40} />
-          <View>
-            <Text
-              style={[
-                t.atoms.text,
-                {fontSize: 26, lineHeight: 30, fontWeight: '700'},
-              ]}>
-              {`${weather.temperature}°`}
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[a.text_xs, t.atoms.text_contrast_medium]}>
-              {weather.place}
-            </Text>
-          </View>
-          <View style={[a.gap_2xs, a.pl_xs]}>
-            <Text style={[a.text_xs, t.atoms.text]}>
-              {condition(weather.condition)}
-            </Text>
-            <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-              {l`H ${weather.high}° · L ${weather.low}°`}
-            </Text>
-          </View>
+  const labelStyle = [a.text_md, a.leading_snug, t.atoms.text_contrast_medium]
+
+  /*
+   * Every column has its label on the same top line, so now and the hours
+   * read as one row of times.
+   */
+  const current = (
+    <View style={[a.gap_2xs]}>
+      <Text numberOfLines={1} style={[labelStyle, a.font_medium]}>
+        {l({
+          message: `Now in ${weather.place}`,
+          context: 'Weather, e.g. Now in Amsterdam',
+        })}
+      </Text>
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <WeatherGlyph condition={weather.condition} size={44} />
+        <Text
+          style={[
+            t.atoms.text,
+            {
+              fontSize: 40,
+              lineHeight: 48,
+              fontWeight: '700',
+              letterSpacing: -0.8,
+            },
+          ]}>
+          {degrees(weather.temperature)}
+        </Text>
+        <View style={[a.pl_2xs]}>
+          <Text
+            style={[a.text_md, a.leading_snug, a.font_medium, t.atoms.text]}>
+            {condition(weather.condition)}
+          </Text>
+          <Text
+            style={[a.text_md, a.leading_snug, t.atoms.text_contrast_medium]}>
+            {l`High ${degrees(weather.high)} · Low ${degrees(weather.low)}`}
+          </Text>
         </View>
       </View>
-    )
-  }
+    </View>
+  )
+
   return (
     <View
       testID="todayWeather"
@@ -119,51 +86,57 @@ export function WeatherCard({
       accessibilityHint=""
       accessibilityLabel={label}
       style={[
-        {borderRadius: 20, backgroundColor: surfaces.card},
-        compact ? {padding: 18, gap: 16} : {padding: 24, gap: 24},
+        a.flex_row,
+        a.align_start,
+        {
+          gap: 24,
+          paddingVertical: 10,
+          paddingHorizontal: 20,
+          borderRadius: 18,
+          backgroundColor: surfaces.card,
+        },
+        !gtTablet && a.self_start,
       ]}>
-      <View style={[a.flex_row, a.align_center, a.gap_lg]}>
-        <WeatherGlyph condition={weather.condition} size={compact ? 44 : 56} />
-        <View style={[a.flex_1, a.gap_2xs]}>
-          <Text
-            style={[a.text_sm, a.font_medium, t.atoms.text_contrast_medium]}>
-            {weather.place}
-          </Text>
-          <Text
+      {current}
+      {gtTablet && (
+        <>
+          <View
             style={[
-              t.atoms.text,
-              {fontWeight: '700'},
-              compact
-                ? {fontSize: 30, lineHeight: 34}
-                : {fontSize: 40, lineHeight: 44, letterSpacing: -0.8},
-            ]}>
-            {`${weather.temperature}°`}
-          </Text>
-        </View>
-        <View style={[a.align_end, a.gap_2xs]}>
-          <Text style={[a.text_sm, t.atoms.text]}>
-            {condition(weather.condition)}
-          </Text>
-          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-            {l`H ${weather.high}° · L ${weather.low}°`}
-          </Text>
-        </View>
-      </View>
-      <View style={[a.flex_row, a.justify_between]}>
-        {hours.map(h => (
-          <View key={h.hour} style={[a.align_center, a.gap_xs, {minWidth: 40}]}>
-            <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-              {h.label}
-            </Text>
-            <WeatherGlyph condition={h.condition} size={22} />
-            <Text style={[a.text_sm, a.font_medium, t.atoms.text]}>
-              {`${h.temperature}°`}
-            </Text>
+              a.self_stretch,
+              {
+                width: 1,
+                backgroundColor: t.atoms.border_contrast_low.borderColor,
+              },
+            ]}
+          />
+          <View style={[a.flex_row, {gap: 20}]}>
+            {hours.map(h => (
+              <View
+                key={h.hour}
+                style={[a.align_center, a.gap_2xs, {minWidth: 40}]}>
+                <Text style={[labelStyle, a.font_medium]}>{h.label}</Text>
+                <WeatherGlyph condition={h.condition} size={28} />
+                <Text
+                  style={[
+                    a.text_lg,
+                    a.leading_snug,
+                    a.font_semi_bold,
+                    t.atoms.text,
+                  ]}>
+                  {degrees(h.temperature)}
+                </Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </>
+      )}
     </View>
   )
+}
+
+/** A temperature in degrees, with a true minus sign below zero. */
+function degrees(value: number) {
+  return `${value < 0 ? '\u2212' : ''}${Math.abs(value)}°`
 }
 
 function useConditionName() {
@@ -185,7 +158,7 @@ function useConditionName() {
 }
 
 /** A small drawn sun, cloud, rain or snow. */
-function WeatherGlyph({
+export function WeatherGlyph({
   condition,
   size,
 }: {

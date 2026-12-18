@@ -35,8 +35,7 @@ describe('suggestPublishers', () => {
     const {local, wide} = suggestPublishers({
       publishers: PUBLISHERS,
       followers: none,
-      home: 'nl',
-      places: ['eu'],
+      places: ['nl', 'eu'],
       languages: ['en'],
       topics: [],
     })
@@ -47,8 +46,7 @@ describe('suggestPublishers', () => {
     const {local, wide} = suggestPublishers({
       publishers: PUBLISHERS,
       followers: none,
-      home: 'nl',
-      places: ['eu'],
+      places: ['nl', 'eu'],
       languages: ['en', 'nl'],
       topics: [],
     })
@@ -62,8 +60,7 @@ describe('suggestPublishers', () => {
     const {wide} = suggestPublishers({
       publishers: PUBLISHERS,
       followers: none,
-      home: 'nl',
-      places: ['de'],
+      places: ['nl', 'de'],
       languages: ['de'],
       topics: ['climate'],
     })
@@ -77,8 +74,7 @@ describe('suggestPublishers', () => {
     const {wide} = suggestPublishers({
       publishers: many,
       followers: none,
-      home: 'nl',
-      places: [],
+      places: ['nl'],
       languages: ['nl'],
       topics: [],
     })

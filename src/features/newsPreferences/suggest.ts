@@ -24,15 +24,14 @@ const primary = (code: string) => code.split(/[-_]/)[0].toLowerCase()
 
 /**
  * Publications to suggest in onboarding, in two rows. Only titles in one of
- * the reader's languages. A title from the reader's home country counts most,
- * then one from a place they follow, then its share of the reader's topics,
+ * the reader's languages. A title from the reader's first place counts most,
+ * then one from another place they follow, then its share of the reader's topics,
  * then its followers. Widely read titles also come from anywhere when the
  * reader follows global news or the EU.
  */
 export function suggestPublishers({
   publishers,
   followers,
-  home,
   places,
   languages,
   topics,
@@ -40,16 +39,15 @@ export function suggestPublishers({
 }: {
   publishers: readonly Publisher[]
   followers: ReadonlyMap<string, number>
-  home?: string
   places: readonly string[]
   languages: readonly string[]
   topics: readonly string[]
   max?: number
 }): PublisherSuggestions {
   const wanted = new Set(languages.map(primary))
-  const countries = new Set(
-    [home, ...places].filter((p): p is string => !!p && isCountry(p)),
-  )
+  const countries = new Set(places.filter(p => isCountry(p)))
+  /* The first country they chose, usually where they live or are from. */
+  const first = places.find(p => isCountry(p))
   /* With no places chosen, suggest from anywhere rather than nothing. */
   const anywhere =
     places.length === 0 || places.includes(GLOBAL) || places.includes(EU)
@@ -58,7 +56,7 @@ export function suggestPublishers({
   const score = (p: Publisher) => {
     const country = p.country?.toLowerCase()
     return (
-      (country && country === home ? 30 : 0) +
+      (country && country === first ? 30 : 0) +
       (country && countries.has(country) ? 15 : 0) +
       (country === EU && places.includes(EU) ? 12 : 0) +
       topics.reduce((sum, topic) => sum + themeShare(p, topic) * 20, 0) -

@@ -111,8 +111,8 @@ function post({
 const find = (did: string) => [IRISH, DUTCH].find(p => p.did === did)
 
 describe('localPlaces', () => {
-  it('puts home first, then the countries added, each once', () => {
-    expect(localPlaces({home: 'de', places: ['ie', 'gb', 'de']})).toEqual([
+  it('keeps the countries in the reader’s order, each once', () => {
+    expect(localPlaces({places: ['de', 'ie', 'gb', 'de']})).toEqual([
       'de',
       'ie',
       'gb',

@@ -54,24 +54,24 @@ describe('news preferences on the account', () => {
     ).toBe(false)
   })
 
-  it('saves Home and each place as an interest, in the news tab’s schema', () => {
+  it('saves each place as an interest, in the news tab’s schema, and never a new Home', () => {
     const saved = toAccount(
       {
         ...DEFAULT_NEWS_PREFERENCES,
-        home: 'nl',
-        places: ['de', 'eu', 'g', 'c:asia'],
+        places: ['nl', 'de', 'eu', 'g', 'c:asia'],
       },
       null,
     )
     expect(saved).not.toHaveProperty('home')
     expect(saved).not.toHaveProperty('places')
     expect(saved.interests.map(i => [i.id, i.countries.length])).toEqual([
-      ['home', 1],
+      [expect.any(String), 1],
       [expect.any(String), 1],
       ['eu', EU_COUNTRIES.length],
       ['001', 0],
       ['142', CONTINENTS.asia.length],
     ])
+    expect(saved.interests.some(i => i.id === 'home')).toBe(false)
     expect(saved.interests[0].countries).toEqual(['nl'])
     expect(saved.interests[1].countries).toEqual(['de'])
     for (const i of saved.interests) {
@@ -82,8 +82,7 @@ describe('news preferences on the account', () => {
   it('keeps interest ids and the news tab’s settings across saves', () => {
     const preferences = {
       ...DEFAULT_NEWS_PREFERENCES,
-      home: 'nl',
-      places: ['de', 'eu'],
+      places: ['nl', 'de', 'eu'],
     }
     const once = toAccount(preferences, null)
     const home = {...once.interests[0], themes: ['tech']}
@@ -105,7 +104,6 @@ describe('news preferences on the account', () => {
       interests: [tab, everywhere],
     }
     const read = fromAccount(base, [])
-    expect(read.home).toBeUndefined()
     expect(read.places).toEqual(['de', 'fr'])
 
     const saved = toAccount({...read, places: ['de', 'it']}, base)
@@ -119,7 +117,7 @@ describe('news preferences on the account', () => {
 
   it('drops a place’s interest when the reader takes the place out', () => {
     const base = toAccount(
-      {...DEFAULT_NEWS_PREFERENCES, home: 'nl', places: ['de', 'eu']},
+      {...DEFAULT_NEWS_PREFERENCES, places: ['nl', 'de', 'eu']},
       null,
     )
     const saved = toAccount({...DEFAULT_NEWS_PREFERENCES, places: []}, base)
@@ -135,15 +133,32 @@ describe('news preferences on the account', () => {
     ).toEqual(['tech'])
   })
 
-  it('keeps countries the news tab added to Home, as places', () => {
+  it('reads Home as the first place, with countries the news tab added to it', () => {
     const home = interest('home', ['nl', 'be'], {themes: ['sport']})
     const base = {...makeDefaultNewsFeedPrefs(), interests: [home]}
     const read = fromAccount(base, [])
-    expect(read).toMatchObject({home: 'nl', places: ['be']})
+    expect(read).toEqual({...DEFAULT_NEWS_PREFERENCES, places: ['nl', 'be']})
+    expect(read).not.toHaveProperty('home')
     expect(toAccount(read, base).interests).toEqual([home])
-    expect(toAccount({...read, places: []}, base).interests).toEqual([
+    expect(toAccount({...read, places: ['nl']}, base).interests).toEqual([
       {...home, countries: ['nl']},
     ])
+  })
+
+  it('keeps Home for Mu Social while its country is a place, and clears it when taken out', () => {
+    const home = interest('home', ['nl'], {themes: ['sport']})
+    const base = {...makeDefaultNewsFeedPrefs(), interests: [home]}
+    const kept = toAccount(
+      {...DEFAULT_NEWS_PREFERENCES, places: ['nl', 'de']},
+      base,
+    )
+    expect(kept.interests[0]).toEqual(home)
+    const cleared = toAccount(
+      {...DEFAULT_NEWS_PREFERENCES, places: ['de']},
+      base,
+    )
+    expect(cleared.interests.some(i => i.id === 'home')).toBe(false)
+    expect(cleared.interests.map(i => i.countries)).toEqual([['de']])
   })
 
   it('names the news app’s regions for the news tab', () => {
@@ -153,13 +168,14 @@ describe('news preferences on the account', () => {
     expect(regionOfInterest('home')).toBeUndefined()
   })
 
-  it('starts Home afresh when the reader moves', () => {
+  it('never moves Home to a new country: a new place is just a place', () => {
     const base = {
       ...makeDefaultNewsFeedPrefs(),
       interests: [interest('home', ['nl'], {subLocations: ['nl-utrecht']})],
     }
-    const saved = toAccount({...DEFAULT_NEWS_PREFERENCES, home: 'be'}, base)
-    expect(saved.interests).toEqual([interest('home', ['be'])])
+    const saved = toAccount({...DEFAULT_NEWS_PREFERENCES, places: ['be']}, base)
+    expect(saved.interests.some(i => i.id === 'home')).toBe(false)
+    expect(saved.interests.map(i => i.countries)).toEqual([['be']])
   })
 
   it('moves places saved in the old fields to interests', () => {
@@ -170,18 +186,17 @@ describe('news preferences on the account', () => {
       interests: [interest('tab1', ['fr'])],
     }
     const read = fromAccount(old, [])
-    expect(read).toMatchObject({home: 'nl', places: ['fr', 'de', 'c:europe']})
+    expect(read).toMatchObject({places: ['nl', 'fr', 'de', 'c:europe']})
     const saved = toAccount(read, old)
     expect(hasOldFields(saved)).toBe(false)
     expect(saved.interests.map(i => i.id)).toEqual([
-      'home',
       'tab1',
+      expect.any(String),
       expect.any(String),
       '150',
     ])
     expect(fromAccount(saved, [])).toMatchObject({
-      home: 'nl',
-      places: ['fr', 'de', 'c:europe'],
+      places: ['fr', 'nl', 'de', 'c:europe'],
     })
   })
 
@@ -193,8 +208,7 @@ describe('news preferences on the account', () => {
     }
     const preferences = {
       ...DEFAULT_NEWS_PREFERENCES,
-      home: 'nl',
-      places: ['eu', 'ie'],
+      places: ['nl', 'eu', 'ie'],
       languages: ['nl', 'en'],
       topics: ['tech', 'sport'],
       onboarded: 'done' as const,

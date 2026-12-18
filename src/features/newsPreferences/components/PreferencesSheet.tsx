@@ -129,7 +129,6 @@ function PreferencesSheetInner() {
         preferences={draft}
         update={change}
         answered={{
-          home: !!draft.home,
           topics: draft.topics.length > 0,
         }}
       />

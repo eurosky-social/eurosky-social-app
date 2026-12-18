@@ -1,21 +1,19 @@
-import {useEffect, useState} from 'react'
+import {useEffect} from 'react'
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
+import {deviceLocales} from '#/locale/deviceLocales'
 import {useLanguagePrefs} from '#/state/preferences/languages'
 import {
   PublisherCover,
   usePublicationProfiles,
 } from '#/screens/Publisher/components/covers'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {PinLocation_Stroke2_Corner0_Rounded as PinLocation} from '#/components/icons/PinLocation'
 import {Text} from '#/components/Typography'
-import {IS_WEB} from '#/env'
 import {useDutchThemesQuery} from '#/features/news/dutch/queries'
+import {useNewsLocation} from '#/features/newsLocation'
+import {LocationBlock} from '#/features/newsLocation/components/LocationBlock'
 import {usePublisherRegistry} from '#/features/publishers/registry'
-import {useGeolocation} from '#/geolocation'
-import {locateCountry, type LocateResult} from '../locate'
 import {usePlaceNames} from '../names'
 import {
   isCountry,
@@ -35,7 +33,6 @@ const CANDIDATES = 25
 
 /** Which questions the reader has answered, for marks and the progress. */
 export type Answered = {
-  home: boolean
   places: boolean
   languages: boolean
   topics: boolean
@@ -43,8 +40,8 @@ export type Answered = {
 }
 
 /**
- * Every news preference as a column of questions: where you live, other
- * places, news languages, topics and publications. Onboarding,
+ * Every news preference as a column of questions: the reader's location,
+ * the places they want news from, news languages and topics. Onboarding,
  * the “What's in your Today” sheet and Settings all show this. Each change
  * saves at once and is described to `onAnnounce`, so the page can say what
  * it did to Today.
@@ -63,18 +60,10 @@ export function PreferencesForm({
   const t = useTheme()
   const announce = onAnnounce ?? (() => {})
   const questions = [
-    <HomeQuestion
-      key="home"
-      plain
-      preferences={preferences}
-      update={update}
-      answered={answered?.home}
-      announce={announce}
-    />,
+    <LocationBlock key="location" announce={announce} />,
     <PlacesQuestion
       key="places"
       plain
-      locate={false}
       preferences={preferences}
       update={update}
       answered={answered?.places}
@@ -124,133 +113,15 @@ type QuestionProps = {
   plain?: boolean
 }
 
-/** The country the device or network says the reader is in, if we know one. */
-export function useDeviceCountry() {
-  const geo = useGeolocation()
-  const code = geo.countryCode?.toLowerCase()
-  return code && isCountry(code) ? code : undefined
-}
-
-export function HomeQuestion({
-  preferences,
-  update,
-  answered,
-  announce,
-  bare,
-  plain,
-}: QuestionProps) {
-  const {t: l} = useLingui()
-  const {placeName, placeIcon} = usePlaceNames()
-  const searchCountries = usePlaceSearch('home')
-  const home = preferences.home
-  const choose = (id: string) => {
-    update({home: id, places: preferences.places.filter(p => p !== id)})
-    announce(l`${placeName(id)} gets a section of its own`)
-  }
-  const clear = () => {
-    if (!home) return
-    update({home: undefined})
-    announce(l`${placeName(home)} taken out of your news`)
-  }
-  return (
-    <QuestionCard
-      testID="newsPrefs-home"
-      title={l`Where do you live?`}
-      hint={l`Your country gets a section of its own, and its biggest stories can reach your top stories.`}
-      answered={answered}
-      bare={bare}
-      plain={plain}>
-      <TagInput
-        testID="newsPrefs-home-input"
-        tags={home ? [home] : []}
-        search={searchCountries}
-        labelOf={placeName}
-        iconOf={placeIcon}
-        onPick={choose}
-        onRemove={clear}
-        label={l`Your country`}
-        placeholder={
-          home ? l`Type to change your country` : l`Find your country`
-        }
-        noMatch={l`No country matches that.`}
-      />
-      {!home && <LocationSuggestion onPick={choose} />}
-    </QuestionCard>
-  )
-}
-
 /**
- * Suggests a country from where the device is. Nothing is asked until the
- * reader presses the button, and then the browser or OS asks for permission.
+ * The country of the device's region setting, as a guess to suggest when
+ * the reader has not shared their location. Never from the network.
  */
-function LocationSuggestion({
-  onPick,
-  chosen = [],
-}: {
-  onPick: (id: string) => void
-  /** Places already chosen: a found one among them needs no suggestion. */
-  chosen?: readonly string[]
-}) {
-  const {t: l} = useLingui()
-  const t = useTheme()
-  const {placeName, placeIcon} = usePlaceNames()
-  const [state, setState] = useState<
-    {status: 'idle'} | {status: 'locating'} | LocateResult
-  >({status: 'idle'})
-  const locate = async () => {
-    setState({status: 'locating'})
-    setState(await locateCountry())
-  }
-  if (state.status === 'found') {
-    const id = state.country
-    if (chosen.includes(id)) return null
-    return (
-      <View style={[a.gap_sm]}>
-        <SubLabelText>{l`Near you`}</SubLabelText>
-        <View style={[a.flex_row]}>
-          <SuggestChip
-            testID="newsPrefs-home-nearby"
-            icon={placeIcon(id)}
-            label={placeName(id)}
-            spokenLabel={l`Add ${placeName(id)}`}
-            onPress={() => onPick(id)}
-          />
-        </View>
-      </View>
-    )
-  }
-  const note =
-    state.status === 'denied'
-      ? l`Location isn’t allowed, so search for your country instead.`
-      : state.status === 'unknown'
-        ? l`We couldn’t tell your country from your location. Search for it instead.`
-        : IS_WEB
-          ? l`Your browser asks first. Your location stays on this device.`
-          : l`Your phone asks first. Your location stays on this device.`
-  return (
-    <View style={[a.gap_sm, a.align_start]}>
-      <Button
-        testID="newsPrefs-home-locate"
-        label={l`Suggest my country from my location`}
-        size="large"
-        color="secondary"
-        variant="outline"
-        disabled={state.status === 'locating'}
-        onPress={() => void locate()}>
-        <ButtonIcon icon={PinLocation} />
-        <ButtonText>
-          {state.status === 'locating'
-            ? l`Finding your country…`
-            : l`Use my location`}
-        </ButtonText>
-      </Button>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
-        {note}
-      </Text>
-    </View>
-  )
+export function regionCountry(): string | undefined {
+  const code = deviceLocales
+    .find(locale => !!locale.regionCode)
+    ?.regionCode?.toLowerCase()
+  return code && isCountry(code) ? code : undefined
 }
 
 export function PlacesQuestion({
@@ -260,17 +131,17 @@ export function PlacesQuestion({
   announce,
   bare,
   plain,
-  locate = true,
-}: QuestionProps & {
-  /** Offer “Use my location”. Off where another question already does. */
-  locate?: boolean
-}) {
+}: QuestionProps) {
   const {t: l} = useLingui()
   const {placeName, placeIcon} = usePlaceNames()
   const searchAll = usePlaceSearch('places')
   const kindOf = usePlaceKind()
-  const device = useDeviceCountry()
-  const {places, home} = preferences
+  /*
+   * The shared location's country comes first among the suggestions, marked
+   * as the reader's location; otherwise the device's region is a guess.
+   */
+  const {country: here} = useNewsLocation()
+  const {places} = preferences
   const add = (id: string) => {
     if (places.includes(id)) return
     update({places: [...places, id]})
@@ -280,7 +151,7 @@ export function PlacesQuestion({
     update({places: places.filter(p => p !== id)})
     announce(l`${placeName(id)} taken out of your news`)
   }
-  const suggestions = suggestPlaces({home, places, fallbackHome: device})
+  const suggestions = suggestPlaces({places, here: here ?? regionCountry()})
   return (
     <QuestionCard
       testID="newsPrefs-places"
@@ -302,7 +173,6 @@ export function PlacesQuestion({
         placeholder={l`Search continents and countries`}
         noMatch={l`No match. States and cities are coming later.`}
       />
-      {locate && <LocationSuggestion onPick={add} chosen={places} />}
       {suggestions.length > 0 && (
         <View style={[a.gap_sm]}>
           <SubLabelText>
@@ -315,7 +185,12 @@ export function PlacesQuestion({
                 testID={`newsPrefs-suggest-place-${id}`}
                 icon={placeIcon(id)}
                 label={placeName(id)}
-                spokenLabel={l`Add ${placeName(id)}`}
+                detail={id === here ? l`Your location` : undefined}
+                spokenLabel={
+                  id === here
+                    ? l`Add ${placeName(id)}, your location`
+                    : l`Add ${placeName(id)}`
+                }
                 onPress={() => add(id)}
               />
             ))}
@@ -348,7 +223,7 @@ export function LanguagesQuestion({
 }: QuestionProps) {
   const {t: l} = useLingui()
   const {placeName, languageName, ownLanguageName} = usePlaceNames()
-  const {languages, home, places} = preferences
+  const {languages, places} = preferences
   const add = (code: string) => {
     if (languages.includes(code)) return
     update({languages: [...languages, code]})
@@ -359,7 +234,7 @@ export function LanguagesQuestion({
     announce(l`No more news in ${languageName(code)}`)
   }
   const own = useOwnLanguages()
-  const suggestions = suggestLanguages({home, places, languages, own})
+  const suggestions = suggestLanguages({places, languages, own})
   return (
     <QuestionCard
       testID="newsPrefs-languages"
@@ -479,7 +354,6 @@ export function usePublisherSuggestions(
   const own = useOwnLanguages()
   const input = {
     publishers,
-    home: preferences.home,
     places: preferences.places,
     /* Until the reader picks languages, go by the ones they already use. */
     languages: preferences.languages.length ? preferences.languages : own,

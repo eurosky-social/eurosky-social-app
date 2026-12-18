@@ -33,24 +33,34 @@ describe('placeKind', () => {
 })
 
 describe('suggestPlaces', () => {
-  it('suggests neighbours of home first, never home or a chosen place', () => {
-    const out = suggestPlaces({home: 'nl', places: ['eu', 'be']})
-    expect(out[0]).toBe('de')
-    expect(out).not.toContain('nl')
+  it('suggests where the reader is first, then its neighbours, never a chosen place', () => {
+    const out = suggestPlaces({here: 'nl', places: ['eu', 'be']})
+    expect(out[0]).toBe('nl')
+    expect(out[1]).toBe('de')
     expect(out).not.toContain('be')
     expect(out).not.toContain('eu')
     expect(out.length).toBeLessThanOrEqual(6)
   })
 
+  it('does not suggest where the reader is once they follow it', () => {
+    const out = suggestPlaces({here: 'nl', places: ['nl']})
+    expect(out).not.toContain('nl')
+    expect(out[0]).toBe('eu')
+  })
+
   it('offers global news until it is chosen', () => {
-    expect(suggestPlaces({home: 'nl', places: ['eu']})).toContain(GLOBAL)
-    expect(suggestPlaces({home: 'nl', places: ['eu', GLOBAL]})).not.toContain(
+    expect(suggestPlaces({here: 'nl', places: ['eu']})).toContain(GLOBAL)
+    expect(suggestPlaces({here: 'nl', places: ['eu', GLOBAL]})).not.toContain(
       GLOBAL,
     )
   })
 
-  it('uses the fallback home when the reader has not said', () => {
-    expect(suggestPlaces({places: [], fallbackHome: 'fr'})[1]).toBe('be')
+  it('follows the country the reader is in with the EU and its neighbours', () => {
+    expect(suggestPlaces({places: [], here: 'fr'}).slice(0, 3)).toEqual([
+      'fr',
+      'eu',
+      'be',
+    ])
   })
 
   it('offers the EU first until the reader adds it', () => {
@@ -63,25 +73,24 @@ describe('suggestLanguages', () => {
   it('offers the reader’s own languages first, with no place', () => {
     expect(
       suggestLanguages({
-        home: 'de',
-        places: [],
+        places: ['de'],
         languages: ['fr'],
         own: ['fr-FR', 'en-GB', 'en'],
       }),
     ).toEqual([{language: 'en'}, {language: 'de', from: 'de'}])
   })
 
-  it('suggests the languages of home and places, once, leaving out chosen', () => {
+  it('suggests the languages of the places, once, leaving out chosen', () => {
     expect(
-      suggestLanguages({home: 'be', places: ['nl', 'de'], languages: ['en']}),
+      suggestLanguages({places: ['be', 'nl', 'de'], languages: ['en']}),
     ).toEqual([
       {language: 'nl', from: 'be'},
       {language: 'fr', from: 'be'},
       {language: 'de', from: 'be'},
     ])
-    expect(
-      suggestLanguages({home: 'nl', places: [], languages: ['en', 'nl']}),
-    ).toEqual([])
+    expect(suggestLanguages({places: ['nl'], languages: ['en', 'nl']})).toEqual(
+      [],
+    )
   })
 })
 
@@ -115,11 +124,10 @@ describe('searchPlaces', () => {
 })
 
 describe('placeSections', () => {
-  it('gives home, countries and the EU sections, once each, home first', () => {
+  it('gives countries and the EU sections, once each, in the reader’s order', () => {
     expect(
       placeSections({
-        home: 'nl',
-        places: ['eu', 'g', 'c:asia', 'de', 'nl'],
+        places: ['nl', 'eu', 'g', 'c:asia', 'de', 'nl'],
         languages: [],
         topics: [],
       }),
@@ -128,7 +136,7 @@ describe('placeSections', () => {
 
   it('measures progress from the answers', () => {
     expect(progressOf({})).toBe(6)
-    expect(progressOf({home: true, topics: true})).toBe(48)
+    expect(progressOf({places: true, topics: true})).toBe(55)
     expect(choseNothing({})).toBe(true)
     expect(choseNothing({topics: true})).toBe(false)
   })

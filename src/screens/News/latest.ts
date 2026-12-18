@@ -15,19 +15,13 @@ export type LatestItems = {
 }
 
 /**
- * The places Local has a section for, in the reader's order: their home
- * first, then the countries they added. Global news, the EU and continents
- * are not local, so they have none.
+ * The places Local has a section for: the countries the reader follows, in
+ * their order. Global news, the EU and continents are not local, so they
+ * have none.
  */
-export function localPlaces({
-  home,
-  places,
-}: {
-  home?: string
-  places: readonly string[]
-}): string[] {
+export function localPlaces({places}: {places: readonly string[]}): string[] {
   const out: string[] = []
-  for (const place of [home, ...places]) {
+  for (const place of places) {
     const code = place?.trim().toLowerCase()
     if (code && isCountry(code) && !out.includes(code)) out.push(code)
   }

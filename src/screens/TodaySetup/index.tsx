@@ -21,6 +21,8 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {useThemeName} from '#/features/news/dutch/queries'
+import {useNewsLocation} from '#/features/newsLocation'
+import {canLocate} from '#/features/newsLocation/position'
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {
   LanguagesQuestion,
@@ -45,6 +47,7 @@ import {
   ChecklistPanel,
   type ChecklistStatus,
 } from './Checklist'
+import {LocationStep} from './LocationStep'
 import {StepHeader} from './StepHeader'
 import {TopicsStep} from './TopicsStep'
 
@@ -57,8 +60,18 @@ const MIN_TOPICS = 3
 /** Enough newsrooms that no single one dominates. */
 const MIN_PUBLICATIONS = 5
 
-const STEPS = ['places', 'languages', 'topics', 'publications'] as const
-type Step = (typeof STEPS)[number]
+const ALL_STEPS = [
+  'location',
+  'places',
+  'languages',
+  'topics',
+  'publications',
+] as const
+type Step = (typeof ALL_STEPS)[number]
+/* Where the browser cannot give a location, setup does not ask for it. */
+const STEPS: readonly Step[] = canLocate()
+  ? ALL_STEPS
+  : ALL_STEPS.filter(step => step !== 'location')
 
 /** The route, for platforms where the shell does not take it over. */
 export function TodaySetupScreen({}: Props) {
@@ -68,9 +81,9 @@ export function TodaySetupScreen({}: Props) {
 }
 
 /**
- * The first run, taking over the whole window: one page each for places,
- * languages, topics and publications, with a checklist beside them that
- * fills as they go. Every page can be skipped.
+ * The first run, taking over the whole window: one page each for the
+ * reader's location, places, languages, topics and publications, with a
+ * checklist beside them that fills as they go. Every page can be skipped.
  * Then a short preparing moment, and Today with a welcome.
  */
 export function TodaySetupFlow() {
@@ -90,7 +103,9 @@ export function TodaySetupFlow() {
   const profile = useProfileQuery({did: currentAccount?.did})
   /* The checklist greets the reader by their display name. */
   const name = greetingName(profile.data?.displayName)
-  const [step, setStep] = useState<Step>('places')
+  const [step, setStep] = useState<Step>(STEPS[0])
+  const {location} = useNewsLocation()
+  const shared = location.status === 'shared'
   /* Counted here, not on the page, so the checklist is right from the start. */
   const {follows} = usePublisherSuggestions(preferences)
   const [preparing, setPreparing] = useState<NewsPreferences | null>(null)
@@ -118,6 +133,7 @@ export function TodaySetupFlow() {
    * a reload. Nothing is chosen for the reader: every field starts empty.
    */
   const chosen: Record<Step, number> = {
+    location: shared ? 1 : 0,
     places: preferences.places.length,
     languages: preferences.languages.length,
     topics: preferences.topics.length,
@@ -125,6 +141,7 @@ export function TodaySetupFlow() {
   }
   /* What each step needs before leaving it asks nothing. */
   const stepAnswered: Record<Step, boolean> = {
+    location: shared,
     places: chosen.places > 0,
     /* One language is enough: there is no minimum beyond that. */
     languages: chosen.languages > 0,
@@ -132,7 +149,6 @@ export function TodaySetupFlow() {
     publications: chosen.publications >= MIN_PUBLICATIONS,
   }
   const answered: Record<AnsweredKey, boolean> = {
-    home: !!preferences.home,
     places: stepAnswered.places,
     languages: stepAnswered.languages,
     topics: chosen.topics > 0,
@@ -153,10 +169,10 @@ export function TodaySetupFlow() {
   }
   /*
    * Leaving a step with nothing chosen asks first, with a reason that step
-   * matters to the reader.
+   * matters to the reader. Not the location: "Not now" is its own answer.
    */
   const [leavingTo, setLeavingTo] = useState<Step | undefined>()
-  const needsConfirm = !stepAnswered[step]
+  const needsConfirm = step !== 'location' && !stepAnswered[step]
   const next = () => {
     if (needsConfirm) {
       setLeavingTo(undefined)
@@ -223,8 +239,16 @@ export function TodaySetupFlow() {
     )
   }
 
+  /* "Not now" on the location step: it counts as skipped, and setup moves on. */
+  const notNow = () => {
+    setDecided(d => ({...d, location: 'skipped'}))
+    advance()
+  }
+
   const page = (() => {
     switch (step) {
+      case 'location':
+        return <LocationStep places={preferences.places} onNotNow={notNow} />
       case 'places':
         return (
           <>
@@ -287,7 +311,7 @@ export function TodaySetupFlow() {
       inDrawer={inDrawer}
       step={step}
       onBack={index > 0 ? () => go(STEPS[index - 1]) : undefined}
-      onSkip={!stepAnswered[step] ? skip : undefined}
+      onSkip={needsConfirm ? skip : undefined}
       onNext={next}
     />
   )
@@ -393,9 +417,9 @@ function SkipPrompt({
     switch (step) {
       case 'places':
         return {
-          title: l`Skip locations?`,
+          title: l`Skip places?`,
           description: l`Add the places you care about – where you live, where you’re from, where you travel – and we’ll show you news and publications from there, so you never miss what’s happening. ${later}`,
-          back: l`Add locations`,
+          back: l`Add places`,
           some: false,
         }
       case 'languages':
@@ -592,15 +616,24 @@ function useChecklist({
     key,
     title,
     status: status(key),
-    count: chosen[key],
+    /* Sharing a location is yes or no, not a number of choices. */
+    count: key === 'location' ? 0 : chosen[key],
     done: status(key) === 'done',
   })
-  return [
-    item('places', l`Locations`),
-    item('languages', l`Languages`),
-    item('topics', l`Topics`),
-    item('publications', l`Publications`),
-  ]
+  return STEPS.map(key => {
+    switch (key) {
+      case 'location':
+        return item(key, l`Your location`)
+      case 'places':
+        return item(key, l`Places`)
+      case 'languages':
+        return item(key, l`Languages`)
+      case 'topics':
+        return item(key, l`Topics`)
+      case 'publications':
+        return item(key, l`Publications`)
+    }
+  })
 }
 
 /** The names of the sections Today will have, in page order. */

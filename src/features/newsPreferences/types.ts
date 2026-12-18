@@ -9,9 +9,12 @@
  * `account.ts` says how all of this is saved on the account.
  */
 export type NewsPreferences = {
-  /** Where the reader lives: a country code, or none yet. */
-  home?: string
-  /** Other places the reader follows, in the order added. */
+  /**
+   * The places the reader wants news from, in the order added. There is no
+   * separate home any more (Barry, 2026-12-18): a country saved by the old
+   * "Where do you live?" is the first place, and stays the account's home
+   * interest for Mu Social until the reader takes it out.
+   */
   places: string[]
   /** ISO 639-1 codes of the languages the reader reads news in. */
   languages: string[]

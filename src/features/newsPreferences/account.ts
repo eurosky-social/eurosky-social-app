@@ -16,8 +16,11 @@ import {DEFAULT_NEWS_PREFERENCES, type NewsPreferences} from './types'
  * account, in the schema the news tab uses (EUR-847). They live in the
  * private `app.bsky.news.prefs` preference:
  *
- * - Home and the other places are `interests`, one per place, so the news
- *   tab shows the same places. Home is the interest with the id `home`.
+ * - The places are `interests`, one per place, so the news tab shows the
+ *   same places. A country the reader gave as where they live, before that
+ *   question went (2026-12-18), is the interest with the id `home`: it reads
+ *   as the first place here, and Mu Social's news tab still reads it as home
+ *   until the reader takes that country out. No new home is ever written.
  * - Topics and languages are the top-level `topics` and `languages`, which
  *   the news feed reads too.
  * - Whether setup ran and the welcome was seen are NUX flags (`flags.ts`),
@@ -102,12 +105,15 @@ function placesOf(interests: NewsInterest[]) {
  * The interests with the reader's places written in. Interests keep their
  * order and everything the news tab set on them; only countries the reader
  * took out are removed, with the places inside them, and an interest left
- * with no countries goes. New places are added at the end, Home first.
+ * with no countries goes. New places are added at the end. The home interest
+ * stays while its country is still a place, and goes when it is taken out.
  */
 function withPlaces(
   interests: NewsInterest[],
-  {home, places}: Pick<NewsPreferences, 'home' | 'places'>,
+  {places}: Pick<NewsPreferences, 'places'>,
 ): NewsInterest[] {
+  const saved = interests.find(i => i.id === HOME_INTEREST)?.countries[0]
+  const home = saved && places.includes(saved) ? saved : undefined
   const wanted = places.filter(place => place !== home)
   const out: NewsInterest[] = []
   for (const interest of interests) {
@@ -207,13 +213,15 @@ export function fromAccount(
 ): NewsPreferences {
   const flagged = onboardedFromNuxs(nuxs)
   const saved = placesOf(prefs.interests)
+  /* Where the reader said they live is their first place. */
   const home = saved.home ?? prefs.home
-  const places = [...saved.places, ...(prefs.places ?? [])].filter(
-    (place, i, all) => place !== home && all.indexOf(place) === i,
-  )
+  const places = [
+    ...(home ? [home] : []),
+    ...saved.places,
+    ...(prefs.places ?? []),
+  ].filter((place, i, all) => all.indexOf(place) === i)
   return {
     ...DEFAULT_NEWS_PREFERENCES,
-    home,
     places,
     languages: prefs.languages,
     // "All topics" is the news feed's own setting, not a topic.

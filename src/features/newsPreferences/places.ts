@@ -244,32 +244,34 @@ export function globeOf(id: string) {
 }
 
 /**
- * Up to `max` places to suggest under the place picker: neighbours of the
- * reader's home and places first, then big European countries, with global
- * news a few in. Never one already chosen, nor home itself.
+ * Up to `max` places to suggest under the place picker: the country the
+ * reader is in first, when we know it, then the EU, neighbours of that
+ * country and of their places, then big European countries, with global
+ * news a few in. Never one already chosen.
  */
 export function suggestPlaces({
-  home,
   places,
-  fallbackHome,
+  here,
   max = 6,
 }: {
-  home?: string
   places: readonly string[]
-  /** Used for neighbours when the reader has not said where they live. */
-  fallbackHome?: string
+  /**
+   * The country the reader is in: from the location they shared, else a
+   * guess from the device's region setting. Never added for them.
+   */
+  here?: string
   max?: number
 }): string[] {
   const out: string[] = []
   const add = (id: string) => {
     if (out.length >= max) return
-    if (id === home || places.includes(id) || out.includes(id)) return
+    if (places.includes(id) || out.includes(id)) return
     out.push(id)
   }
-  /* The EU is where most readers start, so it is offered first. */
+  if (here && isCountry(here)) add(here)
+  /* The EU is where most readers start, so it comes next. */
   add(EU)
-  const anchor = home ?? fallbackHome
-  for (const place of [anchor, ...places]) {
+  for (const place of [here, ...places]) {
     if (!place) continue
     for (const near of NEAR[place] ?? []) add(near)
   }
@@ -285,18 +287,15 @@ export function suggestPlaces({
 
 /**
  * Languages to suggest, leaving out those chosen: first the reader's own
- * (their app and device languages), then those of where they live and the
- * places they follow, each with the place that suggested it. Their own come
- * with no place.
+ * (their app and device languages), then those of the places they follow,
+ * each with the place that suggested it. Their own come with no place.
  */
 export function suggestLanguages({
-  home,
   places,
   languages,
   own = [],
   max = 6,
 }: {
-  home?: string
   places: readonly string[]
   languages: readonly string[]
   /** The reader's app and device languages, most likely first. */
@@ -311,8 +310,7 @@ export function suggestLanguages({
     if (out.some(o => o.language === language)) continue
     out.push({language})
   }
-  for (const place of [home, ...places]) {
-    if (!place) continue
+  for (const place of places) {
     for (const language of COUNTRY_LANGUAGES[place] ?? []) {
       if (out.length >= max) return out
       if (languages.includes(language)) continue

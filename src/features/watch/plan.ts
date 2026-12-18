@@ -41,9 +41,7 @@ const FRESH_WINDOW = 7 * 24 * HOUR
 export type WatchReader = {
   /** Publications the reader follows, by DID. */
   followed: ReadonlySet<string>
-  /** Home country, ISO 3166-1 alpha-2, lower case. */
-  home?: string
-  /** Every other country the reader follows. */
+  /** The countries of the places the reader follows, lower case. */
   places: readonly string[]
   /** News languages, base codes (`en`). */
   languages: readonly string[]
@@ -99,11 +97,7 @@ export function readerScore(video: WatchVideo, reader: WatchReader) {
   const language = video.language ?? publication?.language?.toLowerCase()
   return (
     (reader.followed.has(video.did) ? 4 : 0) +
-    (country && country === reader.home
-      ? 2
-      : country && reader.places.includes(country)
-        ? 1.5
-        : 0) +
+    (country && reader.places.includes(country) ? 2 : 0) +
     (language && reader.languages.includes(language) ? 1 : 0)
   )
 }
@@ -161,7 +155,7 @@ export function planWatch<T extends WatchVideo>(
   const ranked = rankForReader(landscape, reader, now)
   const lead = ranked[0] ?? null
 
-  const countries = [...(reader.home ? [reader.home] : []), ...reader.places]
+  const countries = reader.places
   const all: Record<WatchShelfId, T[]> = {
     trending: landscape
       .map(video => ({video, score: trendScore(video, now)}))

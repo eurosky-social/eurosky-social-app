@@ -79,13 +79,13 @@ describe('rankWithLocalBoost', () => {
     const foreign = story('foreign', {outlets: 10})
     const local = story('local', {outlets: 8, countries: ['de']})
     expect(
-      rankWithLocalBoost([foreign, local], 'de', NOW).map(s => s.key),
+      rankWithLocalBoost([foreign, local], ['de'], NOW).map(s => s.key),
     ).toEqual(['local', 'foreign'])
   })
   it('does not lift a local story past a much bigger one', () => {
     const big = story('big', {outlets: 30})
     const local = story('local', {outlets: 8, countries: ['DE']})
-    expect(rankWithLocalBoost([local, big], 'de', NOW)[0].key).toBe('big')
+    expect(rankWithLocalBoost([local, big], ['de'], NOW)[0].key).toBe('big')
   })
 })
 
@@ -108,12 +108,14 @@ describe('planTodayEdition', () => {
     const shared = story('shared', {outlets: 20, countries: ['de']})
     const plan = planTodayEdition({
       top: [shared, story('t1'), story('t2')],
-      place: [
-        shared,
-        story('p1', {countries: ['de']}),
-        story('p2', {countries: ['fr']}),
-      ],
-      country: 'de',
+      places: {
+        countries: ['de'],
+        stories: [
+          shared,
+          story('p1', {countries: ['de']}),
+          story('p2', {countries: ['fr']}),
+        ],
+      },
       topics: [{slug: 'climate', stories: [story('t1'), story('c1')]}],
       discussed: [story('c1'), story('d1')],
       sport: [story('s1')],
@@ -128,21 +130,20 @@ describe('planTodayEdition', () => {
       plan.sections.map(s => [s.id.kind, s.stories.map(x => x.key)]),
     ).toEqual([
       ['top', ['shared', 't1', 't2']],
-      ['place', ['p1']],
+      ['places', ['p1']],
       ['topic', ['c1']],
       ['discussed', ['c1', 'd1']],
       ['sport', ['s1']],
       ['different', ['a1']],
     ])
   })
-  it('puts the other places together in one section, after Your place', () => {
+  it('puts every place together in one local section', () => {
     const plan = planTodayEdition({
       top: [story('t1')],
-      place: [story('nl1', {countries: ['nl']})],
-      country: 'nl',
       places: {
-        countries: countriesOfPlaces(['ie', 'eu'], 'nl'),
+        countries: countriesOfPlaces(['nl', 'ie', 'eu']),
         stories: [
+          story('nl1', {countries: ['nl']}),
           story('ie1', {countries: ['ie']}),
           story('us1', {countries: ['us']}),
           story('be1', {countries: ['be']}),
@@ -158,16 +159,15 @@ describe('planTodayEdition', () => {
       plan.sections.map(s => [s.id.kind, s.stories.map(x => x.key)]),
     ).toEqual([
       ['top', ['t1']],
-      ['place', ['nl1']],
-      ['places', ['ie1', 'be1', 'fr1']],
+      /* A lead and a whole number of rows: three of the four. */
+      ['places', ['nl1', 'ie1', 'be1']],
     ])
   })
 
   it('shows a section for every topic, and no sport unless given', () => {
     const plan = planTodayEdition({
       top: [],
-      place: [],
-      country: 'de',
+      places: {countries: ['de'], stories: []},
       topics: ['a', 'b', 'c', 'd', 'e'].map(slug => ({
         slug,
         stories: [story(slug)],
@@ -189,7 +189,6 @@ describe('planTodayEdition', () => {
     const ranked = Array.from({length: 12}, (_, i) => story(`d${i}`))
     const plan = planTodayEdition({
       top: ranked.slice(0, 5),
-      place: [],
       topics: [],
       discussed: ranked,
       different: [],
@@ -204,7 +203,6 @@ describe('planTodayEdition', () => {
   it('ends a section of cards on a whole row', () => {
     const plan = planTodayEdition({
       top: [],
-      place: [],
       topics: [
         {slug: 'five', stories: ['1', '2', '3', '4', '5'].map(k => story(k))},
         {
@@ -231,17 +229,16 @@ describe('planTodayEdition', () => {
   it('lifts stories in the reader’s topics in Top stories', () => {
     const ranked = rankWithLocalBoost(
       [story('plain'), story('mine', {theme: 'science'})],
-      'de',
+      ['de'],
       NOW,
       ['science'],
     )
     expect(ranked[0].key).toBe('mine')
   })
 
-  it('has no local section when the reader’s country is unknown', () => {
+  it('has no local section when the reader follows no places', () => {
     const plan = planTodayEdition({
       top: [story('t1')],
-      place: [story('de1', {countries: ['de']})],
       topics: [],
       discussed: [],
       different: [],
@@ -253,8 +250,7 @@ describe('planTodayEdition', () => {
   it('shows stories from followed publications after local news', () => {
     const plan = planTodayEdition({
       top: [story('t1')],
-      place: [story('nl1', {countries: ['nl']})],
-      country: 'nl',
+      places: {countries: ['nl'], stories: [story('nl1', {countries: ['nl']})]},
       publications: [story('t1'), story('small1'), story('small2')],
       topics: [],
       discussed: [],
@@ -265,7 +261,7 @@ describe('planTodayEdition', () => {
       plan.sections.map(s => [s.id.kind, s.stories.map(x => x.key)]),
     ).toEqual([
       ['top', ['t1']],
-      ['place', ['nl1']],
+      ['places', ['nl1']],
       ['publications', ['small1', 'small2']],
     ])
   })
@@ -273,8 +269,7 @@ describe('planTodayEdition', () => {
   it('pins a breaking lead above Top stories', () => {
     const plan = planTodayEdition({
       top: [story('news', {outlets: 15, firstAgeHours: 1}), story('t1')],
-      place: [],
-      country: 'de',
+      places: {countries: ['de'], stories: []},
       topics: [],
       discussed: [],
       sport: [],
@@ -287,12 +282,12 @@ describe('planTodayEdition', () => {
 })
 
 describe('countriesOfPlaces', () => {
-  it('spreads the EU and continents into countries, without home or global', () => {
-    const countries = countriesOfPlaces(['g', 'eu', 'ie', 'gb'], 'de')
+  it('spreads the EU and continents into countries, without global', () => {
+    const countries = countriesOfPlaces(['g', 'eu', 'ie', 'gb'])
     expect(countries).toContain('fr')
     expect(countries).toContain('gb')
-    expect(countries).not.toContain('de')
-    expect(countries).toHaveLength(27)
+    expect(countries).toContain('de')
+    expect(countries).toHaveLength(28)
     expect(countriesOfPlaces(['g'])).toEqual([])
   })
 })

@@ -27,7 +27,8 @@ import {useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 
-export type ChecklistKey = 'places' | 'languages' | 'topics' | 'publications'
+export type ChecklistKey =
+  'location' | 'places' | 'languages' | 'topics' | 'publications'
 
 export type ChecklistStatus = 'waiting' | 'active' | 'done' | 'skipped'
 

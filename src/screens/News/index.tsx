@@ -26,7 +26,7 @@ import {type NewsTab, NewsTabs} from './Tabs'
 
 /**
  * Local: the newest articles and videos from publications in the reader's
- * places, a section a place, their home first. Not ranked: newest first.
+ * places, a section a place, in their order. Not ranked: newest first.
  */
 export function NewsLocalScreen() {
   const {t: l, i18n} = useLingui()

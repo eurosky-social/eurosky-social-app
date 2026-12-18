@@ -27,7 +27,7 @@ export function WatchScreen() {
   const {t: l} = useLingui()
   useSetTitle(l({message: 'Videos', context: 'news app navigation: videos'}))
   const surfaces = useNewsSurfaces()
-  const {plan, home, isLoading, isError, updatedAt, refetch} = useWatch()
+  const {plan, place, isLoading, isError, updatedAt, refetch} = useWatch()
   const shelfTitle = useShelfTitle()
   const {hasSession} = useSession()
 
@@ -35,7 +35,7 @@ export function WatchScreen() {
     <Section
       key={id}
       testID={`watchShelf-${id}`}
-      title={shelfTitle(id, home)}
+      title={shelfTitle(id, place)}
       layout={id === 'shorts' ? 'coverRow' : 'grid'}
       coverSize="medium"
       maxRows={id === 'shorts' ? 1 : 2}
@@ -45,7 +45,7 @@ export function WatchScreen() {
       renderItem={video => <VideoCard video={video.card} />}
       actions={[
         {
-          label: l`See all: ${shelfTitle(id, home)}`,
+          label: l`See all: ${shelfTitle(id, place)}`,
           text: l({message: 'See all', context: 'Watch shelf: open its page'}),
           to: `/watch/${id}`,
         },

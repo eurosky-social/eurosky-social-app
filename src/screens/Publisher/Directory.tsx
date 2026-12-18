@@ -4,7 +4,6 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {useInfiniteScroll} from '#/lib/hooks/useInfiniteScroll'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
-import {deviceLocales} from '#/locale/deviceLocales'
 import {codeToLanguageName, regionName} from '#/locale/helpers'
 import {
   PublisherCover,
@@ -31,6 +30,8 @@ import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
 import {useNewsPreferences} from '#/features/newsPreferences'
 import {useExcludedPublications} from '#/features/newsPreferences/excluded'
 import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {isCountry} from '#/features/newsPreferences/places'
+import {placeSections} from '#/features/newsPreferences/today'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
 import {
   byFollowers,
@@ -43,7 +44,7 @@ import {
   type Publisher,
   usePublisherRegistry,
 } from '#/features/publishers/registry'
-import {countryCode, knownTopics} from '#/features/today/personalise'
+import {knownTopics} from '#/features/today/personalise'
 import {countriesOfPlaces, TODAY_TOPIC_COUNT} from '#/features/today/plan'
 
 /** Search results at first, and added near the end of the list. */
@@ -99,16 +100,19 @@ export function PublisherDirectoryScreen() {
   )
 
   /*
-   * The reader's choices from news setup. Without them: the device's
-   * country, the news languages' own fallbacks, and the busiest topics.
+   * The reader's choices from news setup. Without them: no place rows, the
+   * news languages' own fallbacks, and the busiest topics. Local rows come
+   * only from the places the reader follows (Barry, 2026-12-18): one country
+   * gets its own row, local titles first; more places share one row.
    */
   const {preferences} = useNewsPreferences()
+  const localPlaces = placeSections(preferences)
   const country =
-    countryCode(preferences.home) ??
-    deviceLocales[0]?.regionCode?.toLowerCase() ??
-    undefined
+    localPlaces.length === 1 && isCountry(localPlaces[0])
+      ? localPlaces[0]
+      : undefined
   /* The EU and continents count as their countries; Global adds none. */
-  const places = countriesOfPlaces(preferences.places, country)
+  const places = countriesOfPlaces(preferences.places)
   const languages = useNewsLanguages()
   const themesQuery = useDutchThemesQuery()
   const chosenTopics = knownTopics(

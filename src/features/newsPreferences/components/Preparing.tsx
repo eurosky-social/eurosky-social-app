@@ -57,11 +57,8 @@ export function Preparing({
   const themeName = useThemeName()
   const list = useListFormat()
 
-  const places = placeSections(preferences).filter(p => p !== preferences.home)
+  const places = placeSections(preferences)
   const steps: string[] = [l`Reading today’s stories`]
-  if (preferences.home) {
-    steps.push(l`Finding the news from ${placeName(preferences.home)}`)
-  }
   if (places.length > 0) {
     steps.push(l`Adding ${list(places.map(placeName))}`)
   }

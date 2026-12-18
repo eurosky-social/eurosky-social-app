@@ -14,8 +14,8 @@ import {useListFormat, usePlaceNames} from '#/features/newsPreferences/names'
 import {Block} from './parts'
 
 /**
- * What the reader's news is made from: their home, the other places they
- * follow, their languages and their topics, with Edit to change them on
+ * What the reader's news is made from: the places they follow, their
+ * languages and their topics, with Edit to change them on
  * “What’s in your Today”.
  */
 export function YourNewsBlock() {
@@ -27,7 +27,7 @@ export function YourNewsBlock() {
   const themeName = useThemeName()
   const place = (id: string) =>
     [placeIcon(id), placeName(id)].filter(Boolean).join(' ')
-  const places = preferences.places.filter(id => id !== preferences.home)
+  const places = preferences.places
   return (
     <Block
       testID="youNews"
@@ -47,11 +47,6 @@ export function YourNewsBlock() {
         </Link>
       }>
       <SectionListPanel>
-        <Row label={l`Home`}>
-          <Value
-            text={preferences.home ? place(preferences.home) : undefined}
-          />
-        </Row>
         <Row label={l`Places you follow`}>
           {places.length > 0 ? (
             <Chips items={places.map(id => ({key: id, text: place(id)}))} />
