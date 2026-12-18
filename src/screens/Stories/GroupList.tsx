@@ -1,4 +1,5 @@
 import {ActivityIndicator, View} from 'react-native'
+import {useLingui} from '@lingui/react/macro'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
@@ -6,7 +7,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {List} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
 import * as Layout from '#/components/Layout'
-import {BackBar} from '#/components/news/BackBar'
+import {PageHeader} from '#/components/news/PageHeader'
 import {
   Section,
   SectionColumn,
@@ -64,6 +65,7 @@ type Item =
  */
 export function StoriesGroupScreen({route}: Props) {
   const {id, query} = groupFromParam(route.params.group)
+  const {t: l} = useLingui()
   const title = useStoryGroupTitle()(id)
   useSetTitle(title)
   const surfaces = useNewsSurfaces()
@@ -114,17 +116,27 @@ export function StoriesGroupScreen({route}: Props) {
       testID="storiesGroupScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <BackBar title={title} />
       <List
+        ListHeaderComponent={
+          <SectionColumn spaced>
+            <PageHeader
+              back={{
+                to: '/news',
+                label: l`Back to News`,
+                text: l({
+                  message: 'News',
+                  context: 'news app navigation: the big news stories',
+                }),
+              }}
+              title={title}
+            />
+          </SectionColumn>
+        }
         data={items}
         keyExtractor={(item: Item) => item.key}
         renderItem={({item}: {item: Item}) => (
           <SectionColumn spaced={item.type === 'lead'}>
-            <GroupListItem
-              item={item}
-              title={title}
-              onRetry={() => void stories.refetch()}
-            />
+            <GroupListItem item={item} onRetry={() => void stories.refetch()} />
           </SectionColumn>
         )}
         refreshing={stories.isRefetching && !stories.isFetchingNextPage}
@@ -136,7 +148,7 @@ export function StoriesGroupScreen({route}: Props) {
         }}
         onEndReachedThreshold={2}
         style={[{backgroundColor: surfaces.page}]}
-        contentContainerStyle={[a.pt_xl, a.pb_5xl]}
+        contentContainerStyle={[a.pb_5xl]}
         desktopFixedHeight
         sideBorders={false}
       />
@@ -144,22 +156,12 @@ export function StoriesGroupScreen({route}: Props) {
   )
 }
 
-function GroupListItem({
-  item,
-  title,
-  onRetry,
-}: {
-  item: Item
-  title: string
-  onRetry: () => void
-}) {
+function GroupListItem({item, onRetry}: {item: Item; onRetry: () => void}) {
   const t = useTheme()
   switch (item.type) {
     case 'lead':
       return (
         <Section
-          title={title}
-          titleSize="display"
           layout="priority"
           items={item.cards}
           keyExtractor={card => card.key}

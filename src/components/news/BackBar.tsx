@@ -1,34 +1,29 @@
 import {View} from 'react-native'
 
-import {atoms as a, useGutters} from '#/alf'
-import * as Layout from '#/components/Layout'
-import {SectionColumn} from '#/components/news/section'
+import {atoms as a, useBreakpoints} from '#/alf'
+import {BackButton} from '#/components/news/BackButton'
+import {DATE_LINE_HEIGHT, pageTopSpace} from '#/components/news/PageHeader'
 
 /**
- * The slim bar with a back button at the top of a news page one level down,
- * such as a story, an article or a video. The bar spans the page like any
- * header, but its back button and title sit in the page column every news
- * page shares, so they line up with the content below.
+ * The top of a reading page (a story, an article, a video): only a button
+ * back to wherever the reader came from. The page's headline is its title,
+ * so there is no header to repeat it. The button sits where a main page's
+ * date line does, so it never moves between pages. Put it first inside the
+ * page column.
  */
-export function BackBar({title}: {title: string}) {
-  const {paddingLeft, paddingRight} = useGutters([0, 'base'])
+export function BackBar() {
+  const {gtMobile} = useBreakpoints()
   return (
-    <Layout.Header.Outer>
-      <View
-        style={[
-          a.flex_1,
-          {marginLeft: -paddingLeft, marginRight: -paddingRight},
-        ]}>
-        <SectionColumn>
-          <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-            <Layout.Header.BackButton />
-            <Layout.Header.Content>
-              <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
-            </Layout.Header.Content>
-            <Layout.Header.Slot />
-          </View>
-        </SectionColumn>
-      </View>
-    </Layout.Header.Outer>
+    <View
+      style={[
+        a.justify_center,
+        {
+          height: DATE_LINE_HEIGHT,
+          marginTop: pageTopSpace(gtMobile),
+          marginBottom: gtMobile ? 32 : 20,
+        },
+      ]}>
+      <BackButton testID="newsBackBar" />
+    </View>
   )
 }

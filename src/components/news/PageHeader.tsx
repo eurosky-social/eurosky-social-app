@@ -3,9 +3,8 @@ import {useLingui} from '@lingui/react/macro'
 
 import {dateDiff, useGetTimeAgo} from '#/lib/hooks/useTimeAgo'
 import {useTickEveryMinute} from '#/state/shell/tick-every-minute'
-import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
-import {ArrowLeft_Stroke2_Corner0_Rounded as ArrowLeft} from '#/components/icons/Arrow'
-import {Link} from '#/components/Link'
+import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {BackButton} from '#/components/news/BackButton'
 import {Text} from '#/components/Typography'
 
 /**
@@ -25,9 +24,9 @@ import {Text} from '#/components/Typography'
  * page name never jumps when moving between pages: the date line is always
  * one line, and an action on it never makes it taller.
  *
- * A page one level down that keeps this header (All publications) passes
- * `back`, which takes the date line's place. Other pages one level down keep
- * the slim back bar instead.
+ * A page one level down passes `back`, a secondary button to the page
+ * above that takes the date line's place. Reading pages (a story, an
+ * article, a video) have no header and show only `BackBar`'s button.
  */
 export function PageHeader({
   title,
@@ -63,7 +62,7 @@ export function PageHeader({
    * header stays the size of every other page's.
    */
   aside?: React.ReactNode
-  /** A link back to the page above, in place of the date line. */
+  /** A button back to the page above, in place of the date line. */
   back?: {to: string; label: string; text: string}
   /** Under the description, such as a search box. */
   children?: React.ReactNode
@@ -111,27 +110,19 @@ export function PageHeader({
   const dateRow = (
     <View style={[a.flex_row, a.align_center, a.gap_xs]}>
       {back ? (
-        <Link
-          testID={`${testID}-back`}
-          to={back.to}
-          label={back.label}
-          style={[a.flex_row, a.align_center, a.gap_xs]}>
-          {({hovered, pressed}) => (
-            <>
-              <ArrowLeft size="sm" fill={t.atoms.text_contrast_medium.color} />
-              <Text
-                style={[
-                  lineStyle,
-                  (hovered || pressed) && [
-                    t.atoms.text,
-                    web({textDecorationLine: 'underline'}),
-                  ],
-                ]}>
-                {back.text}
-              </Text>
-            </>
-          )}
-        </Link>
+        /*
+         * The button is taller than the date line it stands in for, so it
+         * is centred on a line of the date line's height and reaches past
+         * it: the page name below starts where it does on every other page.
+         */
+        <View style={[a.justify_center, {height: DATE_LINE_HEIGHT}]}>
+          <BackButton
+            testID={`${testID}-back`}
+            to={back.to}
+            label={back.label}
+            text={back.text}
+          />
+        </View>
       ) : (
         <Text
           testID={`${testID}-date`}
@@ -170,7 +161,7 @@ export function PageHeader({
   return (
     <View
       testID={testID}
-      style={[{gap}, topSpace && {paddingTop: gtMobile ? 56 : 32}, style]}>
+      style={[{gap}, topSpace && {paddingTop: pageTopSpace(gtMobile)}, style]}>
       {aside && gtMobile ? (
         <View
           style={[
@@ -217,6 +208,16 @@ export function PageHeader({
  * it: enough for a greeting with a short name on one line.
  */
 const TITLE_MIN_WIDTH = 600
+
+/** The space above every main page's header, and above a reading page's back button. */
+export function pageTopSpace(gtMobile: boolean) {
+  return gtMobile ? 56 : 32
+}
+
+/** The date line's height: `text_md` set `leading_snug`, as `Text` sets it. */
+export const DATE_LINE_HEIGHT = Math.round(
+  a.text_md.fontSize * a.leading_snug.lineHeight,
+)
 
 /** Under a minute ago, or a clock a little ahead of the server's. */
 function isRecent(updatedAt: number, now: Date) {

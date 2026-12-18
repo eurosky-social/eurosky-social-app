@@ -72,10 +72,10 @@ export function WatchVideoScreen({
       testID="watchVideoScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <BackBar title={l({message: 'Video', context: 'video page header'})} />
       <Layout.Content>
-        <View style={[a.pt_lg, a.pb_5xl]}>
+        <View style={[a.pb_5xl]}>
           <StoriesWidth>
+            <BackBar />
             {post ? (
               <VideoPage key={post.uri} post={post} rkey={rkey} />
             ) : query.isError ? (

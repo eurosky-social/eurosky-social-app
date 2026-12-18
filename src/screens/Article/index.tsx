@@ -61,10 +61,10 @@ export function ArticleScreen({route}: Props) {
       testID="articleScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <BackBar title={l`Article`} />
       <Layout.Content>
-        <View style={[a.pt_lg, a.pb_5xl]}>
+        <View style={[a.pb_5xl]}>
           <StoriesWidth>
+            <BackBar />
             {!url ? (
               <ArticleNotFound url="" />
             ) : lookup.isError ? (

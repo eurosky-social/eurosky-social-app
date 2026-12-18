@@ -99,10 +99,10 @@ export function StoryScreen({route, navigation}: Props) {
       testID="storyScreen"
       noCenterBorders
       style={{backgroundColor: surfaces.page}}>
-      <BackBar title={l`Story`} />
       <Layout.Content>
-        <View style={[a.pt_lg, a.pb_5xl]}>
+        <View style={[a.pb_5xl]}>
           <StoriesWidth>
+            <BackBar />
             {story.isError ? (
               isNewsNotFoundError(story.error) ? (
                 <StoryNotFound />
