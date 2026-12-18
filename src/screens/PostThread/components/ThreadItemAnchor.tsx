@@ -8,6 +8,7 @@ import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {
+  getShadowedPostRecord,
   POST_TOMBSTONE,
   type Shadow,
   usePostShadow,
@@ -200,7 +201,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const feedItem = useFeedItemFeedback()
 
   const post = postShadow
-  const record = item.value.post.record
+  const record = getShadowedPostRecord(postShadow, item.value.post.record)
   const postNumbering = item.value
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation

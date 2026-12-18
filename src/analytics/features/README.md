@@ -13,7 +13,8 @@ Policy:
   notifications) are available too.
 - Experimental galleries, language detection, known-liker displays, follow
   sorting, Following v2, mandatory onboarding interests, Atmosphere Explore,
-  share destinations, post view counts and web list virtualization stay off.
+  post view counts, polls, post images, the app QR card, Atmosphere embeds,
+  the edit announcement and web list virtualization stay off. Post editing is on.
   Following v2's existing e2e override remains.
 - The moderation inbox stays off through the fork-only
   `ModerationInboxEnable` flag. Upstream released it without a flag, but it

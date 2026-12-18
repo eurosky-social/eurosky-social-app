@@ -8,9 +8,11 @@ import {atoms as a, useAlf, type ViewStyleProp} from '#/alf'
 import {useNativeFontScale} from '#/alf/util/dimensions'
 import {BotBadge, BotBadgeButton, isBotAccount} from '#/components/BotBadge'
 import {CakeDayBadge} from '#/components/CakeDayBadge'
+import {SupporterBadge} from '#/components/SupporterBadge'
 import {useSimpleVerificationState} from '#/components/verification'
 import {VerificationCheck} from '#/components/verification/VerificationCheck'
 import {VerificationCheckButton} from '#/components/verification/VerificationCheckButton'
+import {useIsSupporter} from '#/features/supporter'
 import type * as bsky from '#/types/bsky'
 
 export type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
@@ -62,8 +64,11 @@ export function ProfileBadges({
   const verification = useSimpleVerificationState({profile})
   const tick = useTickEveryMinute(Boolean(shadowed.createdAt))
   const showCake = isCakeDay(shadowed.createdAt, tick || Date.now())
+  const isSupporter = useIsSupporter(profile.did)
+  // In render order: the supporter mark sits right after the check.
   const badgeVisibility = [
     verification.showBadge,
+    isSupporter,
     isBotAccount(shadowed),
     showCake,
   ]
@@ -115,34 +120,38 @@ export function ProfileBadges({
         style,
       ]}>
       {interactive ? (
-        <>
-          <VerificationCheckButton
-            profile={shadowed}
-            width={verificationIconWidth}
-            hitSlop={hitSlops[0]}
-          />
-          <BotBadgeButton
-            profile={shadowed}
-            width={botIconWidth}
-            hitSlop={hitSlops[1]}
-          />
-        </>
+        <VerificationCheckButton
+          profile={shadowed}
+          width={verificationIconWidth}
+          hitSlop={hitSlops[0]}
+        />
+      ) : verification.showBadge ? (
+        <VerificationCheck
+          verifier={verification.role === 'verifier'}
+          width={verificationIconWidth}
+        />
+      ) : null}
+      {isSupporter && (
+        <SupporterBadge
+          width={verificationIconWidth}
+          interactive={interactive}
+          hitSlop={hitSlops[1]}
+        />
+      )}
+      {interactive ? (
+        <BotBadgeButton
+          profile={shadowed}
+          width={botIconWidth}
+          hitSlop={hitSlops[2]}
+        />
       ) : (
-        <>
-          {verification.showBadge ? (
-            <VerificationCheck
-              verifier={verification.role === 'verifier'}
-              width={verificationIconWidth}
-            />
-          ) : null}
-          <BotBadge profile={shadowed} width={botIconWidth} />
-        </>
+        <BotBadge profile={shadowed} width={botIconWidth} />
       )}
       {showCake && (
         <CakeDayBadge
           width={botIconWidth}
           interactive={interactive}
-          hitSlop={hitSlops[2]}
+          hitSlop={hitSlops[3]}
         />
       )}
     </View>

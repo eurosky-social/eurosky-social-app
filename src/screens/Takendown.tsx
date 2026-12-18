@@ -13,7 +13,11 @@ import {
   MOD_PROXY_SERVICE,
 } from '#/lib/constants'
 import {cleanError} from '#/lib/strings/errors'
-import {useAppviewClient, useSession, useSessionApi} from '#/state/session'
+import {
+  useFirstPartyProxyClient,
+  useSession,
+  useSessionApi,
+} from '#/state/session'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {Logo} from '#/view/icons/Logo'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
@@ -22,9 +26,11 @@ import * as TextField from '#/components/forms/TextField'
 import {SimpleInlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {P, Text} from '#/components/Typography'
+import {Features, features} from '#/analytics/features'
 import {BRAND} from '#/config/brand'
 import {IS_WEB} from '#/env'
 import {tools} from '#/lexicons'
+import {navigate} from '#/Navigation'
 
 const COL_WIDTH = 400
 
@@ -35,7 +41,7 @@ export function Takendown() {
   const {gtMobile} = useBreakpoints()
   const {currentAccount} = useSession()
   const {logoutCurrentAccount} = useSessionApi()
-  const client = useAppviewClient()
+  const client = useFirstPartyProxyClient()
   const [isAppealling, setIsAppealling] = useState(false)
   const [reason, setReason] = useState('')
 
@@ -222,6 +228,27 @@ export function Takendown() {
                 </Trans>
               </P>
             )}
+
+            {!isAppealling &&
+              features.enabled(Features.ModerationInboxEnable) && (
+                <View style={[a.mt_lg]}>
+                  <Button
+                    variant="ghost"
+                    color="secondary"
+                    size="large"
+                    label={_(msg`View your moderation inbox`)}
+                    onPress={() =>
+                      void navigate({
+                        name: 'ModerationInbox',
+                        params: {tab: 'account'},
+                      })
+                    }>
+                    <ButtonText>
+                      <Trans>View your moderation inbox</Trans>
+                    </ButtonText>
+                  </Button>
+                </View>
+              )}
 
             {webLayout && (
               <View

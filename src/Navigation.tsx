@@ -9,6 +9,7 @@ import {
   createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs'
 import {
+  CommonActions,
   createNavigationContainerRef,
   DarkTheme,
   DefaultTheme,
@@ -16,6 +17,7 @@ import {
   NavigationContainer,
   StackActions,
 } from '@react-navigation/native'
+import {useQueryClient} from '@tanstack/react-query'
 
 import {timeout} from '#/lib/async/timeout'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
@@ -25,10 +27,13 @@ import {
   type ChatNotificationPayload,
   getNotificationPayload,
   isChatNotificationPayload,
+  isModerationNotificationPayload,
   notificationToURL,
   storePayloadForAccountSwitch,
+  takeStoredModerationPush,
 } from '#/lib/hooks/useNotificationHandler'
 import {useWebScrollRestoration} from '#/lib/hooks/useWebScrollRestoration'
+import {moderationPushDestination} from '#/lib/notifications/moderation'
 import {useCallOnce} from '#/lib/once'
 import {getCurrentRoute, getTabState, TabState} from '#/lib/routes/helpers'
 import {getNavigationActionFromPath, LINKING} from '#/lib/routes/linking'
@@ -110,6 +115,7 @@ import {ModerationInboxSettingsScreen} from '#/screens/ModerationInbox/Settings'
 import {Screen as ModerationInteractionSettings} from '#/screens/ModerationInteractionSettings'
 import {NotificationsScreen} from '#/screens/Notifications'
 import {NotificationsActivityListScreen} from '#/screens/Notifications/ActivityList'
+import {PostEditHistoryScreen} from '#/screens/Post/PostEditHistory'
 import {PostLikedByScreen} from '#/screens/Post/PostLikedBy'
 import {PostQuotesScreen} from '#/screens/Post/PostQuotes'
 import {PostRepostedByScreen} from '#/screens/Post/PostRepostedBy'
@@ -134,7 +140,6 @@ import {AppIconSettingsScreen} from '#/screens/Settings/AppIconSettings'
 import {AppPasswordsScreen} from '#/screens/Settings/AppPasswords'
 import {AutomationLabelSettingsScreen} from '#/screens/Settings/AutomationLabelSettings'
 import {ContentAndMediaSettingsScreen} from '#/screens/Settings/ContentAndMediaSettings'
-import {DecorationsSettingsScreen} from '#/screens/Settings/DecorationsSettings'
 import {ExternalMediaPreferencesScreen} from '#/screens/Settings/ExternalMediaPreferences'
 import {FindContactsSettingsScreen} from '#/screens/Settings/FindContactsSettings'
 import {FollowingFeedPreferencesScreen} from '#/screens/Settings/FollowingFeedPreferences'
@@ -150,6 +155,7 @@ import {ActivityNotificationSettingsScreen} from '#/screens/Settings/Notificatio
 import {PetCompanionSettingsScreen} from '#/screens/Settings/PetCompanionSettings'
 import {PrivacyAndSecuritySettingsScreen} from '#/screens/Settings/PrivacyAndSecuritySettings'
 import {SettingsScreen} from '#/screens/Settings/Settings'
+import {SupporterSettingsScreen} from '#/screens/Settings/SupporterSettings'
 import {ThreadPreferencesScreen} from '#/screens/Settings/ThreadPreferences'
 import {
   StarterPackScreen,
@@ -169,10 +175,13 @@ import {setNavigationMetadata} from '#/analytics/metadata'
 import {BRAND} from '#/config/brand'
 import {
   ENABLE_IMAGE_CDN_SETTINGS,
+  IS_ANDROID,
   IS_LIQUID_GLASS,
   IS_NATIVE,
   IS_WEB,
 } from '#/env'
+import {useLogAppQrOpen} from '#/features/appQrCard/useLogAppQrOpen'
+import {embeddedMiniScreens} from '#/features/embeddedMinis/screens'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -185,6 +194,7 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {PostImageScreen} from '#/features/postImage'
 import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
 import {
   NewSupplementScreen as NewsSupplementNewScreen,
@@ -261,6 +271,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => (TILES_AVAILABLE ? TileAppScreen : NotFoundScreen)}
         options={{title: title(msg`Mini`)}}
       />
+      {/*
+       * EUROSKY: web apps of ours, shown as screens (features/embeddedMinis),
+       * mounted in the experimental web build only.
+       */}
+      {embeddedMiniScreens(Stack, title)}
       <Stack.Screen
         name="NewsSettings"
         getComponent={() =>
@@ -479,6 +494,21 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{title: title(msg`Video insights`)}}
       />
       <Stack.Screen
+        name="PostImage"
+        getComponent={() => PostImageScreen}
+        options={{
+          title: title(msg`Share as image`),
+          requireAuth: true,
+          /*
+           * Covers the tab bar, so the share button sits at the bottom. Only
+           * iOS presents it over the bar; Android hides the bar instead (see
+           * `NativeTabBar`).
+           */
+          presentation: 'fullScreenModal',
+          animation: 'slide_from_bottom',
+        }}
+      />
+      <Stack.Screen
         name="PostLikedBy"
         getComponent={() => PostLikedByScreen}
         options={({route}) => ({
@@ -495,6 +525,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="PostQuotes"
         getComponent={() => PostQuotesScreen}
+        options={({route}) => ({
+          title: title(msg`Post by @${route.params.name}`),
+        })}
+      />
+      <Stack.Screen
+        name="PostEditHistory"
+        getComponent={() => PostEditHistoryScreen}
         options={({route}) => ({
           title: title(msg`Post by @${route.params.name}`),
         })}
@@ -653,12 +690,13 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           requireAuth: true,
         }}
       />
-      {BRAND.decorations.enabled && (
+      {/* Web only: the app stores do not allow selling it outside their billing. */}
+      {BRAND.decorations.enabled && IS_WEB && (
         <Stack.Screen
-          name="DecorationsSettings"
-          getComponent={() => DecorationsSettingsScreen}
+          name="SupporterSettings"
+          getComponent={() => SupporterSettingsScreen}
           options={{
-            title: title(msg`Profile decorations`),
+            title: title(msg`Support ${BRAND.name}`),
             requireAuth: true,
           }}
         />
@@ -961,6 +999,7 @@ function NativeTabBar(props: BottomTabBarProps) {
       currentRouteName === 'VideoFeed' ||
       currentRouteName === 'PostVideo' ||
       currentRouteName === 'PostMoment',
+    isFullScreen: IS_ANDROID && currentRouteName === 'PostImage',
   })
 
   useEffect(() => {
@@ -1170,7 +1209,11 @@ const FlatNavigator = ({
 let didHandlePushNotificationEntry = false
 
 /** Wrap components that need access to the navigation context. */
-function RoutesContainer({children}: React.PropsWithChildren<{}>) {
+function RoutesContainer({
+  children,
+  restricted = false,
+}: React.PropsWithChildren<{restricted?: boolean}>) {
+  const queryClient = useQueryClient()
   const ax = useAnalytics()
   // eslint-disable-next-line react-compiler/react-compiler
   const notyLogger = ax.logger.useChild(ax.logger.Context.Notifications)
@@ -1182,6 +1225,7 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
   const emailDialogControl = useEmailDialogControl()
   const closeAllActiveElements = useCloseAllActiveElements()
   const linkingUrl = Linking.useLinkingURL()
+  useLogAppQrOpen(linkingUrl)
 
   /**
    * Handle navigation to the messages tab, or prepares for account switch.
@@ -1239,10 +1283,6 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
     const notificationResponse = Notifications.getLastNotificationResponse()
 
     if (notificationResponse) {
-      notyLogger.debug(`handlePushNotificationEntry: response`, {
-        response: notificationResponse,
-      })
-
       // Clear the last notification response to ensure it's not used again
       try {
         Notifications.clearLastNotificationResponse()
@@ -1255,13 +1295,29 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
 
       const payload = getNotificationPayload(notificationResponse.notification)
 
+      if (payload && !isModerationNotificationPayload(payload)) {
+        notyLogger.debug(`handlePushNotificationEntry: response`, {
+          response: notificationResponse,
+        })
+      }
+
       if (payload) {
         ax.metric('notifications:openApp', {
           reason: payload.reason,
           causedBoot: true,
         })
 
-        if (isChatNotificationPayload(payload)) {
+        if (isModerationNotificationPayload(payload)) {
+          if (payload.recipientDid !== currentAccount?.did) {
+            storePayloadForAccountSwitch(payload)
+            closeAllActiveElements()
+            const account = accounts.find(a => a.did === payload.recipientDid)
+            if (account) void onPressSwitchAccount(account, 'Notification')
+            else setShowLoggedOut(true)
+          } else {
+            void navigate(moderationPushDestination(payload))
+          }
+        } else if (isChatNotificationPayload(payload)) {
           handleChatNotification(payload)
         } else {
           const path = notificationToURL(payload)
@@ -1290,6 +1346,16 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
     })
     previousScreen.current = currentScreen
 
+    const pendingModerationPush = takeStoredModerationPush(currentAccount?.did)
+    if (pendingModerationPush) {
+      void queryClient.invalidateQueries({
+        queryKey: [
+          'moderation-inbox',
+          {did: pendingModerationPush.recipientDid},
+        ],
+      })
+      void navigate(moderationPushDestination(pendingModerationPush))
+    }
     handlePushNotificationEntry()
 
     ax.metric('router:navigate', {})
@@ -1328,7 +1394,7 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
   return (
     <NavigationContainer
       ref={navigationRef}
-      linking={LINKING}
+      linking={restricted ? undefined : LINKING}
       theme={theme}
       onStateChange={() => {
         const currentScreen = getCurrentRouteName()
@@ -1361,18 +1427,25 @@ function getCurrentRouteName() {
   }
 }
 
+function isNavigationReady() {
+  return navigationRef.isReady()
+}
+
 /**
  * These helpers can be used from outside of the RoutesContainer
  * (eg in the state models).
  */
 
 function navigate(destination: CommonNavigationDestination) {
-  return dispatchNavigationAction(
-    getCommonNavigationAction(
-      destination,
-      navigationRef.isReady() ? navigationRef.getRootState() : undefined,
-    ),
-  )
+  const state = navigationRef.isReady()
+    ? navigationRef.getRootState()
+    : undefined
+  if (state?.routeNames.includes(destination.name)) {
+    return dispatchNavigationAction(
+      CommonActions.navigate(destination.name, destination.params),
+    )
+  }
+  return dispatchNavigationAction(getCommonNavigationAction(destination, state))
 }
 
 /** Reuse the container's linking rules for notification URLs. */
@@ -1430,6 +1503,7 @@ function reset(): Promise<void> {
 
 export {
   FlatNavigator,
+  isNavigationReady,
   navigate,
   navigateToPath,
   reset,

@@ -1,6 +1,11 @@
 import {type Client} from '@atproto/lex'
 import {type AtIdentifierString} from '@atproto/syntax'
 
+import {
+  fetchNewsLabels,
+  newsLabelerCallOptions,
+  type NewsLabels,
+} from '#/features/news/labels'
 import {app} from '#/lexicons'
 import {type FeedAPI, type FeedAPIResponse} from './types'
 
@@ -48,10 +53,26 @@ export class NewsFeedAPI implements FeedAPI {
   /** Top-ups waiting for a free slot under FETCH_CONCURRENCY. */
   waiting: (() => void)[] = []
   running = 0
+  /**
+   * Receives the news labeler's topics for a page once they arrive (the hub's
+   * Latest tab), for readers whose appview does not index the labeler (see
+   * `fetchNewsLabels`). Pages do not wait for them; the caller merges the
+   * labels into what is already shown.
+   */
+  onNewsLabels: ((labels: NewsLabels) => void) | undefined
 
-  constructor({client, dids}: {client: Client; dids: string[]}) {
+  constructor({
+    client,
+    dids,
+    onNewsLabels,
+  }: {
+    client: Client
+    dids: string[]
+    onNewsLabels?: (labels: NewsLabels) => void
+  }) {
     this.client = client
     this.dids = dids.filter(Boolean)
+    this.onNewsLabels = onNewsLabels
   }
 
   reset() {
@@ -105,6 +126,8 @@ export class NewsFeedAPI implements FeedAPI {
       limit,
       settled ? Infinity : EARLY_PAGE_PER_SOURCE,
     )
+
+    this._requestNewsLabels(posts)
 
     const exhausted = this.sources.every(
       source => !source.hasMore && source.queue.length === 0,
@@ -174,12 +197,16 @@ export class NewsFeedAPI implements FeedAPI {
 
   async _topUp(source: SourceState, minDate: number) {
     try {
-      const data = await this.client.call(app.bsky.feed.getAuthorFeed, {
-        actor: source.did as AtIdentifierString,
-        filter: 'posts_no_replies',
-        cursor: source.cursor,
-        limit: 30,
-      })
+      const data = await this.client.call(
+        app.bsky.feed.getAuthorFeed,
+        {
+          actor: source.did as AtIdentifierString,
+          filter: 'posts_no_replies',
+          cursor: source.cursor,
+          limit: 30,
+        },
+        this.onNewsLabels ? newsLabelerCallOptions(this.client) : undefined,
+      )
       source.cursor = data.cursor
       if (!data.cursor || data.feed.length === 0) {
         source.hasMore = false
@@ -199,6 +226,20 @@ export class NewsFeedAPI implements FeedAPI {
       // A single failing source should not take down the whole feed.
       source.hasMore = false
     }
+  }
+
+  /** Looks up the page's topics in the background, when asked to. */
+  _requestNewsLabels(posts: app.bsky.feed.defs.FeedViewPost[]) {
+    const onNewsLabels = this.onNewsLabels
+    if (!onNewsLabels || posts.length === 0) return
+    fetchNewsLabels(posts.map(item => item.post.uri)).then(
+      labels => {
+        if (labels.size > 0) onNewsLabels(labels)
+      },
+      () => {
+        /* Without topics the feed still reads fine. */
+      },
+    )
   }
 
   // Take one post from each source per pass for equal representation, visiting

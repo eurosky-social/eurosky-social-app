@@ -7,6 +7,7 @@ it('keeps ordinary functionality available without privileged targeting', () => 
   expect(features.enabled(Features.ImportContactsSettingsDisable)).toBe(false)
   expect(features.enabled(Features.IsBskyTeam)).toBe(false)
   expect(features.enabled(Features.DebugFeedContext)).toBe(false)
+  expect(features.enabled(Features.PostEditingEnable)).toBe(true)
 })
 
 it.each([
@@ -19,7 +20,11 @@ it.each([
   Features.OnboardingInterestsRequiredEnable,
   Features.ModerationInboxEnable,
   Features.AtmosphereScreenEnable,
-  Features.ShareDestinationsEnable,
+  Features.PostEditingNuxEnable,
+  Features.WebAppQrCardEnable,
+  Features.PollsEnable,
+  Features.PostImageEnable,
+  Features.PostAtmosphereEmbedEnable,
   Features.PostViewCountsEnable,
   Features.WebListVirtualizationEnable,
 ])('keeps the experimental feature %s disabled', feature => {

@@ -1,15 +1,9 @@
 import {type ImagePickerAsset} from 'expo-image-picker'
 import {type UriString} from '@atproto/lex'
 import {type AtUriString, toDatetimeString} from '@atproto/syntax'
-import {type Facet, RichText} from '@bsky/sdk/richtext'
+import {RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
-import {
-  followEditorChange,
-  getEditableText,
-  type KeptFacetsHistory,
-  mergeKeptFacets,
-} from '#/lib/edit-post'
 import {type VideoTelemetry} from '#/lib/media/video/telemetry'
 import {type SelfLabel} from '#/lib/moderation'
 import {insertMentionAt} from '#/lib/strings/mention-manip'
@@ -30,6 +24,13 @@ import {
   suggestLinkCardUri,
 } from '#/view/com/composer/text-input/text-input-util'
 import {type Gif} from '#/features/gifPicker/types'
+import {
+  addPollOption,
+  createPollDraft,
+  type PollDraft,
+  removePollOption,
+  updatePollOption,
+} from '#/features/polls/state'
 import {
   chosenTopic,
   followFirstHashtag,
@@ -93,6 +94,8 @@ export type PostDraft = {
   richtext: RichText
   labels: SelfLabel[]
   embed: EmbedDraft
+  /** A post holds a poll or an embed, not both. */
+  poll?: PollDraft
   shortenedGraphemeLength: number
 }
 
@@ -116,6 +119,11 @@ export type PostAction =
   | {type: 'embed_add_gif'; gif: Gif}
   | {type: 'embed_update_gif'; alt: string}
   | {type: 'embed_remove_gif'}
+  | {type: 'poll_add'}
+  | {type: 'poll_remove'}
+  | {type: 'poll_add_option'}
+  | {type: 'poll_remove_option'; optionId: string}
+  | {type: 'poll_update_option'; optionId: string; text: string}
 
 export type ThreadDraft = {
   posts: PostDraft[]
@@ -135,25 +143,8 @@ export type ComposerState = {
   loadedMediaMap?: Map<string, string>
   /** Set of original localRef paths from the draft being edited. Used to identify orphaned media on save. */
   originalLocalRefs?: Set<string>
-  /**
-   * EUROSKY: the topic the thread chooses, written on its first post. None
-   * while editing: an edit saves only the text.
-   */
+  /** EUROSKY: the topic the thread chooses, written on its first post. */
   topic?: TopicDraft
-  /** The post being edited, if any. */
-  editPost?: {
-    uri: string
-    /** The text the editor opened with. */
-    initialText: string
-    /**
-     * Links from the post whose text can't give back their address, moved
-     * along with each change to the text and dropped once it touches them.
-     * Saved over the facets detected from the text.
-     */
-    keptFacets: Facet[]
-    /** Lets undo bring back kept facets (see `followEditorChange`). */
-    keptHistory: KeptFacetsHistory
-  }
 }
 
 export type ComposerAction =
@@ -255,12 +246,7 @@ export function composerReducer(
       }
     }
     case 'update_post': {
-      // An edit saves only the text, so there is nothing to attach.
-      if (state.editPost && action.postAction.type.startsWith('embed_')) {
-        return state
-      }
       let nextPosts = state.thread.posts
-      let editPost = state.editPost
       const postIndex = state.thread.posts.findIndex(
         p => p.id === action.postId,
       )
@@ -270,29 +256,10 @@ export function composerReducer(
           state.thread.posts[postIndex],
           action.postAction,
         )
-        if (editPost && action.postAction.type === 'update_richtext') {
-          const {richtext} = action.postAction
-          editPost = {
-            ...editPost,
-            ...followEditorChange(
-              editPost,
-              state.thread.posts[postIndex].richtext.text,
-              richtext.text,
-            ),
-          }
-          nextPosts[postIndex] = {
-            ...nextPosts[postIndex],
-            shortenedGraphemeLength: getShortenedLength(
-              richtext,
-              editPost.keptFacets,
-            ),
-          }
-        }
       }
       return {
         ...state,
         isDirty: true,
-        editPost,
         topic: followFirstPost(state.topic, nextPosts),
         thread: {
           ...state.thread,
@@ -411,7 +378,6 @@ export function composerReducer(
         initImageUris: [],
         initQuoteUri: undefined,
         initInteractionSettings: action.initInteractionSettings,
-        initEditPost: undefined,
       })
     }
     case 'mark_saved': {
@@ -464,12 +430,15 @@ function startingTopic(
 }
 
 function postReducer(state: PostDraft, action: PostAction): PostDraft {
+  if (state.poll && isEmbedAddAction(action)) {
+    return state
+  }
   switch (action.type) {
     case 'update_richtext': {
       return {
         ...state,
         richtext: action.richtext,
-        shortenedGraphemeLength: getShortenedLength(action.richtext),
+        shortenedGraphemeLength: shortenLinks(action.richtext).graphemeLength,
       }
     }
     case 'update_labels': {
@@ -729,7 +698,44 @@ function postReducer(state: PostDraft, action: PostAction): PostDraft {
         },
       }
     }
+    case 'poll_add': {
+      if (state.poll || hasEmbed(state.embed)) {
+        return state
+      }
+      return {...state, poll: createPollDraft()}
+    }
+    case 'poll_remove': {
+      return {...state, poll: undefined}
+    }
+    case 'poll_add_option': {
+      if (!state.poll) return state
+      return {...state, poll: addPollOption(state.poll)}
+    }
+    case 'poll_remove_option': {
+      if (!state.poll) return state
+      return {...state, poll: removePollOption(state.poll, action.optionId)}
+    }
+    case 'poll_update_option': {
+      if (!state.poll) return state
+      return {
+        ...state,
+        poll: updatePollOption(state.poll, action.optionId, action.text),
+      }
+    }
   }
+}
+
+function hasEmbed(embed: EmbedDraft) {
+  return !!(embed.media || embed.quote || embed.link)
+}
+
+function isEmbedAddAction(action: PostAction) {
+  return (
+    action.type === 'embed_add_images' ||
+    action.type === 'embed_add_video' ||
+    action.type === 'embed_add_uri' ||
+    action.type === 'embed_add_gif'
+  )
 }
 
 export function createComposerState({
@@ -739,7 +745,6 @@ export function createComposerState({
   initImageUris,
   initQuoteUri,
   initInteractionSettings,
-  initEditPost,
   initTopic,
 }: {
   initText: string | undefined
@@ -749,7 +754,6 @@ export function createComposerState({
   initQuoteUri: string | undefined
   initInteractionSettings:
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
-  initEditPost: ComposerOpts['editPost']
   /** EUROSKY: the topic the thread starts with (a topic's page). */
   initTopic?: string
 }): ComposerState {
@@ -768,19 +772,16 @@ export function createComposerState({
       }
     }
   }
-  const editable = initEditPost ? getEditableText(initEditPost) : undefined
   const initRichText = new RichText({
-    text: editable
-      ? editable.text
-      : initText
-        ? initText
-        : initMention
-          ? insertMentionAt(
-              `@${initMention}`,
-              initMention.length + 1,
-              `${initMention}`,
-            )
-          : '',
+    text: initText
+      ? initText
+      : initMention
+        ? insertMentionAt(
+            `@${initMention}`,
+            initMention.length + 1,
+            `${initMention}`,
+          )
+        : '',
   })
 
   let link: Link | undefined
@@ -845,9 +846,6 @@ export function createComposerState({
   } else if (initMention) {
     // highlight the mention
     initRichText.detectFacetsWithoutResolution()
-  } else if (initEditPost) {
-    // highlight the existing mentions and links
-    initRichText.detectFacetsWithoutResolution()
   }
 
   // A directly-seeded external embed (e.g. "share an article") attaches the link
@@ -863,32 +861,16 @@ export function createComposerState({
     activePostIndex: 0,
     mutableNeedsFocusActive: false,
     isDirty: false,
-    topic: initEditPost
-      ? undefined
-      : startingTopic(
-          followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
-          initTopic,
-        ),
-    editPost:
-      initEditPost && editable
-        ? {
-            uri: initEditPost.uri,
-            initialText: editable.text,
-            keptFacets: editable.facets,
-            keptHistory: editable.facets.length
-              ? [{text: editable.text, facets: editable.facets}]
-              : [],
-          }
-        : undefined,
+    topic: startingTopic(
+      followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
+      initTopic,
+    ),
     thread: {
       posts: [
         {
           id: nanoid(),
           richtext: initRichText,
-          shortenedGraphemeLength: getShortenedLength(
-            initRichText,
-            editable?.facets,
-          ),
+          shortenedGraphemeLength: shortenLinks(initRichText).graphemeLength,
           labels: [],
           embed: {
             quote,
@@ -909,20 +891,4 @@ export function createComposerState({
       }),
     },
   }
-}
-
-/**
- * The post's length once its links are shortened. While editing, kept links
- * count as `editPost` saves them: over the detected links, with their text as
- * it is.
- */
-function getShortenedLength(rt: RichText, keptFacets: Facet[] = []) {
-  if (!keptFacets.length) {
-    return shortenLinks(rt).graphemeLength
-  }
-  const withKept = new RichText({
-    text: rt.text,
-    facets: mergeKeptFacets(keptFacets, rt.facets),
-  })
-  return shortenLinks(withKept, keptFacets).graphemeLength
 }

@@ -1,4 +1,4 @@
-import {type ImageRequireSource} from 'react-native'
+import {type ImageRequireSource, type ImageURISource} from 'react-native'
 import {type MessageDescriptor} from '@lingui/core'
 
 // One animation: `frames` consecutive cells read left-to-right starting at
@@ -11,6 +11,13 @@ export interface PetClip {
   row: number
   col?: number
   frames: number
+  /**
+   * Cell offsets from (row, col) to play instead of consecutive cells, one per
+   * frame, for sheets that reuse cells (e.g. a 0, 1, 2, 1 walk cycle).
+   */
+  order?: readonly number[]
+  // Height above the ground per animation frame, in sprite pixels.
+  lift?: readonly number[]
   fps: number
   pad: number
 }
@@ -29,6 +36,11 @@ export interface PetBehavior {
   ambient: {state: string; enter?: string; min: number; max: number}[]
   // Locomotion animation, played while walking between rest spots.
   walk: string
+  /**
+   * Separate animation for walking left, for sheets that draw both directions.
+   * When set the sprite is never mirrored.
+   */
+  walkLeft?: string
   // On-screen travel speed, px/second.
   walkSpeed: number
   // Whether the walk art is authored facing right. Default true; set false for
@@ -72,8 +84,11 @@ export interface Species {
   variants: readonly string[]
   variantLabels: Record<string, MessageDescriptor>
   defaultVariant: string
-  /** Bundled sheet per variant, sharing this species' geometry and catalog. */
-  sheets: Record<string, ImageRequireSource>
+  /**
+   * Sheet per variant, sharing this species' geometry and catalog: bundled, or
+   * remote for a pet whose art lives on the network.
+   */
+  sheets: Record<string, ImageRequireSource | ImageURISource>
   clips: Record<string, PetClip>
   // States that loop forever. Everything else is a one-shot that plays once,
   // holds its last frame, and reports completion via PetSprite.onAnimationEnd.

@@ -3,7 +3,13 @@ import {type Service} from '@atproto/lex'
 import {api} from '@bsky/sdk'
 
 import {BRAND} from '#/config/brand'
-import {BLUESKY_PROXY_DID, CHAT_PROXY_DID, IS_DEV, MOD_PROXY_DID} from '#/env'
+import {
+  BLUESKY_PROXY_DID,
+  CHAT_PROXY_DID,
+  IS_DEV,
+  MOD_PROXY_DID,
+  NEWS_TOPICS_LABELER_DID,
+} from '#/env'
 import {type app} from '#/lexicons'
 
 export const LOCAL_DEV_SERVICE =
@@ -19,6 +25,13 @@ export const BLUESKY_APPVIEW = api.app.url
 export const BLUESKY_PUBLIC_APPVIEW = api.app.urlPublic
 /** ozone.eurosky.social; its DID document resolves the labeler service endpoint. */
 export const EUROSKY_LABELER_DID = 'did:plc:h5cmg4t64mj4pxmqaiaoam7c'
+/**
+ * Labelers whose labels are topics rather than warnings; shown as `#topic`.
+ * The build's news topics labeler (`NEWS_TOPICS_LABELER_DID`), if it names one.
+ */
+export const TOPIC_LABELER_DIDS: readonly string[] = NEWS_TOPICS_LABELER_DID
+  ? [NEWS_TOPICS_LABELER_DID]
+  : []
 export const DEFAULT_SERVICE = BSKY_SERVICE
 export const HELP_DESK_URL = BRAND.links.helpDesk
 export const CHAT_SERVICE = BRAND.services.chat
@@ -110,6 +123,7 @@ export const PROD_FEEDS = [
   `feedgen|${PROD_DEFAULT_FEED('thevids')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-activity')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-articles')}`,
+  `feedgen|${PROD_DEFAULT_FEED('atmosphere-publications')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-galleries')}`,
 ]
 
@@ -177,6 +191,19 @@ export const BSKY_FEED_OWNER_DIDS = [
 
 export const TRENDING_DID = 'did:plc:qrz3lhbyuxbeilrc6nekdqme'
 export const TRENDING_HANDLE = 'trending.bsky.app'
+
+/**
+ * Service DIDs of our own feed generators, mirroring the appview's
+ * `BSKY_FEEDGEN_DIDS` (bsky-infra `appview_bsky_feedgen_dids`). The appview
+ * only forwards `x-atproto-*` headers to these.
+ */
+export const BSKY_FEEDGEN_DIDS: string[] = [
+  'did:web:discover.bsky.app',
+  'did:web:recs.bsky.app',
+  'did:plc:vbhkj3ctoccyhckoktyfyrop', // staging
+  TRENDING_DID,
+  BSKY_APP_ACCOUNT_DID,
+]
 
 export const DISCOVER_FEED_URI =
   'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot'
@@ -329,14 +356,6 @@ export const VERIFICATION_DENYLIST_DIDS = new Set([
  */
 export const CONSTELLATION_SERVICE = 'https://constellation.microcosm.blue'
 
-/**
- * Microcosm Slingshot - a cached atproto record fetcher: getRecord for any
- * repo/collection, resolved via the subject's PDS and edge-cached. Used where
- * the appview can't help because it only serves collections it indexes
- * (app.bsky.*), e.g. avatar decoration settings records.
- * https://slingshot.microcosm.blue/
- */
-export const SLINGSHOT_SERVICE = 'https://slingshot.microcosm.blue'
 export const PUBLIC_STAGING_APPVIEW_DID = 'did:web:api.staging.bsky.dev'
 
 export const DEV_ENV_APPVIEW =
@@ -376,6 +395,11 @@ export const CHAT_PROXY_SERVICE: Service = `${CHAT_PROXY_DID}#bsky_chat`
  * client-level one like {@link CHAT_PROXY_SERVICE}.
  */
 export const MOD_PROXY_SERVICE: Service = `${MOD_PROXY_DID || api.moderation.did}#atproto_labeler`
+
+/** Bluesky's own moderation service, which may be overridden for local Ozone. */
+export function isBlueskyModerationService(did: string) {
+  return did === (MOD_PROXY_DID || api.moderation.did)
+}
 
 /**
  * The notification service's proxy target, in the `did#service_id` form a lex

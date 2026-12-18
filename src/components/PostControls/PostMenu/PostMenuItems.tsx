@@ -13,7 +13,6 @@ import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {DISCOVER_DEBUG_DIDS} from '#/lib/constants'
-import {canEditPost, getPostEditInfo} from '#/lib/edit-post'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {getCurrentRoute} from '#/lib/routes/helpers'
@@ -51,7 +50,6 @@ import {
   MaxHiddenRepliesError,
   useToggleReplyVisibilityMutation,
 } from '#/state/queries/threadgate'
-import {useAccountCreatedAt} from '#/state/queries/useAccountCreatedAt'
 import {useRequireAuth, useSession} from '#/state/session'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
 import {useDialogControl} from '#/components/Dialog'
@@ -74,7 +72,6 @@ import {
   Mute_Stroke2_Corner0_Rounded as Mute,
   Mute_Stroke2_Corner0_Rounded as MuteIcon,
 } from '#/components/icons/Mute'
-import {PencilLine_Stroke2_Corner0_Rounded as PencilLine} from '#/components/icons/Pencil'
 import {PersonX_Stroke2_Corner0_Rounded as PersonX} from '#/components/icons/Person'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import {SettingsGear2_Stroke2_Corner0_Rounded as Gear} from '#/components/icons/SettingsGear2'
@@ -95,6 +92,12 @@ import * as Prompt from '#/components/Prompt'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
 import {IS_INTERNAL} from '#/env'
+import {
+  EditPostIcon,
+  EditPostMenuItemText,
+  useEditPostMenuItemLabel,
+} from '#/features/editPost/EditPostMenuItem'
+import {useEditPostState} from '#/features/editPost/useEditPostState'
 import {
   useFeedFeedbackContext,
   useFeedItemFeedback,
@@ -178,14 +181,9 @@ let PostMenuItems = ({
   )
   const isPostHidden = hiddenPosts && hiddenPosts.includes(postUri)
   const isAuthor = postAuthor.did === currentAccount?.did
+  const editPostState = useEditPostState(post)
+  const editPostLabel = useEditPostMenuItemLabel(editPostState)
   const {openComposer} = useOpenComposer()
-  const accountCreatedAt = useAccountCreatedAt()
-  const canEdit = canEditPost({
-    isAuthor,
-    createdAt: record.createdAt,
-    updatedAt: getPostEditInfo(record).updatedAt,
-    accountCreatedAt,
-  })
   const isRootPostAuthor = new AtUri(rootUri).host === currentAccount?.did
   const threadgateHiddenReplies = useMergedThreadgateHiddenReplies({
     threadgateRecord,
@@ -526,6 +524,26 @@ let PostMenuItems = ({
         {isAuthor && (
           <>
             <Menu.Group>
+              {editPostState.status !== 'unavailable' && (
+                <Menu.Item
+                  testID="postDropdownEditBtn"
+                  label={editPostLabel}
+                  disabled={editPostState.status !== 'available'}
+                  onPress={() => {
+                    ax.metric('post:edit:open', {
+                      uri: postUri,
+                      logContext,
+                      timeRemainingMs:
+                        editPostState.status === 'available'
+                          ? editPostState.timeRemaining
+                          : 0,
+                    })
+                    openComposer({editPost: post})
+                  }}>
+                  <EditPostMenuItemText state={editPostState} />
+                  <Menu.ItemIcon icon={EditPostIcon} position="right" />
+                </Menu.Item>
+              )}
               <Menu.Item
                 testID="pinPostBtn"
                 label={
@@ -798,23 +816,6 @@ let PostMenuItems = ({
 
               {isAuthor && (
                 <>
-                  {canEdit && (
-                    <Menu.Item
-                      testID="postDropdownEditBtn"
-                      label={l`Edit post`}
-                      onPress={() =>
-                        openComposer({
-                          editPost: {
-                            uri: postUri,
-                            text: record.text,
-                            facets: record.facets,
-                          },
-                        })
-                      }>
-                      <Menu.ItemText>{l`Edit post`}</Menu.ItemText>
-                      <Menu.ItemIcon icon={PencilLine} position="right" />
-                    </Menu.Item>
-                  )}
                   <Menu.Item
                     testID="postDropdownEditPostInteractions"
                     label={l`Edit interaction settings`}
@@ -864,6 +865,7 @@ let PostMenuItems = ({
       />
       <ReportDialog
         control={reportDialogControl}
+        showSuccessToast
         subject={{
           ...post,
           $type: 'app.bsky.feed.defs#postView',

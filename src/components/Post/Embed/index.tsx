@@ -37,7 +37,10 @@ import {isStandardSiteEmbed} from '#/components/Post/Embed/StandardSiteEmbed/uti
 import {RichText} from '#/components/RichText'
 import {Embed as StarterPackCard} from '#/components/StarterPack/StarterPackCard'
 import {SubtleHover} from '#/components/SubtleHover'
+import {Text} from '#/components/Typography'
+import {useAnalytics} from '#/analytics'
 import {matchCustomEmbed} from '#/features/customEmbeds/registry'
+import {getEditedAt} from '#/features/editPost/metadata'
 import {FrontpageLinkChip as AggregatorFrontpageLinkChip} from '#/features/frontpages/components/FrontpageLinkChip'
 import {NewsroomLinkChip as LegacyFrontpageLinkChip} from '#/features/frontpages/legacy/NewsroomLinkChip'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
@@ -50,6 +53,7 @@ import {
   type EmbedType,
   parseEmbed,
 } from '#/types/bsky/post'
+import {AtmosphereEmbed, getAtmosphereEmbedContent} from './AtmosphereEmbed'
 import {ChatInviteEmbed} from './ChatInviteEmbed'
 import {ExternalEmbed} from './ExternalEmbed'
 import {ModeratedFeedEmbed} from './FeedEmbed'
@@ -110,6 +114,7 @@ function MediaEmbed({
 }: CommonProps & {
   embed: TEmbed
 }) {
+  const ax = useAnalytics()
   switch (embed.type) {
     case 'images':
     case 'gallery': {
@@ -168,6 +173,18 @@ function MediaEmbed({
             />
           </ContentHider>
         )
+      }
+      if (ax.features.enabled(ax.features.PostAtmosphereEmbedEnable)) {
+        const content = getAtmosphereEmbedContent(embed.view)
+        if (content) {
+          return (
+            <AtmosphereEmbed
+              {...rest}
+              content={content}
+              external={embed.view.external}
+            />
+          )
+        }
       }
       const atProvider = getAtCardProvider(embed.view.external.uri)
       if (atProvider || isStandardSiteEmbed(embed.view.external)) {
@@ -369,6 +386,7 @@ export function QuoteEmbed({
   isWithinQuote: parentIsWithinQuote,
   allowNestedQuotes: parentAllowNestedQuotes,
   viewContext,
+  post,
 }: Omit<CommonProps, 'viewContext'> & {
   embed: EmbedType<'post'>
   viewContext?: PostEmbedViewContext
@@ -394,6 +412,19 @@ export function QuoteEmbed({
   const itemHref = makeProfileLink(quote.author, 'post', itemUrip.rkey)
   const itemTitle = `Post by ${quote.author.handle}`
   const postNumbering = embed.view
+  const editedAt = getEditedAt({
+    editedAt: embed.view.editedAt,
+    record: embed.view.value,
+  })
+  /*
+   * The quoting post's strongRef pins the version it quoted, so a different
+   * CID means the quoted post changed after being quoted. Also require
+   * `editedAt`, since a CID can differ for other reasons, such as a post
+   * deleted and recreated at the same rkey.
+   */
+  const quotedCid = getQuotedCid(post?.record)
+  const isEditedSinceQuoted =
+    !!editedAt && !!quotedCid && quotedCid !== embed.view.cid
   const showPostNumber = useHasThreadItemPostNumber(embed.view)
 
   const richText = useMemo(() => {
@@ -427,7 +458,9 @@ export function QuoteEmbed({
         moderation={moderation}
         showAvatar
         postHref={itemHref}
+        postUri={quote.uri}
         timestamp={quote.indexedAt}
+        editedAt={editedAt}
         linkDisabled
       />
       {moderation ? (
@@ -468,6 +501,11 @@ export function QuoteEmbed({
           post={quote}
         />
       )}
+      {isEditedSinceQuoted && (
+        <Text style={[a.pt_sm, a.text_sm, t.atoms.text_contrast_medium]}>
+          <Trans>Post was edited after being quoted</Trans>
+        </Text>
+      )}
     </ReportDialogMetadataContext.Provider>
   )
 
@@ -500,12 +538,21 @@ export function QuoteEmbed({
                 />
               )}
               {linkDisabled ? (
-                <View style={[!active && a.p_md]} pointerEvents="none">
+                <View
+                  style={[
+                    !active && a.p_md,
+                    !active && isEditedSinceQuoted && a.pb_sm,
+                  ]}
+                  pointerEvents="none">
                   {contents}
                 </View>
               ) : (
                 <Link
-                  style={[!active && a.p_md]}
+                  style={[
+                    !active && a.p_md,
+                    // The notice's line height already pads it below
+                    !active && isEditedSinceQuoted && a.pb_sm,
+                  ]}
                   hoverStyle={t.atoms.border_contrast_high}
                   href={itemHref}
                   title={itemTitle}
@@ -521,4 +568,16 @@ export function QuoteEmbed({
       </View>
     </Bleed>
   )
+}
+
+function getQuotedCid(record: unknown): string | undefined {
+  if (!bsky.isType(app.bsky.feed.post, record)) return undefined
+  const embed = record.embed
+  if (bsky.isType(app.bsky.embed.record, embed)) {
+    return embed.record.cid
+  }
+  if (bsky.isType(app.bsky.embed.recordWithMedia, embed)) {
+    return embed.record.record.cid
+  }
+  return undefined
 }

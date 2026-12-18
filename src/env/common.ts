@@ -191,12 +191,6 @@ export const SENTRY_DSN: string | undefined = process.env.EXPO_PUBLIC_SENTRY_DSN
 export const SENTRY_RELEASE = `xyz.blueskyweb.app@${RELEASE_VERSION}`
 
 /**
- * Bitdrift API key. If undefined, Bitdrift should be disabled.
- */
-export const BITDRIFT_API_KEY: string | undefined =
-  process.env.EXPO_PUBLIC_BITDRIFT_API_KEY
-
-/**
  * GCP project ID which is required for native device attestation. On web, this
  * should be unset and evaluate to 0.
  */
@@ -262,3 +256,14 @@ export const ENABLE_IMAGE_CDN_SETTINGS =
  * independent and unaffected.
  */
 export const ENABLE_METRICS = process.env.EXPO_PUBLIC_ENABLE_METRICS !== 'false'
+/**
+ * The labeler whose labels the news section shows as topics: `#topic` tags on
+ * posts and the article page's topic header (e.g. newslabeler.eurosky.social,
+ * `did:plc:hzjwybpjds675eb5f2pcygwy`). Unset, news topics are off and the app
+ * neither asks for nor shows them.
+ */
+export const NEWS_TOPICS_LABELER_DID: DidString | undefined =
+  (process.env.EXPO_PUBLIC_NEWS_TOPICS_LABELER_DID as DidString | undefined) ||
+  undefined
+/** Whether the build names a news topics labeler. */
+export const ENABLE_NEWS_TOPICS = !!NEWS_TOPICS_LABELER_DID

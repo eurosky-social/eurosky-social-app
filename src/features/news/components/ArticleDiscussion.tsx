@@ -22,6 +22,11 @@ import {Text} from '#/components/Typography'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {articleSearchPath} from '../discussion'
+import {
+  NewsLabelerProvider,
+  useNewsLabelsQuery,
+  withNewsLabels,
+} from '../labeler'
 import {useArticleDiscussionQuery} from '../queries'
 import {toSingleParagraph} from '../text'
 
@@ -32,7 +37,15 @@ const SHOWN = 3
  * shown beneath the hero. Tapping through lands in the live thread. This is the
  * connection the home feed and the publisher's own site don't make.
  */
-export function ArticleDiscussion({
+export function ArticleDiscussion(props: {url: string; publisherDid?: string}) {
+  return (
+    <NewsLabelerProvider>
+      <ArticleDiscussionInner {...props} />
+    </NewsLabelerProvider>
+  )
+}
+
+function ArticleDiscussionInner({
   url,
   publisherDid,
 }: {
@@ -44,6 +57,9 @@ export function ArticleDiscussion({
   const moderationOpts = useModerationOpts()
   const {openComposer} = useOpenComposer()
   const {data, isLoading} = useArticleDiscussionQuery({url, publisherDid})
+  const {data: newsLabels} = useNewsLabelsQuery({
+    uris: data?.posts.map(post => post.uri) ?? [],
+  })
 
   /*
    * Stay quiet until there is something real and safe to show. Search results
@@ -52,6 +68,7 @@ export function ArticleDiscussion({
   if (isLoading || !data?.posts.length || !moderationOpts) return null
 
   const moderatedPosts = data.posts
+    .map(post => withNewsLabels(post, newsLabels))
     .map(post => ({post, moderation: moderatePost(post, moderationOpts)}))
     .filter(({moderation}) => !moderation.ui('contentList').filter)
   const posts = moderatedPosts.slice(0, SHOWN)

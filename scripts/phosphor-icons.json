@@ -364,6 +364,7 @@
       }
     ],
     "Check": [
+      {"name":"Check_Stroke3_Corner0_Rounded","icon":"check","weight":"bold"},
       {
         "name": "Check_Stroke2_Corner0_Rounded",
         "icon": "check",
@@ -1252,7 +1253,11 @@
         "weight": "regular"
       }
     ],
+    "Poll": [
+      {"name":"Poll_Stroke2_Corner2_Rounded","icon":"chart-bar","weight":"regular"}
+    ],
     "Sparkle": [
+      {"name":"Sparkle_Stroke2_Corner0_Rounded_Filled","icon":"sparkle","weight":"fill"},
       {
         "name": "Sparkle_Stroke2_Corner0_Rounded",
         "icon": "sparkle",

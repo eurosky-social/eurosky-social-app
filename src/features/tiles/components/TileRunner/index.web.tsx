@@ -23,11 +23,20 @@ import {TileFrame} from '../TileFrame'
 export function TileRunner({
   uri,
   title,
+  chrome = TILE_APP_CHROME,
+  fill,
   onError,
 }: {
   uri: string
   /** The frame's accessible name. */
   title: string
+  /**
+   * The room it leaves on screen for what is around it; that of the page of
+   * an installed tile unless said otherwise.
+   */
+  chrome?: number
+  /** A height it has to fill exactly, where it runs in a box of that size. */
+  fill?: number
   onError: (message: string) => void
 }) {
   const [loaded, setLoaded] = useState<Tile | null>(null)
@@ -35,7 +44,8 @@ export function TileRunner({
   // The height the running tile last asked for, over the size protocol.
   const [asked, setAsked] = useState<number | undefined>()
   const {height: viewportHeight} = useWindowDimensions()
-  const limits = tileLimits(width, viewportHeight, TILE_APP_CHROME)
+  const own = tileLimits(width, viewportHeight, chrome)
+  const limits = fill ? {...own, minHeight: fill, maxHeight: fill} : own
   const height = tileHeight(loaded?.manifest.sizing, width, asked, limits)
   const onErrorRef = useRef(onError)
   useEffect(() => {
@@ -73,7 +83,13 @@ export function TileRunner({
           title={title}
           height={height}
           limits={limits}
-          onAsk={setAsked}
+          /*
+           * What it asks for while it fills a box is about that box, and
+           * would be the wrong height once it is out of it.
+           */
+          onAsk={want => {
+            if (!fill) setAsked(want)
+          }}
         />
       ) : (
         <View style={[a.align_center, a.justify_center, {height}]}>

@@ -9,6 +9,7 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {makeProfileLink} from '#/lib/routes/links'
 import {niceDate} from '#/lib/strings/time'
 import {
+  getShadowedPostRecord,
   POST_TOMBSTONE,
   type Shadow,
   usePostShadow,
@@ -39,14 +40,15 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {CalendarClock_Stroke2_Corner0_Rounded as CalendarClockIcon} from '#/components/icons/Calendar'
 import {Link} from '#/components/Link'
+import {EditedLabel} from '#/components/Post/Edited'
 import {KnownLikers} from '#/components/Post/KnownLikers'
 import {PostControls} from '#/components/PostControls'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
-import {PostEditedIndicator} from '#/components/PostEditedIndicator'
 import * as Prompt from '#/components/Prompt'
 import {Text} from '#/components/Typography'
 import {WhoCanReply} from '#/components/WhoCanReply'
 import {Features} from '#/analytics'
+import {getEditedAt} from '#/features/editPost/metadata'
 import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -155,7 +157,7 @@ function ReaderSeamControlsInner({
   const feedItem = useFeedItemFeedback()
 
   const post = postShadow
-  const record = postItem.value.post.record
+  const record = getShadowedPostRecord(postShadow, postItem.value.post.record)
   const moderation = postItem.moderation
   const isRootPost = !record.reply
   const isThreadAuthor = post.author.did === currentAccount?.did
@@ -202,7 +204,6 @@ function ReaderSeamControlsInner({
       {showDetails && (
         <PostDateLine
           post={post}
-          record={record}
           isRootPost={isRootPost}
           isThreadAuthor={isThreadAuthor}
           showViewCount={showViewCount}
@@ -326,13 +327,11 @@ function ReaderSeamControlsInner({
  */
 function PostDateLine({
   post,
-  record,
   isRootPost,
   isThreadAuthor,
   showViewCount,
 }: {
   post: app.bsky.feed.defs.PostView
-  record: app.bsky.feed.post.Main
   isRootPost: boolean
   isThreadAuthor: boolean
   showViewCount: boolean
@@ -410,7 +409,7 @@ function PostDateLine({
             style={[a.text_sm, t.atoms.text_contrast_medium, a.flex_shrink]}>
             {niceDate(i18n, post.indexedAt, 'dot separated')}
           </Text>
-          <PostEditedIndicator record={record} size="sm" />
+          {getEditedAt(post) && <EditedLabel post={post} />}
         </View>
       </View>
       {wrapCount && !wrapReply ? [reply, viewCount] : [viewCount, reply]}

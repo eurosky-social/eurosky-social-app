@@ -5,12 +5,13 @@ and one build entrypoint, `scripts/web_build.sh <environment>`. Each deploy
 target is a [GitHub environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 of the same name as a file in this directory.
 
-| Environment   | URL                       | Deployed by                 | Brand |
-| ------------- | ------------------------- | --------------------------- | ----- |
-| `production`  | https://mu.social         | push to `eurosky/deploy`    | Mu    |
-| `staging`     | https://staging.mu.social | push to `eurosky/fork`      | Mu    |
-| `dev`         | https://dev.mu.social     | manual run, any branch      | Mu    |
-| `oso`         | https://oso.mu.social     | manual run from `oso`       | Oso   |
+| Environment    | URL                       | Deployed by              | Brand |
+| -------------- | ------------------------- | ------------------------ | ----- |
+| `production`   | https://mu.social         | push to `eurosky/deploy` | Mu    |
+| `staging`      | https://staging.mu.social | push to `eurosky/fork`   | Mu    |
+| `dev`          | https://dev.mu.social     | manual run, any branch   | Mu    |
+| `oso`          | https://oso.mu.social     | manual run from `oso`    | Oso   |
+| `experimental` | https://e.mu.social       | manual run, any branch   | Mu    |
 
 ## What lives where
 
@@ -44,12 +45,13 @@ exception: add the branch to `on.push` and to the environment expression in
 
 Creating environments needs admin on the repository.
 
-| Environment   | Deployment branches         | Reviewers           |
-| ------------- | --------------------------- | ------------------- |
-| `production`  | `eurosky/deploy` only       | optional            |
-| `staging`     | `eurosky/fork` only         | none                |
-| `dev`         | any                         | none                |
-| `oso`         | `oso` only                  | recommended         |
+| Environment    | Deployment branches   | Reviewers   |
+| -------------- | --------------------- | ----------- |
+| `production`   | `eurosky/deploy` only | optional    |
+| `staging`      | `eurosky/fork` only   | none        |
+| `dev`          | any                   | none        |
+| `oso`          | `oso` only            | recommended |
+| `experimental` | any                   | none        |
 
 Secrets on each environment:
 
@@ -58,7 +60,7 @@ Secrets on each environment:
 - `BUNNY_STORAGE_PASSWORD` – that storage zone's password
 - `BUNNY_PULLZONE_ID` – numeric pull zone id
 
-`BUNNY_API_KEY` (account-level) stays a repository secret shared by all four;
+`BUNNY_API_KEY` (account-level) stays a repository secret shared by all of them;
 an environment secret of the same name would override it.
 
 ## Migrating from the per-environment workflows

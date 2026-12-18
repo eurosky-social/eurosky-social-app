@@ -8,6 +8,12 @@ export const Check_Stroke2_Corner0_Rounded = createSinglePathSVG({
   glyph: 'Check_Stroke2_Corner0_Rounded',
 })
 
+export const Check_Stroke3_Corner0_Rounded = createSinglePathSVG({
+  path: 'm21.796 7.546-12 12a1.125 1.125 0 0 1-1.594 0l-5.25-5.25a1.127 1.127 0 1 1 1.594-1.594L9 17.156 20.204 5.954a1.127 1.127 0 0 1 1.594 1.594Z',
+  viewBox: '0 0 24 24',
+  glyph: 'Check_Stroke3_Corner0_Rounded',
+})
+
 export const CheckThick_Stroke2_Corner0_Rounded = createSinglePathSVG({
   path: 'm21.796 7.546-12 12a1.125 1.125 0 0 1-1.594 0l-5.25-5.25a1.127 1.127 0 1 1 1.594-1.594L9 17.156 20.204 5.954a1.127 1.127 0 0 1 1.594 1.594Z',
   viewBox: '0 0 24 24',
