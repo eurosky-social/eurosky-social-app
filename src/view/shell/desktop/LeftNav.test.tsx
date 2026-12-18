@@ -114,6 +114,7 @@ jest.mock('#/analytics', () => ({
   useAnalytics: () => ({features: {enabled: () => false}, metric: jest.fn()}),
 }))
 jest.mock('#/env', () => ({IS_NATIVE: false, IS_WEB: true, IS_IOS: false}))
+jest.mock('#/features/devPanel', () => ({DevPanelToggle: () => null}))
 jest.mock('#/features/followingV2/eligibility', () => ({
   isFollowingV2HomeDotEnabled: () => false,
 }))
@@ -179,9 +180,6 @@ it.each([false, true])(
       'shorts',
       'publisher',
       'profile',
-      'following',
-      'saved',
-      'latest',
     ])
     const section = screen
       .UNSAFE_getAllByType(View)
@@ -290,7 +288,7 @@ it('leaves no empty rail for signed-out news readers on narrow desktops', () => 
 })
 
 it.each([false, true])(
-  'sets Video, Saved and Latest apart under a rule, without a heading (minimal: %s)',
+  'keeps the news menu as one group, with no heading or rule (minimal: %s)',
   minimal => {
     mockMinimal = minimal
     jest.replaceProperty(PRODUCT, 'id', 'news')
@@ -299,21 +297,7 @@ it.each([false, true])(
     const screen = render(<DesktopLeftNav routeName="Home" />)
     expect(screen.queryByTestId('navGroupHeading-secondary')).toBeNull()
     expect(screen.queryByTestId('navGroupHeading-forYou')).toBeNull()
-    const nodes = screen.UNSAFE_getAllByType(View)
-    const divider = nodes.find(
-      node => node.props.testID === 'navGroupDivider-secondary',
-    )!
-    const link = (id: string) =>
-      nodes.find(
-        node =>
-          node.props.role === 'link' && node.props.accessibilityLabel === id,
-      )!
-    expect(nodes.indexOf(divider)).toBeGreaterThan(
-      nodes.indexOf(link('profile')),
-    )
-    expect(nodes.indexOf(divider)).toBeLessThan(
-      nodes.indexOf(link('following')),
-    )
+    expect(screen.queryByTestId('navGroupDivider-secondary')).toBeNull()
   },
 )
 

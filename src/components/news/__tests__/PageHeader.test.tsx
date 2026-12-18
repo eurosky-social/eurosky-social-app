@@ -12,21 +12,14 @@ jest.mock('#/alf', () => ({
   useBreakpoints: () => mockBreakpoints,
   web: () => ({}),
 }))
-jest.mock('#/components/icons/Arrow', () => ({
-  ArrowLeft_Stroke2_Corner0_Rounded: () => null,
-}))
-jest.mock('#/components/Link', () => ({
-  Link: ({
-    children,
-    testID,
-  }: {
-    children: (state: {hovered: boolean; pressed: boolean}) => React.ReactNode
-    testID?: string
-  }) => {
-    const {View} = require('react-native') as typeof import('react-native')
-    return (
-      <View testID={testID}>{children({hovered: false, pressed: false})}</View>
-    )
+/*
+ * The back button reads the navigator, which a header test has none of, so
+ * stand in for it with its label.
+ */
+jest.mock('#/components/news/BackButton', () => ({
+  BackButton: ({text, testID}: {text?: string; testID?: string}) => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text testID={testID}>{text}</Text>
   },
 }))
 jest.mock('#/components/Typography', () => ({
