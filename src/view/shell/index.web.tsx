@@ -34,6 +34,7 @@ import {DataUnavailableScreen} from '#/ageAssurance/components/DataUnavailableSc
 import {NoAccessScreen} from '#/ageAssurance/components/NoAccessScreen'
 import {RedirectOverlay} from '#/ageAssurance/components/RedirectOverlay'
 import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
+import {DevPanel} from '#/features/devPanel'
 import {PetCompanion} from '#/features/petCompanion'
 import {FlatNavigator, RoutesContainer} from '#/Navigation'
 import {Composer} from './Composer'
@@ -88,6 +89,9 @@ function ShellInner() {
       )}
 
       <PolicyUpdateOverlayPortalOutlet />
+
+      {/* Temporary dev panel, EUR-871. See src/features/devPanel. */}
+      <DevPanel />
     </>
   )
 }

@@ -98,7 +98,6 @@ setup in place of the app.
 | `components/Preparing.tsx` | The one-time moment between the questions and Today |
 | `components/FirstRunWait.tsx` | The plain page shown while the first run asks the account |
 | `components/PreferencesSheet.tsx` | The form over Today |
-| `components/StartOnboardingLink.tsx` | **Temporary.** Sidebar link that restarts the first run, for testing. Remove before release (EUR-778) |
 
 ## How Today uses them
 

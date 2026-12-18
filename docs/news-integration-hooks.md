@@ -36,7 +36,7 @@ them. See `src/features/newsPreferences/README.md`.
 | News languages | EUR-781 | Bluesky's content languages until the first run; the Stories list, story and article pages use `useNewsLanguages` as a strict filter | `src/screens/TodayScreen/index.tsx`, `src/features/stories/language.ts` |
 | Publications by the reader's choices | EUR-790, EUR-802 | Device country, Bluesky content languages, the busiest themes | `src/screens/Publisher/Directory.tsx` |
 | Followed stories | EUR-784, EUR-763 | Hidden until readers can follow stories | `src/screens/TodayScreen/index.tsx` |
-| Temporary first-run link in the sidebar | EUR-778 | Remove before release | `src/features/newsPreferences/components/StartOnboardingLink.tsx`, `src/view/shell/desktop/LeftNav.tsx` |
+| Dev panel (start onboarding, delete preferences and location, console), open to everyone | EUR-871 | Remove before release (see its README) | `src/features/devPanel/`, `src/view/shell/desktop/LeftNav.tsx`, `src/view/shell/index.web.tsx` |
 
 ### `social` – Bluesky signals from the reader's network (EUR-762, EUR-758)
 

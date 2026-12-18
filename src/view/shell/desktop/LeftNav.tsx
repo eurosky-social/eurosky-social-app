@@ -78,9 +78,9 @@ import {useAnalytics} from '#/analytics'
 import {type Events} from '#/analytics/metrics/types'
 import {PRODUCT} from '#/config/product'
 import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
+import {DevPanelToggle} from '#/features/devPanel'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
-import {StartOnboardingLink} from '#/features/newsPreferences/components/StartOnboardingLink'
 import {
   groupStartingAt,
   isNavigationActive,
@@ -823,10 +823,8 @@ function DesktopLeftNavContent({
           />
         </Fragment>
       ))}
-      {/* TEMPORARY(onboarding, EUR-778): remove before release. */}
-      {hasSession && PRODUCT.id === 'news' && (
-        <StartOnboardingLink minimal={leftNavMinimal} />
-      )}
+      {/* Temporary dev panel switch, EUR-871. See src/features/devPanel. */}
+      <DevPanelToggle minimal={leftNavMinimal} />
       {hasSession && PRODUCT.capabilities.standalonePosting && (
         <ComposeBtn minimal={leftNavMinimal} />
       )}
