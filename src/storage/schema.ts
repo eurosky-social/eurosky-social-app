@@ -4,6 +4,7 @@ import {type AppViewPreference} from '#/features/appView/types'
 import {type AppViewTransferCheckpoint} from '#/features/appViewTransfer/types'
 import {type Gif} from '#/features/gifPicker/types'
 import {type InviteThemeKey} from '#/features/inviteFriends/themes'
+import {type SharedLocation} from '#/features/newsLocation/types'
 import {type NewsPreferences} from '#/features/newsPreferences/types'
 import {type RecentRead} from '#/features/recentlyRead/types'
 import {type Geolocation} from '#/geolocation/types'
@@ -135,6 +136,20 @@ export type Account = {
    * only copy. See `src/features/newsPreferences/README.md`.
    */
   newsPreferences?: NewsPreferences
+
+  /**
+   * Where the reader is, as they shared it, for the weather and a suggested
+   * place in Mu News. On this device only: never saved to the account. See
+   * `src/features/newsLocation`.
+   */
+  newsLocation?: SharedLocation
+  /**
+   * The reader removed their location, so it is not found again on its own
+   * even while the browser or phone still allows it.
+   */
+  newsLocationRemoved?: boolean
+  /** The reader closed Today's offer to share their location, for good. */
+  newsLocationOfferClosed?: boolean
 
   /**
    * Articles, stories and videos the reader opened in Mu News, newest first,
