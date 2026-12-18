@@ -38,7 +38,7 @@ export type CommonNavigatorParams = {
   /** The first run: questions that set up Today. */
   TodaySetup: undefined
   /**
-   * Edit News Preferences: the same questions as the first run, and the
+   * News Preferences: the same questions as the first run, and the
    * reader's moderation in Mu Social.
    */
   NewsPreferences: undefined

@@ -5,7 +5,7 @@ places they follow, the languages in which they read the news, and the topics
 they want more of. Today greets the reader by their Bluesky display name, so
 there is no name here. The first run asks for all of it
 on one page (`src/screens/TodaySetup`), and the same form is a sheet over Today
-(“Change what’s in Today”) and a page, Edit News Preferences (`/preferences`,
+(“Change what’s in Today”) and a page, News Preferences (`/preferences`,
 `src/screens/NewsPreferences`), reached from You and Settings. That page ends
 with Moderation: links to the reader's muted and blocked accounts in Mu
 Social.

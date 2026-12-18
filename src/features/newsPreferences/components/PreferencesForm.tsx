@@ -43,7 +43,7 @@ export type Answered = {
 /**
  * Every news preference as a column of questions: the reader's location,
  * the places they want news from, news languages and topics. Onboarding,
- * the “What's in your Today” sheet and Edit News Preferences all show this.
+ * the “What's in your Today” sheet and News Preferences all show this.
  * Each change saves at once and is described to `onAnnounce`, so the page
  * can say what it did to Today.
  */

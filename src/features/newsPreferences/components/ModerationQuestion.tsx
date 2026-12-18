@@ -14,7 +14,7 @@ const MUTED_ACCOUNTS = 'https://mu.social/moderation/muted-accounts'
 const BLOCKED_ACCOUNTS = 'https://mu.social/moderation/blocked-accounts'
 
 /**
- * Moderation on Edit News Preferences: the reader's muted and blocked
+ * Moderation on News Preferences: the reader's muted and blocked
  * accounts, which they manage in Mu Social. In place of the list of
  * publications hidden from their news, which mute and block are to replace
  * (EUR-870).

@@ -108,13 +108,15 @@ export function YouHeader({
         <Link
           testID="youEditPreferences"
           to="/preferences"
-          label={l`Edit News Preferences`}
+          label={l`News Preferences`}
           accessibilityHint={l`Change your location, places, languages and topics`}
           color="primary"
-          size="large">
+          size="large"
+          /* Links start their label at the left; buttons centre theirs. */
+          style={[a.justify_center]}>
           <ButtonIcon icon={PreferencesIcon} />
           <ButtonText>
-            <Trans>Edit News Preferences</Trans>
+            <Trans>News Preferences</Trans>
           </ButtonText>
         </Link>
         <Button

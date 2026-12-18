@@ -298,7 +298,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="NewsPreferences"
         getComponent={() => NewsPreferencesScreen}
-        options={{title: title(msg`Edit News Preferences`), requireAuth: true}}
+        options={{title: title(msg`News Preferences`), requireAuth: true}}
       />
       <Stack.Screen
         name="PublisherDirectory"

@@ -19,7 +19,7 @@ type Props = NativeStackScreenProps<CommonNavigatorParams, 'NewsPreferences'>
 const FORM_MAX_WIDTH = 760
 
 /**
- * Edit News Preferences, one level down from You: the same questions as the
+ * News Preferences, one level down from You: the same questions as the
  * first run and the sheet on Today, then Moderation, the reader's muted and
  * blocked accounts in Mu Social. Each change saves at once.
  */
@@ -27,7 +27,7 @@ export function NewsPreferencesScreen({}: Props) {
   const {t: l} = useLingui()
   const surfaces = useNewsSurfaces()
   const {preferences, update} = useNewsPreferences()
-  useSetTitle(l`Edit News Preferences`)
+  useSetTitle(l`News Preferences`)
   return (
     <Layout.Screen
       testID="newsPreferencesScreen"
@@ -47,7 +47,7 @@ export function NewsPreferencesScreen({}: Props) {
                 context: "news app: the reader's own page",
               }),
             }}
-            title={l`Edit News Preferences`}
+            title={l`News Preferences`}
             description={l`What Today, News and Videos show you, and whose stories come first. Changes save as you make them.`}
           />
           <View style={[a.w_full, {maxWidth: FORM_MAX_WIDTH}]}>
