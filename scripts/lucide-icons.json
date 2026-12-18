@@ -1246,6 +1246,22 @@
     "BuildingComplexPlus_Stroke2_Corner0_Rounded": {
       "icon": "building-complex-plus",
       "variant": "outline"
+    },
+    "SlidersHorizontal_Stroke2_Corner0_Rounded": {
+      "icon": "sliders-horizontal",
+      "variant": "outline"
+    },
+    "UserRoundCog_Stroke2_Corner0_Rounded": {
+      "icon": "user-round-cog",
+      "variant": "outline"
+    },
+    "FileSliders_Stroke2_Corner0_Rounded": {
+      "icon": "file-sliders",
+      "variant": "outline"
+    },
+    "History_Stroke2_Corner0_Rounded": {
+      "icon": "history",
+      "variant": "outline"
     }
   },
   "embedIcons": [

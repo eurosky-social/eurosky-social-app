@@ -326,7 +326,7 @@ export function getNavigationDestinations(
             : '/profile/me',
       routes:
         product.id === 'news'
-          ? ['You', 'YouPublications', 'YouPeople', 'MyProfile']
+          ? ['You', 'YouSaved', 'YouRecent', 'NewsPreferences', 'MyProfile']
           : ['Profile', 'MyProfile'],
       icons: {inactive: Profile, active: ProfileFilled},
       metricItem: 'profile',

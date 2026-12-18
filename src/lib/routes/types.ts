@@ -37,8 +37,11 @@ export type CommonNavigatorParams = {
   NewsSettings: undefined
   /** The first run: questions that set up Today. */
   TodaySetup: undefined
-  /** The reader's news preferences, the same form as the first run. */
-  TodaySettings: undefined
+  /**
+   * Edit News Preferences: the same questions as the first run, and the
+   * reader's moderation in Mu Social.
+   */
+  NewsPreferences: undefined
   /** Dev-only onboarding prototype (`src/features/newsOnboarding`). */
   NewsWelcome: {persona?: 'new' | 'social'} | undefined
   NewsWelcomeHome: undefined
@@ -47,12 +50,13 @@ export type CommonNavigatorParams = {
   /** Every publication, filtered by the params, which are all optional. */
   PublicationsAll:
     {kind?: string; country?: string; language?: string; q?: string} | undefined
-  /** The reader's own page in Mu News: not a profile, only theirs. */
+  /**
+   * The reader's own page in Mu News: not a profile, only theirs. On its
+   * Following tab; YouSaved and YouRecent are its other two tabs.
+   */
   You: undefined
-  /** Every publication the reader follows. */
-  YouPublications: undefined
-  /** Every journalist and desk the reader follows. */
-  YouPeople: undefined
+  YouSaved: undefined
+  YouRecent: undefined
   Following: undefined
   /** The News page's Local tab: the latest from the reader's places. */
   NewsLocal: undefined

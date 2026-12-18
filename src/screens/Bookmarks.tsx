@@ -23,7 +23,7 @@ import {useBookmarksQuery} from '#/state/queries/bookmarks/useBookmarksQuery'
 import {Post} from '#/view/com/post/Post'
 import {EmptyState} from '#/view/com/util/EmptyState'
 import {List} from '#/view/com/util/List'
-import {YouSavedScreen} from '#/screens/You/Saved'
+import {YouSavedScreen} from '#/screens/You'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {
@@ -54,8 +54,8 @@ export function BookmarksScreen({}: Props) {
     }, [ax]),
   )
 
-  /* In news, Saved is a page of You, in You's list. */
-  if (PRODUCT.id === 'news') return <YouSavedScreen testID="bookmarksScreen" />
+  /* In news, Saved is a tab of You. */
+  if (PRODUCT.id === 'news') return <YouSavedScreen />
 
   return (
     <Layout.Screen testID="bookmarksScreen">

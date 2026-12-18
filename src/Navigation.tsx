@@ -110,6 +110,7 @@ import {ModerationInboxSettingsScreen} from '#/screens/ModerationInbox/Settings'
 import {Screen as ModerationInteractionSettings} from '#/screens/ModerationInteractionSettings'
 import {NewsFollowingScreen, NewsLocalScreen} from '#/screens/News'
 import {NewsLatestScreen} from '#/screens/NewsLatest'
+import {NewsPreferencesScreen} from '#/screens/NewsPreferences'
 import {NotificationsScreen} from '#/screens/Notifications'
 import {NotificationsActivityListScreen} from '#/screens/Notifications/ActivityList'
 import {PostLikedByScreen} from '#/screens/Post/PostLikedBy'
@@ -172,15 +173,13 @@ import {StoriesGroupScreen} from '#/screens/Stories/GroupList'
 import {StoriesPreviewScreen} from '#/screens/Stories/Preview'
 import {SectionsPreviewScreen} from '#/screens/Stories/SectionsPreview'
 import {StoryScreen} from '#/screens/Story'
-import {TodaySettingsScreen} from '#/screens/TodaySettings'
 import {TodaySetupScreen} from '#/screens/TodaySetup'
 import TopicScreen from '#/screens/Topic'
 import {VideoFeed} from '#/screens/VideoFeed'
 import {WatchScreen} from '#/screens/Watch'
 import {WatchShelfScreen} from '#/screens/Watch/Shelf'
 import {WatchVideoScreen} from '#/screens/Watch/Video'
-import {YouScreen} from '#/screens/You'
-import {YouPeopleScreen, YouPublicationsScreen} from '#/screens/You/SeeAll'
+import {YouRecentScreen, YouSavedScreen, YouScreen} from '#/screens/You'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
   EmailDialogScreenID,
@@ -297,9 +296,9 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         options={{title: title(msg`Set up Today`), requireAuth: true}}
       />
       <Stack.Screen
-        name="TodaySettings"
-        getComponent={() => TodaySettingsScreen}
-        options={{title: title(msg`What’s in your Today`), requireAuth: true}}
+        name="NewsPreferences"
+        getComponent={() => NewsPreferencesScreen}
+        options={{title: title(msg`Edit News Preferences`), requireAuth: true}}
       />
       <Stack.Screen
         name="PublisherDirectory"
@@ -322,18 +321,22 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         }}
       />
       <Stack.Screen
-        name="YouPublications"
-        getComponent={() => YouPublicationsScreen}
+        name="YouSaved"
+        getComponent={() => YouSavedScreen}
         options={{
-          title: title(msg`Publications you follow`),
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
           requireAuth: true,
         }}
       />
       <Stack.Screen
-        name="YouPeople"
-        getComponent={() => YouPeopleScreen}
+        name="YouRecent"
+        getComponent={() => YouRecentScreen}
         options={{
-          title: title(msg`Journalists and desks you follow`),
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
           requireAuth: true,
         }}
       />

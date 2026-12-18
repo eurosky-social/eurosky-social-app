@@ -5,75 +5,88 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {EditProfileDialog} from '#/screens/Profile/Header/EditProfileDialog'
+import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {useDialogControl} from '#/components/Dialog'
-import {PencilLine_Stroke2_Corner0_Rounded as PencilIcon} from '#/components/icons/Pencil'
+import {FileSliders_Stroke2_Corner0_Rounded as ProfileIcon} from '#/components/icons/FileSliders'
+import {SlidersHorizontal_Stroke2_Corner0_Rounded as PreferencesIcon} from '#/components/icons/SlidersHorizontal'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/SquareArrowTopRight'
-import {PageHeader} from '#/components/news/PageHeader'
-import {Cover} from '#/components/news/PublicationCard'
+import {UserRoundCog_Stroke2_Corner0_Rounded as AccountIcon} from '#/components/icons/User'
+import {Link} from '#/components/Link'
+import {pageTitleStyle, pageTopSpace} from '#/components/news/PageHeader'
+import {useNewsSurfaces} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {type Profile} from '../../Publisher/components/covers'
-import {muSocialProfileUrl} from '../../Publisher/components/PublicationActions'
 import {picturesShown} from '../data'
 
-/** The space above every main page's header, as `PageHeader` has it. */
-const HEADER_TOP_SPACE = 56
+/** The reader's account settings, in Mu Social. */
+const MU_SOCIAL_SETTINGS = 'https://mu.social/settings'
 
-/** The card's width beside the handle on phones. */
-const PHONE_COVER_WIDTH = 96
+/** The reader's own profile, in Mu Social. */
+const MU_SOCIAL_PROFILE = 'https://mu.social/profile/me'
 
 /**
- * The top of You, in the shared page header: the reader's name set large,
- * their handle, and the two things they can do with their profile. Their
- * card (Bluesky banner and picture, as a publication's cover) sits beside
- * the header on wider screens, and beside the handle on phones so the handle
- * stays with the name.
+ * The top of You, set as every news page's header is: the reader as one
+ * unit (their picture beside their name, set as a page's name, and their
+ * handle under it), what they can do (their news preferences, and their
+ * account and profile in Mu Social), then the page's tabs, as News has them.
  */
 export function YouHeader({
   profile,
   handle,
   opts,
+  tabs,
 }: {
   profile?: Profile
   /** The account's handle, shown until the profile loads. */
   handle: string
   opts?: ModerationOpts
+  /** The page's tabs, under the buttons. */
+  tabs: React.ReactNode
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {gtMobile, gtTablet} = useBreakpoints()
-  const editControl = useDialogControl()
+  const surfaces = useNewsSurfaces()
+  const {gtMobile} = useBreakpoints()
   const openLink = useOpenLink()
   const name = sanitizeDisplayName(
     profile?.displayName?.trim() || sanitizeHandle(profile?.handle ?? handle),
   )
-  const pictures = picturesShown(profile, opts)
+  const avatarSize = gtMobile ? 112 : 64
 
-  const cover = (width: number) => (
-    <View style={{width}}>
-      <Cover
-        publication={{
-          key: 'you',
-          href: '/you',
-          name,
-          avatar: pictures ? profile.avatar : undefined,
-          banner: pictures ? profile.banner : undefined,
-        }}
-        width={width}
-        lifted={false}
-      />
-    </View>
-  )
-
-  const header = (
-    <PageHeader
-      testID="youHeader"
-      style={gtMobile ? [a.flex_1] : undefined}
-      title={name}>
-      <View style={[a.flex_row, a.align_start, a.gap_lg]}>
-        <View style={[a.flex_1, a.gap_md]}>
+  return (
+    <View testID="youHeader" style={{paddingTop: pageTopSpace(gtMobile)}}>
+      <View
+        style={[a.flex_row, a.align_center, gtMobile ? a.gap_xl : a.gap_md]}>
+        {/* A plain disc until the picture is known, so none flashes up. */}
+        {profile && opts ? (
+          <UserAvatar
+            type="user"
+            size={avatarSize}
+            avatar={picturesShown(profile, opts) ? profile.avatar : undefined}
+          />
+        ) : (
+          <View
+            style={[
+              a.rounded_full,
+              {
+                width: avatarSize,
+                height: avatarSize,
+                backgroundColor: surfaces.card,
+              },
+            ]}
+          />
+        )}
+        <View style={[a.flex_1, {gap: gtMobile ? 8 : 4}]}>
+          <Text
+            emoji
+            testID="youHeader-title"
+            accessibilityRole="header"
+            numberOfLines={2}
+            style={[t.atoms.text, pageTitleStyle(gtMobile)]}>
+            {name}
+          </Text>
+          {/* Set as a page's description is. */}
           <Text
             numberOfLines={1}
             style={[
@@ -83,48 +96,58 @@ export function YouHeader({
             ]}>
             {sanitizeHandle(profile?.handle ?? handle, '@')}
           </Text>
-          {profile && (
-            <View style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
-              <Button
-                testID="youEditProfile"
-                label={l`Edit your profile`}
-                accessibilityHint={l`Change your picture, name and banner`}
-                color="secondary"
-                size="small"
-                onPress={() => editControl.open()}>
-                <ButtonIcon icon={PencilIcon} />
-                <ButtonText>
-                  <Trans>Edit profile</Trans>
-                </ButtonText>
-              </Button>
-              <Button
-                testID="youOpenInMuSocial"
-                label={l`Open your profile in Mu Social`}
-                accessibilityHint={l`Opens your profile on Mu Social, outside this app`}
-                role="link"
-                color="secondary"
-                size="small"
-                onPress={() => void openLink(muSocialProfileUrl(profile))}>
-                <ButtonText>
-                  <Trans>Open in Mu Social</Trans>
-                </ButtonText>
-                <ButtonIcon icon={ExternalIcon} position="right" />
-              </Button>
-            </View>
-          )}
         </View>
-        {!gtMobile && cover(PHONE_COVER_WIDTH)}
       </View>
-      {profile && <EditProfileDialog profile={profile} control={editControl} />}
-    </PageHeader>
-  )
-  if (!gtMobile) return header
-  return (
-    <View style={[a.flex_row, a.align_start, {gap: gtTablet ? 48 : 32}]}>
-      {header}
-      <View style={{paddingTop: HEADER_TOP_SPACE}}>
-        {cover(gtTablet ? 220 : 168)}
+
+      <View
+        style={[
+          gtMobile && [a.flex_row, a.flex_wrap],
+          a.gap_md,
+          {marginTop: gtMobile ? 32 : 24},
+        ]}>
+        <Link
+          testID="youEditPreferences"
+          to="/preferences"
+          label={l`Edit News Preferences`}
+          accessibilityHint={l`Change your location, places, languages and topics`}
+          color="primary"
+          size="large">
+          <ButtonIcon icon={PreferencesIcon} />
+          <ButtonText>
+            <Trans>Edit News Preferences</Trans>
+          </ButtonText>
+        </Link>
+        <Button
+          testID="youAccountSettings"
+          label={l`Account Settings`}
+          accessibilityHint={l`Opens your account settings on Mu Social, outside this app`}
+          role="link"
+          color="secondary"
+          size="large"
+          onPress={() => void openLink(MU_SOCIAL_SETTINGS)}>
+          <ButtonIcon icon={AccountIcon} />
+          <ButtonText>
+            <Trans>Account Settings</Trans>
+          </ButtonText>
+          <ButtonIcon icon={ExternalIcon} position="right" />
+        </Button>
+        <Button
+          testID="youViewProfile"
+          label={l`View Profile on Mu Social`}
+          accessibilityHint={l`Opens your profile on Mu Social, outside this app`}
+          role="link"
+          color="secondary"
+          size="large"
+          onPress={() => void openLink(MU_SOCIAL_PROFILE)}>
+          <ButtonIcon icon={ProfileIcon} />
+          <ButtonText>
+            <Trans>View Profile on Mu Social</Trans>
+          </ButtonText>
+          <ButtonIcon icon={ExternalIcon} position="right" />
+        </Button>
       </View>
+
+      <View style={{marginTop: gtMobile ? 16 : 12}}>{tabs}</View>
     </View>
   )
 }

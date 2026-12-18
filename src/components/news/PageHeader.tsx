@@ -146,13 +146,7 @@ export function PageHeader({
       emoji
       testID={`${testID}-title`}
       accessibilityRole="header"
-      style={[
-        t.atoms.text,
-        {fontWeight: '800'},
-        gtMobile
-          ? {fontSize: 56, lineHeight: 60, letterSpacing: -1.6}
-          : {fontSize: 38, lineHeight: 42, letterSpacing: -1},
-      ]}>
+      style={[t.atoms.text, pageTitleStyle(gtMobile)]}>
       {title}
     </Text>
   )
@@ -208,6 +202,23 @@ export function PageHeader({
  * it: enough for a greeting with a short name on one line.
  */
 const TITLE_MIN_WIDTH = 600
+
+/** A page's name as every news page sets it, large and heavy. */
+export function pageTitleStyle(gtMobile: boolean) {
+  return gtMobile
+    ? {
+        fontWeight: '800' as const,
+        fontSize: 56,
+        lineHeight: 60,
+        letterSpacing: -1.6,
+      }
+    : {
+        fontWeight: '800' as const,
+        fontSize: 38,
+        lineHeight: 42,
+        letterSpacing: -1,
+      }
+}
 
 /** The space above every main page's header, and above a reading page's back button. */
 export function pageTopSpace(gtMobile: boolean) {

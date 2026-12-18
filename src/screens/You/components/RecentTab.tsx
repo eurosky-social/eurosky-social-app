@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -7,31 +8,44 @@ import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {CardSurface} from '#/components/news/CardSurface'
 import {ListThumbnail} from '#/components/news/ListThumbnail'
-import {SectionListPanel} from '#/components/news/section'
 import {useCardInk} from '#/components/news/surfaces'
 import {Text} from '#/components/Typography'
 import {type RecentRead, useRecentlyRead} from '#/features/recentlyRead'
-import {Block, EmptyLine} from './parts'
+import {EmptyLine, ListColumns, LoadMore, TabIntro} from './parts'
 
-/** Reads listed on You, the same number as Saved. */
-const READS_SHOWN = 10
+/** Reads shown at first, and added by each Load more. */
+const READS_PAGE = 10
 
 /**
- * The articles, stories and videos the reader opened last, on this device
- * only, newest first, as a list like Saved: up to ten. Clear forgets them.
+ * The Recent tab: the last 20 articles, stories and videos the reader
+ * opened, on this device only, newest first, in columns like Saved, a page
+ * at a time with Load more. Clear forgets them.
  */
-export function RecentlyReadBlock() {
+export function RecentTab() {
   const {t: l} = useLingui()
   const {reads, clear} = useRecentlyRead()
+  const [shown, setShown] = useState(READS_PAGE)
+
+  if (reads.length === 0) {
+    return (
+      <EmptyLine
+        testID="youRecentEmpty"
+        text={l`Articles, stories and videos you open will show here.`}
+        action={{
+          to: '/news',
+          label: l`Go to News`,
+          text: l({message: 'Go to News', context: 'You page'}),
+        }}
+      />
+    )
+  }
   return (
-    <Block
-      testID="youRecentlyRead"
-      title={l`Recently read`}
-      description={l`What you opened on this device. It isn’t saved anywhere else.`}
-      trailing={
-        reads.length > 0 ? (
+    <View testID="youRecent">
+      <TabIntro
+        text={l`What you opened last on this device, newest first. It isn’t saved anywhere else.`}
+        trailing={
           <Button
-            testID="youRecentlyReadClear"
+            testID="youRecentClear"
             label={l`Clear what you recently read`}
             color="secondary"
             size="small"
@@ -40,26 +54,23 @@ export function RecentlyReadBlock() {
               <Trans context="clear a list">Clear</Trans>
             </ButtonText>
           </Button>
-        ) : undefined
-      }>
-      {reads.length === 0 ? (
-        <EmptyLine
-          testID="youRecentlyReadEmpty"
-          text={l`Articles, stories and videos you open will show here.`}
-          action={{
-            to: '/news',
-            label: l`Go to News`,
-            text: l({message: 'Go to News', context: 'You page'}),
-          }}
+        }
+      />
+      <View style={[a.gap_xl]}>
+        <ListColumns
+          testID="youRecentList"
+          items={reads.slice(0, shown)}
+          keyExtractor={read => read.href}
+          renderRow={read => <ReadRow key={read.href} read={read} />}
         />
-      ) : (
-        <SectionListPanel testID="youRecentlyReadList">
-          {reads.slice(0, READS_SHOWN).map(read => (
-            <ReadRow key={read.href} read={read} />
-          ))}
-        </SectionListPanel>
-      )}
-    </Block>
+        <LoadMore
+          testID="youRecentLoadMore"
+          label={l`Show more of what you read`}
+          hasMore={reads.length > shown}
+          onLoadMore={() => setShown(shown + READS_PAGE)}
+        />
+      </View>
+    </View>
   )
 }
 

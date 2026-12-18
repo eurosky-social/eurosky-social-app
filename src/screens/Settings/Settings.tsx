@@ -225,11 +225,11 @@ export function SettingsScreen({}: Props) {
             <SettingsList.BadgeCount count={unreadCount} />
           </SettingsList.LinkItem>
           <SettingsList.LinkItem
-            to="/settings/today"
-            label={l`What’s in your Today`}>
+            to="/preferences"
+            label={l`Edit News Preferences`}>
             <SettingsList.ItemIcon icon={NewsIcon} />
             <SettingsList.ItemText>
-              <Trans>What’s in your Today</Trans>
+              <Trans>Edit News Preferences</Trans>
             </SettingsList.ItemText>
           </SettingsList.LinkItem>
           <SettingsList.LinkItem

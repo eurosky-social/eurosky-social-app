@@ -14,7 +14,6 @@ import {atoms as a, useTheme} from '#/alf'
 import {Bookmark_Filled_Corner0_Rounded as BookmarkFilled} from '#/components/icons/Bookmark'
 import {LinkCard} from '#/components/news/LinkCard'
 import {OutletAvatarsProvider} from '#/components/news/OutletLogo'
-import {SectionListPanel} from '#/components/news/section'
 import {BookmarkButton} from '#/components/PostControls/BookmarkButton'
 import {
   PostControlButton,
@@ -26,6 +25,7 @@ import {articleFromPost} from '#/features/articles/articles'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {ListColumns} from './parts'
 
 /**
  * One thing the reader saved: a publication's post, or one that has since
@@ -78,7 +78,7 @@ export function useSavedItems(wanted: number) {
 }
 
 /**
- * Saved items as one list panel: a row each, as the story page lists
+ * Saved items as a news section's list: a row each, as the story page lists
  * coverage, each ending with the button that removes it.
  */
 export function SavedList({
@@ -97,8 +97,11 @@ export function SavedList({
           ? [{outlet: {name: null, did: item.post.author.did}}]
           : [],
       )}>
-      <SectionListPanel testID={testID}>
-        {items.map(item =>
+      <ListColumns
+        testID={testID}
+        items={items}
+        keyExtractor={item => item.uri}
+        renderRow={item =>
           item.kind === 'post' ? (
             <SavedRow
               key={item.uri}
@@ -108,9 +111,9 @@ export function SavedList({
             />
           ) : (
             <GoneRow key={item.uri} uri={item.uri} />
-          ),
-        )}
-      </SectionListPanel>
+          )
+        }
+      />
     </OutletAvatarsProvider>
   )
 }

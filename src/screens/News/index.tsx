@@ -199,7 +199,7 @@ function SettingsLink() {
   const t = useTheme()
   return (
     <Link
-      to="/settings/today"
+      to="/preferences"
       label={l`Open news preferences`}
       style={[a.self_start, a.py_sm]}>
       <Text style={[a.text_md, a.font_semi_bold, t.atoms.text]}>

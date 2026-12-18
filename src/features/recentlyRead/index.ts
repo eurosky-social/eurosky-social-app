@@ -6,8 +6,8 @@ import {type RecentRead} from './types'
 
 export {type RecentRead} from './types'
 
-/** How many reads are kept. The You page shows the newest few. */
-export const RECENTLY_READ_KEPT = 30
+/** How many reads are kept: the last 20, as You's Recent tab shows them. */
+export const RECENTLY_READ_KEPT = 20
 
 /** Storage scope for a reader who is not signed in. */
 const SIGNED_OUT = 'pwi'

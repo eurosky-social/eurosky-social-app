@@ -19,7 +19,8 @@ export const router = new Router<AllNavigatableRoutes>({
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   TodaySetup: '/setup',
-  TodaySettings: '/settings/today',
+  /* `/settings/today` was its address before, kept so old links still open. */
+  NewsPreferences: ['/preferences', '/settings/today'],
   NewsWelcome: '/news/welcome',
   NewsWelcomeHome: '/news/welcome/home',
   /*
@@ -34,9 +35,13 @@ export const router = new Router<AllNavigatableRoutes>({
   Frontpage: ['/frontpage/:name', '/frontpage', '/newsroom/:name', '/newsroom'],
   PublisherDirectory: ['/publications', '/publishers', '/publisher'],
   PublicationsAll: '/publications/all',
-  You: '/you',
-  YouPublications: '/you/publications',
-  YouPeople: '/you/people',
+  /*
+   * You's tabs. `/you/publications` was the page of every publication the
+   * reader follows, now the Following tab, kept so old links still open.
+   */
+  You: ['/you', '/you/publications'],
+  YouSaved: '/you/saved',
+  YouRecent: '/you/recent',
   /*
    * The News page's tabs. `/stories` and `/following` were their own pages
    * before, and are kept so shared links still open.

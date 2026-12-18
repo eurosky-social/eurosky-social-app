@@ -24,6 +24,7 @@ import {
 import {suggestPublishers} from '../suggest'
 import {topicIcon} from '../topicIcons'
 import {type NewsPreferences} from '../types'
+import {ModerationQuestion} from './ModerationQuestion'
 import {QuestionCard, SubLabelText, SuggestChip, ToggleChip} from './parts'
 import {usePlaceKind, usePlaceSearch} from './PlacePickers'
 import {TagInput} from './TagInput'
@@ -42,20 +43,23 @@ export type Answered = {
 /**
  * Every news preference as a column of questions: the reader's location,
  * the places they want news from, news languages and topics. Onboarding,
- * the “What's in your Today” sheet and Settings all show this. Each change
- * saves at once and is described to `onAnnounce`, so the page can say what
- * it did to Today.
+ * the “What's in your Today” sheet and Edit News Preferences all show this.
+ * Each change saves at once and is described to `onAnnounce`, so the page
+ * can say what it did to Today.
  */
 export function PreferencesForm({
   preferences,
   update,
   answered,
   onAnnounce,
+  moderation = false,
 }: {
   preferences: NewsPreferences
   update: (change: Partial<NewsPreferences>) => void
   answered?: Partial<Answered>
   onAnnounce?: (message: string) => void
+  /** Ends with Moderation, the reader's muted and blocked accounts. */
+  moderation?: boolean
 }) {
   const t = useTheme()
   const announce = onAnnounce ?? (() => {})
@@ -85,6 +89,7 @@ export function PreferencesForm({
       answered={answered?.topics}
       announce={announce}
     />,
+    ...(moderation ? [<ModerationQuestion key="moderation" plain />] : []),
   ]
   return (
     <View>

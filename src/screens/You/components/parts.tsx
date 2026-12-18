@@ -1,24 +1,22 @@
 import {useState} from 'react'
 import {type LayoutChangeEvent, View} from 'react-native'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
-import {ArrowRight_Stroke2_Corner0_Rounded as ArrowRight} from '#/components/icons/Arrow'
 import {Link} from '#/components/Link'
+import {Loader} from '#/components/Loader'
 import {
   pageSpacing,
-  SectionHeading,
+  SectionListPanel,
   useNewsSurfaces,
 } from '#/components/news/section'
+import {planSection, splitColumns} from '#/components/news/section/plan'
 import {Text} from '#/components/Typography'
-
-/** Sections on You show this many rows, then See all. */
-export const YOU_ROWS = 3
 
 /**
  * Items in rows of as many columns as `columns` gives for the measured
- * width, no more than `maxRows` rows. Never sideways: what does not fit is
- * left for the section's See all page.
+ * width, no more than `maxRows` rows. Never sideways.
  */
 export function Rows<T>({
   items,
@@ -65,163 +63,43 @@ export function Rows<T>({
   )
 }
 
-export type BlockAction = {text: string; label: string; to: string}
-
 /**
- * A titled block of You: a heading, what it holds, and up to two buttons at
- * its foot, the same pills as the publication page's blocks.
+ * A tab's list laid out as a news section lays out a list: one column on
+ * phones and tablets, more side by side on wider screens, each its own
+ * panel, filled down one column before the next. Lines stay short enough to
+ * read rather than running the page's width.
  */
-export function Block({
-  title,
-  description,
-  trailing,
-  actions = [],
-  children,
-  testID,
-}: {
-  title: string
-  description?: string
-  /** Beside the heading, such as an Edit button. */
-  trailing?: React.ReactNode
-  actions?: BlockAction[]
-  children: React.ReactNode
-  testID?: string
-}) {
-  return (
-    <View testID={testID} style={[a.w_full]}>
-      <SectionHeading
-        title={title}
-        description={description}
-        trailing={trailing}
-      />
-      {children}
-      {actions.length > 0 && (
-        <View style={[a.flex_row, a.flex_wrap, a.gap_sm, {marginTop: 16}]}>
-          {actions.map(action => (
-            <ActionPill key={action.to} action={action} />
-          ))}
-        </View>
-      )}
-    </View>
-  )
-}
-
-function ActionPill({action}: {action: BlockAction}) {
-  const t = useTheme()
-  const surfaces = useNewsSurfaces()
-  return (
-    <Link
-      to={action.to}
-      label={action.label}
-      style={[
-        a.flex_row,
-        a.align_center,
-        a.gap_xs,
-        a.rounded_full,
-        {minHeight: 40, paddingHorizontal: 16},
-        {backgroundColor: surfaces.card},
-      ]}>
-      {({hovered, pressed}) => (
-        <>
-          <Text
-            style={[
-              a.font_semi_bold,
-              {fontSize: 15},
-              t.atoms.text,
-              (hovered || pressed) && {opacity: 0.75},
-            ]}>
-            {action.text}
-          </Text>
-          <ArrowRight size="xs" style={t.atoms.text} />
-        </>
-      )}
-    </Link>
-  )
-}
-
-/**
- * A block of You whose items sit in up to three rows, then See all with the
- * count when more are there than fit, or `empty` when there are none.
- */
-export function GridBlock<T>({
-  title,
-  description,
+export function ListColumns<T>({
   items,
-  total = items.length,
-  hasMore = false,
-  maxRows = YOU_ROWS,
   keyExtractor,
-  columns,
-  renderItem,
-  seeAll,
-  actions = [],
-  empty,
+  renderRow,
   testID,
 }: {
-  title: string
-  description?: string
   items: readonly T[]
-  /** How many there are in all, where more are known than were loaded. */
-  total?: number
-  /** More are there than were loaded, so the count is not known. */
-  hasMore?: boolean
-  /** Rows shown before See all. */
-  maxRows?: number
   keyExtractor: (item: T) => string
-  columns: (width: number) => number
-  renderItem: (item: T) => React.ReactNode
-  /**
-   * The page with all of them, and its button's words for a count, which
-   * is undefined while not known.
-   */
-  seeAll?: {to: string; label: string; text: (count?: number) => string}
-  /** More buttons after See all, such as Find publications. */
-  actions?: BlockAction[]
-  /** Shown in place of the rows when there are no items. */
-  empty?: React.ReactNode
+  renderRow: (item: T) => React.ReactNode
   testID?: string
 }) {
   const [width, setWidth] = useState(0)
-  const capacity = Math.max(1, columns(width)) * maxRows
-  const more = width > 0 && (hasMore || total > capacity)
+  const {gap} = pageSpacing(width)
+  const [block] = planSection({
+    layout: 'list',
+    width,
+    hasPicture: items.map(() => true),
+  })
+  const columns = block?.type === 'rows' ? block.columns : 1
   return (
-    <Block
+    <View
       testID={testID}
-      title={title}
-      description={description}
-      actions={
-        items.length === 0
-          ? []
-          : [
-              ...(more && seeAll
-                ? [
-                    {
-                      to: seeAll.to,
-                      label: seeAll.label,
-                      text: seeAll.text(hasMore ? undefined : total),
-                    },
-                  ]
-                : []),
-              ...actions,
-            ]
-      }>
-      <View
-        onLayout={(e: LayoutChangeEvent) =>
-          setWidth(e.nativeEvent.layout.width)
-        }>
-        {items.length === 0 ? (
-          empty
-        ) : (
-          <Rows
-            items={items}
-            keyExtractor={keyExtractor}
-            columns={columns}
-            maxRows={maxRows}
-            renderItem={renderItem}
-          />
-        )}
-      </View>
-    </Block>
+      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+      style={[a.w_full, a.flex_row, a.align_start, {gap}]}>
+      {width > 0 &&
+        splitColumns(items, columns).map(column => (
+          <View key={keyExtractor(column[0])} style={[a.flex_1, {minWidth: 0}]}>
+            <SectionListPanel>{column.map(renderRow)}</SectionListPanel>
+          </View>
+        ))}
+    </View>
   )
 }
 
@@ -230,8 +108,8 @@ type EmptyAction =
   | {text: string; label: string; onPress: () => void}
 
 /**
- * What an empty section on You shows: one short line and one button, on the
- * section's card surface.
+ * What an empty tab on You shows: one short line and one button, on the
+ * card surface.
  */
 export function EmptyLine({
   text,
@@ -285,6 +163,110 @@ export function EmptyLine({
             <ButtonText>{action.text}</ButtonText>
           </Button>
         ))}
+    </View>
+  )
+}
+
+/**
+ * The line that opens a tab on You: what it holds and in what order, with
+ * an action at its end where the tab has one, such as Clear.
+ */
+export function TabIntro({
+  text,
+  trailing,
+}: {
+  text: string
+  trailing?: React.ReactNode
+}) {
+  const t = useTheme()
+  return (
+    <View
+      style={[
+        a.flex_row,
+        a.flex_wrap,
+        a.align_center,
+        a.justify_between,
+        a.gap_md,
+        a.mb_lg,
+      ]}>
+      <Text
+        style={[
+          a.flex_1,
+          a.text_md,
+          a.leading_snug,
+          t.atoms.text_contrast_medium,
+          {minWidth: 200},
+        ]}>
+        {text}
+      </Text>
+      {trailing}
+    </View>
+  )
+}
+
+/**
+ * The foot of a tab's list: Load more while there is more, a spinner while
+ * the next page comes in, and a way to try again if it failed.
+ */
+export function LoadMore({
+  label,
+  loading = false,
+  failed = false,
+  hasMore,
+  onLoadMore,
+  onRetry,
+  testID,
+}: {
+  /** What Load more loads, for screen readers. */
+  label: string
+  loading?: boolean
+  failed?: boolean
+  hasMore: boolean
+  onLoadMore: () => void
+  onRetry?: () => void
+  testID: string
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  if (loading) {
+    return (
+      <View style={[a.py_lg, a.align_center]}>
+        <Loader size="lg" />
+      </View>
+    )
+  }
+  if (failed && onRetry) {
+    return (
+      <View style={[a.align_center, a.gap_md]}>
+        <Text style={[a.text_md, t.atoms.text_contrast_medium]}>
+          <Trans>Couldn’t load more.</Trans>
+        </Text>
+        <Button
+          testID={`${testID}-retry`}
+          label={l`Try loading more again`}
+          color="secondary"
+          size="large"
+          onPress={onRetry}>
+          <ButtonText>
+            <Trans>Try again</Trans>
+          </ButtonText>
+        </Button>
+      </View>
+    )
+  }
+  if (!hasMore) return null
+  return (
+    <View style={[a.align_center]}>
+      <Button
+        testID={testID}
+        label={label}
+        color="secondary"
+        size="large"
+        onPress={onLoadMore}>
+        <ButtonText>
+          <Trans>Load more</Trans>
+        </ButtonText>
+      </Button>
     </View>
   )
 }

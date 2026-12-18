@@ -1,78 +1,124 @@
+import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
-import {atoms as a} from '#/alf'
+import {atoms as a, useBreakpoints} from '#/alf'
+import {Bookmark_Stroke2_Corner0_Rounded as SavedIcon} from '#/components/icons/Bookmark'
+import {BuildingComplexPlus_Stroke2_Corner0_Rounded as FollowingIcon} from '#/components/icons/Building'
+import {History_Stroke2_Corner0_Rounded as RecentIcon} from '#/components/icons/History'
 import * as Layout from '#/components/Layout'
 import {SectionStack, useNewsSurfaces} from '#/components/news/section'
-import {AccountBlock} from './components/AccountBlock'
-import {PEOPLE_SHOWN, PeopleBlock} from './components/PeopleBlock'
-import {
-  FollowedPublications,
-  HiddenPublications,
-} from './components/PublicationBlocks'
-import {RecentlyReadBlock} from './components/RecentlyReadBlock'
-import {SavedBlock} from './components/SavedBlock'
+import {PageTabs} from '#/components/news/Tabs'
+import {FollowingTab} from './components/FollowingTab'
+import {RecentTab} from './components/RecentTab'
+import {SavedTab} from './components/SavedTab'
 import {YouHeader} from './components/YouHeader'
-import {YourNewsBlock} from './components/YourNewsBlock'
-import {useYourPeople, useYourPublications} from './data'
+
+export type YouTab = 'following' | 'saved' | 'recent'
+
+/** Each tab's own address, so a tab can be shared or opened on its own. */
+export const YOU_TAB_HREF: Record<YouTab, string> = {
+  following: '/you',
+  saved: '/you/saved',
+  recent: '/you/recent',
+}
+
+/** You on its Following tab, at /you. */
+export function YouScreen() {
+  return <YouPage tab="following" />
+}
+
+/** You on its Saved tab, at /you/saved, and at /saved in Mu News. */
+export function YouSavedScreen() {
+  return <YouPage tab="saved" />
+}
+
+/** You on its Recent tab, at /you/recent. */
+export function YouRecentScreen() {
+  return <YouPage tab="recent" />
+}
 
 /**
  * The reader's own page in Mu News (EUR-765). Not a profile: no one else
- * sees it, and it shows none of their Bluesky posts. Their name and card,
- * then what they follow, what they saved and read, what their news is made
- * from, what they hid, and their account. One page of sections that ends.
+ * sees it, and it shows none of their Bluesky posts. Their picture and name,
+ * the way to their news preferences and to their account in Mu Social, then
+ * three tabs: the publications they follow, what they saved, and what they
+ * read last. Each tab shows all of it, a page at a time.
  */
-export function YouScreen() {
+function YouPage({tab}: {tab: YouTab}) {
   const {t: l} = useLingui()
   const {currentAccount} = useSession()
   const surfaces = useNewsSurfaces()
   const opts = useModerationOpts()
   const profile = useProfileQuery({did: currentAccount?.did})
-  const publications = useYourPublications()
-  const people = useYourPeople({max: PEOPLE_SHOWN})
+  const {gtMobile} = useBreakpoints()
   useSetTitle(l({message: 'You', context: "news app: the reader's own page"}))
 
   return (
-    <YouFrame testID="youScreen" background={surfaces.page}>
-      <YouHeader
-        profile={profile.data}
-        handle={currentAccount?.handle ?? ''}
-        opts={opts}
-      />
-      <FollowedPublications data={publications} />
-      <SavedBlock />
-      <RecentlyReadBlock />
-      <YourNewsBlock />
-      <PeopleBlock data={people} />
-      <HiddenPublications data={publications} />
-      <AccountBlock />
-    </YouFrame>
-  )
-}
-
-/** The page around You and its See all pages: the news page column. */
-export function YouFrame({
-  children,
-  testID,
-  background,
-}: {
-  children: React.ReactNode
-  testID: string
-  background: string
-}) {
-  return (
     <Layout.Screen
-      testID={testID}
+      testID="youScreen"
       noCenterBorders
-      style={{backgroundColor: background}}>
+      style={{backgroundColor: surfaces.page}}>
       <Layout.Content
         webPageScroll
-        style={{backgroundColor: background}}
+        style={{backgroundColor: surfaces.page}}
         contentContainerStyle={[a.pb_4xl]}>
-        <SectionStack testID={`${testID}-sections`}>{children}</SectionStack>
+        <SectionStack testID="youScreen-sections">
+          {/* The tab's content belongs to its tab, so it sits close under it. */}
+          <View style={{gap: gtMobile ? 32 : 24}}>
+            <YouHeader
+              profile={profile.data}
+              handle={currentAccount?.handle ?? ''}
+              opts={opts}
+              tabs={
+                <PageTabs
+                  testID="youTabs"
+                  active={tab}
+                  tabs={[
+                    {
+                      id: 'following',
+                      to: YOU_TAB_HREF.following,
+                      label: l({
+                        message: 'Following',
+                        context:
+                          'You page tab: publications the reader follows',
+                      }),
+                      icon: FollowingIcon,
+                    },
+                    {
+                      id: 'saved',
+                      to: YOU_TAB_HREF.saved,
+                      label: l({
+                        message: 'Saved',
+                        context: 'You page tab: articles saved to read later',
+                      }),
+                      icon: SavedIcon,
+                    },
+                    {
+                      id: 'recent',
+                      to: YOU_TAB_HREF.recent,
+                      label: l({
+                        message: 'Recent',
+                        context: 'You page tab: what the reader read last',
+                      }),
+                      icon: RecentIcon,
+                    },
+                  ]}
+                />
+              }
+            />
+            {tab === 'following' ? (
+              <FollowingTab />
+            ) : tab === 'saved' ? (
+              <SavedTab />
+            ) : (
+              <RecentTab />
+            )}
+          </View>
+        </SectionStack>
       </Layout.Content>
     </Layout.Screen>
   )

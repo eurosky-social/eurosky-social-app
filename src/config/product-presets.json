@@ -138,10 +138,10 @@
         "You": {
           "contentWidth": "wide"
         },
-        "YouPublications": {
+        "YouSaved": {
           "contentWidth": "wide"
         },
-        "YouPeople": {
+        "YouRecent": {
           "contentWidth": "wide"
         },
         "Watch": {
@@ -156,7 +156,7 @@
         "TodaySetup": {
           "contentWidth": "wide"
         },
-        "TodaySettings": {
+        "NewsPreferences": {
           "contentWidth": "wide"
         },
         "Bookmarks": {
