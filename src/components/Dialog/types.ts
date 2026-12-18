@@ -94,6 +94,11 @@ export type DialogOuterProps = {
   nativeOptions?: Omit<BottomSheetViewProps, 'children'>
   webOptions?: {
     alignCenter?: boolean
+    /**
+     * On narrow screens, drop the space around the dialog so it can fill the
+     * window. The dialog's own style sets its size.
+     */
+    fullScreenOnMobile?: boolean
     onBackgroundPress?: (e: GestureResponderEvent) => void
   }
   testID?: string

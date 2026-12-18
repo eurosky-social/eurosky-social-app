@@ -38,6 +38,10 @@ import {
   Bell_Filled_Corner0_Rounded as BellFilled,
   Bell_Stroke2_Corner0_Rounded as Bell,
 } from '#/components/icons/Bell'
+import {
+  CalendarOne_Filled_Corner0_Rounded as TodayFilled,
+  CalendarOne_Stroke2_Corner0_Rounded as Today,
+} from '#/components/icons/Calendar'
 import {CircleCheck_Stroke2_Corner0_Rounded as CircleCheckIcon} from '#/components/icons/CircleCheck'
 import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
@@ -52,7 +56,6 @@ import {
   Message_Stroke2_Corner0_Rounded as Message,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilled,
 } from '#/components/icons/Message'
-import {Sparkle_Stroke2_Corner0_Rounded as Discover} from '#/components/icons/Sparkle'
 import * as Menu from '#/components/Menu'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
@@ -254,10 +257,17 @@ export function BottomBar({navigation, state}: BottomTabBarProps) {
                 selected={isAtHome}
                 icon={
                   PRODUCT.id === 'news' ? (
-                    <Discover
-                      width={iconWidth + 1}
-                      style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
-                    />
+                    isAtHome ? (
+                      <TodayFilled
+                        width={iconWidth + 1}
+                        style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
+                      />
+                    ) : (
+                      <Today
+                        width={iconWidth + 1}
+                        style={[styles.ctrlIcon, t.atoms.text, styles.homeIcon]}
+                      />
+                    )
                   ) : isAtHome ? (
                     <HomeFilled
                       width={iconWidth + 1}
@@ -274,7 +284,9 @@ export function BottomBar({navigation, state}: BottomTabBarProps) {
                 onPress={onPressHome}
                 accessibilityRole="tab"
                 accessibilityLabel={
-                  PRODUCT.id === 'news' ? l`Discover` : l`Home`
+                  PRODUCT.id === 'news'
+                    ? l({message: 'Today', context: 'news app navigation'})
+                    : l`Home`
                 }
                 accessibilityHint=""
               />
@@ -419,7 +431,15 @@ export function BottomBar({navigation, state}: BottomTabBarProps) {
                 onPress={onPressProfile}
                 onLongPress={onLongPressProfile}
                 accessibilityRole="tab"
-                accessibilityLabel={l`Profile`}
+                accessibilityLabel={
+                  PRODUCT.id === 'news'
+                    ? l({
+                        message: 'You',
+                        context:
+                          "news app navigation: the reader's own profile",
+                      })
+                    : l`Profile`
+                }
                 accessibilityHint=""
               />
             </NavigationSlot>

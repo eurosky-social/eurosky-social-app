@@ -14,6 +14,8 @@ export const PUBLISHERS = [
     domain: 'wired.com',
     did: 'did:plc:inz4fkbbp7ms3ixufw6xuvdi',
     language: 'en',
+    country: 'us',
+    kind: 'tech',
   },
   {
     id: 'the-verge',
@@ -21,6 +23,8 @@ export const PUBLISHERS = [
     domain: 'theverge.com',
     did: 'did:plc:7exlcsle4mjfhu3wnhcgizz6',
     language: 'en',
+    country: 'us',
+    kind: 'tech',
   },
   {
     id: 'financial-times',
@@ -28,6 +32,8 @@ export const PUBLISHERS = [
     domain: 'ft.com',
     did: 'did:plc:5u54z2qgkq43dh2nzwzdbbhb',
     language: 'en',
+    country: 'gb',
+    kind: 'business',
   },
   {
     id: 'euractiv',
@@ -35,6 +41,8 @@ export const PUBLISHERS = [
     domain: 'euractiv.com',
     did: 'did:plc:npdxsw4zvih4gcyqppoql7qk',
     language: 'en',
+    country: 'be',
+    kind: 'european',
   },
   {
     id: '404-media',
@@ -42,6 +50,8 @@ export const PUBLISHERS = [
     domain: '404media.co',
     did: 'did:plc:vcepp6trx4vpe5ourxso4tjl',
     language: 'en',
+    country: 'us',
+    kind: 'tech',
   },
   {
     id: 'reuters',
@@ -49,6 +59,8 @@ export const PUBLISHERS = [
     domain: 'reuters.com',
     did: 'did:plc:jbvnehrrdqoulco4rf5gxg5r',
     language: 'en',
+    country: 'gb',
+    kind: 'agency',
   },
   {
     id: 'associated-press',
@@ -56,6 +68,8 @@ export const PUBLISHERS = [
     domain: 'apnews.com',
     did: 'did:plc:a67zdrt4nl2tv2qojpngogbq',
     language: 'en',
+    country: 'us',
+    kind: 'agency',
   },
   {
     id: 'the-guardian',
@@ -63,6 +77,8 @@ export const PUBLISHERS = [
     domain: 'theguardian.com',
     did: 'did:plc:vovinwhtulbsx4mwfw26r5ni',
     language: 'en',
+    country: 'gb',
+    kind: 'national',
   },
   {
     id: 'cnn',
@@ -70,6 +86,8 @@ export const PUBLISHERS = [
     domain: 'cnn.com',
     did: 'did:plc:dzezcmpb3fhcpns4n4xm4ur5',
     language: 'en',
+    country: 'us',
+    kind: 'broadcaster',
   },
   {
     id: 'npr',
@@ -77,6 +95,8 @@ export const PUBLISHERS = [
     domain: 'npr.org',
     did: 'did:plc:ln72v57ivz2g46uqf4xxqiuh',
     language: 'en',
+    country: 'us',
+    kind: 'broadcaster',
   },
   {
     id: 'politico-europe',
@@ -84,6 +104,8 @@ export const PUBLISHERS = [
     domain: 'politico.eu',
     did: 'did:plc:bak7f4b3jsiqlpyo6o4ejaji',
     language: 'en',
+    country: 'be',
+    kind: 'european',
   },
   {
     id: 'new-york-times',
@@ -91,6 +113,8 @@ export const PUBLISHERS = [
     domain: 'nytimes.com',
     did: 'did:plc:eclio37ymobqex2ncko63h4r',
     language: 'en',
+    country: 'us',
+    kind: 'national',
   },
   {
     id: 'the-economist',
@@ -98,6 +122,8 @@ export const PUBLISHERS = [
     domain: 'economist.com',
     did: 'did:plc:mhzk3blh4pfxo3fqh2meowbb',
     language: 'en',
+    country: 'gb',
+    kind: 'weekly',
   },
   {
     id: 'euronews',
@@ -105,6 +131,8 @@ export const PUBLISHERS = [
     domain: 'euronews.com',
     did: 'did:plc:6uybbvnd3pfjh5oztjngzdss',
     language: 'en',
+    country: 'fr',
+    kind: 'european',
   },
   {
     id: 'irish-times',
@@ -112,6 +140,8 @@ export const PUBLISHERS = [
     domain: 'irishtimes.com',
     did: 'did:plc:465tbrqfeduj3lhludc6nbog',
     language: 'en',
+    country: 'ie',
+    kind: 'national',
   },
   {
     id: 'kyiv-independent',
@@ -119,6 +149,8 @@ export const PUBLISHERS = [
     domain: 'kyivindependent.com',
     did: 'did:plc:yazbevg3wkzp5llnzb44tqgh',
     language: 'en',
+    country: 'ua',
+    kind: 'national',
   },
   {
     id: 'propublica',
@@ -126,6 +158,8 @@ export const PUBLISHERS = [
     domain: 'propublica.org',
     did: 'did:plc:k4jt6heuiamymgi46yeuxtpt',
     language: 'en',
+    country: 'us',
+    kind: 'investigative',
   },
   {
     id: 'bellingcat',
@@ -133,5 +167,7 @@ export const PUBLISHERS = [
     domain: 'bellingcat.com',
     did: 'did:plc:sb54dpdfefflykmf5bcfvr7t',
     language: 'en',
+    country: 'nl',
+    kind: 'investigative',
   },
 ] as const

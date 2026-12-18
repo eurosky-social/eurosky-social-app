@@ -1,6 +1,7 @@
 /** Stable product-facing destination IDs; labels and components live in the UI registry. */
 export const NAVIGATION_IDS = [
   'home',
+  'stories',
   'following',
   'latest',
   'news',
@@ -20,8 +21,11 @@ export const NAVIGATION_IDS = [
 export type NavigationId = (typeof NAVIGATION_IDS)[number]
 export type NavigationSurface =
   'sidebar' | 'drawer' | 'bottomBar' | 'nativeBottomBar'
-/** Sidebar and drawer sections; items keep their order, a heading starts each group. */
-export const NAVIGATION_GROUPS = ['forYou', 'explore'] as const
+/**
+ * Sidebar and drawer sections; items keep their order, a heading starts each
+ * group. `secondary` has no heading: a rule, then smaller items.
+ */
+export const NAVIGATION_GROUPS = ['forYou', 'explore', 'secondary'] as const
 export type NavigationGroup = (typeof NAVIGATION_GROUPS)[number]
 export type NavigationConfig = Readonly<
   Record<

@@ -27,11 +27,24 @@
         "profile",
         "settings"
       ],
-      "bottomBar": ["home", "search", "chat", "notifications", "profile"],
+      "bottomBar": [
+        "home",
+        "search",
+        "chat",
+        "notifications",
+        "profile"
+      ],
       "signedOutSidebar": [],
-      "signedOutDrawer": ["home", "feeds", "search"]
+      "signedOutDrawer": [
+        "home",
+        "feeds",
+        "search"
+      ]
     },
-    "layout": {"defaults": {}, "pages": {}},
+    "layout": {
+      "defaults": {},
+      "pages": {}
+    },
     "capabilities": {
       "messaging": true,
       "bookmarking": true,
@@ -41,31 +54,144 @@
   },
   "news": {
     "navigation": {
-      "sidebar": ["home", "following", "saved", "latest", "publisher", "shorts"],
-      "drawer": ["home", "following", "saved", "latest", "publisher", "shorts"],
-      "bottomBar": ["home", "following", "latest", "shorts", "saved"],
-      "signedOutSidebar": ["home", "latest", "shorts"],
-      "signedOutDrawer": ["home", "latest", "shorts"],
-      "groups": {
-        "home": "forYou",
-        "following": "forYou",
-        "saved": "forYou",
-        "latest": "explore",
-        "publisher": "explore",
-        "shorts": "explore"
-      }
+      "sidebar": [
+        "home",
+        "stories",
+        "shorts",
+        "publisher",
+        "profile"
+      ],
+      "drawer": [
+        "home",
+        "stories",
+        "shorts",
+        "publisher",
+        "profile"
+      ],
+      "bottomBar": [
+        "home",
+        "stories",
+        "shorts",
+        "publisher",
+        "profile"
+      ],
+      "signedOutSidebar": [
+        "home",
+        "shorts"
+      ],
+      "signedOutDrawer": [
+        "home",
+        "shorts"
+      ]
     },
     "layout": {
       "leftNav": "pinned",
-      "defaults": {"rightSidebar": "hidden"},
+      "defaults": {
+        "rightSidebar": "hidden"
+      },
       "pages": {
-        "Home": {"contentWidth": "wide"},
-        "LatestNews": {"contentWidth": "wide"},
-        "Following": {"contentWidth": "wide"},
-        "Start": {"contentWidth": "wide"},
-        "Publisher": {"contentWidth": "wide"},
-        "PublisherDirectory": {"contentWidth": "wide"},
-        "PostThread": {"contentWidth": "wide"}
+        "Home": {
+          "contentWidth": "wide"
+        },
+        "LatestNews": {
+          "contentWidth": "wide"
+        },
+        "Following": {
+          "contentWidth": "wide"
+        },
+        "NewsLocal": {
+          "contentWidth": "wide"
+        },
+        "NewsFeed": {
+          "contentWidth": "wide"
+        },
+        "Start": {
+          "contentWidth": "wide"
+        },
+        "Publisher": {
+          "contentWidth": "wide"
+        },
+        "PublisherAbout": {
+          "contentWidth": "wide"
+        },
+        "PublisherArticles": {
+          "contentWidth": "wide"
+        },
+        "PublisherStories": {
+          "contentWidth": "wide"
+        },
+        "PublisherVideos": {
+          "contentWidth": "wide"
+        },
+        "PublisherPeople": {
+          "contentWidth": "wide"
+        },
+        "PublisherTopic": {
+          "contentWidth": "wide"
+        },
+        "PublisherDirectory": {
+          "contentWidth": "wide"
+        },
+        "PublicationsAll": {
+          "contentWidth": "wide"
+        },
+        "You": {
+          "contentWidth": "wide"
+        },
+        "YouSaved": {
+          "contentWidth": "wide"
+        },
+        "YouRecent": {
+          "contentWidth": "wide"
+        },
+        "Watch": {
+          "contentWidth": "wide"
+        },
+        "WatchShelf": {
+          "contentWidth": "wide"
+        },
+        "WatchVideo": {
+          "contentWidth": "wide"
+        },
+        "TodaySetup": {
+          "contentWidth": "wide"
+        },
+        "NewsPreferences": {
+          "contentWidth": "wide"
+        },
+        "Bookmarks": {
+          "contentWidth": "wide"
+        },
+        "PostThread": {
+          "contentWidth": "wide"
+        },
+        "Stories": {
+          "contentWidth": "wide"
+        },
+        "StoriesPreview": {
+          "contentWidth": "wide"
+        },
+        "SectionsPreview": {
+          "contentWidth": "wide"
+        },
+        "NewsComponentsPreview": {
+          "contentWidth": "wide"
+        },
+        "StoriesGroup": {
+          "contentWidth": "wide"
+        },
+        "Story": {
+          "contentWidth": "wide"
+        },
+        "Article": {
+          "contentWidth": "wide"
+        },
+        "NewsWelcome": {
+          "contentWidth": "wide"
+        },
+        "NewsWelcomeHome": {
+          "contentWidth": "wide"
+        }
       }
     },
     "capabilities": {

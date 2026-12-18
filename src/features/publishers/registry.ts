@@ -13,6 +13,18 @@ export type Publisher = {
   did: string
   /** ISO 639-1, where the registry knows it. */
   language?: string
+  /** ISO 3166-1 alpha-2, lower case (`gb` for the UK), where known. */
+  country?: string
+  /**
+   * What kind of outlet it is, as the news service describes it in free text:
+   * public broadcaster, national daily, regional, specialist...
+   */
+  kind?: string
+  /**
+   * What it covers now: theme slug to the number of current stories it ran
+   * an article in. Themes it covered none of are absent.
+   */
+  themes?: Readonly<Record<string, number>>
 }
 
 export type PublisherRegistry = {
@@ -22,6 +34,12 @@ export type PublisherRegistry = {
    * up. False once the registry is settled, on the API's list or the bundled one.
    */
   pending: boolean
+  /**
+   * DIDs of the publishers the news service itself listed, undefined while
+   * the registry is on the bundled list. The service rejects a request that
+   * names an outlet it does not know (EUR-806).
+   */
+  serviceDids: ReadonlySet<string> | undefined
   find(id?: string): Publisher | undefined
   findByDid(did?: string): Publisher | undefined
   /** In registry order, which keeps feed rotations and cache keys stable. */
@@ -56,6 +74,7 @@ export function createPublisherRegistry(
   return {
     publishers,
     pending,
+    serviceDids: loaded ? dids : undefined,
     find: id => (id ? byId.get(id) : undefined),
     findByDid: did => (did ? byDid.get(did) : undefined),
     sort: selected =>

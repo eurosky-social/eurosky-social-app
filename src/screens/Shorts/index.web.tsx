@@ -22,6 +22,7 @@ import {
   ChevronTop_Stroke2_Corner0_Rounded as Up,
 } from '#/components/icons/Chevron'
 import * as Layout from '#/components/Layout'
+import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import * as ReportDialogMetadataContext from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
@@ -38,6 +39,7 @@ import {articleModeration} from '#/features/articles/moderation'
 import {articlesFromPublisherFeed} from '#/features/publishers/articles'
 import {PublisherByline} from '#/features/publishers/Byline'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
+import {useWatch} from '#/features/watch/useWatch'
 import {ShortsActions} from './Actions'
 import {ShortsCaption, ShortsFade} from './Caption'
 import {ShortsChrome} from './Chrome'
@@ -49,21 +51,36 @@ export function ShortsScreen({
   route,
 }: NativeStackScreenProps<CommonNavigatorParams, 'Shorts'>) {
   const {t: l} = useLingui()
-  useSetTitle(PRODUCT.id === 'news' ? l`Video` : l`Shorts`)
+  const navigation = useNavigation<NavigationProp>()
+  const news = PRODUCT.id === 'news'
+  useSetTitle(
+    news
+      ? l({message: 'Videos', context: 'news app navigation: videos'})
+      : l`Shorts`,
+  )
+  const initialPostUri = route.params?.initialPostUri
+  const shelf = route.params?.shelf
+  /* In the news app /shorts on its own is Watch. */
+  const toWatch = news && !initialPostUri && !shelf
+  useEffect(() => {
+    if (toWatch) navigation.replace('Watch')
+  }, [toWatch, navigation])
+  if (toWatch) return null
   return (
     <ShortsTheme>
       <Layout.Screen minimalShell fullBleed noInsetTop>
-        <Shorts initialPostUri={route.params?.initialPostUri} />
+        {news && (shelf === 'shelf' || shelf === 'all') ? (
+          <WatchShorts initialPostUri={initialPostUri} scope={shelf} />
+        ) : (
+          <PublisherShorts initialPostUri={initialPostUri} />
+        )}
       </Layout.Screen>
     </ShortsTheme>
   )
 }
 
-function Shorts({initialPostUri}: {initialPostUri?: string}) {
-  const {t: l} = useLingui()
-  const navigation = useNavigation<NavigationProp>()
-  const focused = useIsFocused()
-  const {gtMobile} = useBreakpoints()
+/** Every recent video from the publications, newest first, without end. */
+function PublisherShorts({initialPostUri}: {initialPostUri?: string}) {
   const opts = useModerationOpts()
   const feed = usePostFeedQuery('publishers|videos')
   const videos = articlesFromPublisherFeed(
@@ -74,6 +91,84 @@ function Shorts({initialPostUri}: {initialPostUri?: string}) {
       article.media.view.presentation !== 'gif' &&
       !articleModeration(article, opts).filter,
   )
+  return <Shorts initialPostUri={initialPostUri} videos={videos} feed={feed} />
+}
+
+/**
+ * The shorts of Watch's Shorts shelf (`shelf`) or its See all page (`all`),
+ * then an end card: never an endless feed.
+ */
+function WatchShorts({
+  initialPostUri,
+  scope,
+}: {
+  initialPostUri?: string
+  scope: 'shelf' | 'all'
+}) {
+  const {plan, isLoading, isError, refetch} = useWatch()
+  const shorts = plan.shelves.find(s => s.id === 'shorts')
+  const list = ((scope === 'all' ? shorts?.all : shorts?.videos) ?? []).filter(
+    video => video.source === 'upload',
+  )
+  /* A short opened from elsewhere on Watch still plays, first. */
+  const opened = plan.shelves
+    .flatMap(s => s.all)
+    .find(video => video.uri === initialPostUri)
+  const videos = [
+    ...(opened && !list.includes(opened) ? [opened] : []),
+    ...list,
+  ].map(video => video.article)
+  return (
+    <Shorts
+      initialPostUri={initialPostUri}
+      videos={videos}
+      feed={{
+        isPending: isLoading,
+        isError,
+        isLoading,
+        isRefetching: false,
+        isFetchingNextPage: false,
+        isFetchNextPageError: false,
+        hasNextPage: false,
+        fetchNextPage: () => Promise.resolve(),
+        refetch: () => refetch(),
+      }}
+      end={<ShortsEnd scope={scope} />}
+    />
+  )
+}
+
+/** What the player needs of the list it plays. */
+type ShortsFeed = {
+  data?: {pageParams: unknown[]}
+  isPending: boolean
+  isError: boolean
+  isLoading: boolean
+  isRefetching: boolean
+  isFetchingNextPage: boolean
+  isFetchNextPageError: boolean
+  hasNextPage: boolean
+  fetchNextPage: () => Promise<unknown>
+  refetch: () => Promise<unknown>
+}
+
+function Shorts({
+  initialPostUri,
+  videos,
+  feed,
+  end,
+}: {
+  initialPostUri?: string
+  videos: PostArticle[]
+  feed: ShortsFeed
+  /** A last page after the last short; the list then ends there. */
+  end?: React.ReactNode
+}) {
+  const {t: l} = useLingui()
+  const navigation = useNavigation<NavigationProp>()
+  const focused = useIsFocused()
+  const {gtMobile} = useBreakpoints()
+  const pageCount = videos.length + (end ? 1 : 0)
   const viewport = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const [muted, setMuted] = useVideoMuteState()
@@ -131,7 +226,7 @@ function Shorts({initialPostUri}: {initialPostUri?: string}) {
     return () => document.removeEventListener('keydown', onEscape)
   }, [focused, navigation])
   const move = (step: number) => {
-    const target = Math.min(Math.max(index + step, 0), videos.length - 1)
+    const target = Math.min(Math.max(index + step, 0), pageCount - 1)
     viewport.current?.scrollTo({
       top: target * viewport.current.clientHeight,
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -229,6 +324,20 @@ function Shorts({initialPostUri}: {initialPostUri?: string}) {
             </div>
           ))}
         </ActiveVideo.Provider>
+        {end && videos.length > 0 && (
+          <div
+            data-testid="shortsEnd"
+            style={{
+              height: '100%',
+              scrollSnapAlign: 'start',
+              scrollSnapStop: 'always',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            {end}
+          </div>
+        )}
         {(feed.isPending ||
           !videos.length ||
           feed.isError ||
@@ -289,7 +398,7 @@ function Shorts({initialPostUri}: {initialPostUri?: string}) {
               color="secondary"
               size="large"
               shape="round"
-              disabled={index >= videos.length - 1}
+              disabled={index >= pageCount - 1}
               onPress={() => move(1)}>
               <ButtonIcon icon={Down} />
             </Button>
@@ -380,5 +489,41 @@ function ShortsClip({
         </ShortsChrome>
       </ContentHider>
     </ReportDialogMetadataContext.Provider>
+  )
+}
+
+/** The last page of Watch's shorts: back to Watch, or every short. */
+function ShortsEnd({scope}: {scope: 'shelf' | 'all'}) {
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.align_center, a.gap_lg, a.p_xl, {maxWidth: 420}]}>
+      <Text style={[a.text_2xl, a.font_bold, a.text_center, {color: '#fff'}]}>
+        <Trans>You’ve watched these shorts</Trans>
+      </Text>
+      <View style={[a.flex_row, a.flex_wrap, a.justify_center, a.gap_md]}>
+        <Link
+          testID="shortsEndBack"
+          to="/watch"
+          label={l`Back to Videos`}
+          color="primary"
+          size="large">
+          <ButtonText>
+            <Trans>Back to Videos</Trans>
+          </ButtonText>
+        </Link>
+        {scope === 'shelf' && (
+          <Link
+            testID="shortsEndAll"
+            to="/watch/shorts"
+            label={l`See all shorts`}
+            color="secondary"
+            size="large">
+            <ButtonText>
+              <Trans>See all shorts</Trans>
+            </ButtonText>
+          </Link>
+        )}
+      </View>
+    </View>
   )
 }

@@ -3,6 +3,7 @@ import {fireEvent, render, screen} from '@testing-library/react-native'
 
 import {articleFromPost} from '#/features/articles/articles'
 import {PUBLISHERS} from '#/features/publishers/publishers'
+import {NewsCardPreviewProvider} from '../preview'
 import {NewsCard} from './index'
 
 jest.mock('@lingui/react', () => {
@@ -78,8 +79,17 @@ jest.mock('#/features/articles/moderation', () => ({
   articleModeration: () => mockModeration,
 }))
 jest.mock('./CardActions', () => ({
-  CardActions: () => null,
+  CardActions: () => {
+    const {View} = require('react-native') as typeof import('react-native')
+    return <View testID="cardActionsMock" />
+  },
   useCardTime: () => ({label: '2m ago', full: '11 Nov 2026, 09:58'}),
+}))
+jest.mock('./PreviewCardActions', () => ({
+  PreviewCardActions: () => {
+    const {View} = require('react-native') as typeof import('react-native')
+    return <View testID="previewCardActionsMock" />
+  },
 }))
 
 jest.mock('@bsky/sdk/moderation', () => ({
@@ -522,7 +532,7 @@ describe('social posts', () => {
     ).toMatchObject({fontSize: 16})
   })
 
-  it('places the media below the post text', () => {
+  it('places the media above the post text, like news cards', () => {
     render(<NewsCard article={imagePost} size="standard" />)
     const all = screen.root.findAll(
       node =>
@@ -531,8 +541,8 @@ describe('social posts', () => {
           node.props.testID === 'newsCardMedia'),
     )
     expect(all.map(node => node.props.testID as string)).toEqual([
-      'newsCardSocialText',
       'newsCardMedia',
+      'newsCardSocialText',
     ])
   })
 
@@ -554,5 +564,44 @@ describe('social posts', () => {
     render(<NewsCard article={article} size="standard" />)
     expect(screen.getByTestId('newsCardHeadline', hidden)).toBeTruthy()
     expect(screen.queryByTestId('newsCardSocialText', hidden)).toBeNull()
+  })
+})
+
+describe('preview mode', () => {
+  it('calls the preview handler instead of linking to the post', () => {
+    const onOpen = jest.fn()
+    render(
+      <NewsCardPreviewProvider value={{onOpen}}>
+        <NewsCard article={article} size="standard" />
+      </NewsCardPreviewProvider>,
+    )
+    const target = screen.getByTestId('newsCardLink')
+    expect(target.props.to).toBeUndefined()
+    expect(target.props.accessibilityLabel).toContain(
+      'Baltic grid operators finish their first winter.',
+    )
+    fireEvent.press(target)
+    expect(onOpen).toHaveBeenCalledWith(
+      `at://${publisher.did}/app.bsky.feed.post/abc`,
+    )
+  })
+
+  it('swaps the post actions for local preview actions', () => {
+    render(
+      <NewsCardPreviewProvider value={{onOpen: () => {}}}>
+        <NewsCard article={article} size="standard" />
+      </NewsCardPreviewProvider>,
+    )
+    expect(screen.getByTestId('previewCardActionsMock')).toBeTruthy()
+    expect(screen.queryByTestId('cardActionsMock')).toBeNull()
+  })
+
+  it('keeps the real link and actions without a preview', () => {
+    render(<NewsCard article={article} size="standard" />)
+    expect(screen.getByTestId('cardActionsMock')).toBeTruthy()
+    expect(screen.queryByTestId('previewCardActionsMock')).toBeNull()
+    expect(screen.getByTestId('newsCardLink').props.to).toBe(
+      `/profile/${publisher.domain}/post/abc`,
+    )
   })
 })

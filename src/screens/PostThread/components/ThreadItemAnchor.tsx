@@ -31,6 +31,7 @@ import {
   ThreadItemPostNumber,
   useHasThreadItemPostNumber,
 } from '#/screens/PostThread/components/ThreadItemPostNumber'
+import {ThreadItemPublisherStory} from '#/screens/PostThread/components/ThreadItemPublisherStory'
 import {
   getReplyLineColor,
   LINEAR_AVI_WIDTH,
@@ -65,6 +66,7 @@ import {ArticleContent} from '#/features/articles/Article'
 import {articleModeration} from '#/features/articles/moderation'
 import {useActorStatus} from '#/features/liveNow'
 import {PublisherFollowButton} from '#/features/publishers/FollowButton'
+import {publisherStoryKind} from '#/features/publishers/postPage/storyKind'
 import {usePublisherRegistry} from '#/features/publishers/registry'
 import {publisherThreadArticle} from '#/features/publishers/threadArticle'
 import {type app} from '#/lexicons'
@@ -290,6 +292,26 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
         reqId: postSource.post.reqId,
       })
     }
+  }
+
+  // EUROSKY: publisher posts get the news story layout.
+  const storyKind = article && publisherStoryKind(article)
+  if (article && storyKind) {
+    return (
+      <ThreadItemPublisherStory
+        item={item}
+        kind={storyKind}
+        story={article}
+        post={post}
+        contentModeration={contentModeration}
+        additionalPostAlerts={additionalPostAlerts}
+        showFollowButton={showFollowButton}
+        postSource={postSource}
+        onPostSuccess={onPostSuccess}
+        threadgateRecord={threadgateRecord}
+        onOpen={onOpenEmbed}
+      />
+    )
   }
 
   return (

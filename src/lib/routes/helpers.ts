@@ -70,6 +70,9 @@ export function isTab(current: string, route: string) {
   )
 }
 
+/** The news app's own page for the reader, on each of its tabs. */
+const YOU_ROUTES = new Set(['You', 'YouSaved', 'YouRecent'])
+
 /** The native profile tab root is named `MyProfile` instead of `Profile`. */
 export function isCurrentProfileRoute({
   routeName,
@@ -82,6 +85,7 @@ export function isCurrentProfileRoute({
 }) {
   return (
     routeName === 'MyProfile' ||
+    YOU_ROUTES.has(routeName) ||
     (routeName === 'Profile' &&
       !!currentHandle &&
       profileName === currentHandle)

@@ -3,22 +3,38 @@ import {render} from '@testing-library/react-native'
 
 import {type State} from '#/lib/routes/types'
 import {
-  Building_Filled_Corner2_Rounded,
-  Building_Stroke2_Corner2_Rounded,
-} from '#/components/icons/Building'
+  CalendarOne_Filled_Corner0_Rounded,
+  CalendarOne_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Calendar'
+import {
+  Clock_Filled_Corner0_Rounded,
+  Clock_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Clock'
 import {
   HomeOpen_Filled_Corner0_Rounded,
   HomeOpen_Stroke2_Corner0_Rounded,
 } from '#/components/icons/Home'
 import {
+  Library_Filled_Corner0_Rounded,
+  Library_Stroke2_Corner0_Rounded,
+} from '#/components/icons/Library'
+import {
   Newspaper_Filled_Corner2_Rounded,
   Newspaper_Stroke2_Corner2_Rounded,
 } from '#/components/icons/Newspaper'
-import {VideoClip_Filled_Corner0_Rounded} from '#/components/icons/VideoClip'
+import {
+  TvMinimalPlay_Filled_Corner0_Rounded,
+  TvMinimalPlay_Stroke2_Corner0_Rounded,
+} from '#/components/icons/TvMinimalPlay'
 import {NAVIGATION_IDS} from '#/config/navigation'
 import {getProduct} from '#/config/product'
 import {getNavigationDestinations} from './destinations'
-import {groupStartingAt, isNavigationActive, selectNavigation} from './model'
+import {
+  groupStartingAt,
+  isNavigationActive,
+  isSecondaryDestination,
+  selectNavigation,
+} from './model'
 import {NavigationItems, NavigationSlot} from './NavigationItems'
 
 jest.mock('#/alf', () => ({}))
@@ -52,15 +68,25 @@ it('defines every allowed ID once with shared page metadata', () => {
 
 it('uses news icons for news destinations and preserves social Home icons', () => {
   const news = getNavigationDestinations({newsV2: true}, getProduct('news'))
-  expect(news.latest.icons).toEqual({
+  expect(news.home.icons).toEqual({
+    inactive: CalendarOne_Stroke2_Corner0_Rounded,
+    active: CalendarOne_Filled_Corner0_Rounded,
+  })
+  expect(news.stories.icons).toEqual({
     inactive: Newspaper_Stroke2_Corner2_Rounded,
     active: Newspaper_Filled_Corner2_Rounded,
   })
-  expect(news.shorts.icons.active).toBe(VideoClip_Filled_Corner0_Rounded)
-  expect(news.shorts.icons.active).not.toBe(news.shorts.icons.inactive)
+  expect(news.shorts.icons).toEqual({
+    inactive: TvMinimalPlay_Stroke2_Corner0_Rounded,
+    active: TvMinimalPlay_Filled_Corner0_Rounded,
+  })
   expect(news.publisher.icons).toEqual({
-    inactive: Building_Stroke2_Corner2_Rounded,
-    active: Building_Filled_Corner2_Rounded,
+    inactive: Library_Stroke2_Corner0_Rounded,
+    active: Library_Filled_Corner0_Rounded,
+  })
+  expect(news.latest.icons).toEqual({
+    inactive: Clock_Stroke2_Corner0_Rounded,
+    active: Clock_Filled_Corner0_Rounded,
   })
   const social = getNavigationDestinations({newsV2: true}, getProduct('social'))
   expect(social.home.icons).toEqual({
@@ -142,7 +168,14 @@ it('opens the publisher directory while keeping publisher details in the same me
   })
   expect(definitions.publisher.routes).toEqual([
     'PublisherDirectory',
+    'PublicationsAll',
     'Publisher',
+    'PublisherAbout',
+    'PublisherArticles',
+    'PublisherStories',
+    'PublisherVideos',
+    'PublisherPeople',
+    'PublisherTopic',
   ])
 })
 
@@ -294,77 +327,115 @@ describe('news navigation (#5)', () => {
       messagingEnabled: false,
     }).map(destination => destination.id)
 
-  it('groups the signed-in sidebar into For you and Explore, without Profile', () => {
-    expect(ids(true, 'sidebar')).toEqual([
-      'home',
-      'following',
-      'saved',
-      'latest',
-      'publisher',
-      'shorts',
-    ])
-    expect(news.navigation.groups).toMatchObject({
-      home: 'forYou',
-      following: 'forYou',
-      saved: 'forYou',
-      latest: 'explore',
-      publisher: 'explore',
-      shorts: 'explore',
-    })
-  })
+  it.each(['sidebar', 'drawer'] as const)(
+    'puts only the five slots in the signed-in %s',
+    surface => {
+      /*
+       * Saved lives on You, so it has no place of its own (EUR-765).
+       * Following and Latest are tabs of News, so neither has one either.
+       */
+      expect(ids(true, surface)).toEqual([
+        'home',
+        'stories',
+        'shorts',
+        'publisher',
+        'profile',
+      ])
+      expect(news.navigation.groups).toBeUndefined()
+    },
+  )
 
   it('shows signed-out readers only public destinations', () => {
-    expect(ids(false, 'sidebar')).toEqual(['home', 'latest', 'shorts'])
-    expect(ids(false, 'drawer')).toEqual(['home', 'latest', 'shorts'])
+    expect(ids(false, 'sidebar')).toEqual(['home', 'shorts'])
+    expect(ids(false, 'drawer')).toEqual(['home', 'shorts'])
   })
 
-  it('puts Discover, Following, News, Video and Saved in the bottom bar', () => {
+  it('puts Today, Stories, Watch, Publications and You in the bottom bar', () => {
     expect(ids(true, 'bottomBar')).toEqual([
       'home',
-      'following',
-      'latest',
+      'stories',
       'shorts',
-      'saved',
+      'publisher',
+      'profile',
     ])
   })
 
   it('names the news destinations for readers', () => {
-    expect(newsDestinations.home.label.message).toBe('Discover')
-    expect(newsDestinations.publisher.label.message).toBe('Publishers')
-    expect(newsDestinations.shorts.label.message).toBe('Video')
-    expect(newsDestinations.following).toMatchObject({href: '/following'})
+    expect(newsDestinations.home.label.message).toBe('Today')
+    expect(newsDestinations.stories.label.message).toBe('News')
+    expect(newsDestinations.publisher.label.message).toBe('Publications')
+    expect(newsDestinations.publisher.href).toBe('/publications')
+    expect(newsDestinations.profile.label.message).toBe('You')
+    expect(newsDestinations.profile.href).toBe('/you')
+    expect(newsDestinations.shorts.label.message).toBe('Videos')
+    expect(newsDestinations.shorts).toMatchObject({
+      href: '/watch',
+      target: {name: 'Watch'},
+    })
+    expect(newsDestinations.shorts.routes).toEqual(
+      expect.arrayContaining(['Watch', 'WatchShelf', 'WatchVideo', 'Shorts']),
+    )
+    expect(newsDestinations.latest.label.message).toBe('Latest')
+    expect(newsDestinations.stories).toMatchObject({
+      href: '/news',
+      target: {name: 'Stories'},
+    })
+    expect(newsDestinations.stories.routes).toEqual(
+      expect.arrayContaining(['Stories', 'NewsLocal', 'Following']),
+    )
+    expect(newsDestinations.following).toMatchObject({
+      href: '/news/following',
+    })
     expect(newsDestinations.latest).toMatchObject({href: '/latest'})
-    expect(newsDestinations.latest.label.message).toBe('News')
     expect(newsDestinations.following.public).toBeFalsy()
+    expect(newsDestinations.stories.public).toBeFalsy()
     expect(newsDestinations.latest.public).toBe(true)
   })
 
   it('keeps the social product labels', () => {
     expect(definitions.home.label.message).toBe('Home')
     expect(definitions.shorts.label.message).toBe('Shorts')
+    expect(definitions.profile.label.message).toBe('Profile')
+    expect(definitions.publisher.label.message).toBe('Publisher')
+    expect(definitions.latest.label.message).toBe('News')
   })
 })
 
 describe('navigation groups', () => {
   const news = getProduct('news')
   const newsDestinations = getNavigationDestinations({newsV2: false}, news)
-  const sidebar = selectNavigation(
-    news.navigation,
-    'sidebar',
-    newsDestinations,
-    {
-      hasSession: true,
-      atmosphereEnabled: false,
-      messagingEnabled: false,
-    },
-  )
+  /* No product groups its menu now, so this one stands in. */
+  const grouped = {
+    ...news.navigation,
+    sidebar: [...news.navigation.sidebar, 'latest'],
+    groups: {latest: 'secondary'},
+  } satisfies typeof news.navigation
+  const sidebar = selectNavigation(grouped, 'sidebar', newsDestinations, {
+    hasSession: true,
+    atmosphereEnabled: false,
+    messagingEnabled: false,
+  })
 
   it('starts a group where the configured group changes', () => {
     expect(
-      sidebar.map((_, index) =>
-        groupStartingAt(sidebar, index, news.navigation),
-      ),
-    ).toEqual(['forYou', undefined, undefined, 'explore', undefined, undefined])
+      sidebar.map((_, index) => groupStartingAt(sidebar, index, grouped)),
+    ).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'secondary',
+      undefined,
+    ])
+  })
+
+  it('marks only Latest as secondary', () => {
+    expect(
+      sidebar
+        .filter(item => isSecondaryDestination(item, grouped))
+        .map(item => item.id),
+    ).toEqual(['latest'])
   })
 
   it('has no groups for the social product', () => {
@@ -385,7 +456,7 @@ describe('navigation groups', () => {
       <NavigationItems
         destinations={sidebar}
         renderBefore={(destination, index) =>
-          index === 3 ? <Text>{`before ${destination.id}`}</Text> : null
+          index === 5 ? <Text>{`before ${destination.id}`}</Text> : null
         }
         renderItem={destination => <Text>{destination.id}</Text>}
       />,

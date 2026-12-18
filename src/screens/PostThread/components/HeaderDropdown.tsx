@@ -15,9 +15,15 @@ export function HeaderDropdown({
   setSort,
   setView,
   showReader = true,
+  mostLiked,
 }: Pick<ThreadPreferences, 'sort' | 'setSort' | 'view' | 'setView'> & {
   /** Whether to offer reader view, matching the header toggle's gating. */
   showReader?: boolean
+  /**
+   * EUROSKY: pages that can re-sort their loaded replies by likes (the news
+   * publisher post page) offer it as an extra sort option.
+   */
+  mostLiked?: {selected: boolean; onSelect: () => void}
 }): React.ReactNode {
   const ax = useAnalytics()
   const {_} = useLingui()
@@ -96,7 +102,7 @@ export function HeaderDropdown({
             <Menu.ItemText>
               <Trans>Top replies first</Trans>
             </Menu.ItemText>
-            <Menu.ItemRadio selected={sort === 'top'} />
+            <Menu.ItemRadio selected={sort === 'top' && !mostLiked?.selected} />
           </Menu.Item>
           <Menu.Item
             label={_(msg`Oldest replies first`)}
@@ -118,6 +124,16 @@ export function HeaderDropdown({
             </Menu.ItemText>
             <Menu.ItemRadio selected={sort === 'newest'} />
           </Menu.Item>
+          {mostLiked && (
+            <Menu.Item
+              label={_(msg`Most liked replies first`)}
+              onPress={mostLiked.onSelect}>
+              <Menu.ItemText>
+                <Trans>Most liked replies first</Trans>
+              </Menu.ItemText>
+              <Menu.ItemRadio selected={mostLiked.selected} />
+            </Menu.Item>
+          )}
         </Menu.Group>
       </Menu.Outer>
     </Menu.Root>

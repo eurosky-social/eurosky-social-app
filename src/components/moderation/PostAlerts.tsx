@@ -26,6 +26,7 @@ import {
   usePostLabelsDialogControl,
 } from '#/components/moderation/PostLabelsDialog'
 import * as Pills from '#/components/Pills'
+import {showsLabelerBadges} from '#/features/product/labels'
 import {type app, type com} from '#/lexicons'
 
 /**
@@ -59,7 +60,8 @@ export function PostAlerts({
   const size: Pills.CommonProps['size'] = view === 'expanded' ? 'lg' : 'sm'
 
   const alerts = modui.alerts.filter(unique)
-  const informs = modui.informs.filter(unique)
+  // EUROSKY: news hides informational labeler badges for now.
+  const informs = showsLabelerBadges() ? modui.informs.filter(unique) : []
   /*
    * The "+n" pill surfaces labels for the author to review and appeal, so it
    * only applies when the viewer is the author, and only in expanded views.
@@ -100,7 +102,7 @@ export function PostAlerts({
 
   if (
     !modui.alert &&
-    !modui.inform &&
+    !informs.length &&
     !additionalCauses?.length &&
     !additionalLabels.length
   ) {

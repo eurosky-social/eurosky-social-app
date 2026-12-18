@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
@@ -18,6 +19,7 @@ import {useThemeName} from '#/features/news/dutch/queries'
 import {OutletIcon} from '#/features/news/explore/components/OutletIcon'
 import {getPublisherName} from '#/features/news/publishers'
 import {toSingleParagraph} from '#/features/news/text'
+import {LanguageOffer} from '#/features/publishers/LanguageOffer'
 import {type app} from '#/lexicons'
 import {type Frontpage, frontpagePath, topThemes} from '../frontpages'
 
@@ -158,8 +160,11 @@ export function FrontpageMasthead({frontpage}: {frontpage: Frontpage}) {
   )
 }
 
-// The local shadow only drives the accent tint (shown while unfollowed);
-// FollowButton tracks its own follow state.
+/*
+ * The local shadow only drives the accent tint (shown while unfollowed);
+ * FollowButton tracks its own follow state. Following a publication in a
+ * language the reader doesn't read news in offers to add that language.
+ */
 function PublisherFollowButton({
   profile,
   accent,
@@ -169,15 +174,28 @@ function PublisherFollowButton({
 }) {
   const moderationOpts = useModerationOpts()
   const shadowed = useProfileShadow(profile)
+  const [followed, setFollowed] = useState(false)
   if (!moderationOpts) return null
   return (
-    <ProfileCard.FollowButton
-      profile={profile}
-      moderationOpts={moderationOpts}
-      logContext="ProfileCard"
-      size="small"
-      style={shadowed.viewer?.following ? undefined : {backgroundColor: accent}}
-    />
+    <>
+      <ProfileCard.FollowButton
+        profile={profile}
+        moderationOpts={moderationOpts}
+        logContext="ProfileCard"
+        size="small"
+        style={
+          shadowed.viewer?.following ? undefined : {backgroundColor: accent}
+        }
+        onFollow={() => setFollowed(true)}
+      />
+      {followed && (
+        <LanguageOffer
+          did={profile.did}
+          name={shadowed.displayName || shadowed.handle}
+          onDone={() => setFollowed(false)}
+        />
+      )}
+    </>
   )
 }
 

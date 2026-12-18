@@ -54,6 +54,7 @@ import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsHorizontal} from '#/components
 import {Earth_Stroke2_Corner2_Rounded as EarthIcon} from '#/components/icons/Globe'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Lock_Stroke2_Corner2_Rounded as LockIcon} from '#/components/icons/Lock'
+import {Newspaper_Stroke2_Corner2_Rounded as NewsIcon} from '#/components/icons/Newspaper'
 import {PaintRoller_Stroke2_Corner2_Rounded as PaintRollerIcon} from '#/components/icons/PaintRoller'
 import {
   Person_Stroke2_Corner2_Rounded as PersonIcon,
@@ -222,6 +223,12 @@ export function SettingsScreen({}: Props) {
               <Trans>Moderation tools</Trans>
             </SettingsList.ItemText>
             <SettingsList.BadgeCount count={unreadCount} />
+          </SettingsList.LinkItem>
+          <SettingsList.LinkItem to="/preferences" label={l`News Preferences`}>
+            <SettingsList.ItemIcon icon={NewsIcon} />
+            <SettingsList.ItemText>
+              <Trans>News Preferences</Trans>
+            </SettingsList.ItemText>
           </SettingsList.LinkItem>
           <SettingsList.LinkItem
             to="/settings/notifications"

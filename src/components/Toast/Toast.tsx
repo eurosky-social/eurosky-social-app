@@ -251,31 +251,16 @@ function useToastFontScaleCompensation() {
 function useToastStyles({type}: {type: ToastType}) {
   const t = useTheme()
   return useMemo(() => {
+    const accent = {
+      backgroundColor: t.palette.primary_500,
+      borderColor: t.palette.primary_500,
+      iconColor: t.palette.white,
+      textColor: t.palette.white,
+    }
     return {
-      default: {
-        backgroundColor: t.atoms.bg_contrast_25.backgroundColor,
-        borderColor: t.atoms.border_contrast_low.borderColor,
-        iconColor: t.atoms.text.color,
-        textColor: t.atoms.text.color,
-      },
-      success: {
-        backgroundColor: t.palette.primary_25,
-        borderColor: select(t.name, {
-          light: t.palette.primary_300,
-          dim: t.palette.primary_200,
-          dark: t.palette.primary_100,
-        }),
-        iconColor: select(t.name, {
-          light: t.palette.primary_600,
-          dim: t.palette.primary_700,
-          dark: t.palette.primary_700,
-        }),
-        textColor: select(t.name, {
-          light: t.palette.primary_600,
-          dim: t.palette.primary_700,
-          dark: t.palette.primary_700,
-        }),
-      },
+      /* One look for every confirmation: the accent colour. */
+      default: accent,
+      success: accent,
       error: {
         backgroundColor: t.palette.negative_25,
         borderColor: select(t.name, {
@@ -300,12 +285,7 @@ function useToastStyles({type}: {type: ToastType}) {
         iconColor: t.atoms.text.color,
         textColor: t.atoms.text.color,
       },
-      info: {
-        backgroundColor: t.atoms.bg_contrast_25.backgroundColor,
-        borderColor: t.atoms.border_contrast_low.borderColor,
-        iconColor: t.atoms.text.color,
-        textColor: t.atoms.text.color,
-      },
+      info: accent,
     }[type]
   }, [t, type])
 }

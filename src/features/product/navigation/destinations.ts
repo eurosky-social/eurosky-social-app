@@ -17,13 +17,17 @@ import {
   Bookmark_Stroke2_Corner0_Rounded as Bookmark,
 } from '#/components/icons/Bookmark'
 import {
-  Building_Filled_Corner2_Rounded as BuildingFilled,
-  Building_Stroke2_Corner2_Rounded as Building,
-} from '#/components/icons/Building'
-import {
   BulletList_Filled_Corner0_Rounded as ListFilled,
   BulletList_Stroke2_Corner0_Rounded as List,
 } from '#/components/icons/BulletList'
+import {
+  CalendarOne_Filled_Corner0_Rounded as TodayFilled,
+  CalendarOne_Stroke2_Corner0_Rounded as Today,
+} from '#/components/icons/Calendar'
+import {
+  Clock_Filled_Corner0_Rounded as LatestFilled,
+  Clock_Stroke2_Corner0_Rounded as Latest,
+} from '#/components/icons/Clock'
 import {type Props as IconProps} from '#/components/icons/common'
 import {Earth_Stroke2_Corner0_Rounded as Earth} from '#/components/icons/Earth'
 import {
@@ -34,6 +38,10 @@ import {
   HomeOpen_Filled_Corner0_Rounded as HomeFilled,
   HomeOpen_Stroke2_Corner0_Rounded as Home,
 } from '#/components/icons/Home'
+import {
+  Library_Filled_Corner0_Rounded as PublicationsFilled,
+  Library_Stroke2_Corner0_Rounded as Publications,
+} from '#/components/icons/Library'
 import {
   MagnifyingGlass_Filled_Stroke2_Corner0_Rounded as SearchFilled,
   MagnifyingGlass_Stroke2_Corner0_Rounded as Search,
@@ -51,7 +59,10 @@ import {
   SettingsGear2_Filled_Corner0_Rounded as SettingsFilled,
   SettingsGear2_Stroke2_Corner0_Rounded as Settings,
 } from '#/components/icons/Settings'
-import {Sparkle_Stroke2_Corner0_Rounded as Discover} from '#/components/icons/Sparkle'
+import {
+  TvMinimalPlay_Filled_Corner0_Rounded as VideosFilled,
+  TvMinimalPlay_Stroke2_Corner0_Rounded as Videos,
+} from '#/components/icons/TvMinimalPlay'
 import {
   UserCircle_Filled_Corner0_Rounded as ProfileFilled,
   UserCircle_Stroke2_Corner0_Rounded as Profile,
@@ -98,21 +109,37 @@ export function getNavigationDestinations(
   return {
     home: {
       id: 'home',
-      label: product.id === 'news' ? msg`Discover` : msg`Home`,
+      label:
+        product.id === 'news'
+          ? msg({message: 'Today', context: 'news app navigation'})
+          : msg`Home`,
       href: '/',
       routes: ['Home'],
       icons:
         product.id === 'news'
-          ? {inactive: Discover, active: Discover}
+          ? {inactive: Today, active: TodayFilled}
           : {inactive: Home, active: HomeFilled},
       metricItem: 'home',
       tab: 'Home',
       public: true,
     },
+    stories: {
+      id: 'stories',
+      label: msg({
+        message: 'News',
+        context: 'news app navigation: the big news stories',
+      }),
+      href: '/news',
+      /* The News page and its tabs: Top stories, Local and Following. */
+      routes: ['Stories', 'StoriesGroup', 'NewsFeed', 'NewsLocal', 'Following'],
+      icons: {inactive: News, active: NewsFilled},
+      metricItem: 'stories',
+      target: {name: 'Stories', params: undefined},
+    },
     following: {
       id: 'following',
       label: msg`Following`,
-      href: '/following',
+      href: product.id === 'news' ? '/news/following' : '/following',
       routes: ['Following'],
       icons: {inactive: Following, active: Following},
       metricItem: 'following',
@@ -120,10 +147,20 @@ export function getNavigationDestinations(
     },
     latest: {
       id: 'latest',
-      label: msg({message: 'News', context: 'all news stories, latest first'}),
+      label:
+        product.id === 'news'
+          ? msg({
+              message: 'Latest',
+              context: 'news app navigation: all news, latest first',
+            })
+          : msg({message: 'News', context: 'all news stories, latest first'}),
       href: '/latest',
       routes: ['LatestNews'],
-      icons: {inactive: News, active: NewsFilled},
+      /* News is the big stories in the news app, so Latest has its own icon. */
+      icons:
+        product.id === 'news'
+          ? {inactive: Latest, active: LatestFilled}
+          : {inactive: News, active: NewsFilled},
       metricItem: 'latest',
       public: true,
       target: {name: 'LatestNews', params: undefined},
@@ -149,27 +186,59 @@ export function getNavigationDestinations(
     },
     publisher: {
       id: 'publisher',
-      label: product.id === 'news' ? msg`Publishers` : msg`Publisher`,
-      href: '/publishers',
-      routes: ['PublisherDirectory', 'Publisher'],
+      label:
+        product.id === 'news'
+          ? msg({message: 'Publications', context: 'news app navigation'})
+          : msg`Publisher`,
+      href: product.id === 'news' ? '/publications' : '/publishers',
+      routes: [
+        'PublisherDirectory',
+        'PublicationsAll',
+        'Publisher',
+        'PublisherAbout',
+        'PublisherArticles',
+        'PublisherStories',
+        'PublisherVideos',
+        'PublisherPeople',
+        'PublisherTopic',
+      ],
       icons:
         product.id === 'news'
-          ? {inactive: Building, active: BuildingFilled}
+          ? {inactive: Publications, active: PublicationsFilled}
           : {inactive: News, active: NewsFilled},
       metricItem: 'publisher',
       public: true,
       target: {name: 'PublisherDirectory', params: undefined},
     },
-    shorts: {
-      id: 'shorts',
-      label: product.id === 'news' ? msg`Video` : msg`Shorts`,
-      href: '/shorts',
-      routes: ['Shorts'],
-      icons: {inactive: Video, active: VideoFilled},
-      metricItem: 'shorts',
-      public: true,
-      target: {name: 'Shorts', params: undefined},
-    },
+    /*
+     * The news app's Videos: a video front page, with the shorts player and
+     * video pages under it. The social app keeps Shorts.
+     */
+    shorts:
+      product.id === 'news'
+        ? {
+            id: 'shorts',
+            label: msg({
+              message: 'Videos',
+              context: 'news app navigation: videos',
+            }),
+            href: '/watch',
+            routes: ['Watch', 'WatchShelf', 'WatchVideo', 'Shorts'],
+            icons: {inactive: Videos, active: VideosFilled},
+            metricItem: 'shorts',
+            public: true,
+            target: {name: 'Watch', params: undefined},
+          }
+        : {
+            id: 'shorts',
+            label: msg`Shorts`,
+            href: '/shorts',
+            routes: ['Shorts'],
+            icons: {inactive: Video, active: VideoFilled},
+            metricItem: 'shorts',
+            public: true,
+            target: {name: 'Shorts', params: undefined},
+          },
     search: {
       id: 'search',
       label: msg`Explore`,
@@ -241,9 +310,24 @@ export function getNavigationDestinations(
     },
     profile: {
       id: 'profile',
-      label: msg`Profile`,
-      href: account ? makeProfileLink(account) : '/profile/me',
-      routes: ['Profile', 'MyProfile'],
+      label:
+        product.id === 'news'
+          ? msg({
+              message: 'You',
+              context: "news app navigation: the reader's own profile",
+            })
+          : msg`Profile`,
+      /* Mu News has the reader's own page in place of their profile. */
+      href:
+        product.id === 'news'
+          ? '/you'
+          : account
+            ? makeProfileLink(account)
+            : '/profile/me',
+      routes:
+        product.id === 'news'
+          ? ['You', 'YouSaved', 'YouRecent', 'NewsPreferences', 'MyProfile']
+          : ['Profile', 'MyProfile'],
       icons: {inactive: Profile, active: ProfileFilled},
       metricItem: 'profile',
       tab: 'MyProfile',

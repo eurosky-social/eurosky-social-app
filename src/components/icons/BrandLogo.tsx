@@ -6,7 +6,7 @@ import {
   type LogoVariant,
   substituteLogoColors,
 } from '#/config/brand-logo'
-import {PRODUCT} from '#/config/product'
+import {PRODUCT, type ProductId} from '#/config/product'
 
 /**
  * The single place that renders the brand logo. Every in-app logo surface -
@@ -31,6 +31,8 @@ type BrandLogoProps = {
   square?: boolean
   /** Palette used to resolve `theme:` tokens. Defaults to the active theme. */
   palette?: Record<string, string>
+  /** Whose logo to draw; defaults to this build's product (e.g. Mu News). */
+  product?: ProductId
 } & Omit<SvgProps, 'fill' | 'width' | 'height' | 'color'>
 
 export function BrandLogo({
@@ -39,10 +41,11 @@ export function BrandLogo({
   fill,
   square,
   palette,
+  product = PRODUCT.id,
   ...rest
 }: BrandLogoProps) {
   const t = useTheme()
-  const logo = getLogo(variant, PRODUCT.id)
+  const logo = getLogo(variant, product)
   const xml = substituteLogoColors(logo.xml, palette ?? t.palette)
 
   return (

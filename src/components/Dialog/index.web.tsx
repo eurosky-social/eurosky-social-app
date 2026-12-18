@@ -172,6 +172,13 @@ export function Outer({
                     overflowY: 'auto',
                     paddingVertical: gtMobile ? '10vh' : a.pt_xl.paddingTop,
                   },
+                  !gtMobile &&
+                    webOptions?.fullScreenOnMobile && {
+                      paddingLeft: 0,
+                      paddingRight: 0,
+                      paddingTop: 0,
+                      paddingBottom: 0,
+                    },
                 ]}>
                 <Backdrop />
                 {/**

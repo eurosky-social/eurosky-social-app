@@ -98,6 +98,7 @@ export function ReaderSeamControls({
   showComposePrompt = false,
   showDetails = true,
   presentation = 'post',
+  packedActions = false,
   onPostSuccess,
   threadgateRecord,
 }: {
@@ -111,6 +112,8 @@ export function ReaderSeamControls({
    */
   showDetails?: boolean
   presentation?: 'post' | 'article'
+  /** Packs reply, repost and like with even gaps, beside other controls. */
+  packedActions?: boolean
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }) {
@@ -128,6 +131,7 @@ export function ReaderSeamControls({
       showComposePrompt={showComposePrompt}
       showDetails={showDetails}
       presentation={presentation}
+      packedActions={packedActions}
       onPostSuccess={onPostSuccess}
       threadgateRecord={threadgateRecord}
     />
@@ -141,18 +145,16 @@ function ReaderSeamControlsInner({
   showComposePrompt,
   showDetails,
   presentation,
+  packedActions,
   onPostSuccess,
   threadgateRecord,
 }: React.ComponentProps<typeof ReaderSeamControls> & {
   postShadow: Shadow<app.bsky.feed.defs.PostView>
 }) {
   const t = useTheme()
-  const {t: l, i18n} = useLingui()
-  const registry = usePublisherRegistry()
-  const canBookmark = canBookmarkPost(postShadow, undefined, registry)
+  const {i18n} = useLingui()
   const {currentAccount, hasSession} = useSession()
   const {openComposer} = useOpenComposer()
-  const formatPostStatCount = useFormatPostStatCount()
   const feedFeedback = useFeedFeedback(postSource?.feedSourceInfo, hasSession)
 
   const post = postShadow
@@ -165,15 +167,6 @@ function ReaderSeamControlsInner({
     () => new RichTextAPI({text: record.text, facets: record.facets}),
     [record],
   )
-
-  const urip = new AtUri(post.uri)
-  const repostsHref = makeProfileLink(
-    post.author,
-    'post',
-    urip.rkey,
-    'reposted-by',
-  )
-  const quotesHref = makeProfileLink(post.author, 'post', urip.rkey, 'quotes')
 
   const reason = postSource?.post.reason
   const viaRepost =
@@ -208,12 +201,6 @@ function ReaderSeamControlsInner({
     }
   }
 
-  const hasEngagement =
-    post.repostCount ||
-    post.likeCount ||
-    post.quoteCount ||
-    (canBookmark && post.bookmarkCount)
-
   return (
     <View style={[a.gap_xs, presentation === 'article' ? a.pt_lg : a.pt_xs]}>
       {showDetails && <BackdatedPostIndicator post={post} />}
@@ -230,8 +217,92 @@ function ReaderSeamControlsInner({
         </View>
       )}
 
-      {/* Engagement counts */}
-      {showDetails && presentation !== 'article' && hasEngagement ? (
+      {showDetails && presentation !== 'article' && (
+        <PostEngagementStats post={post} />
+      )}
+
+      {/* Action bar + optional compose prompt as one gap item */}
+      <View>
+        <View style={[a.py_xs, {marginLeft: -5}]}>
+          <FeedFeedbackProvider value={feedFeedback}>
+            <PostControls
+              big
+              packed={packedActions}
+              post={postShadow}
+              record={record}
+              richText={richText}
+              onPressReply={onPressReply}
+              logContext="PostThreadItem"
+              threadgateRecord={threadgateRecord}
+              feedContext={postSource?.post?.feedContext}
+              reqId={postSource?.post?.reqId}
+              viaRepost={viaRepost}
+            />
+          </FeedFeedbackProvider>
+        </View>
+        {showComposePrompt && (
+          <View
+            style={[
+              a.border_t,
+              a.border_b,
+              a.py_xs,
+              t.atoms.border_contrast_low,
+              // Separators run from the bracket's vertical line to the edge
+              {
+                marginLeft: READER_LINE_INDENT - OUTER_SPACE,
+                marginRight: -OUTER_SPACE,
+              },
+            ]}>
+            {/* Hold the pill at the post's content edges */}
+            <View
+              style={[
+                {
+                  paddingLeft: OUTER_SPACE - READER_LINE_INDENT,
+                  paddingRight: OUTER_SPACE,
+                },
+              ]}>
+              <ThreadComposePromptPill onPress={onPressReply} />
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  )
+}
+
+/**
+ * Repost, quote, like and save counts, followed by the people you follow who
+ * liked the post. Renders nothing for the counts row when there is no
+ * engagement yet.
+ */
+export function PostEngagementStats({
+  post,
+}: {
+  post: Shadow<app.bsky.feed.defs.PostView>
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const formatPostStatCount = useFormatPostStatCount()
+  const registry = usePublisherRegistry()
+  const canBookmark = canBookmarkPost(post, undefined, registry)
+
+  const urip = new AtUri(post.uri)
+  const repostsHref = makeProfileLink(
+    post.author,
+    'post',
+    urip.rkey,
+    'reposted-by',
+  )
+  const quotesHref = makeProfileLink(post.author, 'post', urip.rkey, 'quotes')
+  const hasEngagement =
+    post.repostCount ||
+    post.likeCount ||
+    post.quoteCount ||
+    (canBookmark && post.bookmarkCount)
+
+  return (
+    <>
+      {hasEngagement ? (
         <View
           style={[
             a.flex_row,
@@ -289,59 +360,12 @@ function ReaderSeamControlsInner({
           ) : null}
         </View>
       ) : null}
-      {showDetails && presentation !== 'article' && (
-        <KnownLikers
-          post={post}
-          feature={Features.PostThreadKnownLikersEnable}
-          outerStyle={[a.pt_xs, a.pb_sm]}
-        />
-      )}
-
-      {/* Action bar + optional compose prompt as one gap item */}
-      <View>
-        <View style={[a.py_xs, {marginLeft: -5}]}>
-          <FeedFeedbackProvider value={feedFeedback}>
-            <PostControls
-              big
-              post={postShadow}
-              record={record}
-              richText={richText}
-              onPressReply={onPressReply}
-              logContext="PostThreadItem"
-              threadgateRecord={threadgateRecord}
-              feedContext={postSource?.post?.feedContext}
-              reqId={postSource?.post?.reqId}
-              viaRepost={viaRepost}
-            />
-          </FeedFeedbackProvider>
-        </View>
-        {showComposePrompt && (
-          <View
-            style={[
-              a.border_t,
-              a.border_b,
-              a.py_xs,
-              t.atoms.border_contrast_low,
-              // Separators run from the bracket's vertical line to the edge
-              {
-                marginLeft: READER_LINE_INDENT - OUTER_SPACE,
-                marginRight: -OUTER_SPACE,
-              },
-            ]}>
-            {/* Hold the pill at the post's content edges */}
-            <View
-              style={[
-                {
-                  paddingLeft: OUTER_SPACE - READER_LINE_INDENT,
-                  paddingRight: OUTER_SPACE,
-                },
-              ]}>
-              <ThreadComposePromptPill onPress={onPressReply} />
-            </View>
-          </View>
-        )}
-      </View>
-    </View>
+      <KnownLikers
+        post={post}
+        feature={Features.PostThreadKnownLikersEnable}
+        outerStyle={[a.pt_xs, a.pb_sm]}
+      />
+    </>
   )
 }
 

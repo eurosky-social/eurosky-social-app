@@ -65,12 +65,15 @@ export function publishersFromOutlets(
       domain: outlet.domains[0] ?? '',
       did: outlet.did,
       language: outlet.language ?? undefined,
+      country: outlet.country ?? undefined,
+      kind: outlet.kind?.trim() || undefined,
+      themes: outlet.themes,
     }
   })
 }
 
 export const createPublisherRegistryQueryKey = () =>
-  createQueryKey('publisherRegistry', {}, {persistedVersion: 1})
+  createQueryKey('publisherRegistry', {}, {persistedVersion: 2})
 
 /**
  * Provides the registry to the tree below, where this build reads one from

@@ -85,6 +85,7 @@ import {BottomBar} from '#/view/shell/bottom-bar/BottomBar'
 import {createNativeStackNavigatorWithAuth} from '#/view/shell/createNativeStackNavigatorWithAuth'
 import {DesktopLeftNav} from '#/view/shell/desktop/LeftNav'
 import {getNativeTabBarVisibility} from '#/view/shell/nativeTabBarVisibility'
+import {ArticleScreen} from '#/screens/Article'
 import {AtmosphereScreen} from '#/screens/Atmosphere'
 import {BookmarksScreen} from '#/screens/Bookmarks'
 import {CustomFeedScreen} from '#/screens/CustomFeed'
@@ -107,8 +108,9 @@ import {ModerationInboxNoticeDetailsScreen} from '#/screens/ModerationInbox/Noti
 import {ModerationInboxReportDetailsScreen} from '#/screens/ModerationInbox/Report'
 import {ModerationInboxSettingsScreen} from '#/screens/ModerationInbox/Settings'
 import {Screen as ModerationInteractionSettings} from '#/screens/ModerationInteractionSettings'
-import {NewsFollowingScreen} from '#/screens/NewsFollowing'
+import {NewsFollowingScreen, NewsLocalScreen} from '#/screens/News'
 import {NewsLatestScreen} from '#/screens/NewsLatest'
+import {NewsPreferencesScreen} from '#/screens/NewsPreferences'
 import {NotificationsScreen} from '#/screens/Notifications'
 import {NotificationsActivityListScreen} from '#/screens/Notifications/ActivityList'
 import {PostLikedByScreen} from '#/screens/Post/PostLikedBy'
@@ -121,7 +123,17 @@ import {ProfileLabelerLikedByScreen} from '#/screens/Profile/ProfileLabelerLiked
 import {ProfileSearchScreen} from '#/screens/Profile/ProfileSearch'
 import {ProfileListScreen} from '#/screens/ProfileList'
 import {PublisherScreen} from '#/screens/Publisher'
+import {PublicationAboutScreen} from '#/screens/Publisher/About'
+import {AllPublicationsScreen} from '#/screens/Publisher/AllPublications'
 import {PublisherDirectoryScreen} from '#/screens/Publisher/Directory'
+import {PublicationScreen} from '#/screens/Publisher/Publication'
+import {
+  PublicationArticlesScreen,
+  PublicationPeopleScreen,
+  PublicationStoriesScreen,
+  PublicationVideosScreen,
+} from '#/screens/Publisher/SeeAll'
+import {PublicationTopicScreen} from '#/screens/Publisher/Topic'
 import {SavedFeeds} from '#/screens/SavedFeeds'
 import {SearchScreen} from '#/screens/Search'
 import {AboutSettingsScreen} from '#/screens/Settings/AboutSettings'
@@ -155,8 +167,19 @@ import {
   StarterPackScreenShort,
 } from '#/screens/StarterPack/StarterPackScreen'
 import {Wizard} from '#/screens/StarterPack/Wizard'
+import {StoriesScreen} from '#/screens/Stories'
+import {NewsComponentsPreviewScreen} from '#/screens/Stories/ComponentSheet'
+import {StoriesGroupScreen} from '#/screens/Stories/GroupList'
+import {StoriesPreviewScreen} from '#/screens/Stories/Preview'
+import {SectionsPreviewScreen} from '#/screens/Stories/SectionsPreview'
+import {StoryScreen} from '#/screens/Story'
+import {TodaySetupScreen} from '#/screens/TodaySetup'
 import TopicScreen from '#/screens/Topic'
 import {VideoFeed} from '#/screens/VideoFeed'
+import {WatchScreen} from '#/screens/Watch'
+import {WatchShelfScreen} from '#/screens/Watch/Shelf'
+import {WatchVideoScreen} from '#/screens/Watch/Video'
+import {YouRecentScreen, YouSavedScreen, YouScreen} from '#/screens/You'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
   EmailDialogScreenID,
@@ -179,6 +202,7 @@ import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
 import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {ONBOARDING_PROTOTYPE_ENABLED} from '#/features/newsOnboarding/config'
 import {router} from '#/routes'
 
 const navigationRef = createNavigationContainerRef<RootNavigatorParams>()
@@ -222,7 +246,12 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="NewsFeed"
         getComponent={() =>
-          NEWS_V2_ENABLED ? NewsFeedScreen : LegacyNewsFeedScreen
+          /* In Mu News, `/news` is the News page, on its Top stories tab. */
+          PRODUCT.id === 'news'
+            ? StoriesScreen
+            : NEWS_V2_ENABLED
+              ? NewsFeedScreen
+              : LegacyNewsFeedScreen
         }
         options={{title: title(msg`News`), requireAuth: true}}
       />
@@ -233,20 +262,135 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         }
         options={{title: title(msg`News preferences`), requireAuth: true}}
       />
+      {/*
+       * The onboarding prototype carries invented headlines under real outlet
+       * names, so it must never ship. Its screens are required only behind an
+       * inline __DEV__, which production builds fold to false before bundling,
+       * so the prototype and its data never enter a production bundle.
+       */}
+      <Stack.Screen
+        name="NewsWelcome"
+        getComponent={() =>
+          __DEV__ && ONBOARDING_PROTOTYPE_ENABLED
+            ? (
+                require('#/features/newsOnboarding/WelcomeScreen') as typeof import('#/features/newsOnboarding/WelcomeScreen')
+              ).WelcomeScreen
+            : NotFoundScreen
+        }
+        options={{title: title(msg`Welcome to News`)}}
+      />
+      <Stack.Screen
+        name="NewsWelcomeHome"
+        getComponent={() =>
+          __DEV__ && ONBOARDING_PROTOTYPE_ENABLED
+            ? (
+                require('#/features/newsOnboarding/ForYouPreviewScreen') as typeof import('#/features/newsOnboarding/ForYouPreviewScreen')
+              ).ForYouPreviewScreen
+            : NotFoundScreen
+        }
+        options={{title: title(msg`For you`)}}
+      />
+      <Stack.Screen
+        name="TodaySetup"
+        getComponent={() => TodaySetupScreen}
+        options={{title: title(msg`Set up Today`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="NewsPreferences"
+        getComponent={() => NewsPreferencesScreen}
+        options={{title: title(msg`News Preferences`), requireAuth: true}}
+      />
       <Stack.Screen
         name="PublisherDirectory"
         getComponent={() => PublisherDirectoryScreen}
-        options={{title: title(msg`Publishers`)}}
+        options={{title: title(msg`Publications`)}}
+      />
+      <Stack.Screen
+        name="PublicationsAll"
+        getComponent={() => AllPublicationsScreen}
+        options={{title: title(msg`All publications`)}}
+      />
+      <Stack.Screen
+        name="You"
+        getComponent={() => YouScreen}
+        options={{
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="YouSaved"
+        getComponent={() => YouSavedScreen}
+        options={{
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="YouRecent"
+        getComponent={() => YouRecentScreen}
+        options={{
+          title: title(
+            msg({message: 'You', context: "news app: the reader's own page"}),
+          ),
+          requireAuth: true,
+        }}
       />
       <Stack.Screen
         name="Publisher"
-        getComponent={() => PublisherScreen}
+        getComponent={() =>
+          PRODUCT.id === 'news' ? PublicationScreen : PublisherScreen
+        }
         options={{title: title(msg`Publisher`)}}
+      />
+      <Stack.Screen
+        name="PublisherAbout"
+        getComponent={() => PublicationAboutScreen}
+        options={{title: title(msg`About this publication`)}}
+      />
+      <Stack.Screen
+        name="PublisherArticles"
+        getComponent={() => PublicationArticlesScreen}
+        options={{title: title(msg`Articles`)}}
+      />
+      <Stack.Screen
+        name="PublisherStories"
+        getComponent={() => PublicationStoriesScreen}
+        options={{title: title(msg`Stories`)}}
+      />
+      <Stack.Screen
+        name="PublisherVideos"
+        getComponent={() => PublicationVideosScreen}
+        options={{title: title(msg`Videos`)}}
+      />
+      <Stack.Screen
+        name="PublisherPeople"
+        getComponent={() => PublicationPeopleScreen}
+        options={{title: title(msg`Journalists and desks`)}}
+      />
+      <Stack.Screen
+        name="PublisherTopic"
+        getComponent={() => PublicationTopicScreen}
+        options={{title: title(msg`Topic`)}}
       />
       <Stack.Screen
         name="Following"
         getComponent={() => NewsFollowingScreen}
         options={{title: title(msg`Following`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="NewsLocal"
+        getComponent={() => NewsLocalScreen}
+        options={{
+          title: title(
+            msg({message: 'Local news', context: 'news page tab title'}),
+          ),
+          requireAuth: true,
+        }}
       />
       <Stack.Screen
         name="LatestNews"
@@ -258,11 +402,107 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         }}
       />
       <Stack.Screen
+        name="Stories"
+        getComponent={() => StoriesScreen}
+        options={{
+          title: title(
+            msg({
+              message: 'News',
+              context: 'news app navigation: the big news stories',
+            }),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="StoriesGroup"
+        getComponent={() => StoriesGroupScreen}
+        options={{
+          title: title(
+            msg({
+              message: 'News',
+              context: 'news app navigation: the big news stories',
+            }),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="Story"
+        getComponent={() => StoryScreen}
+        options={{
+          title: title(
+            msg({
+              message: 'Story',
+              context: 'news app: the page of one news story',
+            }),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="Article"
+        getComponent={() => ArticleScreen}
+        options={{
+          title: title(
+            msg({
+              message: 'Article',
+              context: 'news app: the page of one news article',
+            }),
+          ),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="StoriesPreview"
+        getComponent={() => (__DEV__ ? StoriesPreviewScreen : NotFoundScreen)}
+        options={{title: 'Stories preview'}}
+      />
+      <Stack.Screen
+        name="SectionsPreview"
+        getComponent={() => (__DEV__ ? SectionsPreviewScreen : NotFoundScreen)}
+        options={{title: 'Sections preview'}}
+      />
+      <Stack.Screen
+        name="NewsComponentsPreview"
+        getComponent={() =>
+          __DEV__ ? NewsComponentsPreviewScreen : NotFoundScreen
+        }
+        options={{title: 'News cards'}}
+      />
+      <Stack.Screen
         name="Shorts"
         getComponent={() => ShortsScreen}
         options={{
-          title: title(PRODUCT.id === 'news' ? msg`Video` : msg`Shorts`),
+          title: title(
+            PRODUCT.id === 'news'
+              ? msg({message: 'Videos', context: 'news app navigation: videos'})
+              : msg`Shorts`,
+          ),
         }}
+      />
+      <Stack.Screen
+        name="Watch"
+        getComponent={() => WatchScreen}
+        options={{
+          title: title(
+            msg({message: 'Videos', context: 'news app navigation: videos'}),
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="WatchShelf"
+        getComponent={() => WatchShelfScreen}
+        options={{
+          title: title(
+            msg({message: 'Videos', context: 'news app navigation: videos'}),
+          ),
+        }}
+      />
+      <Stack.Screen
+        name="WatchVideo"
+        getComponent={() => WatchVideoScreen}
+        options={{title: title(msg`Video`)}}
       />
       <Stack.Screen
         name="Frontpage"
@@ -1015,7 +1255,8 @@ function MyProfileTabNavigator() {
         // MyProfile is not in AllNavigationParams - asserting as Profile at least
         // gives us typechecking for initialParams -sfn
         name={'MyProfile' as 'Profile'}
-        getComponent={() => ProfileScreen}
+        /* Mu News has the reader's own page here, not their profile. */
+        getComponent={() => (PRODUCT.id === 'news' ? YouScreen : ProfileScreen)}
         initialParams={{name: 'me', hideBackButton: true}}
       />
       {commonScreens(MyProfileTab as unknown as typeof Flat)}

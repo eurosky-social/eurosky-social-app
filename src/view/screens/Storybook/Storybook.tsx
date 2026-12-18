@@ -26,6 +26,7 @@ import {Menus} from './Menus'
 import {NewPostsPill} from './NewPostsPill'
 import {Notifications} from './Notifications'
 import {ProfileBadges} from './ProfileBadges'
+import {PublicationCards} from './PublicationCards'
 import {Settings} from './Settings'
 import {Shadows} from './Shadows'
 import {Spacing} from './Spacing'
@@ -135,6 +136,7 @@ export default function Storybook() {
             <Forms />
             <Typography />
             <ProfileBadges />
+            <PublicationCards />
             <Spacing />
             <Shadows />
             <Icons />

@@ -89,6 +89,7 @@ import {type NavigationDestination} from '#/features/product/navigation/destinat
 import {
   groupStartingAt,
   isNavigationActive,
+  isSecondaryDestination,
 } from '#/features/product/navigation/model'
 import {NavGroupHeading} from '#/features/product/navigation/NavGroupHeading'
 import {
@@ -98,6 +99,7 @@ import {
 import {useProductNavigation} from '#/features/product/navigation/useProductNavigation'
 
 const iconWidth = 26
+const secondaryIconWidth = 20
 type SecondarySidebarTab =
   'Atmosphere' | 'Feeds' | 'Lists' | 'Bookmarks' | 'Settings'
 const SECONDARY_TAB_ROUTES: Record<
@@ -383,11 +385,18 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
     const Icon = isActive
       ? destination.icons.active
       : destination.icons.inactive
+    const secondary = isSecondaryDestination(destination, PRODUCT.navigation)
     return (
       <MenuItem
-        icon={<Icon style={t.atoms.text} width={iconWidth} />}
+        icon={
+          <Icon
+            style={t.atoms.text}
+            width={secondary ? secondaryIconWidth : iconWidth}
+          />
+        }
         label={i18n._(destination.label)}
         bold={isActive}
+        secondary={secondary}
         onPress={() => {
           if (destination.tab) {
             onPressTab(destination.tab)
@@ -481,7 +490,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
               onPress={onPressSearch}
             />
           </NavigationSlot>
-          {/* News labels Home as Discover, so it uses the default destination item. */}
+          {/* News labels Home as Today, so it uses the default destination item. */}
           {PRODUCT.id !== 'news' && (
             <NavigationSlot id="home">
               <HomeMenuItem isActive={isActive('home')} onPress={onPressHome} />
@@ -623,6 +632,8 @@ interface MenuItemProps extends ComponentProps<typeof PressableScale> {
   label: string
   count?: string
   bold?: boolean
+  /** A smaller item, for links below the main destinations. */
+  secondary?: boolean
 }
 
 let SearchMenuItem = ({
@@ -935,6 +946,7 @@ function MenuItem({
   bold,
   onPress,
   accessibilityHint,
+  secondary = false,
 }: MenuItemProps) {
   const t = useTheme()
   return (
@@ -951,7 +963,7 @@ function MenuItem({
             a.flex_row,
             a.align_center,
             a.gap_md,
-            a.py_md,
+            secondary ? a.py_sm : a.py_md,
             a.px_xl,
             (hovered || pressed) && t.atoms.bg_contrast_25,
           ]}>
@@ -995,7 +1007,7 @@ function MenuItem({
           <Text
             style={[
               a.flex_1,
-              a.text_2xl,
+              secondary ? a.text_lg : a.text_2xl,
               bold && a.font_bold,
               web(a.leading_snug),
             ]}

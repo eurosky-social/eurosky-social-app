@@ -1,5 +1,6 @@
 import {Dimensions} from 'react-native'
 
+import {PRODUCT} from '#/config/product'
 import {IS_WEB} from '#/env'
 
 const IFRAME_HOST = IS_WEB
@@ -12,6 +13,19 @@ const IFRAME_HOST = IS_WEB
   : __DEV__ && !process.env.JEST_WORKER_ID
     ? 'http://localhost:8100'
     : 'https://bsky.app'
+
+/**
+ * The YouTube player for a video. The news app on the web uses YouTube's
+ * privacy-enhanced player (youtube-nocookie.com) directly, which loads only
+ * when the reader taps play; elsewhere our iframe page with the YouTube API.
+ */
+function youTubePlayerUri(videoId: string, start: number) {
+  if (IS_WEB && PRODUCT.id === 'news') {
+    const id = encodeURIComponent(videoId)
+    return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&start=${start}&rel=0&playsinline=1`
+  }
+  return `${IFRAME_HOST}/iframe/youtube.html?videoId=${videoId}&start=${start}`
+}
 
 export const embedPlayerSources = [
   'youtube',
@@ -175,7 +189,7 @@ export function parseEmbedPlayerFromUrl(
       return {
         type: 'youtube_video',
         source: 'youtube',
-        playerUri: `${IFRAME_HOST}/iframe/youtube.html?videoId=${videoId}&start=${seek}`,
+        playerUri: youTubePlayerUri(videoId, seek),
       }
     }
   }
@@ -200,7 +214,7 @@ export function parseEmbedPlayerFromUrl(
         type: isShorts ? 'youtube_short' : 'youtube_video',
         source: isShorts ? 'youtubeShorts' : 'youtube',
         hideDetails: isShorts ? true : undefined,
-        playerUri: `${IFRAME_HOST}/iframe/youtube.html?videoId=${videoId}&start=${seek}`,
+        playerUri: youTubePlayerUri(videoId, seek),
       }
     }
   }

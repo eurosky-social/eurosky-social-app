@@ -6,13 +6,12 @@ import {
   type FeedPostSlice,
   type FeedPostSliceItem,
 } from '#/state/queries/post-feed'
-import {useProfileQuery, useProfilesBatchQueries} from '#/state/queries/profile'
+import {useProfileQuery} from '#/state/queries/profile'
 import {PUBLISHERS} from '#/features/publishers/publishers'
 import {
   createPublisherRegistry,
   setPublisherRegistry,
 } from '#/features/publishers/registry'
-import {PublisherDirectoryScreen} from './Directory'
 import {PublisherScreen} from './index'
 
 jest.mock('#/alf', () => ({
@@ -25,6 +24,9 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }))
 jest.mock('#/lib/hooks/useSetTitle', () => ({useSetTitle: jest.fn()}))
+jest.mock('#/features/publishers/LanguageOffer', () => ({
+  LanguageOffer: () => null,
+}))
 jest.mock('#/state/cache/profile-shadow', () => ({
   useProfileShadow: (value: unknown) => value,
   useMaybeProfileShadow: (value: unknown) => value,
@@ -256,155 +258,21 @@ beforeEach(() => {
     fetchNextPage,
   }
 })
-it('shows padded publisher identities, avatars and follows without loading stories', () => {
-  const screen = render(
-    <I18nProvider i18n={i18n}>
-      <PublisherDirectoryScreen />
-    </I18nProvider>,
-  )
-  expect(screen.getByTestId('publisherDirectoryScreen')).toBeTruthy()
-  for (const publisher of PUBLISHERS) {
-    expect(screen.getByTestId(`publisher-${publisher.id}`).props.to).toEqual({
-      screen: 'Publisher',
-      params: {publisher: publisher.id},
-    })
-    expect(screen.getByText(publisher.name)).toBeTruthy()
-  }
-  expect(useProfilesBatchQueries).toHaveBeenLastCalledWith({
-    batches: [PUBLISHERS.map(publisher => publisher.did)],
-  })
-  expect(useProfileQuery).not.toHaveBeenCalled()
-  expect(mockSelect).not.toHaveBeenCalled()
-  expect(screen.getAllByTestId('publisherAvatar')).toHaveLength(
-    PUBLISHERS.length,
-  )
-  expect(mockFollowButton).toHaveBeenCalledWith(
-    expect.objectContaining({profile: expect.objectContaining({did})}),
-  )
-  expect(mockFollowButton).not.toHaveBeenCalledWith(
-    expect.objectContaining({labels: expect.anything()}),
-  )
-  expect(screen.getAllByTestId('publisherCard')).toHaveLength(PUBLISHERS.length)
-  expect(
-    screen.getByTestId('publisherDirectoryList').props.style,
-  ).toContainEqual({paddingHorizontal: 16})
-  expect(mockFeedQuery).not.toHaveBeenCalled()
-  expect(mockFrontPage).not.toHaveBeenCalled()
-})
-describe("with the API's outlets", () => {
-  const outlets = Array.from({length: 60}, (_, index) => ({
+it('opens an outlet that is not bundled, and waits before calling one unknown', () => {
+  const outlets = Array.from({length: 8}, (_, index) => ({
     id: `outlet-${index}`,
     name: `Outlet ${index}`,
     domain: `outlet-${index}.test`,
     did: `did:plc:outlet${index}`,
-    language: index % 2 ? 'fr' : 'de',
   }))
-  const lastBatches = () =>
-    jest.mocked(useProfilesBatchQueries).mock.lastCall?.[0].batches
-  const directory = () =>
-    render(
-      <I18nProvider i18n={i18n}>
-        <PublisherDirectoryScreen />
-      </I18nProvider>,
-    )
-  beforeEach(() => setPublisherRegistry(createPublisherRegistry(outlets)))
-  afterEach(() => act(() => setPublisherRegistry(createPublisherRegistry())))
-
-  it('shows one page and reads only its profile batch, then more near the end', () => {
-    const screen = directory()
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(24)
-    expect(lastBatches()).toEqual([
-      outlets.slice(0, 25).map(outlet => outlet.did),
-    ])
-    fireEvent.scroll(screen.getByTestId('publisherDirectoryScroll'), {
-      nativeEvent: {
-        contentOffset: {y: 1400},
-        contentSize: {height: 2000},
-        layoutMeasurement: {height: 800},
-      },
-    })
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
-    expect(lastBatches()).toHaveLength(2)
-  })
-  it('adds one page at a time on native, waiting for the list to report its new height', async () => {
-    const screen = directory()
-    const list = screen.getByTestId('publisherDirectoryScroll')
-    const nearEnd = (height: number) => ({
-      nativeEvent: {
-        contentOffset: {y: height - 900},
-        contentSize: {height},
-        layoutMeasurement: {height: 800},
-      },
-    })
-    /*
-     * Outside act(), as on a device: the render comes after the microtask in
-     * which the scroll hook forgets its request, while its metrics still say
-     * "near the end". That render must not page on.
-     */
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    ;(list.props as {onScroll: (event: object) => void}).onScroll(nearEnd(2000))
-    await act(async () => {})
-    await act(async () => {})
-    error.mockRestore()
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
-    fireEvent(list, 'contentSizeChange', 400, 4000)
-    await act(async () => {})
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(48)
-    fireEvent.scroll(list, nearEnd(4000))
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(72)
-  })
-  it('shows every publisher again when the chosen language leaves the registry', () => {
-    const screen = directory()
-    act(() => mockSelect.mock.lastCall?.[0].onValueChange('fr'))
-    mockSelect.mockClear()
-    act(() => setPublisherRegistry(createPublisherRegistry()))
-    expect(screen.getAllByTestId('publisherCard')).toHaveLength(
-      PUBLISHERS.length,
-    )
-    expect(mockSelect).not.toHaveBeenCalled()
-  })
-  it('offers a retry when a batch of profiles fails', () => {
-    mockProfilesError = true
-    const screen = directory()
-    fireEvent.press(screen.getByText('Try again'))
-    expect(mockRefetchProfiles).toHaveBeenCalledTimes(1)
-    mockProfilesError = false
-  })
-  it('filters by language and starts again from the first page', () => {
-    const screen = directory()
-    act(() => mockSelect.mock.lastCall?.[0].onValueChange('fr'))
-    const cards = screen.getAllByTestId('publisherCard')
-    expect(cards).toHaveLength(24)
-    expect(screen.getByText('Outlet 1')).toBeTruthy()
-    expect(screen.queryByText('Outlet 0')).toBeNull()
-    /* 24 French outlets are every other one of the first 48: two batches. */
-    expect(lastBatches()).toHaveLength(2)
-  })
-  it('waits for the registry rather than listing the bundled publishers', () => {
-    setPublisherRegistry(createPublisherRegistry(undefined, true))
-    const screen = directory()
-    expect(screen.queryByTestId('publisherCard')).toBeNull()
-  })
-  it('opens an outlet that is not bundled, and waits before calling one unknown', () => {
-    expect(renderPublisher('outlet-7').getByText('Outlet 7')).toBeTruthy()
-    expect(useProfileQuery).toHaveBeenCalledWith({did: outlets[7].did})
-    act(() => setPublisherRegistry(createPublisherRegistry(undefined, true)))
-    expect(
-      renderPublisher('outlet-7').queryByText('Publisher not found.'),
-    ).toBeNull()
-  })
-})
-it('waits for moderation before showing directory avatars or follow actions', () => {
-  mockModerationOpts = undefined
-  const screen = render(
-    <I18nProvider i18n={i18n}>
-      <PublisherDirectoryScreen />
-    </I18nProvider>,
-  )
-  for (const avatar of screen.getAllByTestId('publisherAvatar'))
-    expect(avatar.props.avatar).toBeUndefined()
-  expect(mockFollowButton).not.toHaveBeenCalled()
-  expect(mockFeedQuery).not.toHaveBeenCalled()
+  setPublisherRegistry(createPublisherRegistry(outlets))
+  expect(renderPublisher('outlet-7').getByText('Outlet 7')).toBeTruthy()
+  expect(useProfileQuery).toHaveBeenCalledWith({did: outlets[7].did})
+  act(() => setPublisherRegistry(createPublisherRegistry(undefined, true)))
+  expect(
+    renderPublisher('outlet-7').queryByText('Publisher not found.'),
+  ).toBeNull()
+  act(() => setPublisherRegistry(createPublisherRegistry()))
 })
 
 it('groups the larger identity and follow with profile details, leaving only back above the scrolling content', () => {

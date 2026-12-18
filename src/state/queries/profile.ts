@@ -277,6 +277,9 @@ function combineProfileBatches(
     profiles: results.flatMap(result => result.data?.profiles ?? []),
     isPending: results.some(result => result.isPending),
     isError: results.some(result => result.isError),
+    /** When the newest batch loaded; undefined until one has. */
+    updatedAt:
+      Math.max(0, ...results.map(result => result.dataUpdatedAt)) || undefined,
     refetch: () => {
       for (const result of results) if (result.isError) void result.refetch()
     },

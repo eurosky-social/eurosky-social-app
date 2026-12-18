@@ -14,10 +14,14 @@ import {createQueryKey} from '#/state/queries/util'
 import {useMaybePdsClient} from '#/state/session'
 import {com} from '#/lexicons'
 import {parseThreadStoryId} from './adapt'
+import {DutchApiError, DutchTimeoutError} from './errors'
+
+export {DutchApiError}
 import {
   buildDutchApiUrl,
   DUTCH_API_LXM,
   DUTCH_API_SERVICE_DID,
+  DUTCH_API_URL,
   DUTCH_WORLD_SCOPE,
   IS_DUTCH_API_CONFIGURED,
 } from './config'
@@ -77,10 +81,14 @@ export const createDutchOutletArticlesQueryKey = (args: {
   limit: number
 }) => createQueryKey('dutchOutletArticles', args)
 
+/*
+ * Persisted: themes are curated and rarely change, so the last list is a
+ * good stand-in while the service is slow, and setup never waits on it twice.
+ */
 export const createDutchThemesQueryKey = (args: {
   scope: string
   category?: string
-}) => createQueryKey('dutchThemes', args)
+}) => createQueryKey('dutchThemes', args, {persistedVersion: 1})
 
 export const createDutchCategoriesQueryKey = (args: {
   scope: string
@@ -250,6 +258,8 @@ export function useDutchThemesQuery({
      * pipeline releases, not of news.
      */
     staleTime: STALE.HOURS.ONE,
+    /* One retry, so a failure shows within seconds rather than a minute. */
+    retry: 1,
     enabled: enabled && IS_DUTCH_API_CONFIGURED && !!pdsClient,
     async queryFn() {
       const data = await fetchDutchApi<DutchThemesResponse>(
@@ -263,6 +273,9 @@ export function useDutchThemesQuery({
   return {
     themes: localizeThemes(query.data ?? [], i18n.locale),
     isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: query.refetch,
   }
 }
 
@@ -534,7 +547,13 @@ function bearer(client: Client): Promise<string> {
   const cached = cachedTokens.get(client)
   if (cached && Date.now() < cached.reuseUntil) return cached.token
 
-  const entry = {token: mintBearer(client), reuseUntil: Infinity}
+  const entry = {
+    token: withTimeout(
+      mintBearer(client),
+      'Minting a token for the news service',
+    ),
+    reuseUntil: Infinity,
+  }
   cachedTokens.set(client, entry)
   entry.token.then(
     token => {
@@ -559,6 +578,22 @@ async function mintBearer(client: Client): Promise<string> {
   return `Bearer ${data.token}`
 }
 
+/** The `message` of an error answer, when it has one. */
+async function errorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await res.json()
+    if (
+      body &&
+      typeof body === 'object' &&
+      'message' in body &&
+      typeof body.message === 'string'
+    ) {
+      return body.message
+    }
+  } catch {}
+  return undefined
+}
+
 /** How long the PDS made a token valid for, by its own clock. */
 function tokenLifetimeMs(bearerToken: string): number {
   try {
@@ -574,6 +609,35 @@ function tokenLifetimeMs(bearerToken: string): number {
  * One read of the consumer API, authenticated with an atproto service-auth JWT
  * (which works the same on OAuth and app-password sessions).
  *
+ * The time limit covers the whole read - the request, a retry after a 401 and
+ * the body - and the request is cancelled when it passes, so the service stops
+ * working on an answer no one will read. A limit on the response headers
+ * alone left a slow body loading for ever.
+ */
+export function fetchDutchApi<T>(
+  client: Client,
+  url: string,
+  {
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  }: {
+    /**
+     * How long the read may take before it fails with a `DutchTimeoutError`.
+     * Longer for reads a page can't show without, as a slow answer beats
+     * none: the service does the work either way.
+     */
+    timeoutMs?: number
+  } = {},
+): Promise<T> {
+  const controller = new AbortController()
+  return withTimeout(
+    readDutchApi<T>(client, url, controller.signal),
+    `Reading ${url.replace(DUTCH_API_URL, '')}`,
+    timeoutMs,
+    () => controller.abort(),
+  )
+}
+
+/**
  * A 401 is retried once with a freshly minted token, in case the reused one
  * was rejected (revoked, or the service's clock running ahead of the PDS's).
  *
@@ -582,20 +646,15 @@ function tokenLifetimeMs(bearerToken: string): number {
  * following it would only surface later as a parse or CORS failure. See
  * ./README.md "Access".
  */
-/** A non-OK answer from the Dutch API, by status, for callers that tell them apart. */
-class DutchApiError extends Error {
-  status: number
-  constructor(status: number, url: string) {
-    super(`Dutch API ${status} for ${url}`)
-    this.status = status
-  }
-}
-
-async function fetchDutchApi<T>(client: Client, url: string): Promise<T> {
-  let res = await requestDutchApi(client, url)
+async function readDutchApi<T>(
+  client: Client,
+  url: string,
+  signal: AbortSignal,
+): Promise<T> {
+  let res = await requestDutchApi(client, url, signal)
   if (res.status === 401) {
     cachedTokens.delete(client)
-    res = await requestDutchApi(client, url)
+    res = await requestDutchApi(client, url, signal)
   }
 
   /*
@@ -614,7 +673,7 @@ async function fetchDutchApi<T>(client: Client, url: string): Promise<T> {
   }
 
   if (!res.ok) {
-    throw new DutchApiError(res.status, url)
+    throw new DutchApiError(res.status, url, await errorDetail(res))
   }
 
   const contentType = res.headers.get('content-type') ?? ''
@@ -628,12 +687,51 @@ async function fetchDutchApi<T>(client: Client, url: string): Promise<T> {
   return (await res.json()) as T
 }
 
-async function requestDutchApi(client: Client, url: string): Promise<Response> {
+/**
+ * How long one step of a request may take. Without a limit, a request that
+ * never answers leaves its page loading for ever, with nothing to retry.
+ */
+const REQUEST_TIMEOUT_MS = 10_000
+
+/**
+ * Rejects, naming the step, if `promise` takes longer than the limit, after
+ * calling `onTimeout` to cancel what is still running.
+ */
+function withTimeout<T>(
+  promise: Promise<T>,
+  step: string,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  onTimeout?: () => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new DutchTimeoutError(`${step} took longer than ${timeoutMs / 1000}s`),
+      )
+      onTimeout?.()
+    }, timeoutMs)
+    promise.then(
+      value => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
+  })
+}
+
+async function requestDutchApi(
+  client: Client,
+  url: string,
+  signal: AbortSignal,
+): Promise<Response> {
+  const authorization = await bearer(client)
   return fetch(url, {
-    headers: {
-      accept: 'application/json',
-      authorization: await bearer(client),
-    },
+    headers: {accept: 'application/json', authorization},
     redirect: 'manual',
+    signal,
   })
 }

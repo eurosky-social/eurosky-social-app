@@ -35,12 +35,66 @@ export type CommonNavigatorParams = {
   Lists: undefined
   NewsFeed: undefined
   NewsSettings: undefined
+  /** The first run: questions that set up Today. */
+  TodaySetup: undefined
+  /**
+   * News Preferences: the same questions as the first run, and the
+   * reader's moderation in Mu Social.
+   */
+  NewsPreferences: undefined
+  /** Dev-only onboarding prototype (`src/features/newsOnboarding`). */
+  NewsWelcome: {persona?: 'new' | 'social'} | undefined
+  NewsWelcomeHome: undefined
   Frontpage: {name?: string; view?: 'conversation'}
   PublisherDirectory: undefined
+  /** Every publication, filtered by the params, which are all optional. */
+  PublicationsAll:
+    {kind?: string; country?: string; language?: string; q?: string} | undefined
+  /**
+   * The reader's own page in Mu News: not a profile, only theirs. On its
+   * Following tab; YouSaved and YouRecent are its other two tabs.
+   */
+  You: undefined
+  YouSaved: undefined
+  YouRecent: undefined
   Following: undefined
+  /** The News page's Local tab: the latest from the reader's places. */
+  NewsLocal: undefined
   LatestNews: undefined
+  Stories: undefined
+  /** One Stories group as a full list: `biggest`, `discussed` or a theme slug. */
+  StoriesGroup: {group: string}
+  Story: {key: string}
+  /** `url`: the article's address. */
+  Article: {url: string}
+  /** Dev-only design preview of the Stories components. */
+  StoriesPreview: undefined
+  SectionsPreview: undefined
+  NewsComponentsPreview: undefined
   Publisher: {publisher: string}
-  Shorts: {initialPostUri?: string} | undefined
+  /** A publication's sub-pages (EUR-857); `publisher` is its slug or DID. */
+  PublisherAbout: {publisher: string}
+  PublisherArticles: {publisher: string}
+  PublisherStories: {publisher: string}
+  PublisherVideos: {publisher: string}
+  PublisherPeople: {publisher: string}
+  /** `topic`: a theme slug. */
+  PublisherTopic: {publisher: string; topic: string}
+  Shorts:
+    | {
+        initialPostUri?: string
+        /**
+         * News: play the shorts of the Watch shelf the short was opened from
+         * (`shelf`) or of its See all page (`all`), then an end card.
+         */
+        shelf?: 'shelf' | 'all'
+      }
+    | undefined
+  Watch: undefined
+  /** A Watch shelf's See all page. */
+  WatchShelf: {shelf: string}
+  /** A video's page on Watch: the post's author and record key. */
+  WatchVideo: {name: string; rkey: string}
   NewsExplore: undefined
   NewsOutlets: undefined
   OutletDirectory: undefined

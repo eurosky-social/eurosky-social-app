@@ -7,7 +7,8 @@ import {type NavigationGroup} from '#/config/navigation'
 
 /**
  * A small uppercase label above each navigation group, with a modest rule
- * before every group but the first. The icon rail keeps only the rule.
+ * before every group but the first. The icon rail keeps only the rule, and so
+ * does the secondary group, whose smaller items need no label.
  */
 export function NavGroupHeading({
   group,
@@ -20,7 +21,12 @@ export function NavGroupHeading({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const label = group === 'forYou' ? l`For you` : l`Explore`
+  const label =
+    group === 'forYou'
+      ? l`For you`
+      : group === 'explore'
+        ? l`Explore`
+        : undefined
   return (
     <>
       {!first && (
@@ -34,7 +40,7 @@ export function NavGroupHeading({
           ]}
         />
       )}
-      {!minimal && (
+      {!minimal && label && (
         <Text
           testID={`navGroupHeading-${group}`}
           accessibilityRole="header"

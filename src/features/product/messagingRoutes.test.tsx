@@ -88,6 +88,10 @@ jest.mock('#/view/screens/NotFound', () => {
 })
 jest.mock('#/screens/Onboarding', () => ({Onboarding: () => null}))
 jest.mock('#/screens/SignupQueued', () => ({SignupQueued: () => null}))
+jest.mock('#/screens/TodaySetup', () => ({TodaySetupFlow: () => null}))
+jest.mock('#/features/newsPreferences/firstRun', () => ({
+  useNewsFirstRun: () => 'app',
+}))
 jest.mock('#/alf', () => ({
   atoms: {flex_1: {}},
   useLayoutBreakpoints: () => ({leftNavMinimal: false}),

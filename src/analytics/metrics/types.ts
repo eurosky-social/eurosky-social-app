@@ -161,6 +161,7 @@ export type Events = {
   'nav:click': {
     item:
       | 'home'
+      | 'stories'
       | 'following'
       | 'latest'
       | 'search'

@@ -51,6 +51,7 @@ let PostControls = ({
   viaRepost,
   variant,
   forceGoogleTranslate = false,
+  packed = false,
 }: {
   big?: boolean
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -67,6 +68,11 @@ let PostControls = ({
   viaRepost?: {uri: string; cid: string}
   variant?: 'compact' | 'normal' | 'large'
   forceGoogleTranslate?: boolean
+  /**
+   * EUROSKY: packs reply, repost and like together with even gaps, instead
+   * of spreading them across equal slots.
+   */
+  packed?: boolean
 }): React.ReactNode => {
   const ax = useAnalytics()
   const {t: l} = useLingui()
@@ -211,10 +217,14 @@ let PostControls = ({
         a.gap_md,
         style,
       ]}>
-      <View style={[a.flex_row, a.flex_1, {maxWidth: 320}]}>
+      <View
+        style={[
+          a.flex_row,
+          packed ? secondaryControlSpacingStyles : [a.flex_1, {maxWidth: 320}],
+        ]}>
         <View
           style={[
-            a.flex_1,
+            !packed && a.flex_1,
             a.align_start,
             {marginLeft: big ? -2 : -6},
             replyDisabled ? {opacity: 0.6} : undefined,
@@ -252,7 +262,7 @@ let PostControls = ({
             )}
           </PostControlButton>
         </View>
-        <View style={[a.flex_1, a.align_start]}>
+        <View style={[!packed && a.flex_1, a.align_start]}>
           <RepostButton
             isReposted={!!post.viewer?.repost}
             repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
@@ -262,7 +272,7 @@ let PostControls = ({
             embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
           />
         </View>
-        <View style={[a.flex_1, a.align_start]}>
+        <View style={[!packed && a.flex_1, a.align_start]}>
           <PostControlButton
             testID="likeBtn"
             big={big}

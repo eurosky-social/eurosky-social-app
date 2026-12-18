@@ -61,6 +61,14 @@ export function groupStartingAt(
   return group && group !== previous ? group : undefined
 }
 
+/** Secondary destinations render smaller, under a rule, without a heading. */
+export function isSecondaryDestination(
+  destination: NavigationDestination,
+  config: NavigationConfig,
+): boolean {
+  return config.groups?.[destination.id] === 'secondary'
+}
+
 /** A common screen can be a section without owning an independent native stack. */
 function matchesRoute(
   destination: NavigationDestination,

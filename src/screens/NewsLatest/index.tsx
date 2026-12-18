@@ -7,23 +7,21 @@ import * as Layout from '#/components/Layout'
 /** Every publisher's stories, newest first: no ranking and no recommendations. */
 export function NewsLatestScreen() {
   const {t: l} = useLingui()
-  const title = l({message: 'News', context: 'all news stories, latest first'})
+  /* The same name as the navigation item that opens it. */
+  const title = l({
+    message: 'Latest',
+    context: 'news app navigation: all news, latest first',
+  })
   useSetTitle(title)
   return (
-    <Layout.Screen testID="newsLatestScreen">
-      <NewsStories mode="latest" header={<PageHeader title={title} />} />
+    <Layout.Screen testID="newsLatestScreen" noCenterBorders>
+      <NewsStories
+        mode="latest"
+        header={{
+          title,
+          description: l`Every story from the publications on Mu News, newest first.`,
+        }}
+      />
     </Layout.Screen>
-  )
-}
-
-function PageHeader({title}: {title: string}) {
-  return (
-    <Layout.Header.Outer>
-      <Layout.Header.MenuButton />
-      <Layout.Header.Content>
-        <Layout.Header.TitleText>{title}</Layout.Header.TitleText>
-      </Layout.Header.Content>
-      <Layout.Header.Slot />
-    </Layout.Header.Outer>
   )
 }

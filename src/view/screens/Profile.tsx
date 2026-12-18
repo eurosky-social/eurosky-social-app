@@ -104,11 +104,20 @@ function ProfileScreenInner({route, navigation}: Props) {
     isPending: isDidPending,
   } = useResolveDidQuery(name)
   const registry = usePublisherRegistry()
+  /* Mu News shows the reader their own page, You, in place of a profile. */
+  const own =
+    PRODUCT.id === 'news' &&
+    !!currentAccount &&
+    (resolvedDid ?? name) === currentAccount.did
   const publisher =
-    PRODUCT.id === 'news' ? registry.findByDid(resolvedDid ?? name) : undefined
+    PRODUCT.id === 'news' && !own
+      ? registry.findByDid(resolvedDid ?? name)
+      : undefined
   useEffect(() => {
-    if (publisher) navigation.replace('Publisher', {publisher: publisher.id})
-  }, [navigation, publisher])
+    if (own) navigation.replace('You')
+    else if (publisher)
+      navigation.replace('Publisher', {publisher: publisher.id})
+  }, [navigation, own, publisher])
   const {
     data: profile,
     error: profileError,
@@ -118,7 +127,7 @@ function ProfileScreenInner({route, navigation}: Props) {
   } = useProfileQuery({
     /* Held while the registry may still name this account a publisher. */
     did:
-      publisher || (PRODUCT.id === 'news' && registry.pending)
+      own || publisher || (PRODUCT.id === 'news' && registry.pending)
         ? undefined
         : resolvedDid,
   })
@@ -151,7 +160,7 @@ function ProfileScreenInner({route, navigation}: Props) {
   // Most pushes will happen here, since we will have only placeholder data
   // A disabled dependent query remains pending, so only consider the profile
   // pending once handle resolution has produced a DID.
-  if (publisher || isDidPending || (!!resolvedDid && isProfilePending)) {
+  if (own || publisher || isDidPending || (!!resolvedDid && isProfilePending)) {
     return (
       <Layout.Content>
         <ProfileHeaderLoading />

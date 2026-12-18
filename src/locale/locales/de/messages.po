@@ -4972,7 +4972,7 @@ msgstr ""
 
 #: src/features/newsFeed/components/interests/InterestEditor.tsx:218
 msgid "Countries"
-msgstr ""
+msgstr "Länder"
 
 #: src/components/InternationalPhoneCodeSelect.tsx:80
 msgid "Country code"
@@ -15811,7 +15811,7 @@ msgstr ""
 #: src/screens/Settings/NetworkServicesSettings/AppViewTransfer/index.tsx:458
 #: src/screens/Settings/NetworkServicesSettings/AppViewTransfer/index.tsx:463
 msgid "Start over"
-msgstr ""
+msgstr "Neu beginnen"
 
 #: src/screens/Settings/NetworkServicesSettings/AppViewTransfer/index.tsx:419
 #: src/screens/Settings/NetworkServicesSettings/AppViewTransfer/index.tsx:499
@@ -17408,7 +17408,7 @@ msgstr "Thema"
 #: src/features/newsFeed/legacy/SetupTopics.tsx:95
 #: src/features/newsFeed/legacy/SetupTopics.tsx:99
 msgid "Topics"
-msgstr ""
+msgstr "Themen"
 
 #: src/Navigation.tsx:546
 #: src/screens/Settings/NetworkServicesSettings/AppViewTransfer/index.tsx:287
@@ -20273,3 +20273,295 @@ msgstr "Dein Nutzername und dein Passwort werden an <0>{host}</0> übermittelt. 
 #: src/components/verification/VerificationsDialog.tsx:68
 msgid "Your verifications"
 msgstr "Deine Verifizierungen"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:143
+msgctxt "joins two place names"
+msgid " and "
+msgstr " und "
+
+#. placeholder {0}: sample.count
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:160
+msgid "{0, plural, one {# story today} other {# stories today}}"
+msgstr "{0, plural, one {# Meldung heute} other {# Meldungen heute}}"
+
+#. placeholder {0}: account.followedByCount
+#: src/features/newsOnboarding/components/AccountRow.tsx:109
+msgid "{0, plural, one {Followed by # person you follow} other {Followed by # people you follow}}"
+msgstr "{0, plural, one {Gefolgt von # Person, der du folgst} other {Gefolgt von # Personen, denen du folgst}}"
+
+#. placeholder {0}: account.affiliation
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:58
+msgid "{0} – covers what you follow."
+msgstr "{0} – berichtet über das, was dich interessiert."
+
+#. placeholder {0}: formatCount(i18n, account.followerCount)
+#: src/features/newsOnboarding/components/AccountRow.tsx:113
+msgid "{0} followers"
+msgstr "{0} Follower"
+
+#. placeholder {0}: placeName(city, language)
+#. placeholder {1}: parents.join( l({message: ' and ', context: 'joins two place names'}), )
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:142
+msgid "{0} includes top stories from {1}."
+msgstr "{0} bringt auch die Topmeldungen aus {1}."
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:63
+msgid "{count, plural, one {# following} other {# following}}"
+msgstr "{count, plural, one {Du folgst #} other {Du folgst #}}"
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:72
+msgid "{count, plural, one {# selected – great start} other {# selected – great start}}"
+msgstr "{count, plural, one {# ausgewählt – guter Anfang} other {# ausgewählt – guter Anfang}}"
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:76
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
+
+#: src/features/newsOnboarding/components/FrontPagePreview.tsx:90
+msgid "{count, plural, one {+# story} other {+# stories}}"
+msgstr "{count, plural, one {+# Meldung} other {+# Meldungen}}"
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:94
+msgid "{followedCount, plural, one {You already follow # of these on {brand} Social} other {You already follow # of these on {brand} Social}}"
+msgstr "{followedCount, plural, one {Du folgst # davon schon auf {brand} Social} other {Du folgst # davon schon auf {brand} Social}}"
+
+#: src/features/newsOnboarding/components/FrontPagePreview.tsx:45
+msgid "{total, plural, one {# story so far} other {# stories so far}}"
+msgstr "{total, plural, one {Bisher # Meldung} other {Bisher # Meldungen}}"
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:62
+msgid "Add {name}"
+msgstr "{name} hinzufügen"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:200
+msgid "Around the world"
+msgstr "Rund um die Welt"
+
+#: src/features/newsOnboarding/steps/AppLanguageStep.tsx:43
+msgid "Choose one"
+msgstr "Wähle eine aus"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:123
+msgid "Couldn’t get your location – try searching instead."
+msgstr "Dein Standort ließ sich nicht ermitteln – versuch es stattdessen mit der Suche."
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:59
+msgid "Covers what you follow."
+msgstr "Berichtet über das, was dich interessiert."
+
+#. placeholder {0}: thinLanguages.map(name).join(', ')
+#. placeholder {1}: name(fillLanguage)
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:117
+msgid "Few stories in {0} yet – showing {1} too."
+msgstr "Noch wenige Meldungen auf {0} – wir zeigen auch {1}."
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:80
+msgid "Fewer than {CONFIRM_BELOW} topics makes for a thin front page."
+msgstr "Mit weniger als {CONFIRM_BELOW} Themen bleibt deine Startseite dünn."
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:62
+msgid "Follow {name}"
+msgstr "{name} folgen"
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:50
+msgid "Follow {NUDGE_TARGET} or more for a full Following feed. Follows are shared with your {brand} Social account."
+msgstr "Folge {NUDGE_TARGET} oder mehr Accounts, damit „Folge ich“ voll wird. Wem du folgst, gilt auch für dein {brand}-Social-Konto."
+
+#. placeholder {0}: groupTitle(group)
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:126
+msgid "Follow all in {0}"
+msgstr "Allen in {0} folgen"
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:134
+msgid "Following all"
+msgstr "Allen gefolgt"
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:104
+msgid "Following fewer than {CONFIRM_BELOW} accounts leaves your Following feed quiet."
+msgstr "Mit weniger als {CONFIRM_BELOW} Accounts bleibt „Folge ich“ ruhig."
+
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:97
+#: src/features/product/navigation/NavGroupHeading.tsx:23
+#: src/Navigation.tsx:263
+msgid "For you"
+msgstr "Für dich"
+
+#. placeholder {0}: account.displayName
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:86
+msgid "From {0}"
+msgstr "Von {0}"
+
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:87
+msgid "From accounts you follow"
+msgstr "Von Accounts, denen du folgst"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:181
+msgid "From your device’s region and time zone"
+msgstr "Aus Region und Zeitzone deines Geräts"
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:53
+msgid "Get more from {name}, not only its top stories."
+msgstr "Mehr aus {name}, nicht nur die Topmeldungen."
+
+#. placeholder {0}: displayName(appLanguage)
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:96
+msgid "If you skip this, we’ll use {0}."
+msgstr "Wenn du das überspringst, nehmen wir {0}."
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:174
+msgid "If you skip this, you’ll get Global and Europe."
+msgstr "Wenn du das überspringst, bekommst du Weltweit und Europa."
+
+#. placeholder {0}: placeName(place, selection.appLanguage)
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:42
+msgid "Local to {0}"
+msgstr "Lokal aus {0}"
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:85
+msgid "MORE FOR YOU"
+msgstr "MEHR FÜR DICH"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:152
+msgid "Near and far – pick as many places as you like."
+msgstr "Nah und fern – wähle so viele Orte, wie du möchtest."
+
+#: src/features/newsOnboarding/components/StepShell.tsx:242
+msgid "No"
+msgstr "Nein"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:116
+msgid "No major city found near you – try searching instead."
+msgstr "Keine größere Stadt in deiner Nähe gefunden – versuch es mit der Suche."
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:124
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:128
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:172
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:184
+msgid "Other languages"
+msgstr "Weitere Sprachen"
+
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:113
+msgid "Personalised from your topics, places and follows. Preview with sample stories."
+msgstr "Personalisiert nach deinen Themen, Orten und Accounts. Vorschau mit Beispielmeldungen."
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:59
+msgid "Pick {NUDGE_TARGET} or more for a richer front page."
+msgstr "Wähle {NUDGE_TARGET} oder mehr für eine vielfältigere Startseite."
+
+#: src/features/newsOnboarding/components/FrontPagePreview.tsx:46
+msgid "Pick a topic and its stories land here."
+msgstr "Wähle ein Thema, und seine Meldungen landen hier."
+
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:92
+msgid "Pick as many as you like. Stories in these languages come first."
+msgstr "Wähle so viele, wie du möchtest. Meldungen in diesen Sprachen kommen zuerst."
+
+#. placeholder {0}: placeName(deviceCountry, selection.appLanguage)
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:51
+msgid "Popular in {0}"
+msgstr "Beliebt in {0}"
+
+#: src/features/newsOnboarding/components/previewOnly.ts:10
+msgid "Preview only – stories open in the real app."
+msgstr "Nur Vorschau – Meldungen öffnen sich in der echten App."
+
+#: src/features/newsOnboarding/components/InlinePrompt.tsx:47
+msgid "Readers like you also follow {name}."
+msgstr "Viele wie du folgen auch {name}."
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:207
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:220
+msgid "Regions and cities"
+msgstr "Regionen und Städte"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:208
+msgid "Search for a state, region or city."
+msgstr "Suche nach einem Bundesland, einer Region oder Stadt."
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:213
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:214
+msgid "Search places"
+msgstr "Orte suchen"
+
+#: src/features/newsOnboarding/components/Section.tsx:50
+msgid "Select as many as you like"
+msgstr "Wähle so viele, wie du möchtest"
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:89
+msgid "Select the topics you want on your front page"
+msgstr "Wähle die Themen für deine Startseite"
+
+#: src/features/newsOnboarding/WelcomeScreen.tsx:131
+msgid "Set up your news"
+msgstr "Richte deine Nachrichten ein"
+
+#: src/features/newsOnboarding/components/StepShell.tsx:112
+msgid "Shows your progress through setup"
+msgstr "Zeigt, wie weit du mit der Einrichtung bist"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:182
+msgid "Suggested places"
+msgstr "Vorgeschlagene Orte"
+
+#: src/features/newsOnboarding/steps/AppLanguageStep.tsx:32
+msgid "This sets the app’s menus and buttons. You’ll choose the languages you read the news in next."
+msgstr "Das gilt für Menüs und Schaltflächen der App. Die Sprachen deiner Nachrichten wählst du als Nächstes."
+
+#: src/features/newsCards/FrontPage/SectionedFrontPage.tsx:142
+#: src/features/newsOnboarding/ForYouPreviewScreen.tsx:72
+msgid "Top stories"
+msgstr "Topmeldungen"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:189
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:195
+msgid "Use my location"
+msgstr "Meinen Standort verwenden"
+
+#: src/features/newsOnboarding/steps/TopicsStep.tsx:58
+msgid "What do you want to follow?"
+msgstr "Was möchtest du verfolgen?"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:151
+msgid "Where do you want news from?"
+msgstr "Woher möchtest du Nachrichten?"
+
+#: src/features/newsOnboarding/steps/AppLanguageStep.tsx:31
+msgid "Which language should the app speak?"
+msgstr "Welche Sprache soll die App sprechen?"
+
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:88
+msgid "Which languages do you read the news in?"
+msgstr "In welchen Sprachen liest du Nachrichten?"
+
+#: src/features/newsOnboarding/steps/FollowsStep.tsx:49
+msgid "Who do you want to hear from?"
+msgstr "Von wem möchtest du lesen?"
+
+#: src/features/newsOnboarding/steps/PlacesStep.tsx:201
+msgid "World regions"
+msgstr "Weltregionen"
+
+#. placeholder {0}: displayName(lang)
+#: src/features/newsOnboarding/components/AccountRow.tsx:95
+msgid "Writes in {0}"
+msgstr "Schreibt auf {0}"
+
+#: src/features/newsOnboarding/components/StepShell.tsx:241
+msgid "Yes"
+msgstr "Ja"
+
+#: src/features/newsOnboarding/components/FrontPagePreview.tsx:39
+msgid "Your front page"
+msgstr "Deine Startseite"
+
+#. placeholder {0}: pickedNames.join(', ')
+#: src/features/newsOnboarding/steps/NewsLanguagesStep.tsx:91
+msgid "Your languages: {0}"
+msgstr "Deine Sprachen: {0}"
+
+#: src/features/newsOnboarding/steps/Arrival.tsx:74
+msgid "Your news is ready"
+msgstr "Deine Nachrichten sind bereit"

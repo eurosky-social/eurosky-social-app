@@ -1,16 +1,21 @@
 import {useLingui} from '@lingui/react/macro'
 
 import {type NewsInterest} from '#/features/newsFeed/state/prefs'
+import {regionOfInterest} from '#/features/newsPreferences/account'
+import {usePlaceNames} from '#/features/newsPreferences/names'
 import {useThemeName} from '../dutch/queries'
 import {SUB_LOCATIONS} from './interests'
 
 /**
  * What an interest's tab is called: its places (e.g. “Belgium · Utrecht”), or
- * for one from everywhere, its topics, or else “Everywhere”.
+ * for one from everywhere, its topics, or else “Everywhere”. The EU, a
+ * continent or global news followed in the news app is called by that name
+ * rather than by its countries.
  */
 export function useInterestTitle(): (interest: NewsInterest) => string {
   const {t: l, i18n} = useLingui()
   const themeName = useThemeName()
+  const {placeName} = usePlaceNames()
   const subLocationNames = new Map(
     Object.values(SUB_LOCATIONS)
       .flat()
@@ -18,6 +23,8 @@ export function useInterestTitle(): (interest: NewsInterest) => string {
   )
 
   return interest => {
+    const followed = regionOfInterest(interest.id)
+    if (followed) return placeName(followed)
     /* A country narrowed to its sub-locations is named by those instead. */
     const places = [
       ...interest.countries

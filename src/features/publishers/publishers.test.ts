@@ -67,8 +67,19 @@ it('keeps only outlets with an account, as their own account alone', () => {
       domain: 'liberation.fr',
       did: 'did:plc:liberation',
       language: 'fr',
+      country: 'fr',
     },
   ])
+})
+it('carries the kind of outlet and what it covers, when the service has them', () => {
+  const [publisher] = publishersFromOutlets([
+    {...outlet, kind: '  national daily ', themes: {climate: 3}},
+  ])
+  expect(publisher.kind).toBe('national daily')
+  expect(publisher.themes).toEqual({climate: 3})
+  expect(
+    publishersFromOutlets([{...outlet, kind: ' '}])[0].kind,
+  ).toBeUndefined()
 })
 it('skips a slug listed twice and a malformed DID', () => {
   expect(
@@ -128,7 +139,10 @@ it('reads Discover from the featured set, whatever else the registry holds', () 
 it('registers separate directory and publisher-detail URLs', () => {
   expect(router.matchName('Shorts')?.build()).toBe('/shorts')
   expect(router.matchPath('/shorts')).toEqual(['Shorts', {}])
-  expect(router.matchName('PublisherDirectory')?.build()).toBe('/publishers')
+  expect(router.matchName('PublisherDirectory')?.build()).toBe('/publications')
+  expect(router.matchPath('/publications')).toEqual(['PublisherDirectory', {}])
+  expect(router.matchName('PublicationsAll')?.build()).toBe('/publications/all')
+  expect(router.matchPath('/publications/all')).toEqual(['PublicationsAll', {}])
   expect(router.matchName('Publisher')?.build({publisher: 'the-verge'})).toBe(
     '/publisher/the-verge',
   )

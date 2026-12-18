@@ -18,6 +18,11 @@ export const router = new Router<AllNavigatableRoutes>({
   Lists: '/lists',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
+  TodaySetup: '/setup',
+  /* `/settings/today` was its address before, kept so old links still open. */
+  NewsPreferences: ['/preferences', '/settings/today'],
+  NewsWelcome: '/news/welcome',
+  NewsWelcomeHome: '/news/welcome/home',
   /*
    * The `/newsroom` paths are the news hub's old addresses, kept so shared
    * links still open. The old explore and article paths are matched before
@@ -28,11 +33,40 @@ export const router = new Router<AllNavigatableRoutes>({
   NewsOutlets: '/news/outlets',
   OutletDirectory: ['/outlets', '/newsrooms'],
   Frontpage: ['/frontpage/:name', '/frontpage', '/newsroom/:name', '/newsroom'],
-  PublisherDirectory: ['/publishers', '/publisher'],
-  Following: '/following',
+  PublisherDirectory: ['/publications', '/publishers', '/publisher'],
+  PublicationsAll: '/publications/all',
+  /*
+   * You's tabs. `/you/publications` was the page of every publication the
+   * reader follows, now the Following tab, kept so old links still open.
+   */
+  You: ['/you', '/you/publications'],
+  YouSaved: '/you/saved',
+  YouRecent: '/you/recent',
+  /*
+   * The News page's tabs. `/stories` and `/following` were their own pages
+   * before, and are kept so shared links still open.
+   */
+  Following: ['/news/following', '/following'],
+  NewsLocal: '/news/local',
   LatestNews: '/latest',
+  Stories: ['/news/stories', '/stories'],
+  StoriesGroup: '/stories/more/:group',
+  Story: '/stories/:key',
+  Article: '/article',
+  StoriesPreview: '/dev/stories-preview',
+  SectionsPreview: '/dev/sections-preview',
+  NewsComponentsPreview: '/dev/news-components',
   Publisher: '/publisher/:publisher',
+  PublisherAbout: '/publisher/:publisher/about',
+  PublisherArticles: '/publisher/:publisher/articles',
+  PublisherStories: '/publisher/:publisher/stories',
+  PublisherVideos: '/publisher/:publisher/videos',
+  PublisherPeople: '/publisher/:publisher/people',
+  PublisherTopic: '/publisher/:publisher/topic/:topic',
   Shorts: '/shorts',
+  Watch: '/watch',
+  WatchVideo: '/watch/video/:name/:rkey',
+  WatchShelf: '/watch/:shelf',
   // moderation
   Moderation: '/moderation',
   ModerationInbox: '/moderation/inbox',

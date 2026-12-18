@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {View} from 'react-native'
+import {Pressable, View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {moderatePost} from '@bsky/sdk/moderation'
 import {plural} from '@lingui/core/macro'
@@ -28,10 +28,12 @@ import {
   cardPresentation,
   cardTopic,
 } from '../model'
+import {useNewsCardPreview} from '../preview'
 import {type CardSize} from '../slotting'
 import {CardActions, useCardTime} from './CardActions'
 import {Kicker} from './Kicker'
 import {Media} from './Media'
+import {PreviewCardActions} from './PreviewCardActions'
 import {HEADLINE, STANDFIRST_LINES, STANDFIRST_SIZE} from './styles'
 
 /** One front-page story at a given slot size. */
@@ -75,6 +77,7 @@ function NewsCardInner({
   const [focused, setFocused] = useState(false)
   const [pressed, setPressed] = useState(false)
   const time = useCardTime(article.item.record.createdAt)
+  const preview = useNewsCardPreview()
 
   const kind = cardKind(article)
   const hasMedia = cardHasMedia(article)
@@ -225,6 +228,23 @@ function NewsCardInner({
     </View>
   )
 
+  const pressTargetHandlers = {
+    onHoverIn: () => setHovered(true),
+    onHoverOut: () => setHovered(false),
+    onFocus: (event: unknown) =>
+      /* Mouse clicks focus the link too; only keyboard focus shows a ring. */
+      setFocused(
+        (
+          event as {
+            target?: {matches?: (selector: string) => boolean}
+          }
+        ).target?.matches?.(':focus-visible') ?? true,
+      ),
+    onBlur: () => setFocused(false),
+    onPressIn: () => setPressed(true),
+    onPressOut: () => setPressed(false),
+  }
+
   const body = (
     <View
       pointerEvents="box-none"
@@ -242,9 +262,15 @@ function NewsCardInner({
       ) : (
         story
       )}
-      {social && !isCompact && media}
       {isLead && <View style={a.flex_1} pointerEvents="none" />}
-      <CardActions post={post} createdAt={article.item.record.createdAt} />
+      {preview ? (
+        <PreviewCardActions
+          post={post}
+          createdAt={article.item.record.createdAt}
+        />
+      ) : (
+        <CardActions post={post} createdAt={article.item.record.createdAt} />
+      )}
     </View>
   )
 
@@ -265,28 +291,26 @@ function NewsCardInner({
             outlineOffset: 4,
           }),
       ]}>
-      <Link
-        testID="newsCardLink"
-        to={makeProfileLink(post.author, 'post', new AtUri(post.uri).rkey)}
-        label={label}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
-        onFocus={event =>
-          /* Mouse clicks focus the link too; only keyboard focus shows a ring. */
-          setFocused(
-            (
-              event as unknown as {
-                target?: {matches?: (selector: string) => boolean}
-              }
-            ).target?.matches?.(':focus-visible') ?? true,
-          )
-        }
-        onBlur={() => setFocused(false)}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
-        style={[a.absolute, a.inset_0, web({outlineStyle: 'none'})]}>
-        <View />
-      </Link>
+      {preview ? (
+        <Pressable
+          testID="newsCardLink"
+          accessibilityRole="link"
+          accessibilityLabel={label}
+          accessibilityHint={l`Preview only`}
+          onPress={() => preview.onOpen(post.uri)}
+          {...pressTargetHandlers}
+          style={[a.absolute, a.inset_0, web({outlineStyle: 'none'})]}
+        />
+      ) : (
+        <Link
+          testID="newsCardLink"
+          to={makeProfileLink(post.author, 'post', new AtUri(post.uri).rkey)}
+          label={label}
+          {...pressTargetHandlers}
+          style={[a.absolute, a.inset_0, web({outlineStyle: 'none'})]}>
+          <View />
+        </Link>
+      )}
       {isLead ? (
         <>
           {body}
@@ -301,7 +325,7 @@ function NewsCardInner({
         </>
       ) : (
         <>
-          {!social && media}
+          {media}
           {body}
         </>
       )}

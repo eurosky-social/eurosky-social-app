@@ -23,7 +23,7 @@ export {type ToastType} from '#/components/Toast/types'
 export function ToastOutlet() {
   return (
     <Toaster
-      position="bottom-left"
+      position="top-center"
       gap={a.gap_sm.gap}
       offset={a.p_xl.padding}
       mobileOffset={a.p_xl.padding}

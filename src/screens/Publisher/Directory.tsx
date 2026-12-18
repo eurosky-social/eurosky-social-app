@@ -1,98 +1,159 @@
 import {useState} from 'react'
 import {View} from 'react-native'
-import {moderateProfile} from '@bsky/sdk/moderation'
-import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
-import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {useInfiniteScroll} from '#/lib/hooks/useInfiniteScroll'
 import {useSetTitle} from '#/lib/hooks/useSetTitle'
-import {sanitizeHandle} from '#/lib/strings/handles'
-import {codeToLanguageName} from '#/locale/helpers'
-import {useMaybeProfileShadow} from '#/state/cache/profile-shadow'
-import {useModerationOpts} from '#/state/preferences/moderation-opts'
+import {codeToLanguageName, regionName} from '#/locale/helpers'
 import {
-  PROFILES_BATCH_SIZE,
-  useProfilesBatchQueries,
-} from '#/state/queries/profile'
-import {formatCount} from '#/view/com/util/numeric/format'
-import {UserAvatar} from '#/view/com/util/UserAvatar'
-import {atoms as a, useTheme} from '#/alf'
+  PublisherCover,
+  usePublicationProfiles,
+} from '#/screens/Publisher/components/covers'
+import {atoms as a, useBreakpoints} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {SearchInput} from '#/components/forms/SearchInput'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
-import {ProfileBadges} from '#/components/ProfileBadges'
-import {RichText} from '#/components/RichText'
-import * as Select from '#/components/Select'
+import {PageHeader} from '#/components/news/PageHeader'
+import {countryFlag} from '#/components/news/PublicationCard'
+import {
+  type CoverSize,
+  Section,
+  SectionHeading,
+  SectionStack,
+  useNewsSurfaces,
+} from '#/components/news/section'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
-import {usePageGeometry} from '#/features/product/layout/usePageGeometry'
-import {PublisherFollowButton} from '#/features/publishers/FollowButton'
+import {useDutchThemesQuery, useThemeName} from '#/features/news/dutch/queries'
+import {useNewsPreferences} from '#/features/newsPreferences'
+import {useExcludedPublications} from '#/features/newsPreferences/excluded'
+import {useNewsLanguages} from '#/features/newsPreferences/languages'
+import {isCountry} from '#/features/newsPreferences/places'
+import {placeSections} from '#/features/newsPreferences/today'
 import {publisherProfileBatches} from '#/features/publishers/profiles'
+import {
+  byFollowers,
+  matchesSearch,
+  publicationKind,
+  type PublicationSection,
+  publicationSections,
+} from '#/features/publishers/publications'
 import {
   type Publisher,
   usePublisherRegistry,
 } from '#/features/publishers/registry'
-import {type app} from '#/lexicons'
-import {PublisherGrid} from './Grid'
+import {knownTopics} from '#/features/today/personalise'
+import {countriesOfPlaces, TODAY_TOPIC_COUNT} from '#/features/today/plan'
 
-/** Cards shown at first and added each time the end of the list comes near. */
+/** Search results at first, and added near the end of the list. */
 const PAGE_SIZE = 24
-const ALL = 'all'
+/** About how many covers a small row shows: one full row when wide. */
+const SMALL_ROW_TARGET = 8
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A link to the full list, filtered. */
+export function allPublicationsHref(filter: Record<string, string> = {}) {
+  const query = new URLSearchParams(filter).toString()
+  return query ? `/publications/all?${query}` : '/publications/all'
+}
 
 /**
- * Account cards use real profile data; story queries start only after
- * selection. The registry can hold hundreds of publishers, so the list grows a
- * page at a time and reads only the profile batches of the cards it shows.
+ * Publications: publishers as publication covers, in two halves (see
+ * `publicationSections`). For you comes from the reader's choices; Beyond
+ * your picks shows the range of what's there. The full list is a page of its
+ * own (`AllPublicationsScreen`), linked at the end and from each row, so this
+ * page draws about a hundred covers at most. Search covers every publisher.
  */
 export function PublisherDirectoryScreen() {
   const {t: l, i18n} = useLingui()
-  const {wide} = usePageGeometry()
-  useSetTitle(l`Publishers`)
+  const surfaces = useNewsSurfaces()
+  /* The page's width, for a smaller top margin on phones. */
+  useSetTitle(l({message: 'Publications', context: 'news app navigation'}))
   const registry = usePublisherRegistry()
-  const [language, setLanguage] = useState(ALL)
+  const themeName = useThemeName()
+  const [query, setQuery] = useState('')
   const [count, setCount] = useState(PAGE_SIZE)
+  /* Fixed while the page is open, so rows don't reorder under the reader. */
+  const [day] = useState(() => Math.floor(Date.now() / DAY_MS))
   /* Native: a page was added and the list has not reported its new height. */
   const [adding, setAdding] = useState(false)
-  const languages = [
-    ...new Set(
-      registry.publishers.flatMap(publisher => publisher.language ?? []),
-    ),
-  ]
-    .map(code => ({value: code, label: codeToLanguageName(code, i18n.locale)}))
-    .sort((x, y) => x.label.localeCompare(y.label, i18n.locale))
-  /* A registry without the chosen language (back on the bundled list) shows all. */
-  const activeLanguage = languages.some(item => item.value === language)
-    ? language
-    : ALL
-  const matching =
-    activeLanguage === ALL
-      ? registry.publishers
-      : registry.publishers.filter(
-          publisher => publisher.language === activeLanguage,
-        )
-  /* Nothing is shown, read or paged until the registry has settled. */
-  const shown = registry.pending ? [] : matching.slice(0, count)
-  const batches = publisherProfileBatches(registry)
-  const position = new Map(
-    registry.publishers.map((publisher, index) => [publisher, index]),
+
+  /*
+   * HOOK(outlets, EUR-797): every publisher profile is loaded just to read
+   * follower counts and follows for the rows. Replace with counts from the
+   * news service.
+   */
+  const {
+    opts,
+    profileByDid,
+    visible,
+    followers,
+    followed,
+    isError,
+    updatedAt,
+    refetch,
+  } = usePublicationProfiles(
+    registry.publishers,
+    registry.pending ? [] : publisherProfileBatches(registry),
   )
-  const shownBatches = [
-    ...new Set(
-      shown.map(publisher =>
-        Math.floor((position.get(publisher) ?? 0) / PROFILES_BATCH_SIZE),
-      ),
-    ),
-  ].map(index => batches[index])
-  const {profiles, isError, refetch} = useProfilesBatchQueries({
-    batches: shownBatches,
+
+  /*
+   * The reader's choices from news setup. Without them: no place rows, the
+   * news languages' own fallbacks, and the busiest topics. Local rows come
+   * only from the places the reader follows (Barry, 2026-12-18): one country
+   * gets its own row, local titles first; more places share one row.
+   */
+  const {preferences} = useNewsPreferences()
+  const localPlaces = placeSections(preferences)
+  const country =
+    localPlaces.length === 1 && isCountry(localPlaces[0])
+      ? localPlaces[0]
+      : undefined
+  /* The EU and continents count as their countries; Global adds none. */
+  const places = countriesOfPlaces(preferences.places)
+  const languages = useNewsLanguages()
+  const themesQuery = useDutchThemesQuery()
+  const chosenTopics = knownTopics(
+    preferences.topics,
+    themesQuery.themes.map(theme => theme.slug),
+  )
+  const topics = chosenTopics.length
+    ? chosenTopics
+    : themesQuery.themes
+        .filter(theme => (theme.counts.stories ?? 0) > 0)
+        .filter(theme => !theme.slug.includes('sport'))
+        .sort((x, y) => (y.counts.stories ?? 0) - (x.counts.stories ?? 0))
+        .slice(0, TODAY_TOPIC_COUNT)
+        .map(theme => theme.slug)
+
+  const searching = query.trim().length > 0
+  /*
+   * Publications unticked in Mu Social stay out of the rows, but search and
+   * the full list still find them (Barry, 2026-12-16).
+   */
+  const excluded = useExcludedPublications()
+  const {recommended, popular} = publicationSections({
+    publishers: visible.filter(publisher => !excluded.has(publisher.did)),
+    followers,
+    followed,
+    country,
+    places,
+    languages,
+    topics,
+    day,
   })
-  const profileByDid = new Map<string, (typeof profiles)[number]>(
-    profiles.map(profile => [profile.did, profile]),
-  )
+  const results = searching
+    ? byFollowers(
+        visible.filter(publisher => matchesSearch(publisher, query)),
+        followers,
+      )
+    : []
+  const shown = results.slice(0, count)
+
   const {sentinel, ...scroll} = useInfiniteScroll({
-    hasNextPage: shown.length < matching.length,
+    hasNextPage: shown.length < results.length,
     /*
      * Adding a page is synchronous, but on native the scroll metrics are stale
      * until the list reports its new height; asking again before that would
@@ -106,40 +167,154 @@ export function PublisherDirectoryScreen() {
       return Promise.resolve()
     },
   })
+
+  const header = (
+    s: PublicationSection,
+  ): {title: string; description?: string; filter?: Record<string, string>} => {
+    const group = s.group
+    switch (group.type) {
+      case 'places':
+        return {
+          title: l({
+            message: 'From places you follow',
+            comment:
+              'Publications row: titles from the other places the reader follows',
+          }),
+          description: l`One from each place in turn`,
+        }
+      case 'home': {
+        const name = regionName(group.country.toUpperCase(), i18n.locale)
+        return {
+          title: `${countryFlag(group.country)} ${l({
+            message: `From ${name}`,
+            comment: 'Publications row: titles from the reader’s country',
+          })}`,
+          description:
+            s.publishers[0] && publicationKind(s.publishers[0]) === 'local'
+              ? l`Local and regional titles first`
+              : undefined,
+          filter: {country: group.country},
+        }
+      }
+      case 'topic': {
+        const name = themeName(group.theme)
+        return {
+          title: l({
+            message: `Specialists in ${name}`,
+            comment: 'Publications row: titles that cover this topic most',
+          }),
+          description: l`By how much of their coverage is about it`,
+        }
+      }
+      case 'similar':
+        return {
+          title: l`Like the publications you follow`,
+          description: l`The same kind of title, in the same language`,
+        }
+      case 'kind': {
+        const titles = {
+          broadcaster: l`Broadcasters across Europe`,
+          investigative: l`Investigative journalism`,
+          international: l`European titles and news agencies`,
+          magazine: l`Magazines and weeklies`,
+          specialist: l`Business, tech and sport`,
+        }
+        return {title: titles[group.kind], filter: {kind: group.kind}}
+      }
+      case 'readerLanguage': {
+        const name = codeToLanguageName(group.language, i18n.locale)
+        const homeName = country
+          ? regionName(country.toUpperCase(), i18n.locale)
+          : undefined
+        return {
+          title: l({
+            message: `In ${name}`,
+            comment:
+              'Publications row: titles in one of the reader’s languages',
+          }),
+          description: homeName
+            ? l({
+                message: `From outside ${homeName}`,
+                comment: 'Publications row: titles from other countries',
+              })
+            : undefined,
+          filter: {language: group.language},
+        }
+      }
+      case 'localElsewhere':
+        return {
+          title: l`Local and regional titles`,
+          description: l`City and regional newsrooms elsewhere, in your languages`,
+          filter: {kind: 'local'},
+        }
+      case 'niche':
+        return {
+          title: l`Investigative and specialist titles`,
+          description: l`Smaller newsrooms that go deep on one beat, in your languages`,
+        }
+      case 'mostFollowed':
+        return {
+          title: l`Most followed`,
+          description: l`By followers on Bluesky`,
+        }
+      case 'trending':
+        return {
+          title: l`Busiest today`,
+          description: l`The titles reporting on the most stories right now`,
+        }
+    }
+  }
+
+  const cover = (publisher: Publisher, size: CoverSize) => (
+    <PublisherCover
+      publisher={publisher}
+      size={size}
+      profile={profileByDid.get(publisher.did)}
+      opts={opts}
+    />
+  )
+
+  const row = (s: PublicationSection) => {
+    const {title, description, filter} = header(s)
+    return (
+      <Section
+        key={s.key}
+        testID={`publicationsRow-${s.key}`}
+        title={title}
+        description={description}
+        /* Small rows reflow onto more rows rather than scroll sideways. */
+        layout={s.size === 'small' ? 'coverGrid' : 'coverRow'}
+        coverSize={s.size}
+        wholeRowsNear={s.size === 'small' ? SMALL_ROW_TARGET : undefined}
+        items={s.publishers}
+        keyExtractor={publisher => publisher.id}
+        hasPicture={() => true}
+        renderItem={(publisher, slot) =>
+          cover(publisher, slot.size === 'list' ? s.size : slot.size)
+        }
+        actions={
+          filter
+            ? [
+                {
+                  label: l`See all: ${title}`,
+                  text: l({
+                    message: 'See all',
+                    context: 'button to the full list of a row of publications',
+                  }),
+                  to: allPublicationsHref(filter),
+                },
+              ]
+            : []
+        }
+      />
+    )
+  }
+
   return (
-    <Layout.Screen testID="publisherDirectoryScreen">
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>Publishers</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        {languages.length > 1 && (
-          <Select.Root
-            value={activeLanguage}
-            onValueChange={value => {
-              setLanguage(value)
-              setCount(PAGE_SIZE)
-              setAdding(false)
-            }}>
-            <Select.Trigger label={l`Filter by language`}>
-              <Select.ValueText />
-              <Select.Icon />
-            </Select.Trigger>
-            <Select.Content
-              label={l`Language`}
-              renderItem={({label, value}) => (
-                <Select.Item value={value} label={label}>
-                  <Select.ItemIndicator />
-                  <Select.ItemText>{label}</Select.ItemText>
-                </Select.Item>
-              )}
-              items={[{value: ALL, label: l`All languages`}, ...languages]}
-            />
-          </Select.Root>
-        )}
-      </Layout.Header.Outer>
+    <Layout.Screen
+      testID="publisherDirectoryScreen"
+      noCenterBorders
+      style={{backgroundColor: surfaces.page}}>
       <Layout.Content
         webPageScroll
         testID="publisherDirectoryScroll"
@@ -152,139 +327,153 @@ export function PublisherDirectoryScreen() {
           measure.onContentSizeChange?.(width, height)
           setAdding(false)
         }}
+        style={{backgroundColor: surfaces.page}}
         contentContainerStyle={[a.pb_4xl]}>
-        {isError && (
-          <View style={[a.p_lg, a.align_center, a.gap_md]}>
-            <Text>
-              <Trans>Couldn’t load publishers.</Trans>
-            </Text>
-            <Button
-              label={l`Try again`}
-              color="secondary"
-              size="small"
-              onPress={refetch}>
-              <ButtonText>
-                <Trans>Try again</Trans>
-              </ButtonText>
-            </Button>
-          </View>
-        )}
-        {registry.pending ? (
-          <View style={[a.p_lg, a.align_center]}>
-            <Loader size="lg" />
-          </View>
-        ) : (
-          <PublisherGrid wide={wide}>
-            {shown.map(publisher => (
-              <PublisherCard
-                key={publisher.id}
-                publisher={publisher}
-                profile={profileByDid.get(publisher.did)}
-              />
-            ))}
-          </PublisherGrid>
-        )}
+        <View>
+          <SectionStack testID="publisherDirectoryList">
+            <DirectoryHeader
+              updatedAt={updatedAt}
+              query={query}
+              onQuery={value => {
+                setQuery(value)
+                setCount(PAGE_SIZE)
+                setAdding(false)
+              }}
+            />
+            {isError && (
+              <View style={[a.align_center, a.gap_md]}>
+                <Text>
+                  <Trans>Couldn’t load publications.</Trans>
+                </Text>
+                <Button
+                  label={l`Try again`}
+                  color="secondary"
+                  size="small"
+                  onPress={refetch}>
+                  <ButtonText>
+                    <Trans>Try again</Trans>
+                  </ButtonText>
+                </Button>
+              </View>
+            )}
+            {registry.pending ? (
+              <View style={[a.p_lg, a.align_center]}>
+                <Loader size="lg" />
+              </View>
+            ) : searching ? (
+              shown.length > 0 ? (
+                <Section
+                  testID="publicationsResults"
+                  title={l({
+                    message: 'Results',
+                    comment: 'Publications: titles matching a search',
+                  })}
+                  layout="coverGrid"
+                  coverSize="medium"
+                  items={shown}
+                  keyExtractor={publisher => publisher.id}
+                  hasPicture={() => true}
+                  renderItem={(publisher, slot) =>
+                    cover(
+                      publisher,
+                      slot.size === 'list' ? 'medium' : slot.size,
+                    )
+                  }
+                />
+              ) : (
+                <Text
+                  style={[a.text_md, a.text_center, a.py_2xl]}
+                  testID="publicationsEmpty">
+                  <Trans>No publications match.</Trans>
+                </Text>
+              )
+            ) : (
+              <>
+                {recommended.length > 0 && (
+                  <>
+                    <SectionHeading
+                      titleSize="display"
+                      title={l({
+                        message: 'Recommended for you',
+                        comment:
+                          'Publications: rows from the reader’s places, languages, topics and follows',
+                      })}
+                      description={l`Picked for where you live, the languages you read, the topics you care about and the titles you already follow.`}
+                    />
+                    {recommended.map(row)}
+                  </>
+                )}
+                {popular.length > 0 && (
+                  <>
+                    <SectionHeading
+                      titleSize="display"
+                      title={l({
+                        message: 'Popular and trending',
+                        comment:
+                          'Publications: the most followed and busiest titles, then the range of kinds of publication',
+                      })}
+                      description={l`What readers follow most and who’s covering the most stories today, then broadcasters, investigative newsrooms and titles from across Europe.`}
+                    />
+                    {popular.map(row)}
+                  </>
+                )}
+                <BrowseAll count={visible.length} />
+              </>
+            )}
+          </SectionStack>
+        </View>
         {sentinel}
       </Layout.Content>
     </Layout.Screen>
   )
 }
 
-function PublisherCard({
-  publisher,
-  profile: unshadowedProfile,
+/** The shared page header, with search across every title below it. */
+function DirectoryHeader({
+  query,
+  onQuery,
+  updatedAt,
 }: {
-  publisher: Publisher
-  /** Undefined until its batch has loaded. */
-  profile?: app.bsky.actor.defs.ProfileViewDetailed
+  query: string
+  onQuery: (value: string) => void
+  updatedAt?: number
 }) {
-  const t = useTheme()
-  const {t: l, i18n} = useLingui()
-  const profile = useMaybeProfileShadow(unshadowedProfile)
-  const opts = useModerationOpts()
-  const moderation =
-    profile && opts ? moderateProfile(profile, opts) : undefined
-  const blocked =
-    profile?.viewer?.blocking ||
-    profile?.viewer?.blockedBy ||
-    profile?.viewer?.blockingByList
-  const showDetails =
-    profile && moderation && !moderation.ui('profileView').blur && !blocked
-  const description = new RichTextAPI({
-    text: showDetails ? (profile.description ?? '') : '',
-  })
-  description.detectFacetsWithoutResolution()
+  const {t: l} = useLingui()
+  const {gtMobile} = useBreakpoints()
   return (
-    <View
-      testID="publisherCard"
-      style={[
-        a.gap_lg,
-        a.p_lg,
-        a.border,
-        a.rounded_lg,
-        t.atoms.border_contrast_low,
-        t.atoms.bg_contrast_25,
-        {minWidth: 0},
-      ]}>
-      <View style={[a.flex_row, a.align_center, a.gap_md]}>
-        <Link
-          testID={`publisher-${publisher.id}`}
-          to={{screen: 'Publisher', params: {publisher: publisher.id}}}
-          label={l`View ${publisher.name}`}
-          style={[
-            a.flex_1,
-            a.flex_row,
-            a.align_center,
-            a.gap_md,
-            {minWidth: 0},
-          ]}>
-          <UserAvatar
-            type="user"
-            shape="square"
-            size={56}
-            avatar={moderation ? profile?.avatar : undefined}
-            moderation={moderation?.ui('avatar')}
-          />
-          <View style={[a.flex_1, a.gap_xs, {minWidth: 0}]}>
-            <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-              <Text
-                numberOfLines={2}
-                style={[a.flex_shrink, a.text_lg, a.font_bold]}>
-                {publisher.name}
-              </Text>
-              {profile && <ProfileBadges profile={profile} size="sm" />}
-            </View>
-            <Text
-              numberOfLines={1}
-              style={[a.text_sm, t.atoms.text_contrast_medium]}>
-              {sanitizeHandle(profile?.handle ?? publisher.domain, '@')}
-            </Text>
-          </View>
-        </Link>
-        {profile && opts && (
-          <PublisherFollowButton profile={profile} moderationOpts={opts} />
-        )}
-      </View>
-      {!!description.text && (
-        <RichText
-          testID="publisherCardDescription"
-          value={description}
-          numberOfLines={3}
-          authorHandle={profile?.handle}
-          enableTags
-          shouldProxyLinks
-          style={[a.text_md, a.leading_relaxed]}
+    <PageHeader
+      title={l({message: 'Publications', context: 'news app navigation'})}
+      description={l`The newsrooms publishing on Mu News, from city papers to Europe’s broadcasters. Follow them to see their stories first.`}
+      updatedAt={updatedAt}>
+      <View style={[gtMobile ? {maxWidth: 480} : a.w_full]}>
+        <SearchInput
+          testID="publicationsSearch"
+          label={l`Search publications`}
+          placeholder={l`Search publications`}
+          value={query}
+          onChangeText={onQuery}
+          onClearText={() => onQuery('')}
         />
-      )}
-      {showDetails && (
-        <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-          {formatCount(i18n, profile.followersCount ?? 0)}{' '}
-          {plural(profile.followersCount ?? 0, {
-            one: 'follower',
-            other: 'followers',
-          })}
-        </Text>
-      )}
+      </View>
+    </PageHeader>
+  )
+}
+
+/** The way to the full list, at the end of the page. */
+function BrowseAll({count}: {count: number}) {
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.align_center, a.py_xl]}>
+      <Link
+        testID="publicationsBrowseAll"
+        to={allPublicationsHref()}
+        label={l`Browse all publications`}
+        color="secondary"
+        size="large">
+        <ButtonText>
+          <Trans>Browse all {count} publications</Trans>
+        </ButtonText>
+      </Link>
     </View>
   )
 }

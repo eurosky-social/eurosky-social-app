@@ -89,7 +89,7 @@ describe('writeNewsFeedPrefs', () => {
     }
   }
 
-  it('replaces only the news preference, then deletes the public record', async () => {
+  it('replaces only the news preference, and keeps the public record', async () => {
     const {call, done, written} = run(prefs, [
       adultContent,
       {$type: NEWS_PREFS_TYPE, ...makeDefaultNewsFeedPrefs()},
@@ -100,20 +100,25 @@ describe('writeNewsFeedPrefs', () => {
       adultContent,
       {...prefs, $type: NEWS_PREFS_TYPE},
     ])
-    expect(call).toHaveBeenLastCalledWith(com.atproto.repo.deleteRecord, {
-      repo: did,
-      collection: NEWS_FEED_PREFS_NSID,
-      rkey: 'self',
-    })
+    // The released Mu Social news tab still reads the record.
+    expect(call).not.toHaveBeenCalledWith(
+      com.atproto.repo.deleteRecord,
+      expect.anything(),
+    )
   })
 
-  it('removes the news preference on reset', async () => {
-    const {done, written} = run(null, [
+  it('removes the news preference and the public record on reset', async () => {
+    const {call, done, written} = run(null, [
       adultContent,
       {$type: NEWS_PREFS_TYPE, ...prefs},
     ])
     await done
 
     expect(written()).toEqual([adultContent])
+    expect(call).toHaveBeenLastCalledWith(com.atproto.repo.deleteRecord, {
+      repo: did,
+      collection: NEWS_FEED_PREFS_NSID,
+      rkey: 'self',
+    })
   })
 })
