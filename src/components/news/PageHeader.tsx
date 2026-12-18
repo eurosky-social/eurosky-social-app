@@ -13,9 +13,13 @@ import {Text} from '#/components/Typography'
  * Following, Saved, Latest), like a newspaper's section front: a date line,
  * the page name set large, and a sentence on what the page holds. Pages add
  * only what they need through the slots: an edition or other note on the
- * date line, an action beside it, an aside beside the page name (under it on
- * phones) and something below, such as a search box. It scrolls away with
- * the page.
+ * date line, an action beside it, an aside and something below, such as a
+ * search box. It scrolls away with the page.
+ *
+ * On wider screens the date line and the page name make the left column and
+ * the aside the right one, centred on both, so it uses the room beside the
+ * date line too. Where that would leave the page name too little room, and
+ * on phones, the aside goes under the page name.
  *
  * Every page's header is the same size and sits at the same height, so the
  * page name never jumps when moving between pages: the date line is always
@@ -53,7 +57,11 @@ export function PageHeader({
   updatedAt?: number
   /** Beside the date line, such as Today's Edit button. */
   action?: React.ReactNode
-  /** Beside the page name on wider screens and under it on phones. */
+  /**
+   * Beside the date line and page name on wider screens, under them on
+   * phones. Keep it no taller than the two together (about 96px), so the
+   * header stays the size of every other page's.
+   */
   aside?: React.ReactNode
   /** A link back to the page above, in place of the date line. */
   back?: {to: string; label: string; text: string}
@@ -100,80 +108,94 @@ export function PageHeader({
     {letterSpacing: 0.1},
   ]
 
+  const dateRow = (
+    <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+      {back ? (
+        <Link
+          testID={`${testID}-back`}
+          to={back.to}
+          label={back.label}
+          style={[a.flex_row, a.align_center, a.gap_xs]}>
+          {({hovered, pressed}) => (
+            <>
+              <ArrowLeft size="sm" fill={t.atoms.text_contrast_medium.color} />
+              <Text
+                style={[
+                  lineStyle,
+                  (hovered || pressed) && [
+                    t.atoms.text,
+                    web({textDecorationLine: 'underline'}),
+                  ],
+                ]}>
+                {back.text}
+              </Text>
+            </>
+          )}
+        </Link>
+      ) : (
+        <Text
+          testID={`${testID}-date`}
+          numberOfLines={1}
+          style={[a.flex_shrink, lineStyle]}>
+          {dateLine}
+        </Text>
+      )}
+      {action && (
+        /*
+         * No height of its own: the action is centred on the date line and
+         * its touch target reaches past it, so the page name below starts
+         * where it does on every other page.
+         */
+        <View style={[a.justify_center, {height: 0}]}>{action}</View>
+      )}
+    </View>
+  )
+  const titleText = (
+    <Text
+      emoji
+      testID={`${testID}-title`}
+      accessibilityRole="header"
+      style={[
+        t.atoms.text,
+        {fontWeight: '800'},
+        gtMobile
+          ? {fontSize: 56, lineHeight: 60, letterSpacing: -1.6}
+          : {fontSize: 38, lineHeight: 42, letterSpacing: -1},
+      ]}>
+      {title}
+    </Text>
+  )
+  const gap = gtMobile ? 14 : 10
+
   return (
     <View
       testID={testID}
-      style={[
-        {gap: gtMobile ? 14 : 10},
-        topSpace && {paddingTop: gtMobile ? 56 : 32},
-        style,
-      ]}>
-      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-        {back ? (
-          <Link
-            testID={`${testID}-back`}
-            to={back.to}
-            label={back.label}
-            style={[a.flex_row, a.align_center, a.gap_xs]}>
-            {({hovered, pressed}) => (
-              <>
-                <ArrowLeft
-                  size="sm"
-                  fill={t.atoms.text_contrast_medium.color}
-                />
-                <Text
-                  style={[
-                    lineStyle,
-                    (hovered || pressed) && [
-                      t.atoms.text,
-                      web({textDecorationLine: 'underline'}),
-                    ],
-                  ]}>
-                  {back.text}
-                </Text>
-              </>
-            )}
-          </Link>
-        ) : (
-          <Text
-            testID={`${testID}-date`}
-            numberOfLines={1}
-            style={[a.flex_shrink, lineStyle]}>
-            {dateLine}
-          </Text>
-        )}
-        {action && (
-          /*
-           * No height of its own: the action is centred on the date line and
-           * its touch target reaches past it, so the page name below starts
-           * where it does on every other page.
-           */
-          <View style={[a.justify_center, {height: 0}]}>{action}</View>
-        )}
-      </View>
-      <View
-        style={[
-          gtMobile && [a.flex_row, a.align_center, a.justify_between],
-          {gap: gtMobile ? 32 : 20},
-        ]}>
-        <Text
-          emoji
-          testID={`${testID}-title`}
-          accessibilityRole="header"
+      style={[{gap}, topSpace && {paddingTop: gtMobile ? 56 : 32}, style]}>
+      {aside && gtMobile ? (
+        <View
           style={[
-            gtMobile && a.flex_1,
-            t.atoms.text,
-            {fontWeight: '800'},
-            gtMobile
-              ? {fontSize: 56, lineHeight: 60, letterSpacing: -1.6}
-              : {fontSize: 38, lineHeight: 42, letterSpacing: -1},
+            a.flex_row,
+            a.flex_wrap,
+            a.align_center,
+            {columnGap: 32, rowGap: 20},
           ]}>
-          {title}
-        </Text>
-        {aside && (
-          <View style={[gtMobile ? a.flex_shrink_0 : a.pt_xs]}>{aside}</View>
-        )}
-      </View>
+          <View
+            style={[
+              {gap},
+              {flexGrow: 1, flexShrink: 1, flexBasis: TITLE_MIN_WIDTH},
+            ]}>
+            {dateRow}
+            {titleText}
+          </View>
+          <View style={[a.flex_shrink_0]}>{aside}</View>
+        </View>
+      ) : (
+        <>
+          {dateRow}
+          {titleText}
+          {aside && <View style={{paddingTop: 10}}>{aside}</View>}
+        </>
+      )}
       {description && (
         <Text
           testID={`${testID}-description`}
@@ -189,6 +211,12 @@ export function PageHeader({
     </View>
   )
 }
+
+/**
+ * The room the page name keeps beside an aside before the aside moves under
+ * it: enough for a greeting with a short name on one line.
+ */
+const TITLE_MIN_WIDTH = 600
 
 /** Under a minute ago, or a clock a little ahead of the server's. */
 function isRecent(updatedAt: number, now: Date) {
