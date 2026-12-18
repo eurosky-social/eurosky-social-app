@@ -119,8 +119,9 @@ module.exports = function (_config) {
       userInterfaceStyle: 'automatic',
       primaryColor: BRAND_ACCENT.primary_500,
       ios: {
-        // iPhone-only for now; iPads run the iPhone layout in compatibility mode.
-        supportsTablet: false,
+        // Expo adds all four iPad orientations for multitasking, leaving iPhone portrait-only.
+        supportsTablet: true,
+        requireFullScreen: false,
         bundleIdentifier: 'social.mu.app',
         buildNumber: process.env.BSKY_IOS_BUILD_NUMBER ?? '1',
         appleTeamId: APPLE_TEAM_ID,

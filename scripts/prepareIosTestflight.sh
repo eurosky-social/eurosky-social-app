@@ -24,6 +24,19 @@ export EXPO_PUBLIC_APPVIEW_URL="https://api.bsky.app"
 export EXPO_PUBLIC_APPVIEW_DID="did:web:api.bsky.app"
 export EXPO_PUBLIC_BLUESKY_PROXY_DID="did:web:api.bsky.app"
 
+# Keep the local archive's public feature flags and services in sync with EAS.
+release_env="$(node -e '
+  const {env} = require("./eas.json").build["release-base"]
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("EXPO_PUBLIC_")) console.log(`${key}=${value}`)
+  }
+')"
+release_keys=()
+while IFS='=' read -r key value; do
+  export "$key=$value"
+  release_keys+=("$key")
+done < <(printf '%s\n' "$release_env")
+
 # Fail early before prebuild; Metro repeats this at archive time in case source
 # strings change between preparation and the GUI archive.
 pnpm intl:build
@@ -39,7 +52,7 @@ pnpm prebuild --platform ios
   for key in BSKY_IOS_BUILD_NUMBER EAS_BUILD_PLATFORM EXPO_PUBLIC_ENV \
     EXPO_PUBLIC_RELEASE_VERSION EXPO_PUBLIC_BUNDLE_IDENTIFIER \
     EXPO_PUBLIC_BUNDLE_DATE EXPO_PUBLIC_APPVIEW_URL EXPO_PUBLIC_APPVIEW_DID \
-    EXPO_PUBLIC_BLUESKY_PROXY_DID; do
+    EXPO_PUBLIC_BLUESKY_PROXY_DID "${release_keys[@]}"; do
     printf 'export %s=%q\n' "$key" "${!key}"
   done
 } >> ios/.xcode.env
