@@ -5,8 +5,9 @@ of the Day”, “Formula 1”, “Women's Health”. Its page collects the post
 chose it and the posts with the same hashtag.
 
 Off unless the build sets `EXPO_PUBLIC_ENABLE_TOPICS=true` (on for the web
-builds of mu.social, staging and dev). `EXPO_PUBLIC_TOPICS_URL` points the app at another topics
-service, such as one running locally; empty means https://topics.eurosky.tech.
+builds of mu.social, staging and dev, and native release and preview builds).
+`EXPO_PUBLIC_TOPICS_URL` points the app at another topics service, such as one
+running locally; empty means https://topics.eurosky.tech.
 
 ## The data
 

@@ -121,9 +121,9 @@ With the flag off:
   `/outlets` resolve to Not Found
 - the left nav, drawer and `w` shortcut point at `/news`, labelled “News”
 
-Every web deploy (dev, staging, production, Oso preview) sets the flag; native
-builds do not yet. Once the hub ships everywhere, delete both `legacy/`
-directories, `newsLegacy.ts` and the flag.
+Every web deploy (dev, staging, production, Oso preview) and native release
+and preview builds set the flag. Native development and E2E builds still
+use the legacy pages by default.
 
 ## Layout
 
