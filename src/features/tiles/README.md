@@ -60,7 +60,10 @@ running tile instead of following the link.
 | `official.ts` | the minis of "mu official": the hand-kept list of tiles published from mu's own account and, in the experimental web build, of our own web apps (`EXPO_PUBLIC_HOSTED_MINIS`) |
 | `components/OfficialMinis.tsx` | the "mu official" section, an official mini's card and its sheet, and how one is opened |
 | `officialAdded.ts` | the official minis someone added to "Your minis", kept on the device |
-| `pinned.ts` | the minis pinned to the right column, up to six, kept on the device |
+| `pinned.ts` | the minis pinned to the right column, up to ten, kept on the device |
+| `components/MinisMenu.tsx` | the side menu of the Minis tab in the experimental web build: all minis, our own pages, and the categories (`#/features/experimentalWeb`) |
+| `chosenCategory.ts` | the category that menu chose, which the Minis tab then shows in place of its row of chips |
+| `categoryName.ts` | a category's name, translated where the app knows it |
 | `components/PinnedMinis.tsx` | the pinned minis' rows in the right column (`view/shell/desktop/ExperimentalColumn.tsx`) |
 | `player.ts` | web: which pinned mini plays, and whether in the column or in a window |
 | `components/MiniPlayer/` | web: that mini, drawn once at the top of the shell, over its row's room or in a window |

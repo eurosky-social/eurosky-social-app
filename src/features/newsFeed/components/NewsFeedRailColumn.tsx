@@ -5,7 +5,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import {atoms as a, tokens, useGutters, useLayoutBreakpoints, web} from '#/alf'
-import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
+import {CENTER_COLUMN_OFFSET, CENTER_COLUMN_WIDTH} from '#/components/Layout'
 import {NewsFeedRightRail} from './NewsFeedRightRail'
 
 /**
@@ -54,7 +54,11 @@ export function NewsFeedRailColumn({
           left: '50%',
           width: width + gutters.paddingLeft + 2,
           transform: [
-            {translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)},
+            {
+              translateX:
+                CENTER_COLUMN_WIDTH / 2 +
+                (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+            },
             ...a.scrollbar_offset.transform,
           ],
         },

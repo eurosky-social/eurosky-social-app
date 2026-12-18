@@ -21,7 +21,7 @@ import {
 import {AppLanguageDropdown} from '#/components/AppLanguageDropdown'
 import {ButtonIcon, ButtonText} from '#/components/Button'
 import {Message_Stroke2_Corner0_Rounded as Message} from '#/components/icons/Message'
-import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
+import {CENTER_COLUMN_OFFSET, CENTER_COLUMN_WIDTH} from '#/components/Layout'
 import {InlineLinkText, Link} from '#/components/Link'
 import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
@@ -95,8 +95,19 @@ export function DesktopRightNav({
     return null
   }
 
-  const width = centerColumnOffset ? 250 : 300
-  const translateX = 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
+  /*
+   * EUROSKY: the experimental web build's wider center column leaves the
+   * right column less than its 300 in a window just past the breakpoint.
+   */
+  const roomAtTheSide =
+    windowWidth / 2 - CENTER_COLUMN_WIDTH / 2 - gutters.paddingLeft - 12
+  const width = centerColumnOffset
+    ? 250
+    : EXPERIMENTAL_WEB_ENABLED
+      ? Math.max(250, Math.min(300, roomAtTheSide))
+      : 300
+  const translateX =
+    CENTER_COLUMN_WIDTH / 2 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
   const outerWidth = width + gutters.paddingLeft + 2
 
   /*
@@ -144,8 +155,7 @@ export function DesktopRightNav({
             left: '50%',
             transform: [
               {
-                translateX:
-                  300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+                translateX,
               },
               ...a.scrollbar_offset.transform,
             ],

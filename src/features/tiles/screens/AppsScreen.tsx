@@ -20,6 +20,7 @@ import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {useTabbedShell} from '#/features/experimentalWeb/shell'
 import {useTileAuthor} from '../author'
 import {
   isTileGone,
@@ -28,6 +29,8 @@ import {
   tilesFromPosts,
   useCataloguePostsQuery,
 } from '../catalogue'
+import {useCategoryName} from '../categoryName'
+import {chooseCategory, useChosenCategory} from '../chosenCategory'
 import {
   OfficialMiniIcon,
   OfficialMinisSection,
@@ -93,7 +96,16 @@ export function AppsScreen(
   useCataloguePostsQuery()
   const columns = useTileColumns()
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<string | undefined>()
+  /*
+   * EUROSKY: with the tabs of the experimental web build the categories are
+   * in the side menu (`MinisMenu`), which then holds the choice, and the row
+   * of chips is left out.
+   */
+  const tabbed = useTabbedShell()
+  const [chosenHere, setChosenHere] = useState<string | undefined>()
+  const chosenInMenu = useChosenCategory()
+  const chosen = tabbed ? chosenInMenu : chosenHere
+  const setChosen = tabbed ? chooseCategory : setChosenHere
   const [previewed, setPreviewed] = useState<string | undefined>()
   const preview = Dialog.useDialogControl()
   // What is searched for trails what is typed, so not every key is a request.
@@ -140,7 +152,7 @@ export function AppsScreen(
           <TileSearchResults query={settled} onPreview={onPreview} />
         ) : (
           <>
-            {!curation ? (
+            {tabbed ? null : !curation ? (
               // Room for the chips, so that what is under them does not jump.
               <View style={{height: CHIPS_HEIGHT}} />
             ) : categories.length > 0 ? (
@@ -155,6 +167,14 @@ export function AppsScreen(
                 key={category.id}
                 category={category}
                 hidden={curation.hidden}
+                heading={
+                  // Without the chips nothing else says which category this is.
+                  tabbed ? (
+                    <SectionTitleText>
+                      <CategoryName category={category} />
+                    </SectionTitleText>
+                  ) : undefined
+                }
                 onPreview={onPreview}
               />
             ) : (
@@ -230,30 +250,6 @@ function SectionTitleText({children}: {children: React.ReactNode}) {
       {children}
     </Text>
   )
-}
-
-/**
- * A category's name. The ones the app knows by their id are translated;
- * any other goes by the name its curation record gives it, in English.
- */
-function useCategoryName(): (category: TileCategory) => string {
-  const {t: l} = useLingui()
-  return category => {
-    switch (category.id) {
-      case 'games':
-        return l({message: 'Games', context: 'category of minis'})
-      case 'entertainment':
-        return l({message: 'Entertainment', context: 'category of minis'})
-      case 'music-art':
-        return l({message: 'Music and art', context: 'category of minis'})
-      case 'tools':
-        return l({message: 'Tools', context: 'category of minis'})
-      case 'learn':
-        return l({message: 'Learn', context: 'category of minis'})
-      default:
-        return category.name
-    }
-  }
 }
 
 function CategoryName({category}: {category: TileCategory}) {

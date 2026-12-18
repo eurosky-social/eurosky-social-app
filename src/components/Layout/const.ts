@@ -1,3 +1,5 @@
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+
 export const SCROLLBAR_OFFSET =
   'calc(-1 * var(--removed-body-scroll-bar-size, 0px) / 2)' as `${number}%`
 export const SCROLLBAR_OFFSET_POSITIVE =
@@ -21,6 +23,9 @@ export const HEADER_SLOT_SIZE = 33
 export const CENTER_COLUMN_OFFSET = -105
 
 /**
- * How wide the center column is
+ * How wide the center column is.
+ *
+ * EUROSKY: wider in the experimental web build, where the side menu sits at
+ * the window's edge and leaves the room (`#/features/experimentalWeb/shell`).
  */
-export const CENTER_COLUMN_WIDTH = 600
+export const CENTER_COLUMN_WIDTH = EXPERIMENTAL_WEB_ENABLED ? 680 : 600
