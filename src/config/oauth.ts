@@ -54,6 +54,18 @@ export const OAUTH_HANDLE_GRANT_SCOPE = 'identity:handle'
 /** Scope a handle step-up requests: the transitional base plus the handle grant. */
 export const OAUTH_HANDLE_SCOPE = `${OAUTH_SCOPE} ${OAUTH_HANDLE_GRANT_SCOPE}`
 
+/**
+ * Grants reading the account's private Marque records and writing its DNS and
+ * domain records there (docs.marque.at/records/permissions). Only matters on a
+ * PDS with atproto Spaces, for an account that keeps its Marque records
+ * private; public records need nothing beyond OAUTH_SCOPE. Must remain within
+ * OAUTH_DECLARED_SCOPE.
+ */
+export const OAUTH_MARQUE_SPACE_GRANT_SCOPE =
+  'space:at.marque.portfolio?collection=at.marque.dns&collection=at.marque.domain'
+/** Widest scope a step-up requests: the handle grant plus the Marque space. */
+export const OAUTH_STEPUP_SCOPE = `${OAUTH_HANDLE_SCOPE} ${OAUTH_MARQUE_SPACE_GRANT_SCOPE}`
+
 export const OAUTH_HANDLE_RESOLVER: string = shared.handleResolver
 /** PDS the "Create account" flow sends the user to (prompt: 'create'). */
 export const OAUTH_SIGNUP_PDS_HOST: string = shared.signupPdsHost

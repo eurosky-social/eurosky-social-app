@@ -8,7 +8,16 @@ import {
 
 import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
-import {IS_LIQUID_GLASS} from '#/env'
+import {IS_LIQUID_GLASS, IS_WEB} from '#/env'
+
+/**
+ * The header paints its own background, so its top corners have to follow the
+ * container's. On web that is the dialog's `rounded_xl` box inset by its 1px
+ * border - anything squarer covers the border at the corners.
+ */
+const TOP_RADIUS = IS_WEB
+  ? a.rounded_xl.borderRadius - 1
+  : a.rounded_md.borderRadius
 
 export function Header({
   renderLeft,
@@ -40,8 +49,10 @@ export function Header({
         a.border_b,
         t.atoms.border_contrast_medium,
         t.atoms.bg,
-        !IS_LIQUID_GLASS && {borderTopLeftRadius: a.rounded_md.borderRadius},
-        !IS_LIQUID_GLASS && {borderTopRightRadius: a.rounded_md.borderRadius},
+        !IS_LIQUID_GLASS && {
+          borderTopLeftRadius: TOP_RADIUS,
+          borderTopRightRadius: TOP_RADIUS,
+        },
         style,
       ]}>
       {renderLeft && (
