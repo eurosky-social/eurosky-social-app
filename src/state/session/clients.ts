@@ -34,12 +34,20 @@ import {networkAwareFetch} from './network'
  *
  * No `fetch` option: a client built over a session uses that session's own
  * fetch, which is `networkAwareFetch` wrapped in the disposal kill switch.
+ *
+ * Responses skip schema validation. The appview decides what is valid, and one
+ * field the client disagrees with (e.g. grapheme counts in a bio) would
+ * otherwise fail the whole response. Because of that, calls to any other
+ * service belong on {@link buildFirstPartyProxyClient} or
+ * {@link buildThirdPartyProxyClient}, not on this client with a per-call
+ * `service`.
  */
 export function buildAppviewClient(agent: Agent): Client {
   const service = getAppViewProxyService(BLUESKY_PROXY_HEADER.get()) as Service
   return createLexClient(withAppViewHealth(agent, service), {
     service,
     includeDeviceSessionHeaders: true,
+    validateResponse: false,
   })
 }
 
@@ -75,7 +83,33 @@ export function buildChatClient(agent: Agent): Client {
   return createLexClient(agent, {
     service: CHAT_PROXY_SERVICE,
     includeDeviceSessionHeaders: true,
+    validateResponse: false,
   })
+}
+
+/**
+ * Build the signed-in client for calls the PDS proxies to Bluesky services
+ * other than the appview and chat, such as the moderation service and our own
+ * feed generators. Each call names its target with a per-call `service`.
+ *
+ * The PDS forwards every `x-atproto-*` request header to the proxied service,
+ * so this client carries the device and session IDs and
+ * {@link buildThirdPartyProxyClient} does not. Responses are still validated.
+ */
+export function buildFirstPartyProxyClient(agent: Agent): Client {
+  return createLexClient(agent, {includeDeviceSessionHeaders: true})
+}
+
+/**
+ * Build the signed-in client for calls the PDS proxies to services anyone can
+ * run: labelers picked by DID and third-party feed generators. Each call names
+ * its target with a per-call `service`.
+ *
+ * No device or session IDs and no moderation authorities, since the PDS would
+ * forward them to the third party. Responses are still validated.
+ */
+export function buildThirdPartyProxyClient(agent: Agent): Client {
+  return createLexClient(agent, {appLabelers: null})
 }
 
 /**
@@ -181,6 +215,6 @@ export function getPublicAppviewClient(): Client {
       service: getPublicAppViewUrl(PUBLIC_BSKY_SERVICE),
       fetch: withAppViewShadowFetch(networkAwareFetch),
     }),
-    {includeDeviceSessionHeaders: true},
+    {includeDeviceSessionHeaders: true, validateResponse: false},
   ))
 }

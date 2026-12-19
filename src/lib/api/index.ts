@@ -1,23 +1,17 @@
 import {TID} from '@atproto/common-web'
 import {type $Typed, type Client} from '@atproto/lex'
 import {
-  AtUri,
   type AtUriString,
   toDatetimeString,
   type UriString,
 } from '@atproto/syntax'
-import {type Facet, RichText} from '@bsky/sdk/richtext'
+import {RichText} from '@bsky/sdk/richtext'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {type LinkResolvers} from '#/lib/api/resolve'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
-import {
-  type EditedPostRecord,
-  followTextChange,
-  mergeKeptFacets,
-} from '#/lib/edit-post'
 import {makeProfileLink} from '#/lib/routes/links'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
@@ -290,123 +284,20 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
   return {uris}
 }
 
-export class AlreadyEditedError extends Error {
-  constructor() {
-    super('This post has already been edited')
-  }
-}
-
 /**
- * Edits a post's text, keeping its embed and other fields. The old text moves
- * into `originalText` and `updatedAt` is stamped.
- *
- * We delete and recreate under the same rkey (one atomic applyWrites) rather
- * than putRecord, because the app view ignores in-place updates to posts - the
- * edit just wouldn't show up. The catch: the recreate reads as a new post, so
- * likes/reposts/replies reset. Fine inside the short edit window, when there's
- * barely any engagement yet.
+ * Trims the text, detects and resolves facets, shortens links, and drops
+ * mentions that didn't resolve, as for a post about to be published.
  */
-export async function editPost(
-  appviewClient: Client,
-  pdsClient: Client,
-  {
-    uri,
-    richtext,
-    keptFacets,
-  }: {
-    uri: string
-    richtext: RichText
-    /**
-     * Links from the post the user left alone and whose text can't give back
-     * their address, on `richtext`'s text (see `getEditableText`).
-     */
-    keptFacets?: Facet[]
-  },
-) {
-  const urip = new AtUri(uri)
-  const did = pdsClient.assertDid
-  const existing = await pdsClient.call(com.atproto.repo.getRecord, {
-    repo: did,
-    collection: 'app.bsky.feed.post',
-    rkey: urip.rkey,
-  })
-  if (!bsky.isType(app.bsky.feed.post, existing.value)) {
-    throw new Error('Record is not a post')
-  }
-  const record = existing.value as EditedPostRecord
-  if (typeof record.updatedAt === 'string') {
-    throw new AlreadyEditedError()
-  }
-
-  const rt = await resolveRT(appviewClient, richtext, keptFacets)
-  const updated: EditedPostRecord = {
-    ...record,
-    text: rt.text,
-    facets: rt.facets,
-    originalText: record.text,
-    updatedAt: new Date().toISOString(),
-  }
-
-  const writes: com.atproto.repo.applyWrites.$InputBody['writes'] = [
-    {
-      $type: 'com.atproto.repo.applyWrites#delete',
-      collection: 'app.bsky.feed.post',
-      rkey: urip.rkey,
-    },
-    {
-      $type: 'com.atproto.repo.applyWrites#create',
-      collection: 'app.bsky.feed.post',
-      rkey: urip.rkey,
-      value: updated,
-    },
-  ]
-
-  await pdsClient.call(com.atproto.repo.applyWrites, {
-    repo: did,
-    validate: true,
-    writes,
-  })
-
-  return {uri}
-}
-
-async function resolveRT(
-  appviewClient: Client,
-  richtext: RichText,
-  /** Facets to save over the detected ones, on `richtext`'s text. */
-  keptFacets?: Facet[],
-) {
-  const withoutLeadingLines = richtext.text
+export async function resolveRT(appviewClient: Client, richtext: RichText) {
+  const trimmedText = richtext.text
     // Trim leading whitespace-only lines (but don't break ASCII art).
     .replace(/^(\s*\n)+/, '')
-  // Trim any trailing whitespace.
-  const trimmedText = withoutLeadingLines.trimEnd()
-  let rt = new RichText(
-    {
-      text: trimmedText,
-      /*
-       * Kept facets move with the trimming (each step only removes text from
-       * one end, which followTextChange follows exactly) and with the newline
-       * cleanup.
-       */
-      facets:
-        keptFacets &&
-        followTextChange(
-          followTextChange(keptFacets, richtext.text, withoutLeadingLines),
-          withoutLeadingLines,
-          trimmedText,
-        ),
-    },
-    {cleanNewlines: true},
-  )
-  const kept = rt.facets
+    // Trim any trailing whitespace.
+    .trimEnd()
+  let rt = new RichText({text: trimmedText}, {cleanNewlines: true})
   await rt.detectFacets(appviewClient)
-  if (kept?.length) {
-    rt.facets = mergeKeptFacets(kept, rt.facets)
-  }
 
-  // Links the edit left alone keep the text the post shows.
-  rt = shortenLinks(rt, kept)
+  rt = shortenLinks(rt)
   rt = stripInvalidMentions(rt)
   return rt
 }

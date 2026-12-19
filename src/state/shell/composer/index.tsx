@@ -51,13 +51,13 @@ export type OnPostSuccessData =
   | undefined
 
 export type ComposerLogContext =
-  'Fab' | 'PostReply' | 'QuotePost' | 'ProfileFeed' | 'Deeplink' | 'Other'
-
-export interface ComposerOptsEditPost {
-  uri: string
-  text: string
-  facets?: app.bsky.richtext.facet.Main[]
-}
+  | 'Fab'
+  | 'PostReply'
+  | 'QuotePost'
+  | 'ProfileFeed'
+  | 'Deeplink'
+  | 'Hashtag'
+  | 'Other'
 
 export interface ComposerOpts {
   replyTo?: ComposerOptsPostRef
@@ -87,8 +87,11 @@ export interface ComposerOpts {
   videoUri?: {uri: string; width: number; height: number}
   openGallery?: boolean
   logContext?: ComposerLogContext
-  // Set to edit an existing post instead of creating a new one. Text-only.
-  editPost?: ComposerOptsEditPost
+  /**
+   * A post of the viewer's to edit. Opens the edit composer instead, and the
+   * other options are ignored.
+   */
+  editPost?: app.bsky.feed.defs.PostView
   /**
    * EUROSKY: the at-uri of the feed showing where a new thread was started (a
    * home feed, or a feed's own page). When it is a topic's feed, the thread

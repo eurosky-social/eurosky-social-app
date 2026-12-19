@@ -140,7 +140,7 @@ function getLoggedOutAppviewClient(): Client {
       service: getPublicAppViewUrl(PUBLIC_APPVIEW),
       fetch: withAppViewShadowFetch(globalThis.fetch),
     },
-    {includeDeviceSessionHeaders: true},
+    {includeDeviceSessionHeaders: true, validateResponse: false},
   ))
 }
 

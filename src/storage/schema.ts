@@ -1,3 +1,4 @@
+import {type PolicyAgreement} from '#/components/PolicyUpdateBanner/config'
 import {type ID as PolicyUpdate202508} from '#/components/PolicyUpdateOverlay/updates/202508/config'
 import {type SessionRecord} from '#/analytics/identifiers/session'
 import {type AppViewPreference} from '#/features/appView/types'
@@ -83,11 +84,42 @@ export type Device = {
    */
   tilesOpened?: Record<string, number>
   /**
-   * Dismiss state for the policy update feed banner. Device-scoped rather than
-   * NUX-backed so dismissing is synchronous and works offline - see
-   * `#/components/PolicyUpdateBanner`.
+   * EUROSKY: the name and icon each installed tile had when its record was
+   * last read, by at-URI, so that the Minis tab can show it before its
+   * author's PDS has answered - see `#/features/tiles/looks`.
    */
-  policyUpdateBannerDismissed?: boolean
+  tilesLooks?: Record<
+    string,
+    {name: string; icon?: {url: string; svg: boolean}}
+  >
+  /**
+   * EUROSKY: the minis pinned to the right column of a wide window, in the
+   * order they are shown: a tile by its at-URI, an official mini as
+   * `official:<id>` - see `#/features/tiles/pinned`.
+   */
+  pinnedTiles?: string[]
+  /**
+   * EUROSKY: the official minis (Journeys, Weather and so on) someone has
+   * added to their own, by id - see `#/features/tiles/officialAdded`.
+   */
+  addedOfficialMinis?: string[]
+  /**
+   * EUROSKY: the parts of the right column someone has put away on this
+   * device - see `#/view/shell/desktop/columnParts`.
+   */
+  rightColumnHidden?: string[]
+  /**
+   * The version of the policies whose feed banner was last dismissed.
+   * Device-scoped rather than NUX-backed so dismissing is synchronous and works
+   * offline - see `#/components/PolicyUpdateBanner`.
+   */
+  policyUpdateBannerDismissedVersion?: string
+  /**
+   * EUROSKY: who has agreed to a version of the Privacy Policy and Terms before
+   * it took effect for everyone, by account DID - see
+   * `#/components/PolicyUpdateBanner/agreement`.
+   */
+  policyAgreements?: Record<string, PolicyAgreement>
   /** Device-wide override for public and authenticated AppView requests. */
   appViewOverride: AppViewPreference | undefined
   /** Device-wide image CDN base URL, replacing the build default. */
@@ -102,6 +134,16 @@ export type Device = {
    * with, so a switch of AppView can unregister it at the old one.
    */
   pushAppViews?: Record<string, string>
+  /**
+   * When the logged-out "get the app" QR card was last dismissed (ms since
+   * epoch). The card stays hidden for a while after this.
+   */
+  appQrCardDismissedAt?: number
+  /**
+   * Whether `appQrCard:install` was already logged for this install, so it's
+   * only sent once (Android).
+   */
+  appQrCardInstallLogged?: boolean
   /**
    * Whether the trending topics widget was installed the last time we checked,
    * so `trendingWidget:installed` and `trendingWidget:uninstalled` are only
@@ -155,4 +197,12 @@ export type Account = {
    * labeler headers.
    */
   labelers?: string[]
+
+  /**
+   * Whether the share sheet last found any recent chats to show. Read when the
+   * sheet opens, so an account without chats doesn't get a grid of
+   * placeholders that then collapses. Unset until the sheet has loaded chats
+   * once.
+   */
+  shareSheetHasChats?: boolean
 }

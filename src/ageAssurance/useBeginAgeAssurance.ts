@@ -49,7 +49,7 @@ export function useBeginAgeAssurance() {
           service: appView.url,
           headers: {authorization: `Bearer ${token}`},
         },
-        {includeDeviceSessionHeaders: true},
+        {includeDeviceSessionHeaders: true, validateResponse: false},
       )
 
       ax.metric('ageAssurance:api:begin', {

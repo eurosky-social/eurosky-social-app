@@ -7,6 +7,9 @@ import {Composer as WebComposer} from './Composer.web'
 
 let mockState: ComposerOpts | undefined
 jest.mock('#/state/shell/composer', () => ({useComposerState: () => mockState}))
+jest.mock('#/features/editPost/EditPostComposer', () => ({
+  EditPostComposer: jest.fn(() => null),
+}))
 jest.mock('#/view/com/composer/Composer', () => ({
   ComposePost: jest.fn(() => null),
   useComposerCancelRef: () => ({current: null}),

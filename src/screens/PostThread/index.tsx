@@ -17,6 +17,11 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePostViewTracking} from '#/lib/hooks/usePostViewTracking'
 import {useSetPostTitle} from '#/lib/hooks/useSetPostTitle'
 import {
+  getShadowedPost,
+  getShadowedPostRecord,
+  POST_TOMBSTONE,
+} from '#/state/cache/post-shadow'
+import {
   type ThreadView,
   type ThreadViewOption,
 } from '#/state/queries/preferences/useThreadPreferences'
@@ -188,16 +193,20 @@ export function PostThread({
     if (anchor?.type !== 'threadPost') {
       return
     }
-    const post = anchor.value.post
+    const post = getShadowedPost(anchor.value.post)
+    if (post === POST_TOMBSTONE) {
+      return
+    }
+    const record = getShadowedPostRecord(post, anchor.value.post.record)
     openComposer({
       replyTo: {
         uri: anchor.uri,
         cid: post.cid,
-        text: post.record.text,
+        text: record.text,
         author: post.author,
         embed: post.embed,
         moderation: anchor.moderation,
-        langs: post.record.langs,
+        langs: record.langs,
       },
       onPostSuccess: optimisticOnPostReply,
       logContext: 'PostReply',

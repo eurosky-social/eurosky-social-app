@@ -9,7 +9,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Window_Stroke2_Corner2_Rounded as PlaceholderIcon} from '#/components/icons/Window'
 import {type TileAuthor} from '../author'
 import {useSvgIconQuery} from '../icon'
-import {tileIcon} from '../manifest'
+import {tileIcon, type TileIconSource} from '../manifest'
 import {type TileRecord} from '../resolve'
 
 /**
@@ -25,6 +25,7 @@ import {type TileRecord} from '../resolve'
  */
 export function TileIcon({
   record,
+  saved,
   author,
   loading = false,
   size = 64,
@@ -32,6 +33,8 @@ export function TileIcon({
 }: {
   /** The tile's record, once known. */
   record?: TileRecord
+  /** The icon it had before, shown until the record is known (`../looks.ts`). */
+  saved?: TileIconSource
   /** The tile's author, once known: their avatar stands in for a missing icon. */
   author?: TileAuthor
   /**
@@ -46,7 +49,7 @@ export function TileIcon({
   const moderationOpts = useModerationOpts()
   const icon = record
     ? tileIcon(record.manifest, record.pds, record.did)
-    : undefined
+    : saved
   const svg = useSvgIconQuery(icon?.svg ? icon.url : undefined)
   const uri = icon?.svg ? svg.data : icon?.url
   // The icon that would not draw, so that the next one gets its chance.

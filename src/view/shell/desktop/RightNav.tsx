@@ -1,4 +1,5 @@
-import {ScrollView, View} from 'react-native'
+import {useState} from 'react'
+import {ScrollView, useWindowDimensions, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -6,6 +7,7 @@ import {useNavigationState} from '@react-navigation/native'
 
 import {getCurrentRoute} from '#/lib/routes/helpers'
 import {useSession} from '#/state/session'
+import {ExperimentalColumn} from '#/view/shell/desktop/ExperimentalColumn'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
 import {DesktopSearch} from '#/view/shell/desktop/Search'
 import {
@@ -21,15 +23,28 @@ import {ButtonIcon, ButtonText} from '#/components/Button'
 import {Message_Stroke2_Corner0_Rounded as Message} from '#/components/icons/Message'
 import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
 import {InlineLinkText, Link} from '#/components/Link'
+import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {BRAND} from '#/config/brand'
+import {
+  APP_QR_CARD_MARGIN,
+  APP_QR_CARD_WIDTH,
+  AppQrCard,
+} from '#/features/appQrCard'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {FrontpageRightRail} from '#/features/frontpages/components/FrontpageRightRail'
 import {NewsroomRightRail as LegacyFrontpageRightRail} from '#/features/frontpages/legacy/NewsroomRightRail'
 import {NewsArticleRightRail} from '#/features/news/article/NewsArticleRightRail'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {NewsFeedRightRail as LegacyNewsFeedRightRail} from '#/features/newsFeed/legacy/NewsFeedRightRail'
 
-export function DesktopRightNav({routeName}: {routeName: string}) {
+export function DesktopRightNav({
+  routeName,
+  routeParams,
+}: {
+  routeName: string
+  routeParams?: object
+}) {
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession} = useSession()
@@ -47,6 +62,8 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
   const {rightNavVisible, centerColumnOffset, leftNavMinimal} =
     useLayoutBreakpoints()
+  const {width: windowWidth} = useWindowDimensions()
+  const [height, setHeight] = useState(0)
 
   /*
    * The news hub pages lay themselves out across the center and right
@@ -79,6 +96,17 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
   }
 
   const width = centerColumnOffset ? 250 : 300
+  const translateX = 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
+  const outerWidth = width + gutters.paddingLeft + 2
+
+  /*
+   * The app QR card is fixed to the viewport corner. When it's horizontally
+   * over this sidebar it must fit below the sidebar's content. Ignores the
+   * scrollbar offset, which is only non-zero while a modal is open.
+   */
+  const right = windowWidth / 2 + translateX + outerWidth
+  const qrCardOverlaps =
+    windowWidth - APP_QR_CARD_MARGIN - APP_QR_CARD_WIDTH < right
 
   // The news surfaces swap the default search/feeds column for their own
   // rails, each cross-linking the other.
@@ -134,6 +162,7 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
 
   return (
     <View
+      onLayout={e => setHeight(e.nativeEvent.layout.height)}
       style={[
         gutters,
         a.gap_lg,
@@ -141,72 +170,83 @@ export function DesktopRightNav({routeName}: {routeName: string}) {
         web({
           position: 'fixed',
           left: '50%',
-          transform: [
-            {
-              translateX: 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
-            },
-            ...a.scrollbar_offset.transform,
-          ],
+          transform: [{translateX}, ...a.scrollbar_offset.transform],
           /**
            * Compensate for the right padding above (2px) to retain intended width.
            */
-          width: width + gutters.paddingLeft + 2,
+          width: outerWidth,
           maxHeight: '100vh',
         }),
       ]}>
       {!isSearchScreen && <DesktopSearch />}
 
-      {hasSession && <DesktopFeeds />}
+      {EXPERIMENTAL_WEB_ENABLED ? (
+        hasSession && <ExperimentalColumn />
+      ) : (
+        <>
+          {hasSession && <DesktopFeeds />}
 
-      <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-        <Link
-          to={BRAND.links.donate}
-          label={_(msg`Donate`)}
-          color="secondary"
-          size="small"
-          variant="outline"
-          style={{backgroundColor: 'transparent'}}>
-          <ButtonText>
-            <Trans>Donate</Trans>
-          </ButtonText>
-        </Link>
-        {hasSession && (
-          <Link
-            to={BRAND.links.feedback}
-            label={_(msg`Send feedback`)}
-            color="secondary"
-            size="small"
-            variant="outline"
-            style={{backgroundColor: 'transparent'}}>
-            <ButtonIcon icon={Message} position="left" />
-            <ButtonText>
-              <Trans>Feedback</Trans>
-            </ButtonText>
-          </Link>
-        )}
-      </View>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            <Link
+              to={BRAND.links.donate}
+              label={_(msg`Donate`)}
+              color="secondary"
+              size="small"
+              variant="outline"
+              style={{backgroundColor: 'transparent'}}>
+              <ButtonText>
+                <Trans>Donate</Trans>
+              </ButtonText>
+            </Link>
+            {hasSession && (
+              <Link
+                to={BRAND.links.feedback}
+                label={_(msg`Send feedback`)}
+                color="secondary"
+                size="small"
+                variant="outline"
+                style={{backgroundColor: 'transparent'}}>
+                <ButtonIcon icon={Message} position="left" />
+                <ButtonText>
+                  <Trans>Feedback</Trans>
+                </ButtonText>
+              </Link>
+            )}
+          </View>
 
-      <Text style={[a.leading_snug, t.atoms.text_contrast_low]}>
-        <InlineLinkText
-          to={BRAND.links.privacy}
-          style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Privacy`)}>
-          {_(msg`Privacy`)}
-        </InlineLinkText>
-        <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
-        <InlineLinkText
-          to={BRAND.links.tos}
-          style={[t.atoms.text_contrast_medium]}
-          label={_(msg`Terms`)}>
-          {_(msg`Terms`)}
-        </InlineLinkText>
-      </Text>
+          <Text style={[a.leading_snug, t.atoms.text_contrast_low]}>
+            <InlineLinkText
+              to={BRAND.links.privacy}
+              style={[t.atoms.text_contrast_medium]}
+              label={_(msg`Privacy`)}>
+              {_(msg`Privacy`)}
+            </InlineLinkText>
+            <Text style={[t.atoms.text_contrast_low]}>{' ∙ '}</Text>
+            <InlineLinkText
+              to={BRAND.links.tos}
+              style={[t.atoms.text_contrast_medium]}
+              label={_(msg`Terms`)}>
+              {_(msg`Terms`)}
+            </InlineLinkText>
+          </Text>
+        </>
+      )}
 
       {!hasSession && leftNavMinimal && (
         <View style={[a.w_full, {height: 32}]}>
           <AppLanguageDropdown />
         </View>
       )}
+
+      {/* Portaled out of this view, whose transform would anchor `fixed` */}
+      <Portal>
+        <AppQrCard
+          routeName={routeName}
+          routeParams={routeParams}
+          avoidTop={qrCardOverlaps ? height - gutters.paddingBottom : 0}
+          aboveBottomBar={leftNavMinimal}
+        />
+      </Portal>
     </View>
   )
 }

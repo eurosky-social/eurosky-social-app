@@ -43,8 +43,19 @@
         "RN_SRC_EXT": "e2e.ts,e2e.tsx"
       }
     },
-    "preview": {
+    "release-base": {
       "extends": "base",
+      "env": {
+        "EXPO_PUBLIC_ENABLE_TOPICS": "true",
+        "EXPO_PUBLIC_TOPICS_URL": "https://topics.eurosky.tech",
+        "EXPO_PUBLIC_ENABLE_NEWS_V2": "true",
+        "EXPO_PUBLIC_DUTCH_API_URL": "https://news.eurosky.tech",
+        "EXPO_PUBLIC_DUTCH_API_SERVICE_DID": "did:plc:oub2sr5miponqkvdf3awv5qn",
+        "EXPO_PUBLIC_PUBLISHER_API_URL": "https://publisher.eurosky.tech"
+      }
+    },
+    "preview": {
+      "extends": "release-base",
       "distribution": "internal",
       "channel": "production",
       "ios": {
@@ -55,7 +66,7 @@
       }
     },
     "production": {
-      "extends": "base",
+      "extends": "release-base",
       "ios": {
         "resourceClass": "large",
         "autoIncrement": true,
@@ -72,7 +83,7 @@
       }
     },
     "testflight": {
-      "extends": "base",
+      "extends": "release-base",
       "ios": {
         "autoIncrement": true,
         "buildArtifactPaths": ["ios/build/*"]
@@ -87,7 +98,7 @@
       }
     },
     "testflight-android": {
-      "extends": "base",
+      "extends": "release-base",
       "pnpm": "12.16.1",
       "ios": {
         "autoIncrement": true,

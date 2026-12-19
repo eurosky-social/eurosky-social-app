@@ -7,6 +7,7 @@ import {parseTileHostEvent, type TileHostLimits} from '@dasl/tile-host/messages'
 
 import {atoms as a} from '#/alf'
 import {Loader} from '#/components/Loader'
+import OwnTouchesView from '../../../../modules/expo-bluesky-swiss-army/src/OwnTouchesView'
 import {TILES_AVAILABLE} from '../availability'
 import {
   isOnTileHostOrigin,
@@ -167,6 +168,10 @@ function Player({
    * drag. This tells the gesture system that the WebView has the touch from
    * its start and may not be interrupted. As in a browser, a page is then
    * scrolled from beside the tile, not from on it.
+   *
+   * That holds on Android. On iOS the gesture library only honors it for
+   * native controls such as buttons, not for a WebView, so there the
+   * OwnTouchesView around it does the same in native code.
    */
   const ownTouches = useMemo(
     () =>
@@ -182,60 +187,64 @@ function Player({
 
   return (
     <View style={[a.w_full, {height}, style]}>
-      <GestureDetector gesture={ownTouches}>
-        <View style={[a.flex_1]} collapsable={false}>
-          <WebView
-            ref={webViewRef}
-            source={{uri: source}}
-            style={[a.flex_1, a.bg_transparent]}
-            javaScriptEnabled
-            domStorageEnabled
-            onMessage={onMessage}
-            onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
-            onOpenWindow={() => {}}
-            setSupportMultipleWindows
-            /*
-             * iOS only gives service workers, which the tile runtime needs, to
-             * app-bound domains; the host's domain is listed in app.config.js.
-             */
-            limitsNavigationsToAppBoundDomains
-            /*
-             * A jar of cookies of its own, gone with the WebView. The host page
-             * is the top page here, so the tiles' cookies are first-party: a
-             * tile could leave a jar large enough that Bunny refuses every later
-             * request to the tiles' hosts, the host page's own included, and the
-             * default store would keep it across launches. On iOS each tile's
-             * WebView gets a store of its own that is never written to disk; on
-             * Android, where the jar is the app's, its cookies are removed each
-             * time a tile's WebView starts (those of the other WebViews too:
-             * embedded players, the sign-up captcha).
-             */
-            incognito
-            allowsInlineMediaPlayback
-            mediaPlaybackRequiresUserAction={false}
-            allowsFullscreenVideo
-            scrollEnabled={false}
-            bounces={false}
-            nestedScrollEnabled
-            pullToRefreshEnabled={false}
-            webviewDebuggingEnabled={__DEV__}
-            onError={e => onError?.(e.nativeEvent.description)}
-            onHttpError={e =>
-              onError?.(`${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`)
-            }
-            /*
-             * The system can end the process a WebView's page runs in (out
-             * of memory, a crash in it). What is left is an empty box:
-             * report it, so that it ends in the notice that the tile could
-             * not be loaded.
-             */
-            onRenderProcessGone={() => onError?.('The tile stopped running')}
-            onContentProcessDidTerminate={() =>
-              onError?.('The tile stopped running')
-            }
-          />
-        </View>
-      </GestureDetector>
+      <OwnTouchesView style={[a.flex_1]}>
+        <GestureDetector gesture={ownTouches}>
+          <View style={[a.flex_1]} collapsable={false}>
+            <WebView
+              ref={webViewRef}
+              source={{uri: source}}
+              style={[a.flex_1, a.bg_transparent]}
+              javaScriptEnabled
+              domStorageEnabled
+              onMessage={onMessage}
+              onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+              onOpenWindow={() => {}}
+              setSupportMultipleWindows
+              /*
+               * iOS only gives service workers, which the tile runtime needs, to
+               * app-bound domains; the host's domain is listed in app.config.js.
+               */
+              limitsNavigationsToAppBoundDomains
+              /*
+               * A jar of cookies of its own, gone with the WebView. The host page
+               * is the top page here, so the tiles' cookies are first-party: a
+               * tile could leave a jar large enough that Bunny refuses every later
+               * request to the tiles' hosts, the host page's own included, and the
+               * default store would keep it across launches. On iOS each tile's
+               * WebView gets a store of its own that is never written to disk; on
+               * Android, where the jar is the app's, its cookies are removed each
+               * time a tile's WebView starts (those of the other WebViews too:
+               * embedded players, the sign-up captcha).
+               */
+              incognito
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              allowsFullscreenVideo
+              scrollEnabled={false}
+              bounces={false}
+              nestedScrollEnabled
+              pullToRefreshEnabled={false}
+              webviewDebuggingEnabled={__DEV__}
+              onError={e => onError?.(e.nativeEvent.description)}
+              onHttpError={e =>
+                onError?.(
+                  `${e.nativeEvent.statusCode} from ${e.nativeEvent.url}`,
+                )
+              }
+              /*
+               * The system can end the process a WebView's page runs in (out
+               * of memory, a crash in it). What is left is an empty box:
+               * report it, so that it ends in the notice that the tile could
+               * not be loaded.
+               */
+              onRenderProcessGone={() => onError?.('The tile stopped running')}
+              onContentProcessDidTerminate={() =>
+                onError?.('The tile stopped running')
+              }
+            />
+          </View>
+        </GestureDetector>
+      </OwnTouchesView>
       {!ready && (
         <View
           pointerEvents="none"

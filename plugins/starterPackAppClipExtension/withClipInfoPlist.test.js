@@ -61,12 +61,17 @@ describe('App Clip orientations', () => {
     jest.clearAllMocks()
   })
 
-  it('inherits the iPhone-only orientations from the current app config', async () => {
+  it('inherits portrait on iPhone and multitasking orientations on iPad', async () => {
     const {clip, parent} = await generateClipInfoPlist(
       createAppConfig({name: 'Bluesky', slug: 'bluesky'}).expo,
     )
 
-    expect(clip).not.toHaveProperty('UISupportedInterfaceOrientations~ipad')
+    expect(parent['UISupportedInterfaceOrientations~ipad']).toEqual([
+      'UIInterfaceOrientationPortrait',
+      'UIInterfaceOrientationPortraitUpsideDown',
+      'UIInterfaceOrientationLandscapeLeft',
+      'UIInterfaceOrientationLandscapeRight',
+    ])
     expect(clip.UISupportedInterfaceOrientations).toEqual([
       'UIInterfaceOrientationPortrait',
     ])
