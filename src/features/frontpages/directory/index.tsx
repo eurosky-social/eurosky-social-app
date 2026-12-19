@@ -115,7 +115,11 @@ export function OutletDirectoryScreen(_props: Props) {
        * which a sticky header inside it cannot follow. */}
       <View
         pointerEvents="box-none"
-        style={[web([a.sticky, {top: 0}]), native(a.overflow_hidden), a.z_10]}>
+        style={[
+          web([a.sticky, {top: Layout.STICKY_TOP}]),
+          native(a.overflow_hidden),
+          a.z_10,
+        ]}>
         <Animated.View style={titleCollapse.blockStyle}>
           <View onLayout={titleCollapse.onTitleLayout}>
             <ExploreHeaderOuter>

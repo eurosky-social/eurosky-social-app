@@ -14,6 +14,7 @@ import {Hashtag_Stroke2_Corner0_Rounded as FeedsIcon} from '#/components/icons/H
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
+import {useTabbedShell} from '#/features/experimentalWeb/shell'
 
 export function HomeHeaderLayout(props: {
   children: React.ReactNode
@@ -40,10 +41,12 @@ function HomeHeaderLayoutDesktopAndTablet({
   const {_} = useLingui()
   const ax = useAnalytics()
   const gutters = useGutters([0, 'base'])
+  // EUROSKY: the tabbed shell has the logo in its top bar and Feeds in its menu.
+  const tabbed = useTabbedShell()
 
   return (
     <>
-      {hasSession && (
+      {hasSession && !tabbed && (
         <Layout.Center>
           <View
             style={[a.flex_row, a.align_center, gutters, a.pt_md, t.atoms.bg]}>
@@ -70,7 +73,13 @@ function HomeHeaderLayoutDesktopAndTablet({
       )}
       {tabBarAnchor}
       <Layout.Center
-        style={[a.sticky, a.z_10, a.align_center, t.atoms.bg, {top: 0}]}
+        style={[
+          a.sticky,
+          a.z_10,
+          a.align_center,
+          t.atoms.bg,
+          {top: Layout.STICKY_TOP},
+        ]}
         onLayout={onLayout}>
         {children}
       </Layout.Center>

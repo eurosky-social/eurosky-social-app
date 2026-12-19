@@ -114,7 +114,8 @@ export default function HashtagScreen({
       <Pager
         onPageSelected={onPageSelected}
         renderTabBar={props => (
-          <Layout.Center style={[a.z_10, web([a.sticky, {top: 0}])]}>
+          <Layout.Center
+            style={[a.z_10, web([a.sticky, {top: Layout.STICKY_TOP}])]}>
             <Layout.Header.Outer noBottomBorder>
               <Layout.Header.BackButton />
               <Layout.Header.Content>

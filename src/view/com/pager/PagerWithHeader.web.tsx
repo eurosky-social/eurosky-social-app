@@ -149,7 +149,7 @@ let PagerTabBar = ({
           web([
             a.sticky,
             {
-              top: 0,
+              top: Layout.STICKY_TOP,
               display: isHeaderReady ? undefined : 'none',
             },
           ]),

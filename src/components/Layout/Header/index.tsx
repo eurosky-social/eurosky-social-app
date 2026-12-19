@@ -15,21 +15,22 @@ import {
   type TextStyleProp,
   useBreakpoints,
   useGutters,
-  useLayoutBreakpoints,
   useTheme,
   web,
 } from '#/alf'
 import {Button, ButtonIcon, type ButtonProps} from '#/components/Button'
+import {useDialogContext} from '#/components/Dialog'
 import {ArrowLeft_Stroke2_Corner0_Rounded as ArrowLeft} from '#/components/icons/Arrow'
 import {Menu_Stroke2_Corner0_Rounded as Menu} from '#/components/icons/Menu'
 import {
   BUTTON_VISUAL_ALIGNMENT_OFFSET,
-  CENTER_COLUMN_OFFSET,
   CENTER_COLUMN_WIDTH,
   HEADER_SLOT_SIZE,
   SCROLLBAR_OFFSET,
+  STICKY_TOP,
 } from '#/components/Layout/const'
 import {ScrollbarOffsetContext} from '#/components/Layout/context'
+import {useCenterColumnOffset} from '#/components/Layout/offset'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_IOS} from '#/env'
@@ -51,8 +52,14 @@ export function Outer({
   const gutters = useGutters([0, 'base'])
   const {gtMobile} = useBreakpoints()
   const {isWithinOffsetView} = useContext(ScrollbarOffsetContext)
-  const {centerColumnOffset} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {isWithinSplitView, isWithinLeftPanel} = useIsWithinSplitView()
+  const {isWithinDialog} = useDialogContext()
+  /*
+   * Inside a panel or a dialog that scrolls by itself the header sticks to
+   * the top of that, and not to the top of the window.
+   */
+  const stickyTop = isWithinSplitView || isWithinDialog ? 0 : STICKY_TOP
   /*
    * Native headers sit 4px lower in their box to balance the status bar above
    * them. Without a top inset (e.g. iPhone Duo, landscape) there's nothing to
@@ -69,7 +76,7 @@ export function Outer({
         a.flex_row,
         a.align_center,
         a.gap_sm,
-        sticky && web([a.sticky, {top: 0}, a.z_10, t.atoms.bg]),
+        sticky && web([a.sticky, {top: stickyTop}, a.z_10, t.atoms.bg]),
         isWithinLeftPanel ? a.px_lg : gutters,
         platform({
           native: hasTopInset
@@ -82,7 +89,7 @@ export function Outer({
         !isWithinOffsetView &&
           !isWithinSplitView && {
             transform: [
-              {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},
+              {translateX: centerColumnOffset},
               {translateX: web(SCROLLBAR_OFFSET) ?? 0},
             ],
           },

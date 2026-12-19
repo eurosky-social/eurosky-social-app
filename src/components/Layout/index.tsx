@@ -15,25 +15,24 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useEnableMinimalShellModeForScreen} from '#/state/shell'
 import {useShellLayout} from '#/state/shell/shell-layout'
 import {useIsWithinSplitView} from '#/screens/Messages/components/splitView/context'
-import {
-  atoms as a,
-  useBreakpoints,
-  useLayoutBreakpoints,
-  useTheme,
-  web,
-} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {shouldCenterNativeTabletContent} from '#/alf/breakpoints.shared'
 import {useDialogContext} from '#/components/Dialog'
 import {
-  CENTER_COLUMN_OFFSET,
   CENTER_COLUMN_WIDTH,
   SCROLLBAR_OFFSET,
+  VIEWPORT_HEIGHT,
 } from '#/components/Layout/const'
 import {ScrollbarOffsetContext} from '#/components/Layout/context'
+import {useCenterColumnOffset} from '#/components/Layout/offset'
 import {IS_IPAD, IS_WEB} from '#/env'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {useTabbedLayout} from '#/features/experimentalWeb/shell'
+import {Sheet, SheetCover} from '#/features/experimentalWeb/shell/Sheet'
 
 export * from '#/components/Layout/const'
 export * as Header from '#/components/Layout/Header'
+export {useCenterColumnOffset} from '#/components/Layout/offset'
 
 export type ScreenProps = React.ComponentProps<typeof View> & {
   style?: StyleProp<ViewStyle>
@@ -78,12 +77,17 @@ export const Screen = memo(function Screen({
       <View
         style={[
           a.util_screen_outer,
+          // EUROSKY: a screen fills the window under the top bar, where there is one.
+          EXPERIMENTAL_WEB_ENABLED && web({minHeight: VIEWPORT_HEIGHT}),
           {paddingTop: noInsetTop ? 0 : top},
           isWithinSplitView && {maxHeight: '100%'},
           style,
         ]}
         {...props}
       />
+      {IS_WEB && !fullBleed && !noCenterBorders && !isWithinSplitView ? (
+        <WebCenterCover />
+      ) : null}
     </>
   )
 })
@@ -203,7 +207,7 @@ export const Center = memo(function LayoutCenter({
 }: ViewProps & {ignoreTabletLayoutOffset?: boolean}) {
   const {isWithinOffsetView} = useContext(ScrollbarOffsetContext)
   const {gtMobile} = useBreakpoints()
-  const {centerColumnOffset} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {isWithinDialog} = useDialogContext()
   const {isWithinSplitView} = useIsWithinSplitView()
   const ctx = useMemo(() => ({isWithinOffsetView: true}), [])
@@ -220,10 +224,8 @@ export const Center = memo(function LayoutCenter({
             transform: [
               {
                 translateX:
-                  centerColumnOffset &&
-                  !ignoreTabletLayoutOffset &&
-                  !isWithinDialog
-                    ? CENTER_COLUMN_OFFSET
+                  !ignoreTabletLayoutOffset && !isWithinDialog
+                    ? centerColumnOffset
                     : 0,
               },
               {translateX: web(SCROLLBAR_OFFSET) ?? 0},
@@ -245,8 +247,16 @@ export const Center = memo(function LayoutCenter({
 const WebCenterBorders = memo(function LayoutWebCenterBorders() {
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
-  const {centerColumnOffset} = useLayoutBreakpoints()
-  return gtMobile ? (
+  const centerColumnOffset = useCenterColumnOffset()
+  const tabbed = useTabbedLayout()
+  if (!gtMobile) return null
+  // EUROSKY: in the tabbed shell the column lies on a sheet.
+  if (tabbed) {
+    return (
+      <Sheet width={CENTER_COLUMN_WIDTH + 2} translateX={centerColumnOffset} />
+    )
+  }
+  return (
     <View
       style={[
         a.fixed,
@@ -259,14 +269,31 @@ const WebCenterBorders = memo(function LayoutWebCenterBorders() {
           left: '50%',
           transform: [
             {translateX: '-50%'},
-            {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},
+            {translateX: centerColumnOffset},
             ...a.scrollbar_offset.transform,
           ],
         }),
       ]}
     />
-  ) : null
+  )
 })
+
+/**
+ * EUROSKY: the piece of the tabbed shell's sheet that lies over the
+ * screen's content (`SheetCover`). Nothing in any other shell.
+ */
+function WebCenterCover() {
+  const {gtMobile} = useBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
+  const tabbed = useTabbedLayout()
+  if (!gtMobile || !tabbed) return null
+  return (
+    <SheetCover
+      width={CENTER_COLUMN_WIDTH + 2}
+      translateX={centerColumnOffset}
+    />
+  )
+}
 
 const NativeCenterBorders = memo(function LayoutNativeCenterBorders() {
   const t = useTheme()

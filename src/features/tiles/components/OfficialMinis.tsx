@@ -17,7 +17,9 @@ import {Play_Filled_Corner0_Rounded as PlayIcon} from '#/components/icons/Play'
 import {PlusLarge_Stroke2_Corner0_Rounded as AddIcon} from '#/components/icons/Plus'
 import {SquareArrowTopRight_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/SquareArrowTopRight'
 import {TimesLarge_Stroke2_Corner0_Rounded as RemoveIcon} from '#/components/icons/Times'
+import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {useTileRecordQuery} from '../installs'
 import {
   type AppMini,
   hostedMiniHost,
@@ -35,7 +37,13 @@ import {
   useAddedOfficialMinis,
 } from '../officialAdded'
 import {PinMiniButton} from './PinMiniButton'
-import {tileColumnWidth, TileListCard, useTileColumns} from './TileCatalogue'
+import {
+  tileColumnWidth,
+  TileListCard,
+  useRaisedCard,
+  useTileColumns,
+} from './TileCatalogue'
+import {TileIcon} from './TileIcon'
 import {WeatherGlyph} from './WeatherGlyph'
 
 /**
@@ -138,6 +146,195 @@ export function OfficialMinisSection({
   )
 }
 
+/** How many official minis the list shows before the rest are asked for. */
+const LIST_LENGTH = 4
+
+/**
+ * EUROSKY: the official minis as a short list on a card, for the stage of
+ * the experimental web build's tabbed shell, where it stands beside the
+ * banner at the top of the Minis page. A row opens the mini's sheet, as its
+ * card does; one that is a screen of this app also has a link straight to
+ * it. Nothing at all when there are none to show.
+ */
+export function OfficialMinisList({
+  onPreviewTile,
+}: {
+  /** Opens the info sheet of a tile, which the tab has one of for them all. */
+  onPreviewTile: (uri: string) => void
+}) {
+  const {t: l} = useLingui()
+  const minis = listedOfficialMinis()
+  const raised = useRaisedCard()
+  const [all, setAll] = useState(false)
+  const [previewed, setPreviewed] = useState<AppMini | undefined>()
+  const preview = Dialog.useDialogControl()
+  if (minis.length === 0) return null
+  const shown = all ? minis : minis.slice(0, LIST_LENGTH)
+  return (
+    <View testID="officialMinisList" style={[a.p_md, a.gap_2xs, raised]}>
+      <Text style={[a.px_sm, a.pt_xs, a.pb_sm, a.text_lg, a.font_bold]}>
+        <Trans context="heading: minis made and run by mu itself">
+          mu official
+        </Trans>
+      </Text>
+      {shown.map(mini =>
+        mini.kind === 'tile' ? (
+          <OfficialTileRow
+            key={mini.id}
+            mini={mini}
+            onPreview={onPreviewTile}
+          />
+        ) : (
+          <OfficialMiniRow
+            key={mini.id}
+            mini={mini}
+            onPreview={() => {
+              setPreviewed(mini)
+              preview.open()
+            }}
+          />
+        ),
+      )}
+      {shown.length < minis.length && (
+        <View style={[a.px_sm, a.pt_sm, a.align_start]}>
+          <Button
+            testID="officialMinisListMoreBtn"
+            label={l`Show all official minis`}
+            size="small"
+            color="secondary"
+            onPress={() => setAll(true)}>
+            <ButtonText>
+              <Trans>Show more</Trans>
+            </ButtonText>
+          </Button>
+        </View>
+      )}
+      <Dialog.Outer control={preview}>
+        <Dialog.Handle />
+        {previewed ? (
+          <OfficialMiniInfo key={previewed.id} mini={previewed} />
+        ) : null}
+      </Dialog.Outer>
+    </View>
+  )
+}
+
+/** A row of the list: an icon, a name and a line under it, and room for a button. */
+function ListRow({
+  testID,
+  icon,
+  name,
+  line,
+  onPress,
+  children,
+}: {
+  testID: string
+  icon: React.ReactNode
+  name: string
+  line: string
+  onPress: () => void
+  children?: React.ReactNode
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+      <Button
+        testID={testID}
+        label={l`About ${name}`}
+        onPress={onPress}
+        style={[a.flex_1]}>
+        {({hovered, pressed}) => (
+          <View
+            style={[
+              a.flex_1,
+              a.flex_row,
+              a.align_center,
+              a.gap_md,
+              a.p_sm,
+              a.rounded_md,
+              (hovered || pressed) && t.atoms.bg_contrast_25,
+            ]}>
+            {icon}
+            <View style={[a.flex_1]}>
+              <Text
+                numberOfLines={1}
+                style={[a.text_sm, a.font_bold, a.leading_snug]}>
+                {name}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  a.text_xs,
+                  a.leading_snug,
+                  t.atoms.text_contrast_medium,
+                ]}>
+                {line}
+              </Text>
+            </View>
+          </View>
+        )}
+      </Button>
+      {children}
+    </View>
+  )
+}
+
+function OfficialMiniRow({
+  mini,
+  onPreview,
+}: {
+  mini: AppMini
+  onPreview: () => void
+}) {
+  const {t: l, i18n} = useLingui()
+  const name = useOfficialMiniName(mini)
+  return (
+    <ListRow
+      testID={`officialMiniRow-${mini.id}`}
+      icon={<OfficialMiniIcon mini={mini} size={40} />}
+      name={name}
+      line={i18n._(mini.description)}
+      onPress={onPreview}>
+      {mini.kind === 'screen' ? (
+        <Link
+          testID={`officialMiniRowOpen-${mini.id}`}
+          to={mini.path}
+          label={l`Open ${name}`}
+          size="small"
+          color="primary_subtle">
+          <ButtonText>
+            <Trans context="action: open a mini">Open</Trans>
+          </ButtonText>
+        </Link>
+      ) : null}
+    </ListRow>
+  )
+}
+
+function OfficialTileRow({
+  mini,
+  onPreview,
+}: {
+  mini: TileMini
+  onPreview: (uri: string) => void
+}) {
+  const {i18n} = useLingui()
+  const name = useOfficialMiniName(mini)
+  const uri = officialTileUri(mini)
+  const {data: record, isLoading} = useTileRecordQuery(uri)
+  if (!uri) return null
+  return (
+    <ListRow
+      testID={`officialMiniRow-${mini.id}`}
+      icon={<TileIcon record={record} loading={isLoading} size={40} />}
+      name={name}
+      line={i18n._(mini.description)}
+      onPress={() => onPreview(uri)}
+    />
+  )
+}
+
 /** An official mini that is a tile: the card any tile has, with its install button. */
 function OfficialTileCard({
   mini,
@@ -181,13 +378,20 @@ function OfficialMiniCard({
   const {t: l, i18n} = useLingui()
   const name = useOfficialMiniName(mini)
   const Glyph = GLYPHS[mini.glyph]
+  const raised = useRaisedCard()
   return (
     <View style={[a.p_sm, {width}]}>
       <Button
         testID={`officialMiniCard-${mini.id}`}
         label={l`About ${name}`}
         onPress={onPreview}
-        style={[a.flex_col, a.align_stretch, a.justify_start, a.gap_sm]}>
+        style={[
+          a.flex_col,
+          a.align_stretch,
+          a.justify_start,
+          a.gap_sm,
+          raised && [a.flex_1, a.p_md, raised],
+        ]}>
         {({hovered, pressed}) => (
           <>
             <View

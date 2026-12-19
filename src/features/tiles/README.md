@@ -61,8 +61,10 @@ running tile instead of following the link.
 | `components/OfficialMinis.tsx` | the "mu official" section, an official mini's card and its sheet, and how one is opened |
 | `officialAdded.ts` | the official minis someone added to "Your minis", kept on the device |
 | `pinned.ts` | the minis pinned to the right column, up to ten, kept on the device |
-| `components/MinisMenu.tsx` | the side menu of the Minis tab in the experimental web build: all minis, our own pages, and the categories (`#/features/experimentalWeb`) |
-| `chosenCategory.ts` | the category that menu chose, which the Minis tab then shows in place of its row of chips |
+| `components/MinisMenu.tsx` | the side menu of the Minis tab in the experimental web build: Discover, then the minis someone has, most recently opened first (`#/features/experimentalWeb`) |
+| `components/MinisStage.tsx` | the room beside that menu, which the Minis tab's pages take whole, and the sheet an open mini sits on |
+| `minisView.ts` | whether the Minis tab shows Discover or all of someone's minis, which the menu chooses |
+| `search.ts` | what is typed in the top bar's "Search minis" box, which the Minis tab reads |
 | `categoryName.ts` | a category's name, translated where the app knows it |
 | `components/PinnedMinis.tsx` | the pinned minis' rows in the right column (`view/shell/desktop/ExperimentalColumn.tsx`) |
 | `player.ts` | web: which pinned mini plays, and whether in the column or in a window |

@@ -9,18 +9,22 @@ import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
+import {sanitizeHandle} from '#/lib/strings/handles'
 import {logger} from '#/logger'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonText} from '#/components/Button'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/CircleInfo'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {usePostTile} from '../actions'
 import {fetchIsTrustedTile, useTileAuthor} from '../author'
+import {MinisStageSheet, useMinisStage} from '../components/MinisStage'
 import {TileActions} from '../components/TileActions'
 import {TileAuthorRow} from '../components/TileAuthor'
+import {TileIcon} from '../components/TileIcon'
 import {TileInvite} from '../components/TileInvite'
 import {TileRunner} from '../components/TileRunner'
 import {useIsScreenFocused} from '../focus'
@@ -45,6 +49,11 @@ const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
  * The same rules decide whether the tile runs as in a post: not while tiles
  * are paused, and only if its author is one of our verified accounts, which
  * is checked afresh every time the page is opened.
+ *
+ * EUROSKY: in the tabbed shell of the experimental web build the tile is on
+ * the stage (`MinisStage`): the whole area beside the side menu, with what
+ * can be done with the tile in the stage's header and what it says of
+ * itself in a panel beside it.
  */
 export function TileAppScreen({
   route,
@@ -55,6 +64,33 @@ export function TileAppScreen({
   const {data: record, isLoading, isError} = useTileRecordQuery(uri)
   const title = record?.manifest.name || record?.manifest.short_name || l`Mini`
   useSetTitle(record ? title : undefined)
+  const stage = useMinisStage()
+
+  if (stage) {
+    return (
+      <Layout.Screen testID="tileAppScreen" noCenterBorders>
+        {record ? (
+          <TileApp key={record.ref.uri} record={record} title={title} staged />
+        ) : (
+          <MinisStageSheet icon={<TileIcon loading size={36} />} title={title}>
+            {isLoading ? (
+              <View style={[a.p_2xl, a.align_center]}>
+                <Loader size="lg" />
+              </View>
+            ) : (
+              <Notice>
+                <NoticeText>
+                  <Trans>
+                    This mini can't be found. Its author may have removed it.
+                  </Trans>
+                </NoticeText>
+              </Notice>
+            )}
+          </MinisStageSheet>
+        )}
+      </Layout.Screen>
+    )
+  }
 
   return (
     <Layout.Screen testID="tileAppScreen">
@@ -86,7 +122,16 @@ export function TileAppScreen({
   )
 }
 
-function TileApp({record, title}: {record: TileRecord; title: string}) {
+function TileApp({
+  record,
+  title,
+  staged = false,
+}: {
+  record: TileRecord
+  title: string
+  /** On the stage of the tabbed shell, and not in the center column. */
+  staged?: boolean
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const appviewClient = useAppviewClient()
@@ -100,6 +145,9 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
   const [error, setError] = useState(false)
   // Bumped by "Try again", so the runner mounts afresh.
   const [attempt, setAttempt] = useState(0)
+  const stage = useMinisStage()
+  // The panel that says what the tile is, beside it where there is room.
+  const [about, setAbout] = useState(true)
 
   /*
    * Whether the author is verified is asked every time the page is opened,
@@ -125,15 +173,8 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
     setError(true)
   }
 
-  return (
-    <View>
-      {/*
-       * Above the tile, where a post names its author. The row keeps its
-       * height while the profile loads, so the tile does not jump.
-       */}
-      <View style={[a.flex_row, a.px_lg, a.py_md, {minHeight: AUTHOR_HEIGHT}]}>
-        {author && <TileAuthorRow author={author} />}
-      </View>
+  const tile = (
+    <>
       {!policy.enabled ? (
         <Notice>
           <NoticeText>
@@ -193,6 +234,103 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
           onError={onError}
         />
       )}
+    </>
+  )
+  const says =
+    typeof description === 'string' && description.trim()
+      ? description.trim()
+      : undefined
+
+  if (staged && stage) {
+    const handle = author?.profile.handle
+    // The panel goes under the tile in a stage too narrow for the two.
+    const beside = stage.width >= 800
+    return (
+      <MinisStageSheet
+        testID="tileStage"
+        icon={<TileIcon record={record} author={author} size={36} />}
+        title={title}
+        bylineText={handle ? sanitizeHandle(handle, '@') : undefined}
+        actions={
+          <>
+            <TileActions
+              uri={uri}
+              name={title}
+              handle={handle}
+              onPost={() => void postTile(uri)}
+            />
+            <Button
+              testID="tileStageAboutBtn"
+              label={about ? l`Hide what ${title} is` : l`About ${title}`}
+              size="small"
+              color={about ? 'primary_subtle' : 'secondary'}
+              shape="round"
+              aria-pressed={about}
+              onPress={() => setAbout(shown => !shown)}>
+              <ButtonIcon icon={InfoIcon} />
+            </Button>
+          </>
+        }>
+        <View
+          style={[
+            a.flex_1,
+            a.justify_center,
+            a.gap_2xl,
+            a.p_2xl,
+            beside ? [a.flex_row, a.align_start] : a.align_center,
+            t.atoms.bg_contrast_25,
+          ]}>
+          <View style={[a.w_full, {maxWidth: 460}]}>{tile}</View>
+          {about ? (
+            <View
+              testID="tileStageAbout"
+              style={[
+                a.w_full,
+                a.gap_md,
+                a.p_lg,
+                a.border,
+                a.rounded_lg,
+                t.atoms.bg,
+                t.atoms.border_contrast_low,
+                {maxWidth: beside ? 320 : 460},
+              ]}>
+              <Text style={[a.text_md, a.font_bold]}>
+                <Trans>About this mini</Trans>
+              </Text>
+              {author ? (
+                <View style={[a.flex_row]}>
+                  <TileAuthorRow author={author} />
+                </View>
+              ) : null}
+              {says ? (
+                <Text
+                  emoji
+                  selectable
+                  style={[
+                    a.text_md,
+                    a.leading_snug,
+                    t.atoms.text_contrast_high,
+                  ]}>
+                  {says}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </MinisStageSheet>
+    )
+  }
+
+  return (
+    <View>
+      {/*
+       * Above the tile, where a post names its author. The row keeps its
+       * height while the profile loads, so the tile does not jump.
+       */}
+      <View style={[a.flex_row, a.px_lg, a.py_md, {minHeight: AUTHOR_HEIGHT}]}>
+        {author && <TileAuthorRow author={author} />}
+      </View>
+      {tile}
 
       {/* Under the tile, where a post has its controls. */}
       <TileActions
@@ -202,7 +340,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
         onPost={() => void postTile(uri)}
         style={[a.px_lg, a.py_md]}
       />
-      {typeof description === 'string' && description.trim() ? (
+      {says ? (
         <Text
           emoji
           selectable
@@ -213,7 +351,7 @@ function TileApp({record, title}: {record: TileRecord; title: string}) {
             a.leading_snug,
             t.atoms.text_contrast_high,
           ]}>
-          {description.trim()}
+          {says}
         </Text>
       ) : null}
 

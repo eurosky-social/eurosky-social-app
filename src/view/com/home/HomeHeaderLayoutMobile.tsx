@@ -28,6 +28,7 @@ import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
 import {IS_DEV, IS_LIQUID_GLASS, IS_NATIVE} from '#/env'
+import {useTabbedShell} from '#/features/experimentalWeb/shell'
 
 export function HomeHeaderLayoutMobile({
   children,
@@ -45,6 +46,12 @@ export function HomeHeaderLayoutMobile({
   const haptics = useHaptics()
   const {navigate} = useNavigation<NavigationProp>()
   const {gtMobile} = useBreakpoints()
+  /*
+   * EUROSKY: the tabbed shell of the experimental web build has the logo in
+   * its top bar, whose account button opens the menu, so this header is
+   * the feed tabs alone and starts under that bar.
+   */
+  const tabbed = useTabbedShell()
 
   /*
    * On tablets, stay inside the center column like `NativeCenterBorders`, so
@@ -69,7 +76,7 @@ export function HomeHeaderLayoutMobile({
           a.fixed,
           a.z_10,
           t.atoms.bg,
-          {top: 0},
+          {top: Layout.STICKY_TOP},
           widthStyle,
           /*
            * Native extends the header under the status bar. Eurosky fork: on
@@ -80,50 +87,52 @@ export function HomeHeaderLayoutMobile({
           headerMinimalShellTransform,
         ]}
         onLayout={onLayout}>
-        <Layout.Header.Outer noBottomBorder>
-          <Layout.Header.Slot>
-            <Layout.Header.MenuButton />
-          </Layout.Header.Slot>
+        {!tabbed && (
+          <Layout.Header.Outer noBottomBorder>
+            <Layout.Header.Slot>
+              <Layout.Header.MenuButton />
+            </Layout.Header.Slot>
 
-          <View style={[a.flex_1, a.align_center]}>
-            <PressableScale
-              targetScale={0.9}
-              onPress={() => {
-                if (IS_DEV) {
-                  navigate('Debug')
-                } else {
-                  haptics.tap()
-                  emitSoftReset()
-                }
-              }}>
-              <Logo width={30} />
-            </PressableScale>
-          </View>
-
-          <Layout.Header.Slot>
-            {hasSession && (
-              <Link
-                testID="viewHeaderHomeFeedPrefsBtn"
-                to={{screen: 'Feeds'}}
-                hitSlop={HITSLOP_10}
-                label={_(msg`View your feeds and explore more`)}
-                size="small"
-                variant="ghost"
-                color="secondary"
-                shape="square"
+            <View style={[a.flex_1, a.align_center]}>
+              <PressableScale
+                targetScale={0.9}
                 onPress={() => {
-                  ax.metric('nav:click', {item: 'feeds', surface: 'topBar'})
-                }}
-                style={[
-                  a.justify_center,
-                  {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET},
-                  a.bg_transparent,
-                ]}>
-                <ButtonIcon icon={FeedsIcon} size="lg" />
-              </Link>
-            )}
-          </Layout.Header.Slot>
-        </Layout.Header.Outer>
+                  if (IS_DEV) {
+                    navigate('Debug')
+                  } else {
+                    haptics.tap()
+                    emitSoftReset()
+                  }
+                }}>
+                <Logo width={30} />
+              </PressableScale>
+            </View>
+
+            <Layout.Header.Slot>
+              {hasSession && (
+                <Link
+                  testID="viewHeaderHomeFeedPrefsBtn"
+                  to={{screen: 'Feeds'}}
+                  hitSlop={HITSLOP_10}
+                  label={_(msg`View your feeds and explore more`)}
+                  size="small"
+                  variant="ghost"
+                  color="secondary"
+                  shape="square"
+                  onPress={() => {
+                    ax.metric('nav:click', {item: 'feeds', surface: 'topBar'})
+                  }}
+                  style={[
+                    a.justify_center,
+                    {marginRight: -Layout.BUTTON_VISUAL_ALIGNMENT_OFFSET},
+                    a.bg_transparent,
+                  ]}>
+                  <ButtonIcon icon={FeedsIcon} size="lg" />
+                </Link>
+              )}
+            </Layout.Header.Slot>
+          </Layout.Header.Outer>
+        )}
         {children}
       </Animated.View>
     </>

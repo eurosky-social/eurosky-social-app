@@ -1,5 +1,5 @@
 import {useCallback} from 'react'
-import {View} from 'react-native'
+import {useWindowDimensions, View} from 'react-native'
 import {type ReanimatedScrollEvent} from 'react-native-reanimated/lib/typescript/hook/commonTypes'
 import {type ScreenLayoutArgs, useIsFocused} from '@react-navigation/native'
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack'
@@ -16,6 +16,11 @@ import {CENTER_COLUMN_WIDTH, SCROLLBAR_OFFSET} from '#/components/Layout'
 import {LockScroll} from '#/components/LockScroll'
 import {useAgeAssurance} from '#/ageAssurance'
 import {IS_WEB} from '#/env'
+import {
+  MENU_ICONS_WIDTH,
+  useTabbedLayout,
+} from '#/features/experimentalWeb/shell'
+import {PageBackdrop} from '#/features/experimentalWeb/shell/Sheet'
 import {ChatList, Header as ChatListHeader} from '../../ChatList'
 import {SplitViewProvider} from './context'
 import {splitViewLeftScroll} from './leftColumnScroll'
@@ -87,61 +92,78 @@ function MessagesSplitViewLayoutInner({
 
   const leftColumnWidth = 360
 
-  const rightColumnWidth =
-    CENTER_COLUMN_WIDTH - (centerColumnOffset ? halfLeftNavWidth + 30 : 0)
+  /*
+   * EUROSKY: in the tabbed shell the side menu is a strip of icons at the
+   * window's edge on these screens, and the two columns sit in the middle
+   * of the rest, the right one as wide as the room allows.
+   */
+  const tabbed = useTabbedLayout()
+  const {width: windowWidth} = useWindowDimensions()
+  const rightColumnWidth = tabbed
+    ? Math.min(
+        CENTER_COLUMN_WIDTH,
+        windowWidth - MENU_ICONS_WIDTH - leftColumnWidth - 32,
+      )
+    : CENTER_COLUMN_WIDTH - (centerColumnOffset ? halfLeftNavWidth + 30 : 0)
 
   const containerWidth = leftColumnWidth + rightColumnWidth
 
   return (
-    <View
-      style={[
-        a.flex_1,
-        a.flex_row,
-        a.mx_auto,
-        {maxWidth: containerWidth},
-        {
-          transform: [
-            {
-              translateX: centerColumnOffset
-                ? halfLeftNavWidth
-                : halfLeftNavWidth / 2,
-            },
-            {translateX: web(SCROLLBAR_OFFSET) ?? 0},
-          ],
-        },
-      ]}>
-      {isFocused && <LockScroll />}
-      <SplitViewProvider side="left">
-        <View
-          style={[
-            a.border_l,
-            t.atoms.border_contrast_low,
-            {width: leftColumnWidth},
-          ]}>
-          <ChatListHeader
-            newChatControl={newChatControl}
-            chatStatus={chatStatus}
-          />
-          <ScrollProvider onScroll={onLeftColumnScroll}>
-            <ChatList
+    <>
+      {tabbed && <PageBackdrop />}
+      <View
+        style={[
+          a.flex_1,
+          a.flex_row,
+          a.mx_auto,
+          {maxWidth: containerWidth},
+          tabbed && t.atoms.bg,
+          {
+            transform: [
+              {
+                translateX: tabbed
+                  ? MENU_ICONS_WIDTH / 2
+                  : centerColumnOffset
+                    ? halfLeftNavWidth
+                    : halfLeftNavWidth / 2,
+              },
+              {translateX: web(SCROLLBAR_OFFSET) ?? 0},
+            ],
+          },
+        ]}>
+        {isFocused && <LockScroll />}
+        <SplitViewProvider side="left">
+          <View
+            style={[
+              a.border_l,
+              t.atoms.border_contrast_low,
+              {width: leftColumnWidth},
+            ]}>
+            <ChatListHeader
               newChatControl={newChatControl}
-              selectedChat={selectedChat}
               chatStatus={chatStatus}
             />
-          </ScrollProvider>
-          <NewChat onNewChat={onNewChat} control={newChatControl} />
-        </View>
-      </SplitViewProvider>
-      <SplitViewProvider side="right">
-        <View
-          style={[
-            a.border_x,
-            t.atoms.border_contrast_low,
-            {width: rightColumnWidth},
-          ]}>
-          {children}
-        </View>
-      </SplitViewProvider>
-    </View>
+            <ScrollProvider onScroll={onLeftColumnScroll}>
+              <ChatList
+                newChatControl={newChatControl}
+                selectedChat={selectedChat}
+                chatStatus={chatStatus}
+              />
+            </ScrollProvider>
+            <NewChat onNewChat={onNewChat} control={newChatControl} />
+          </View>
+        </SplitViewProvider>
+        <SplitViewProvider side="right">
+          <View
+            style={[
+              a.border_x,
+              t.atoms.border_contrast_low,
+              {width: rightColumnWidth},
+            ]}>
+            {children}
+          </View>
+        </SplitViewProvider>
+      </View>
+    </>
   )
 }

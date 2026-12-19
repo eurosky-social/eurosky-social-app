@@ -133,7 +133,11 @@ let SearchResults = ({
       key={tabShape}
       onPageSelected={onPageSelected}
       renderTabBar={props => (
-        <Layout.Center style={[a.z_10, web([a.sticky, {top: headerHeight}])]}>
+        <Layout.Center
+          style={[
+            a.z_10,
+            web([a.sticky, {top: Layout.stickyTopPlus(headerHeight)}]),
+          ]}>
           <TabBar items={sections.map(section => section.title)} {...props} />
         </Layout.Center>
       )}

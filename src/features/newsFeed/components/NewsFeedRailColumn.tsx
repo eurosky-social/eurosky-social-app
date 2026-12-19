@@ -5,7 +5,9 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import {atoms as a, tokens, useGutters, useLayoutBreakpoints, web} from '#/alf'
-import {CENTER_COLUMN_OFFSET, CENTER_COLUMN_WIDTH} from '#/components/Layout'
+import {CENTER_COLUMN_WIDTH, useCenterColumnOffset} from '#/components/Layout'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {useTabbedLayout} from '#/features/experimentalWeb/shell'
 import {NewsFeedRightRail} from './NewsFeedRightRail'
 
 /**
@@ -35,11 +37,21 @@ export function NewsFeedRailColumn({
   onSelectInterest: (interestId: string | undefined) => void
 }) {
   const gutters = useGutters(['base', 0, 'base', 'wide'])
-  const {centerColumnOffset} = useLayoutBreakpoints()
-  const width = centerColumnOffset ? 250 : 300
+  const {centerColumnOffset: narrow} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
+  // EUROSKY: the tabbed shell says how wide its right column is.
+  const tabbed = useTabbedLayout()
+  const width = tabbed?.rightColumnWidth || (narrow ? 250 : 300)
   /* Follows the pinned block up, so no gap opens above the column. */
   const pinStyle = useAnimatedStyle(() => {
     const pinnedAt = top + offset.get()
+    // EUROSKY: under the experimental web build's top bar, where there is one.
+    if (EXPERIMENTAL_WEB_ENABLED) {
+      return {
+        top: `calc(var(--shell-top, 0px) + ${pinnedAt}px)`,
+        maxHeight: `calc(100vh - var(--shell-top, 0px) - ${pinnedAt}px)`,
+      }
+    }
     return {top: pinnedAt, maxHeight: `calc(100vh - ${pinnedAt}px)`}
   })
 
@@ -55,9 +67,7 @@ export function NewsFeedRailColumn({
           width: width + gutters.paddingLeft + 2,
           transform: [
             {
-              translateX:
-                CENTER_COLUMN_WIDTH / 2 +
-                (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+              translateX: CENTER_COLUMN_WIDTH / 2 + centerColumnOffset,
             },
             ...a.scrollbar_offset.transform,
           ],

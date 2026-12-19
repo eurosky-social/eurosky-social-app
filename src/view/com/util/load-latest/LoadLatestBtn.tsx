@@ -12,10 +12,14 @@ import {useSession} from '#/state/session'
 import {atoms as a, useLayoutBreakpoints, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {ArrowTop_Stroke2_Corner0_Rounded as ArrowIcon} from '#/components/icons/Arrow'
-import {CENTER_COLUMN_OFFSET, CENTER_COLUMN_WIDTH} from '#/components/Layout'
+import {
+  CENTER_COLUMN_OFFSET,
+  CENTER_COLUMN_WIDTH,
+  useCenterColumnOffset,
+} from '#/components/Layout'
 import {SubtleHover} from '#/components/SubtleHover'
 import {IS_NATIVE} from '#/env'
-import {useTabbedShell} from '#/features/experimentalWeb/shell'
+import {useTabbedLayout} from '#/features/experimentalWeb/shell'
 
 export function LoadLatestBtn({
   onPress,
@@ -41,10 +45,12 @@ export function LoadLatestBtn({
 
   /*
    * Move the button inline if it starts overlapping the left nav. EUROSKY:
-   * always inline beside the tabs of the experimental web build, where the
-   * side menu ends just short of the center column.
+   * always inline in the tabbed shell of the experimental web build, where
+   * the side menu ends just short of the center column, and the column sits
+   * where that shell puts it.
    */
-  const tabbed = useTabbedShell()
+  const tabbed = useTabbedLayout()
+  const tabbedOffset = useCenterColumnOffset()
   const isTallViewport = useMediaQuery({minHeight: 700}) && !tabbed
 
   // Adjust height of the fab if we have a session only on mobile web. If we don't have a session, we want to adjust
@@ -74,6 +80,12 @@ export function LoadLatestBtn({
          * Always inline on native: the native left nav is a scroll view drawn
          * above the screen, so it would swallow taps on the out-of-line spot.
          */
+        tabbed &&
+          tabbed.menu !== 'none' && {
+            left: web(
+              `calc(50vw - ${INLINE_FROM_CENTER}px + ${tabbedOffset}px)`,
+            ),
+          },
         IS_NATIVE &&
           (isTablet || isDesktop) && {
             left: windowWidth / 2 - INLINE_FROM_CENTER,
