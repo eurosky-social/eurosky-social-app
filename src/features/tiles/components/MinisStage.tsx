@@ -59,6 +59,7 @@ export function MinisStageSheet({
   title,
   bylineText,
   actions,
+  fill = false,
   children,
 }: {
   testID?: string
@@ -69,6 +70,12 @@ export function MinisStageSheet({
   bylineText?: React.ReactNode
   /** What can be done with the mini, before the button that closes it. */
   actions?: React.ReactNode
+  /**
+   * The sheet is exactly as tall as the window leaves, and not taller with
+   * what is on it, so that a mini under the header can be given all of the
+   * rest (`flex_1`) and never sets the page scrolling.
+   */
+  fill?: boolean
   children: React.ReactNode
 }) {
   const {t: l} = useLingui()
@@ -94,7 +101,10 @@ export function MinisStageSheet({
             borderColor: colours.line,
             backgroundColor: colours.sheet,
           },
-          web({minHeight: VIEWPORT_HEIGHT, boxShadow: colours.sheetShadow}),
+          web({
+            [fill ? 'height' : 'minHeight']: VIEWPORT_HEIGHT,
+            boxShadow: colours.sheetShadow,
+          }),
         ]}>
         <View
           style={[

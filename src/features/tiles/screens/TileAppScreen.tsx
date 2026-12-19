@@ -13,12 +13,13 @@ import {sanitizeHandle} from '#/lib/strings/handles'
 import {logger} from '#/logger'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/CircleInfo'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {useShellColours} from '#/features/experimentalWeb/shell'
 import {usePostTile} from '../actions'
 import {fetchIsTrustedTile, useTileAuthor} from '../author'
 import {MinisStageSheet, useMinisStage} from '../components/MinisStage'
@@ -34,6 +35,8 @@ import {useTilesPolicy} from '../policy'
 import {noteTileOpened} from '../recent'
 import {type TileRecord} from '../resolve'
 
+/** How wide the stage's "About this mini" panel is, at the most. */
+const ABOUT_WIDTH = 320
 /** The author row's height: its 42px avatar and the padding around it. */
 const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
 
@@ -51,9 +54,10 @@ const AUTHOR_HEIGHT = 42 + 2 * a.py_md.paddingTop
  * is checked afresh every time the page is opened.
  *
  * EUROSKY: in the tabbed shell of the experimental web build the tile is on
- * the stage (`MinisStage`): the whole area beside the side menu, with what
- * can be done with the tile in the stage's header and what it says of
- * itself in a panel beside it.
+ * the stage (`MinisStage`) and has all of it: the whole area beside the
+ * side menu, under the stage's header, which holds what can be done with
+ * the tile. What the tile says of itself is in a panel that the header's
+ * "About" button brings out.
  */
 export function TileAppScreen({
   route,
@@ -146,8 +150,14 @@ function TileApp({
   // Bumped by "Try again", so the runner mounts afresh.
   const [attempt, setAttempt] = useState(0)
   const stage = useMinisStage()
-  // The panel that says what the tile is, beside it where there is room.
-  const [about, setAbout] = useState(true)
+  const colours = useShellColours()
+  /*
+   * The panel that says what the tile is. It is put away to start with, so
+   * that the tile has the whole stage.
+   */
+  const [about, setAbout] = useState(false)
+  // How tall the stage is under its header, which the tile fills.
+  const [room, setRoom] = useState(0)
 
   /*
    * Whether the author is verified is asked every time the page is opened,
@@ -231,6 +241,7 @@ function TileApp({
           key={`${uri}#${attempt}`}
           uri={uri}
           title={title}
+          fill={staged && room > 0 ? room : undefined}
           onError={onError}
         />
       )}
@@ -243,10 +254,14 @@ function TileApp({
 
   if (staged && stage) {
     const handle = author?.profile.handle
-    // The panel goes under the tile in a stage too narrow for the two.
+    /*
+     * The panel stands beside the tile, which gives up that much width, and
+     * lies over its corner in a stage too narrow for the two.
+     */
     const beside = stage.width >= 800
     return (
       <MinisStageSheet
+        fill
         testID="tileStage"
         icon={<TileIcon record={record} author={author} size={36} />}
         title={title}
@@ -271,28 +286,37 @@ function TileApp({
             </Button>
           </>
         }>
-        <View
-          style={[
-            a.flex_1,
-            a.justify_center,
-            a.gap_2xl,
-            a.p_2xl,
-            beside ? [a.flex_row, a.align_start] : a.align_center,
-            t.atoms.bg_contrast_25,
-          ]}>
-          <View style={[a.w_full, {maxWidth: 460}]}>{tile}</View>
+        <View style={[a.flex_1, a.flex_row, t.atoms.bg_contrast_25]}>
+          <View
+            style={[a.flex_1, {minWidth: 0}]}
+            onLayout={e => setRoom(Math.floor(e.nativeEvent.layout.height))}>
+            {room > 0 ? tile : null}
+          </View>
           {about ? (
             <View
               testID="tileStageAbout"
               style={[
-                a.w_full,
                 a.gap_md,
                 a.p_lg,
-                a.border,
-                a.rounded_lg,
                 t.atoms.bg,
                 t.atoms.border_contrast_low,
-                {maxWidth: beside ? 320 : 460},
+                beside
+                  ? [a.border_l, {width: ABOUT_WIDTH}]
+                  : [
+                      a.absolute,
+                      a.z_10,
+                      a.border,
+                      a.rounded_lg,
+                      {
+                        top: a.p_md.padding,
+                        right: a.p_md.padding,
+                        width: Math.min(
+                          ABOUT_WIDTH,
+                          stage.width - 2 * a.p_md.padding,
+                        ),
+                      },
+                      web({boxShadow: colours.cardShadow}),
+                    ],
               ]}>
               <Text style={[a.text_md, a.font_bold]}>
                 <Trans>About this mini</Trans>
