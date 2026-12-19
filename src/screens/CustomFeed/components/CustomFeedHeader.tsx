@@ -199,7 +199,11 @@ export function CustomFeedHeader({
   return (
     <>
       <Layout.Center
-        style={[t.atoms.bg, a.z_10, web([a.sticky, a.z_10, {top: 0}])]}>
+        style={[
+          t.atoms.bg,
+          a.z_10,
+          web([a.sticky, a.z_10, {top: Layout.STICKY_TOP}]),
+        ]}>
         <Layout.Header.Outer>
           <Layout.Header.BackButton />
           <Layout.Header.Content align="left">

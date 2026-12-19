@@ -12,7 +12,7 @@ import {stopMini} from './player'
  * (`recent.ts`): an install is a public record, and what someone keeps at
  * hand is not anyone else's to read.
  */
-export const MAX_PINNED = 6
+export const MAX_PINNED = 10
 
 const listeners = new Set<() => void>()
 let cached: string[] | undefined

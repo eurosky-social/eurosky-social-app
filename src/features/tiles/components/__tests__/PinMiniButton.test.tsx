@@ -2,7 +2,7 @@ import {render} from '@testing-library/react-native'
 
 const mockUsePinnedTiles = jest.fn(() => [] as string[])
 jest.mock('../../pinned', () => ({
-  MAX_PINNED: 6,
+  MAX_PINNED: 10,
   pinTile: jest.fn(),
   unpinTile: jest.fn(),
   usePinnedTiles: () => mockUsePinnedTiles(),

@@ -104,7 +104,8 @@ function SortedPostQuotes({
     <Pager
       onPageSelected={setActiveTab}
       renderTabBar={props => (
-        <Layout.Center style={[a.z_10, web([a.sticky, {top: 0}])]}>
+        <Layout.Center
+          style={[a.z_10, web([a.sticky, {top: Layout.STICKY_TOP}])]}>
           {header}
           <TabBar items={sections.map(section => section.title)} {...props} />
         </Layout.Center>

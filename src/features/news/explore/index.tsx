@@ -232,7 +232,11 @@ export function NewsExploreScreen(
        * above the scroll view is enough to stay put. */}
       <View
         pointerEvents="box-none"
-        style={[web([a.sticky, {top: 0}]), native(a.overflow_hidden), a.z_10]}>
+        style={[
+          web([a.sticky, {top: Layout.STICKY_TOP}]),
+          native(a.overflow_hidden),
+          a.z_10,
+        ]}>
         <Animated.View style={titleCollapse.blockStyle}>
           <View onLayout={titleCollapse.onTitleLayout}>
             <NewsHubHeader active="news">

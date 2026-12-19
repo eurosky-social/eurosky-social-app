@@ -21,7 +21,7 @@ import {
 import {AppLanguageDropdown} from '#/components/AppLanguageDropdown'
 import {ButtonIcon, ButtonText} from '#/components/Button'
 import {Message_Stroke2_Corner0_Rounded as Message} from '#/components/icons/Message'
-import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
+import {CENTER_COLUMN_WIDTH, useCenterColumnOffset} from '#/components/Layout'
 import {InlineLinkText, Link} from '#/components/Link'
 import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
@@ -32,6 +32,11 @@ import {
   AppQrCard,
 } from '#/features/appQrCard'
 import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {
+  COLUMN_GAP,
+  shellTabOf,
+  useTabbedLayout,
+} from '#/features/experimentalWeb/shell'
 import {FrontpageRightRail} from '#/features/frontpages/components/FrontpageRightRail'
 import {NewsroomRightRail as LegacyFrontpageRightRail} from '#/features/frontpages/legacy/NewsroomRightRail'
 import {NewsArticleRightRail} from '#/features/news/article/NewsArticleRightRail'
@@ -48,7 +53,19 @@ export function DesktopRightNav({
   const t = useTheme()
   const {_} = useLingui()
   const {hasSession} = useSession()
-  const gutters = useGutters(['base', 0, 'base', 'wide'])
+  const shellGutters = useGutters(['base', 0, 'base', 'wide'])
+  /*
+   * EUROSKY: in the tabbed shell of the experimental web build the column
+   * starts under the top bar, level with the sheet beside it and a set gap
+   * away from it, and the Minis tab has no right column at all: a mini
+   * gets the room.
+   */
+  const tabbed = useTabbedLayout()
+  const gutters = tabbed
+    ? {...shellGutters, paddingTop: 0, paddingLeft: COLUMN_GAP}
+    : shellGutters
+  const top = tabbed ? tabbed.top : 0
+  const maxHeight = tabbed ? `calc(100vh - ${tabbed.top}px)` : '100vh'
   const frontpageView = useNavigationState(state =>
     state
       ? (getCurrentRoute(state).params as {view?: string} | undefined)?.view
@@ -60,8 +77,12 @@ export function DesktopRightNav({
     frontpageView !== 'conversation'
   const isSearchScreen = routeName === 'Search'
   const isMessagesRelatedScreen = routeName.startsWith('Messages')
-  const {rightNavVisible, centerColumnOffset, leftNavMinimal} =
-    useLayoutBreakpoints()
+  const {
+    rightNavVisible,
+    centerColumnOffset: narrow,
+    leftNavMinimal,
+  } = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {width: windowWidth} = useWindowDimensions()
   const [height, setHeight] = useState(0)
 
@@ -90,13 +111,26 @@ export function DesktopRightNav({
     isMessagesRelatedScreen ||
     isNewsExplore ||
     isPublicationSpread ||
-    isVideoMoments
+    isVideoMoments ||
+    (tabbed && shellTabOf(routeName) === 'minis')
   ) {
     return null
   }
 
-  const width = centerColumnOffset ? 250 : 300
-  const translateX = 300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
+  /*
+   * EUROSKY: the experimental web build's wider center column leaves the
+   * right column less than its 300 in a window just past the breakpoint.
+   */
+  const roomAtTheSide =
+    windowWidth / 2 - CENTER_COLUMN_WIDTH / 2 - gutters.paddingLeft - 12
+  const width = tabbed
+    ? tabbed.rightColumnWidth
+    : narrow
+      ? 250
+      : EXPERIMENTAL_WEB_ENABLED
+        ? Math.max(250, Math.min(300, roomAtTheSide))
+        : 300
+  const translateX = CENTER_COLUMN_WIDTH / 2 + centerColumnOffset
   const outerWidth = width + gutters.paddingLeft + 2
 
   /*
@@ -144,13 +178,13 @@ export function DesktopRightNav({
             left: '50%',
             transform: [
               {
-                translateX:
-                  300 + (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0),
+                translateX,
               },
               ...a.scrollbar_offset.transform,
             ],
             width: width + gutters.paddingLeft + 2,
-            maxHeight: '100vh',
+            top,
+            maxHeight,
           }),
         ]}>
         <ScrollView showsVerticalScrollIndicator={false}>
@@ -175,10 +209,12 @@ export function DesktopRightNav({
            * Compensate for the right padding above (2px) to retain intended width.
            */
           width: outerWidth,
-          maxHeight: '100vh',
+          top,
+          maxHeight,
         }),
       ]}>
-      {!isSearchScreen && <DesktopSearch />}
+      {/* EUROSKY: the tabbed shell has the search box in its top bar. */}
+      {!isSearchScreen && !tabbed && <DesktopSearch />}
 
       {EXPERIMENTAL_WEB_ENABLED ? (
         hasSession && <ExperimentalColumn />

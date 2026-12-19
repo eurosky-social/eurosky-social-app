@@ -12,9 +12,14 @@ import {useSession} from '#/state/session'
 import {atoms as a, useLayoutBreakpoints, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {ArrowTop_Stroke2_Corner0_Rounded as ArrowIcon} from '#/components/icons/Arrow'
-import {CENTER_COLUMN_OFFSET} from '#/components/Layout'
+import {
+  CENTER_COLUMN_OFFSET,
+  CENTER_COLUMN_WIDTH,
+  useCenterColumnOffset,
+} from '#/components/Layout'
 import {SubtleHover} from '#/components/SubtleHover'
 import {IS_NATIVE} from '#/env'
+import {useTabbedLayout} from '#/features/experimentalWeb/shell'
 
 export function LoadLatestBtn({
   onPress,
@@ -38,8 +43,15 @@ export function LoadLatestBtn({
     onOut: onHoverOut,
   } = useInteractionState()
 
-  // move button inline if it starts overlapping the left nav
-  const isTallViewport = useMediaQuery({minHeight: 700})
+  /*
+   * Move the button inline if it starts overlapping the left nav. EUROSKY:
+   * always inline in the tabbed shell of the experimental web build, where
+   * the side menu ends just short of the center column, and the column sits
+   * where that shell puts it.
+   */
+  const tabbed = useTabbedLayout()
+  const tabbedOffset = useCenterColumnOffset()
+  const isTallViewport = useMediaQuery({minHeight: 700}) && !tabbed
 
   // Adjust height of the fab if we have a session only on mobile web. If we don't have a session, we want to adjust
   // it on both tablet and mobile since we are showing the bottom bar (see createNativeStackNavigatorWithAuth)
@@ -68,7 +80,16 @@ export function LoadLatestBtn({
          * Always inline on native: the native left nav is a scroll view drawn
          * above the screen, so it would swallow taps on the out-of-line spot.
          */
-        IS_NATIVE && (isTablet || isDesktop) && {left: windowWidth / 2 - 282},
+        tabbed &&
+          tabbed.menu !== 'none' && {
+            left: web(
+              `calc(50vw - ${INLINE_FROM_CENTER}px + ${tabbedOffset}px)`,
+            ),
+          },
+        IS_NATIVE &&
+          (isTablet || isDesktop) && {
+            left: windowWidth / 2 - INLINE_FROM_CENTER,
+          },
         bottomPosition,
         showBottomBar && fabMinimalShellTransform,
       ]}>
@@ -107,14 +128,19 @@ export function LoadLatestBtn({
   )
 }
 
+/** How far left of the window's middle the button sits: 18 inside the column. */
+const INLINE_FROM_CENTER = CENTER_COLUMN_WIDTH / 2 - 18
+
 const styles = StyleSheet.create({
   loadLatestInline: {
-    left: web('calc(50vw - 282px)'),
+    left: web(`calc(50vw - ${INLINE_FROM_CENTER}px)`),
   },
   loadLatestInlineOffset: {
-    left: web(`calc(50vw - 282px + ${CENTER_COLUMN_OFFSET}px)`),
+    left: web(
+      `calc(50vw - ${INLINE_FROM_CENTER}px + ${CENTER_COLUMN_OFFSET}px)`,
+    ),
   },
   loadLatestOutOfLine: {
-    left: web('calc(50vw - 382px)'),
+    left: web(`calc(50vw - ${INLINE_FROM_CENTER + 100}px)`),
   },
 })

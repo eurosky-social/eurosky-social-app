@@ -19,6 +19,7 @@ jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({transform: []})}),
   tokens: {space: {lg: 16}},
   useGutters: () => ({paddingBottom: 0, paddingLeft: 16}),
+  useBreakpoints: () => ({gtMobile: true}),
   useLayoutBreakpoints: () => ({rightNavVisible: true}),
   useTheme: () => ({atoms: {}}),
   web: () => ({}),
@@ -65,7 +66,10 @@ jest.mock('#/components/Button', () => ({
   ButtonText: ({children}: {children: React.ReactNode}) => children,
   ButtonIcon: () => null,
 }))
-jest.mock('#/components/Layout', () => ({CENTER_COLUMN_OFFSET: 0}))
+jest.mock('#/components/Layout', () => ({
+  CENTER_COLUMN_WIDTH: 600,
+  useCenterColumnOffset: () => 0,
+}))
 jest.mock('#/components/Link', () => ({
   Link: ({children}: {children: React.ReactNode}) => children,
   InlineLinkText: ({children}: {children: React.ReactNode}) => children,

@@ -9,11 +9,13 @@ import {
   web,
 } from '#/alf'
 import {
-  CENTER_COLUMN_OFFSET,
   CENTER_COLUMN_WIDTH,
   SCROLLBAR_OFFSET,
+  useCenterColumnOffset,
 } from '#/components/Layout'
 import {IS_WEB} from '#/env'
+import {useTabbedShell} from '#/features/experimentalWeb/shell'
+import {Sheet, SheetCover} from '#/features/experimentalWeb/shell/Sheet'
 
 /** Breathing room between the spread and the window's right edge. */
 const EDGE_GUTTER = 40
@@ -32,7 +34,8 @@ const MAX_SPREAD_WIDTH = 1500
  * column and its bands stack.
  */
 export function useExploreSpread() {
-  const {rightNavVisible, centerColumnOffset} = useLayoutBreakpoints()
+  const {rightNavVisible} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {width: windowWidth} = useWindowDimensions()
   const wide = IS_WEB && rightNavVisible
 
@@ -42,10 +45,7 @@ export function useExploreSpread() {
    * spread's to use.
    */
   const available =
-    windowWidth / 2 +
-    CENTER_COLUMN_WIDTH / 2 -
-    EDGE_GUTTER -
-    (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0)
+    windowWidth / 2 + CENTER_COLUMN_WIDTH / 2 - EDGE_GUTTER - centerColumnOffset
   const width = wide
     ? Math.min(Math.max(available, CENTER_COLUMN_WIDTH), MAX_SPREAD_WIDTH)
     : CENTER_COLUMN_WIDTH
@@ -74,7 +74,7 @@ export function ExploreColumn({
   style?: React.ComponentProps<typeof View>['style']
 }) {
   const {gtMobile} = useBreakpoints()
-  const {centerColumnOffset} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {width, offset} = useExploreSpread()
 
   return (
@@ -86,7 +86,7 @@ export function ExploreColumn({
         {
           transform: [
             {translateX: offset},
-            {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},
+            {translateX: centerColumnOffset},
             {translateX: web(SCROLLBAR_OFFSET) ?? 0},
           ],
         },
@@ -139,10 +139,24 @@ export function ExploreHeaderOuter({children}: {children: React.ReactNode}) {
 export function ExploreSpreadBorders() {
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
-  const {centerColumnOffset} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const {width, offset} = useExploreSpread()
+  const tabbed = useTabbedShell()
 
   if (!gtMobile) return null
+
+  // EUROSKY: in the tabbed shell the spread lies on a sheet of its own width.
+  if (tabbed) {
+    return (
+      <>
+        <Sheet width={width + 2} translateX={offset + centerColumnOffset} />
+        <SheetCover
+          width={width + 2}
+          translateX={offset + centerColumnOffset}
+        />
+      </>
+    )
+  }
 
   return (
     <View
@@ -157,7 +171,7 @@ export function ExploreSpreadBorders() {
           transform: [
             {translateX: '-50%'},
             {translateX: offset},
-            {translateX: centerColumnOffset ? CENTER_COLUMN_OFFSET : 0},
+            {translateX: centerColumnOffset},
             ...a.scrollbar_offset.transform,
           ],
         }),
