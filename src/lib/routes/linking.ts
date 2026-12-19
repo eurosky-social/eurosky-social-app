@@ -10,6 +10,7 @@ import {
   type State,
 } from '#/lib/routes/types'
 import {CHAT_INVITE_CODE_REGEX} from '#/lib/strings/url-helpers'
+import {BRAND} from '#/config/brand'
 import {IS_NATIVE} from '#/env'
 import {panelAddress} from '#/features/mediaTime/panelAddress'
 import {stripWidgetTopicParams} from '#/features/trendingWidget/links'
@@ -31,7 +32,13 @@ const NATIVE_LINK_ACTION_CONFIG = {
 export const LINKING = {
   // TODO figure out what we are going to use
   // note: `bluesky://` is what is used in app.config.js
-  prefixes: ['bsky://', 'bluesky://', 'https://bsky.app'],
+  prefixes: [
+    'bsky://',
+    'bluesky://',
+    'https://bsky.app',
+    // EUROSKY: links to our own hosts, which Android and iOS hand to the app
+    ...BRAND.web.hosts.map(host => `https://${host}`),
+  ],
 
   getPathFromState(state: State) {
     // find the current node in the navigation tree
