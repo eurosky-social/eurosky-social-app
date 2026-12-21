@@ -7,7 +7,6 @@ import {type CacheStore} from '@expo/metro/metro-cache'
 import {type CustomResolver} from '@expo/metro/metro-resolver'
 import {getDefaultConfig} from '@expo/metro-config'
 import {existsSync} from 'node:fs'
-import {createRequire} from 'node:module'
 import path from 'node:path'
 import {getSentryExpoConfig} from '@sentry/react-native/metro.js'
 
