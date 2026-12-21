@@ -74,6 +74,8 @@ running tile instead of following the link.
 | `author.ts` | the author of a tile (the repo in its URI), the trust check, and the hook the card footer uses |
 | `attach.ts` | attaching a tile to a post draft, with the author check; used by the paste path, the toolbar button and a composer opened with a tile |
 | `mothership(.web).ts` | the page's one `TileMothership`, with a mu loader that resolves the PDS itself |
+| `space.ts` | tiles in spaces: who the viewer is for the loader (`useTileViewer`), whether this build runs them, and telling a refusal apart |
+| `spaceLoader(.web).ts` | web: loads a tile that is in a space, with the library's own AT loader and the viewer's session |
 | `sizing.ts` | the rendered height for a manifest's `sizing` and a card width, shared by web and native |
 | `host.ts` | the URL of the hosted page the native player loads (`@dasl/tile-host`) |
 | `components/TileCard.tsx` | the card, shared by the feed embed and the composer preview |
@@ -521,6 +523,80 @@ before.
 The native path does not go through it: the hosted page (`@dasl/tile-host`)
 runs the reference loader, which fetches from the PDS itself. Teaching the
 page a blob base URL is a change to that package.
+
+## Tiles in spaces
+
+A tile can be published in an AT
+[space](https://github.com/bluesky-social/proposals/tree/main/0016-permissioned-data),
+where only those the space lets in can read it. Its address is the space's,
+then its author and its record, with DIDs and never handles:
+`at:space/<authority>/<type>/<key>/<author>/ing.dasl.masl/<rkey>`
+(`parseSpaceTileUri` in `detect.ts`, which is `parseSpaceTileAddress` of
+`@dasl/tile-lexicon`). Nothing of such a tile is public: its author's PDS
+serves its record and its blobs only to a request that carries the viewer's
+credential for the space.
+
+This is a first step, and it is the web's:
+
+- **Where one opens.** On the tile's own page, with the space in the query:
+  `/<author DID>/app/<rkey>?space=<authority>/<type>/<key>`
+  (`tileUriFromAppRoute`). A `space` that makes no address names no tile; it
+  never falls back to the author's public tile of the same key.
+- **How it loads.** By the library's own path and none of mu's
+  (`spaceLoader.web.ts`): `ATTileLoader` of `@dasl/tile-loader/at`, let into
+  spaces by `spaceAuthorizer` of `@dasl/tile-loader/space`, which gets the
+  credential from the viewer's session and has the record proven by the
+  author's PDS. Record and blobs come from that PDS, with the credential,
+  and never through the blob CDN, which fetches without one and keeps what
+  it fetched for everyone. Requests are made with `cache: 'no-store'`, and
+  credentials are kept in memory, by session. The loader's pieces for spaces
+  are imported when the first such tile is opened, since they bring
+  `@atproto/lex-space` and a second copy of several `@atproto` packages.
+- **Who the viewer is** (`useTileViewer`). An account signed in through its
+  hosting provider (OAuth) is asked for as itself, if its session was
+  granted the scope to read tile spaces
+  (`space:ing.dasl.tiles?authority=*&collection=ing.dasl.masl&action=read`, which is
+  `tileSpaceScope({readOnly: true})` of `@dasl/tile-lexicon`; sign-in asks
+  for it when `oauth.scope` in `brand.json` has it). A session that was
+  never asked has no grant; it is refused a credential, and the tile is
+  then asked for as anyone would. An account
+  signed in with a password or an app password is granted nothing in
+  spaces, and someone signed out is nobody: both are let in only where
+  anyone is.
+- **Not let in.** The loader's `forbidden` (`isTileForbidden`), which the
+  page says in so many words, with what the viewer can do about it. A
+  space's host does not say whether a space exists to someone it does not
+  let in.
+- **The author is still checked.** A tile in a space runs only if its
+  author, the account whose repo in the space holds it, is verified, as for
+  a public tile. Whose space it is plays no part.
+- **Opening one says who is asking, and the page does not ask first.** To
+  be let in, the viewer's PDS vouches for them to the space's host, and
+  anyone can write an address that names any space. The page opens the tile
+  as it opens any other, so following a link to one names the account to
+  that host. What stands in the way is the author check: nothing is asked of
+  a space for a tile whose author is not verified. Someone signed out, or
+  signed in with a password, is asked for as anyone.
+
+What is left out, on purpose:
+
+- **Posts.** A pointer to a tile in a space is not acted on (`tileUriDid`),
+  and its card stays a link card. The composer attaches none: the add-tile
+  dialog says why, a pasted address stays in the text, and a link to such a
+  tile's page is an ordinary link. A post is public, and its card would say
+  of the tile what its space keeps to those it lets in.
+- **Installs.** An install record is public too, and its `subject` is a
+  strongRef, whose `uri` is an at-URI, which the address of a tile in a
+  space is not. The page of such a tile has no row of actions, and an
+  install record that points at one is not read.
+- **Signing in from the page.** The invitation under a tile is not shown:
+  it returns to the page by its path (`oauth-return.ts`), which leaves the
+  query, and so the space, behind.
+- **iOS and Android.** The hosted page (`@dasl/tile-host`) has no way to be
+  given credentials yet. The page of a tile in a space says that it opens
+  on the web (`SPACE_TILES_SUPPORTED`).
+- **Icons and screenshots** of such a tile are blobs like the rest, and
+  nothing shows them yet.
 
 ## Native
 

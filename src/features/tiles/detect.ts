@@ -1,4 +1,5 @@
 import {type AtUriString} from '@atproto/syntax'
+import {parseSpaceTileAddress} from '@dasl/tile-lexicon'
 
 import {TILE_COLLECTION} from './constants'
 
@@ -37,6 +38,41 @@ export function isTileUri(input: string): boolean {
   return parseTileUri(input) !== undefined
 }
 
+export type ParsedSpaceTileUri = {
+  /** The tile's whole address, trimmed. */
+  uri: string
+  /** The address of the space it is in: `at:space/<authority>/<type>/<key>`. */
+  space: string
+  /** The tile's author, whose repo in the space holds it: always a DID. */
+  repo: string
+  rkey: string
+}
+
+/**
+ * Parses the address of a tile in a space, where only those the space lets
+ * in can read it:
+ * `at:space/<authority>/<type>/<key>/<author>/ing.dasl.masl/<rkey>`, with
+ * DIDs and never handles. Undefined for anything else, a public tile's
+ * at-URI included.
+ *
+ * It is kept apart from `parseTileUri` on purpose. What takes a public
+ * tile's parts puts them back together as `at://<repo>/…/<rkey>`, and a
+ * tile in a space read that way would be another tile, or none: each caller
+ * that should know a tile in a space asks for one by name.
+ */
+export function parseSpaceTileUri(
+  input: string,
+): ParsedSpaceTileUri | undefined {
+  const parsed = parseSpaceTileAddress(input.trim())
+  if (!parsed) return undefined
+  const {uri, space, repo, rkey} = parsed
+  return {uri, space, repo, rkey}
+}
+
+export function isSpaceTileUri(input: string): boolean {
+  return parseSpaceTileUri(input) !== undefined
+}
+
 /** A tile's at-URI with its repo as a DID: the form a tile is known by. */
 export function canonicalTileUri(did: string, rkey: string): AtUriString {
   return `at://${did}/${TILE_COLLECTION}/${rkey}`
@@ -48,10 +84,23 @@ export function canonicalTileUri(did: string, rkey: string): AtUriString {
  * its owner chooses: whoever answers for the name can answer one thing to
  * one question and another to the next. So nothing that decides whether a
  * tile runs, or which one, goes by a handle.
+ *
+ * Undefined for a tile in a space too: this is what makes a pointer in a
+ * post or an install record one mu acts on, and those are not (see the
+ * README, "Tiles in spaces"). `tileAuthorDid` (`author.ts`) knows both.
  */
 export function tileUriDid(input: string): string | undefined {
   const repo = parseTileUri(input)?.repo
   return repo?.startsWith('did:') ? repo : undefined
+}
+
+/**
+ * What is typed or pasted into a field without what is forgiven around an
+ * address: whitespace, wrapping quotes or angle brackets, trailing
+ * punctuation.
+ */
+function bareInput(input: string): string {
+  return input.trim().replace(/^[<"'`]+|[>"'`.,;:!?]+$/g, '')
 }
 
 /**
@@ -60,11 +109,24 @@ export function tileUriDid(input: string): string | undefined {
  * anything that is not one tile URI is not.
  */
 export function tileUriFromInput(input: string): string | undefined {
-  const bare = input.trim().replace(/^[<"'`]+|[>"'`.,;:!?]+$/g, '')
-  return parseTileUri(bare)?.uri
+  return parseTileUri(bareInput(input))?.uri
 }
 
-/** Every distinct tile at-URI in a piece of text, in order of appearance. */
+/**
+ * The address of a tile in a space in something typed or pasted into a
+ * field, forgiven the same things. A field that takes a tile to post asks
+ * this to say why it does not take that one, rather than that it is no
+ * address at all.
+ */
+export function spaceTileUriFromInput(input: string): string | undefined {
+  return parseSpaceTileUri(bareInput(input))?.uri
+}
+
+/**
+ * Every distinct tile at-URI in a piece of text, in order of appearance.
+ * The address of a tile in a space is not one of them: it stays in the
+ * text, since such a tile is not attached to a post.
+ */
 export function findTileUris(text: string): string[] {
   const found: string[] = []
   for (const match of text.matchAll(TILE_URI_IN_TEXT_RE)) {

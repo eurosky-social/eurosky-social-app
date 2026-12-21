@@ -12,6 +12,7 @@ export function TileFrame(_props: {
   height: number
   limits: SizeLimits
   onAsk: (height: number) => void
+  onLoadError?: (error: unknown) => void
 }): React.ReactNode {
   throw new Error('Tiles can only be rendered in the page on the web')
 }

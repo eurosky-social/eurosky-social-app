@@ -66,7 +66,7 @@
         "clientName": {"type": "string"},
         "scope": {
           "type": "string",
-          "description": "Scope NEW logins request. Keep transitional-only (atproto + transition:*) so every PDS accepts it."
+          "description": "Scope NEW logins request. Keep to what every PDS accepts (atproto + transition:*), plus read access to tile spaces (space:ing.dasl.tiles...) where tiles in spaces are wanted: a PDS that does not know space scopes may refuse the sign-in."
         },
         "declaredScope": {
           "type": "string",
