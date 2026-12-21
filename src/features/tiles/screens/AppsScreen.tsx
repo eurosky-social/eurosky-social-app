@@ -20,6 +20,8 @@ import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {useTabbedLayout} from '#/features/experimentalWeb/shell'
+import {PageBackdrop} from '#/features/experimentalWeb/shell/Sheet'
 import {useTileAuthor} from '../author'
 import {
   isTileGone,
@@ -28,16 +30,21 @@ import {
   tilesFromPosts,
   useCataloguePostsQuery,
 } from '../catalogue'
+import {useCategoryName} from '../categoryName'
+import {useMinisStage} from '../components/MinisStage'
 import {
   OfficialMiniIcon,
+  OfficialMinisList,
   OfficialMinisSection,
   useOfficialMiniName,
 } from '../components/OfficialMinis'
 import {
   CategoryTiles,
+  FeaturedTile,
   tileColumnWidth,
   TileSearchResults,
   TrendingTiles,
+  useRaisedCard,
   useTileColumns,
 } from '../components/TileCatalogue'
 import {TileIcon} from '../components/TileIcon'
@@ -53,9 +60,11 @@ import {
 } from '../installs'
 import {makeTileAppLink} from '../links'
 import {noteTileLook, type TileLook, tileLooks, tileShortName} from '../looks'
+import {setMinisView, useMinisView} from '../minisView'
 import {type AppMini, hostedMiniUrl} from '../official'
 import {removeOfficialMini, useAddedOfficialMinis} from '../officialAdded'
 import {byRecentUse, tilesOpenedAt} from '../recent'
+import {setMinisSearch, useMinisSearch} from '../search'
 
 const ICON_SIZE = 48
 /** How many rows of a category are shown before the whole of it is asked for. */
@@ -83,6 +92,15 @@ const CHIPS_HEIGHT = 33 + a.pt_md.paddingTop
  * Only what goes by the curation waits for it: the installed tiles and a
  * search are shown without it, and the tile posts Trending is worked out
  * from are asked for as the tab opens (`useCataloguePostsQuery`).
+ *
+ * EUROSKY: in the tabbed shell of the experimental web build, in a window
+ * with a side menu, the tab is laid out on the stage (`MinisStage`): the
+ * whole area beside the menu, with no right column. The page then opens
+ * with the trending tile as a banner and mu's own minis as a list beside
+ * it, and the lists under them are shelves of cards, as many to a row as
+ * fit. Your minis are in the side menu (`MinisMenu`), whose last link shows
+ * them all here in place of everything else. The search box is in the top
+ * bar where there is room for it, and what is typed there arrives here.
  */
 export function AppsScreen(
   _props: NativeStackScreenProps<CommonNavigatorParams, 'Apps'>,
@@ -92,7 +110,14 @@ export function AppsScreen(
   const curation = useTilesCuration()
   useCataloguePostsQuery()
   const columns = useTileColumns()
-  const [query, setQuery] = useState('')
+  const stage = useMinisStage()
+  // The top bar has the search box in a window with room for the right column.
+  const searchInBar = !!useTabbedLayout()?.rightColumnWidth
+  const [typedHere, setTypedHere] = useState('')
+  const typedInBar = useMinisSearch()
+  const query = searchInBar ? typedInBar : typedHere
+  const setQuery = searchInBar ? setMinisSearch : setTypedHere
+  const view = useMinisView()
   const [chosen, setChosen] = useState<string | undefined>()
   const [previewed, setPreviewed] = useState<string | undefined>()
   const preview = Dialog.useDialogControl()
@@ -108,6 +133,158 @@ export function AppsScreen(
   const onPreview = (uri: string) => {
     setPreviewed(uri)
     preview.open()
+  }
+
+  if (stage) {
+    const yours = view === 'yours' && hasSession
+    // The banner and the list go one over the other in a narrow stage.
+    const beside = stage.width >= 900
+    return (
+      <Layout.Screen testID="appsScreen" noCenterBorders>
+        <PageBackdrop />
+        <View
+          style={[
+            a.w_full,
+            a.pb_5xl,
+            {
+              paddingLeft: stage.left,
+              paddingRight: stage.right - a.p_sm.padding,
+              maxWidth: stage.left + 1320,
+            },
+          ]}>
+          <View
+            style={[
+              a.flex_row,
+              a.flex_wrap,
+              a.align_center,
+              a.justify_between,
+              a.gap_md,
+              a.px_sm,
+              a.pb_md,
+              {minHeight: 44},
+            ]}>
+            <Text
+              style={[a.text_3xl, a.font_bold]}
+              role="heading"
+              aria-level={1}>
+              {searching ? (
+                <Trans context="heading: what a search among the minis found">
+                  Search results
+                </Trans>
+              ) : yours ? (
+                <Trans>Your minis</Trans>
+              ) : (
+                <Trans context="menu item: find new minis">Discover</Trans>
+              )}
+            </Text>
+            {searching ? null : yours ? (
+              <Button
+                testID="minisBackToDiscoverBtn"
+                label={l`Discover minis`}
+                size="small"
+                color="secondary"
+                onPress={() => setMinisView('discover')}>
+                <ButtonText>
+                  <Trans context="menu item: find new minis">Discover</Trans>
+                </ButtonText>
+              </Button>
+            ) : categories.length > 0 ? (
+              <View style={[a.flex_shrink]}>
+                <CategoryChips
+                  categories={categories}
+                  chosen={category?.id}
+                  onChoose={setChosen}
+                  inline
+                />
+              </View>
+            ) : null}
+          </View>
+          {TILE_POSTS_DOMAIN && !searchInBar ? (
+            <View style={[a.px_sm, a.pb_lg, {maxWidth: 480}]}>
+              <SearchInput
+                testID="tileSearchInput"
+                value={query}
+                onChangeText={setQuery}
+                onClearText={() => setQuery('')}
+                label={l`Search minis`}
+                placeholder={l`Search minis`}
+              />
+            </View>
+          ) : null}
+          {searching ? (
+            <StageCard>
+              <TileSearchResults query={settled} onPreview={onPreview} />
+            </StageCard>
+          ) : yours ? (
+            <StageCard>
+              <InstalledTiles onPreview={onPreview} />
+            </StageCard>
+          ) : curation && category ? (
+            <CategoryTiles
+              key={category.id}
+              category={category}
+              hidden={curation.hidden}
+              onPreview={onPreview}
+            />
+          ) : !curation ? (
+            <View style={[a.p_2xl, a.align_center]}>
+              <Loader size="lg" />
+            </View>
+          ) : (
+            <>
+              <View
+                style={[
+                  a.gap_lg,
+                  a.px_sm,
+                  a.pb_sm,
+                  beside && [a.flex_row, a.align_stretch],
+                ]}>
+                {TILE_POSTS_DOMAIN ? (
+                  <View style={[beside && {flex: 1.7}]}>
+                    <FeaturedTile
+                      hidden={curation.hidden}
+                      onPreview={onPreview}
+                    />
+                  </View>
+                ) : null}
+                <View style={[beside && a.flex_1]}>
+                  <OfficialMinisList onPreviewTile={onPreview} />
+                </View>
+              </View>
+              {TILE_POSTS_DOMAIN ? (
+                <>
+                  <ShelfTitleText>
+                    <Trans context="heading: minis that are popular right now">
+                      Trending
+                    </Trans>
+                  </ShelfTitleText>
+                  <TrendingTiles
+                    hidden={curation.hidden}
+                    onPreview={onPreview}
+                  />
+                </>
+              ) : null}
+              {categories.map(c => (
+                <CategoryTiles
+                  key={c.id}
+                  category={c}
+                  hidden={curation.hidden}
+                  heading={
+                    <ShelfTitleText>
+                      <CategoryName category={c} />
+                    </ShelfTitleText>
+                  }
+                  first={columns}
+                  onPreview={onPreview}
+                  onShowAll={() => setChosen(c.id)}
+                />
+              ))}
+            </>
+          )}
+        </View>
+        <TileInfoDialog control={preview} uri={previewed} />
+      </Layout.Screen>
+    )
   }
 
   return (
@@ -232,28 +409,26 @@ function SectionTitleText({children}: {children: React.ReactNode}) {
   )
 }
 
-/**
- * A category's name. The ones the app knows by their id are translated;
- * any other goes by the name its curation record gives it, in English.
- */
-function useCategoryName(): (category: TileCategory) => string {
-  const {t: l} = useLingui()
-  return category => {
-    switch (category.id) {
-      case 'games':
-        return l({message: 'Games', context: 'category of minis'})
-      case 'entertainment':
-        return l({message: 'Entertainment', context: 'category of minis'})
-      case 'music-art':
-        return l({message: 'Music and art', context: 'category of minis'})
-      case 'tools':
-        return l({message: 'Tools', context: 'category of minis'})
-      case 'learn':
-        return l({message: 'Learn', context: 'category of minis'})
-      default:
-        return category.name
-    }
-  }
+/** The heading of a shelf on the stage. */
+function ShelfTitleText({children}: {children: React.ReactNode}) {
+  return (
+    <Text
+      role="heading"
+      aria-level={2}
+      style={[a.px_sm, a.pt_2xl, a.pb_xs, a.text_xl, a.font_bold]}>
+      {children}
+    </Text>
+  )
+}
+
+/** A card of the stage that holds a list, which would otherwise lie on the bare page. */
+function StageCard({children}: {children: React.ReactNode}) {
+  const raised = useRaisedCard()
+  return (
+    <View style={[a.mx_sm, a.py_sm, a.overflow_hidden, raised]}>
+      {children}
+    </View>
+  )
 }
 
 function CategoryName({category}: {category: TileCategory}) {
@@ -269,10 +444,13 @@ function CategoryChips({
   categories,
   chosen,
   onChoose,
+  inline = false,
 }: {
   categories: TileCategory[]
   chosen: string | undefined
   onChoose: (id: string | undefined) => void
+  /** Beside a heading, without the row's own padding. */
+  inline?: boolean
 }) {
   const {t: l} = useLingui()
   const categoryName = useCategoryName()
@@ -280,7 +458,7 @@ function CategoryChips({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={[a.gap_sm, a.px_lg, a.pt_md]}>
+      contentContainerStyle={[a.gap_sm, !inline && [a.px_lg, a.pt_md]]}>
       <Button
         testID="tileCategoryChip-all"
         label={l`Show all minis`}

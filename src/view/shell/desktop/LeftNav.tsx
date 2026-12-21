@@ -106,10 +106,8 @@ import {
   UserCircle_Filled_Corner0_Rounded as UserCircleFilledIcon,
   UserCircle_Stroke2_Corner0_Rounded as UserCircleIcon,
 } from '#/components/icons/UserCircle'
-import {
-  CENTER_COLUMN_OFFSET,
-  CENTER_COLUMN_WIDTH,
-} from '#/components/Layout/const'
+import {CENTER_COLUMN_WIDTH} from '#/components/Layout/const'
+import {useCenterColumnOffset} from '#/components/Layout/offset'
 import * as Menu from '#/components/Menu'
 import {NavFooterLinks} from '#/components/NavFooterLinks'
 import * as Prompt from '#/components/Prompt'
@@ -119,10 +117,19 @@ import {useAnalytics} from '#/analytics'
 import {type Events} from '#/analytics/metrics/types'
 import {IS_IOS, IS_NATIVE, IS_WEB} from '#/env'
 import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {
+  MENU_ICONS_WIDTH,
+  MENU_WIDTH,
+  shellTabOf,
+  TOP_BAR_HEIGHT,
+  useShellColours,
+  useTabbedLayout,
+} from '#/features/experimentalWeb/shell'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {MinisMenu} from '#/features/tiles/components/MinisMenu'
 import {composeStartOf} from '#/features/topics/compose'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
@@ -130,6 +137,7 @@ import {getComposeButtonLayout} from './composeButtonLayout'
 
 const LARGE_ELEMENT_SIZE = 48
 const NAV_ICON_WIDTH = 28
+const SECONDARY_NAV_ICON_WIDTH = 22
 const NAV_ITEM_TO_TAB: Partial<
   Record<Events['nav:click']['item'], SidebarTab>
 > = {
@@ -285,10 +293,13 @@ function ProfileCard({minimal}: {minimal: boolean}) {
   )
 }
 
-function SwitchMenuItems({
+export function SwitchMenuItems({
   accounts,
   signOutPromptControl,
+  children,
 }: {
+  /** More of the menu, under the account's own items. */
+  children?: React.ReactNode
   accounts:
     | {
         account: SessionAccount
@@ -412,6 +423,7 @@ function SwitchMenuItems({
           </Menu.ItemText>
         </Menu.Item>
       </Menu.Group>
+      {children}
     </Menu.Outer>
   )
 }
@@ -450,6 +462,14 @@ interface NavItemProps {
   navItem: Events['nav:click']['item']
   /** Other routes that belong to this item's section, for its active state. */
   relatedRoutes?: string[]
+  /** EUROSKY: an item of the smaller second group of the tabbed side menu. */
+  secondary?: boolean
+  /**
+   * EUROSKY: the look of the tabbed shell's side menu, which is narrower
+   * and stands on the page: smaller type, and the item that is open raised
+   * like a card.
+   */
+  dense?: boolean
   onNavigateTab?: (tab: SidebarTab) => void
 }
 /** Every route of the news hub, so its nav item stays lit across its tabs. */
@@ -478,9 +498,12 @@ function NavItem({
   minimal,
   navItem,
   relatedRoutes,
+  secondary = false,
+  dense = false,
   onNavigateTab,
 }: NavItemProps) {
   const t = useTheme()
+  const shellColours = useShellColours()
   const {t: l} = useLingui()
   const ax = useAnalytics()
   const {currentAccount} = useSession()
@@ -532,21 +555,34 @@ function NavItem({
     [navigation, href, isCurrent, ax, navItem, onNavigateTab, tab],
   )
 
-  const Icon =
-    isSelected || (!IS_NATIVE && isRelated) ? icons.active : icons.inactive
+  const isOpen = isSelected || (!IS_NATIVE && isRelated)
+  const Icon = isOpen ? icons.active : icons.inactive
 
   return (
     <PressableWithHover
       style={[
         a.flex_row,
         a.align_center,
-        a.p_md,
-        a.rounded_full,
-        a.gap_sm,
         a.outline_inset_1,
         a.transition_color,
+        dense
+          ? [
+              minimal ? [a.justify_center, {width: 44}] : a.px_md,
+              {height: secondary ? 40 : 44, gap: 12, borderRadius: 12},
+              isOpen && [
+                {backgroundColor: shellColours.sheet},
+                web({boxShadow: shellColours.cardShadow}),
+              ],
+            ]
+          : [a.p_md, a.rounded_full, a.gap_sm, secondary && a.py_sm],
       ]}
-      hoverStyle={t.atoms.bg_contrast_25}
+      hoverStyle={
+        dense
+          ? isOpen
+            ? undefined
+            : {backgroundColor: shellColours.hover}
+          : t.atoms.bg_contrast_25
+      }
       // @ts-expect-error the function signature differs on web -prf
       onPress={onPressWrapped}
       href={href}
@@ -565,7 +601,23 @@ function NavItem({
           },
           a.z_10,
         ]}>
-        <Icon aria-hidden={true} width={NAV_ICON_WIDTH} style={t.atoms.text} />
+        <Icon
+          aria-hidden={true}
+          width={
+            dense
+              ? secondary
+                ? 20
+                : 22
+              : secondary
+                ? SECONDARY_NAV_ICON_WIDTH
+                : NAV_ICON_WIDTH
+          }
+          style={
+            dense && secondary && !isOpen
+              ? t.atoms.text_contrast_medium
+              : t.atoms.text
+          }
+        />
         {typeof count === 'string' && count ? (
           <View
             style={[
@@ -621,7 +673,21 @@ function NavItem({
         ) : null}
       </View>
       {!minimal && (
-        <Text style={[a.text_xl, isSelected ? a.font_bold : a.font_normal]}>
+        <Text
+          numberOfLines={1}
+          style={
+            dense
+              ? [
+                  a.flex_1,
+                  secondary ? a.text_sm : a.text_md,
+                  isOpen ? a.font_bold : a.font_medium,
+                  secondary && !isOpen && t.atoms.text_contrast_medium,
+                ]
+              : [
+                  secondary ? a.text_md : a.text_xl,
+                  isSelected ? a.font_bold : a.font_normal,
+                ]
+          }>
           {label}
         </Text>
       )}
@@ -629,7 +695,14 @@ function NavItem({
   )
 }
 
-function ComposeBtn({minimal}: {minimal: boolean}) {
+function ComposeBtn({
+  minimal,
+  dense = false,
+}: {
+  minimal: boolean
+  /** EUROSKY: as wide as the tabbed shell's side menu, or a round button in its strip of icons. */
+  dense?: boolean
+}) {
   const {currentAccount} = useSession()
   const {getState} = useNavigation()
   const {openComposer} = useOpenComposer()
@@ -688,7 +761,17 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
       logContext: 'Fab',
     })
 
-  const layout = getComposeButtonLayout({minimal, isNative: IS_NATIVE})
+  const layout = dense
+    ? {
+        container: [a.pt_lg],
+        button: [
+          a.rounded_full,
+          minimal
+            ? {width: 44, height: 44, paddingHorizontal: 0, paddingVertical: 0}
+            : a.w_full,
+        ],
+      }
+    : getComposeButtonLayout({minimal, isNative: IS_NATIVE})
 
   return (
     <View style={layout.container}>
@@ -712,11 +795,15 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
 
 export function DesktopLeftNav({
   routeName,
+  routeParams,
   onNavigateTab,
 }: {
   routeName: string
+  /** The params of the route that is open, for a menu that marks a page by them. */
+  routeParams?: object
   onNavigateTab?: (tab: SidebarTab) => void
 }) {
+  const t = useTheme()
   const {hasSession, currentAccount} = useSession()
   const {i18n, t: l} = useLingui()
   const ax = useAnalytics()
@@ -729,8 +816,8 @@ export function DesktopLeftNav({
     !IS_NATIVE &&
     routeName.startsWith('Messages') &&
     aa.state.access === aa.Access.Full
-  const {leftNavMinimal: leftNavMinimalBreakpoint, centerColumnOffset} =
-    useLayoutBreakpoints()
+  const {leftNavMinimal: leftNavMinimalBreakpoint} = useLayoutBreakpoints()
+  const centerColumnOffset = useCenterColumnOffset()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const moderationInboxUnreadCountQuery = useModerationInboxUnreadCountQuery()
@@ -752,7 +839,17 @@ export function DesktopLeftNav({
   )
   const insets = useSafeAreaInsets()
 
-  const leftNavMinimal = isMessagesRelatedScreen || leftNavMinimalBreakpoint
+  /*
+   * EUROSKY: in the experimental web build, signed in, this menu stands at
+   * the window's left edge under the top bar, with the items of the tab
+   * that is open (`#/features/experimentalWeb/shell`). The shell says
+   * whether there is room for its labels.
+   */
+  const tabbed = useTabbedLayout()
+  const tab = tabbed ? shellTabOf(routeName) : undefined
+  const leftNavMinimal = tabbed
+    ? isMessagesRelatedScreen || tabbed.menu !== 'full'
+    : isMessagesRelatedScreen || leftNavMinimalBreakpoint
 
   if (!hasSession && !gtMobile) {
     return null
@@ -760,14 +857,149 @@ export function DesktopLeftNav({
 
   const content = (
     <>
-      {hasSession ? (
+      {tab ? null : hasSession ? (
         <ProfileCard minimal={leftNavMinimal} />
       ) : !leftNavMinimal ? (
         <View style={[a.pt_xl]}>
           <NavSignupCard />
         </View>
       ) : null}
-      {hasSession && (
+      {!hasSession ? null : tab === 'minis' ? (
+        <MinisMenu
+          routeName={routeName}
+          routeParams={routeParams}
+          minimal={leftNavMinimal}
+        />
+      ) : tab ? (
+        <>
+          <NavItem
+            label={l`Home`}
+            href="/"
+            navItem="home"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            hasNew={hasHomeBadge && isFollowingV2HomeDotEnabled(ax)}
+            icons={{
+              inactive: HomeIcon,
+              active: HomeFilledIcon,
+            }}
+          />
+          <NavItem
+            label={l`News`}
+            href={NEWS_V2_ENABLED ? '/news/explore' : '/news'}
+            navItem="news"
+            relatedRoutes={NEWS_V2_ENABLED ? NEWS_HUB_ROUTES : undefined}
+            minimal={leftNavMinimal}
+            dense
+            icons={{
+              inactive: NewspaperIcon,
+              active: NewspaperFilledIcon,
+            }}
+          />
+          <NavItem
+            label={l`Explore`}
+            href="/search"
+            navItem="search"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            icons={{
+              inactive: MagnifyingGlassIcon,
+              active: MagnifyingGlassFilledIcon,
+            }}
+          />
+          <NavItem
+            label={l`Notifications`}
+            href="/notifications"
+            navItem="notifications"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            count={numUnreadNotifications}
+            icons={{inactive: BellIcon, active: BellFilledIcon}}
+          />
+          <NavItem
+            label={l`Profile`}
+            href={makeProfileLink(currentAccount!)}
+            navItem="profile"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            icons={{inactive: UserCircleIcon, active: UserCircleFilledIcon}}
+          />
+          {/* What is reached for less often, as a smaller second group. */}
+          <View
+            style={[
+              a.my_md,
+              a.border_t,
+              t.atoms.border_contrast_low,
+              leftNavMinimal ? {width: 28} : a.mx_md,
+            ]}
+          />
+          <NavItem
+            label={l({message: 'Messages', context: 'main navigation'})}
+            href="/messages"
+            navItem="chat"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            secondary
+            count={
+              aa.flags.chatDisabled ? undefined : numUnreadMessages.numUnread
+            }
+            hasNew={!aa.flags.chatDisabled && numUnreadMessages.hasNew}
+            icons={{inactive: MessageIcon, active: MessageFilledIcon}}
+          />
+          <NavItem
+            label={l`Feeds`}
+            href="/feeds"
+            navItem="feeds"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            secondary
+            icons={{inactive: HashtagIcon, active: HashtagFilledIcon}}
+          />
+          <NavItem
+            label={l`Lists`}
+            href="/lists"
+            navItem="lists"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            secondary
+            icons={{inactive: ListIcon, active: ListFilledIcon}}
+          />
+          <NavItem
+            label={l({message: 'Saved', context: 'link to bookmarks screen'})}
+            href="/saved"
+            navItem="saved"
+            onNavigateTab={onNavigateTab}
+            minimal={leftNavMinimal}
+            dense
+            secondary
+            icons={{inactive: BookmarkIcon, active: BookmarkFilledIcon}}
+          />
+          {isAtmosphereEnabled && (
+            <NavItem
+              label={l`Atmosphere`}
+              href="/atmosphere"
+              navItem="atmosphere"
+              onNavigateTab={onNavigateTab}
+              exactMatch
+              minimal={leftNavMinimal}
+              dense
+              secondary
+              icons={{
+                inactive: EarthIcon,
+                active: EarthIcon,
+              }}
+            />
+          )}
+          <ComposeBtn minimal={leftNavMinimal} dense />
+        </>
+      ) : (
         <>
           <NavItem
             label={l`Home`}
@@ -900,9 +1132,34 @@ export function DesktopLeftNav({
         </>
       )}
       {/* EUROSKY: moved here from the right column, experimental web only. */}
-      {EXPERIMENTAL_WEB_ENABLED && <NavFooterLinks minimal={leftNavMinimal} />}
+      {EXPERIMENTAL_WEB_ENABLED && !tab && (
+        <NavFooterLinks minimal={leftNavMinimal} />
+      )}
     </>
   )
+
+  if (tabbed) {
+    return (
+      <View
+        testID="sideMenu"
+        role="navigation"
+        style={[
+          a.fixed,
+          a.left_0,
+          a.bottom_0,
+          a.pt_lg,
+          a.pb_lg,
+          leftNavMinimal ? a.align_center : a.px_sm,
+          {
+            top: TOP_BAR_HEIGHT,
+            width: leftNavMinimal ? MENU_ICONS_WIDTH : MENU_WIDTH,
+          },
+          web({overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none'}),
+        ]}>
+        {content}
+      </View>
+    )
+  }
 
   return (
     <View
@@ -927,7 +1184,7 @@ export function DesktopLeftNav({
             {
               translateX:
                 -(CENTER_COLUMN_WIDTH / 2) +
-                (centerColumnOffset ? CENTER_COLUMN_OFFSET : 0) +
+                centerColumnOffset +
                 (!IS_NATIVE &&
                 isMessagesRelatedScreen &&
                 !leftNavMinimalBreakpoint

@@ -38,6 +38,12 @@ import {SignupQueued} from '#/screens/SignupQueued'
 import {atoms as a, useLayoutBreakpoints} from '#/alf'
 import {PolicyUpdateOverlay} from '#/components/PolicyUpdateOverlay'
 import {IS_NATIVE, IS_WEB} from '#/env'
+import {
+  shellTabOf,
+  useShellColours,
+  useTabbedLayout,
+} from '#/features/experimentalWeb/shell'
+import {TopBar} from '#/features/experimentalWeb/shell/TopBar'
 import {BottomBarWeb} from './bottom-bar/BottomBarWeb'
 import {DesktopLeftNav} from './desktop/LeftNav'
 import {DesktopRightNav} from './desktop/RightNav'
@@ -121,6 +127,14 @@ function NativeStackNavigator({
   const {setShowLoggedOut} = useLoggedOutViewControls()
   const {isMobile} = useWebMediaQueries()
   const {leftNavMinimal} = useLayoutBreakpoints()
+  /*
+   * EUROSKY: the tabbed shell of the experimental web build has a bar
+   * across the top of the window, and the page starts under it. In a window
+   * with a side menu the page is a step away from the app's background, so
+   * that the sheets the columns lie on stand out from it.
+   */
+  const tabbed = useTabbedLayout()
+  const shellColours = useShellColours()
   if (!hasSession && (activeRouteRequiresAuth || IS_NATIVE)) {
     return <LoggedOut />
   }
@@ -190,7 +204,14 @@ function NativeStackNavigator({
 
   return (
     <NavigationContent>
-      <View role="main" style={a.flex_1}>
+      <View
+        role="main"
+        style={[
+          a.flex_1,
+          tabbed && {paddingTop: tabbed.top},
+          tabbed &&
+            tabbed.menu !== 'none' && {backgroundColor: shellColours.page},
+        ]}>
         <NativeStackView
           {...rest}
           state={state}
@@ -201,10 +222,19 @@ function NativeStackNavigator({
       </View>
       {IS_WEB && (
         <>
+          {tabbed && (
+            <TopBar
+              tab={shellTabOf(activeRoute.name)}
+              routeName={activeRoute.name}
+            />
+          )}
           {showBottomBar ? (
             <BottomBarWeb />
           ) : (
-            <DesktopLeftNav routeName={activeRoute.name} />
+            <DesktopLeftNav
+              routeName={activeRoute.name}
+              routeParams={activeRoute.params}
+            />
           )}
           {!isMobile && (
             <DesktopRightNav

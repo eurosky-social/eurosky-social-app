@@ -76,6 +76,7 @@ import {
 import {AnalyticsContext, setupDeviceId} from '#/analytics'
 import {getDeviceId} from '#/analytics/identifiers'
 import {useSessionActivity} from '#/analytics/useSessionActivity'
+import {TabbedShellProvider} from '#/features/experimentalWeb/shell/Provider'
 import {KeyboardShortcuts} from '#/features/keyboardShortcuts'
 import {
   prefetchLiveEvents,
@@ -238,21 +239,23 @@ function App() {
             <OnboardingProvider>
               <AnalyticsContext>
                 <SessionProvider>
-                  <PrefsStateProvider>
-                    <I18nProvider>
-                      <ShellStateProvider>
-                        <DialogStateProvider>
-                          <LightboxStateProvider>
-                            <PortalProvider>
-                              <LandingProvider>
-                                <InnerApp />
-                              </LandingProvider>
-                            </PortalProvider>
-                          </LightboxStateProvider>
-                        </DialogStateProvider>
-                      </ShellStateProvider>
-                    </I18nProvider>
-                  </PrefsStateProvider>
+                  <TabbedShellProvider>
+                    <PrefsStateProvider>
+                      <I18nProvider>
+                        <ShellStateProvider>
+                          <DialogStateProvider>
+                            <LightboxStateProvider>
+                              <PortalProvider>
+                                <LandingProvider>
+                                  <InnerApp />
+                                </LandingProvider>
+                              </PortalProvider>
+                            </LightboxStateProvider>
+                          </DialogStateProvider>
+                        </ShellStateProvider>
+                      </I18nProvider>
+                    </PrefsStateProvider>
+                  </TabbedShellProvider>
                 </SessionProvider>
               </AnalyticsContext>
             </OnboardingProvider>

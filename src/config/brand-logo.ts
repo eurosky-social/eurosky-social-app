@@ -15,6 +15,8 @@
  * a dimensional logo is just `hero.svg` with two `theme:` tones.
  */
 import generated from '#/config/brand-logo.generated.json'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {EXPERIMENTAL_WEB_LOGO} from '#/features/experimentalWeb/logo'
 
 export type LogoVariant = 'mark' | 'wordmark' | 'lockup' | 'hero' | 'icon'
 
@@ -35,6 +37,8 @@ const FALLBACKS: Record<LogoVariant, LogoVariant[]> = {
 }
 
 export function getLogo(variant: LogoVariant = 'mark'): LogoAsset {
+  // EUROSKY: the experimental web build has a logo of its own, in every role.
+  if (EXPERIMENTAL_WEB_ENABLED) return EXPERIMENTAL_WEB_LOGO
   for (const role of FALLBACKS[variant]) {
     const asset = ROLES[role]
     if (asset) return asset

@@ -552,7 +552,7 @@ export function SearchScreenShell({
           a.z_10,
           web({
             position: 'sticky',
-            top: 0,
+            top: Layout.STICKY_TOP,
           }),
         ]}>
         <Layout.Center style={t.atoms.bg}>

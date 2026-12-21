@@ -12,7 +12,12 @@ import {
 } from '#/components/Autocomplete'
 import {SearchInput} from '#/components/forms/SearchInput'
 
-export function DesktopSearch() {
+export function DesktopSearch({
+  placeholder,
+}: {
+  /** What the empty box says, where “Search” alone is not enough. */
+  placeholder?: string
+}) {
   const navigation = useNavigation<NavigationProp>()
   const [active, setActive] = useState(false)
   const [query, setQuery] = useState<string>('')
@@ -66,6 +71,7 @@ export function DesktopSearch() {
     <View collapsable={false} ref={sift.refs.setAnchor}>
       <SearchInput
         hotkey
+        {...(placeholder ? {placeholder, label: placeholder} : {})}
         value={query}
         onFocus={onFocus}
         onBlur={onBlur}

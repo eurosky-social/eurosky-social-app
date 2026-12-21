@@ -5,13 +5,15 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {AppsPlus_Stroke2_Corner0_Rounded as InstallIcon} from '#/components/icons/Apps'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
+import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {VerificationCheck} from '#/components/verification/VerificationCheck'
+import {useShellColours} from '#/features/experimentalWeb/shell'
 import {useTileInstallToggle} from '../actions'
 import {type TileAuthor, useTileAuthor} from '../author'
 import {
@@ -23,7 +25,9 @@ import {
 } from '../catalogue'
 import {type TileCategory, type TilesHidden} from '../curation'
 import {useTileRecordQuery} from '../installs'
+import {makeTileAppLink} from '../links'
 import {tileColour, tileScreenshotUrl} from '../manifest'
+import {useMinisStage} from './MinisStage'
 import {TileIcon} from './TileIcon'
 
 /**
@@ -168,10 +172,42 @@ function InstallState({uri, name}: {uri: string; name: string}) {
   )
 }
 
-/** How many tiles sit side by side: two on a phone, three where there is room. */
+/** The least room a card of the stage is given. */
+const STAGE_CARD_WIDTH = 250
+
+/**
+ * How many tiles sit side by side: two on a phone, three where there is
+ * room. EUROSKY: on the stage of the experimental web build's tabbed shell
+ * (`MinisStage`) as many as fit, from three to five.
+ */
 export function useTileColumns(): number {
   const {gtMobile} = useBreakpoints()
+  const stage = useMinisStage()
+  if (stage) {
+    return Math.min(5, Math.max(3, Math.floor(stage.width / STAGE_CARD_WIDTH)))
+  }
   return gtMobile ? 3 : 2
+}
+
+/**
+ * The look of a card that stands on the page by itself, which is what a
+ * tile's card is on the stage: there is no sheet under it there. Undefined
+ * in the center column, where the cards lie flat on the column's sheet.
+ */
+export function useRaisedCard() {
+  const stage = useMinisStage()
+  const colours = useShellColours()
+  return stage
+    ? [
+        a.border,
+        {
+          borderRadius: 16,
+          borderColor: colours.line,
+          backgroundColor: colours.sheet,
+        },
+        web({boxShadow: colours.cardShadow}),
+      ]
+    : undefined
 }
 
 /**
@@ -204,81 +240,201 @@ export function TileListCard({
   const {t: l} = useLingui()
   const {record, author, isLoading, name, description, screenshot, colour} =
     useListedTile(uri, known)
+  const raised = useRaisedCard()
   return (
-    <View style={[a.p_sm, a.gap_sm, {width}]}>
-      <Button
-        testID="tileListCard"
-        label={l`About ${name}`}
-        onPress={() => onPreview(uri)}
-        style={[a.flex_col, a.align_stretch, a.justify_start, a.gap_sm]}>
-        {({hovered, pressed}) => (
-          <>
-            <View
-              style={[
-                a.w_full,
-                a.aspect_card,
-                a.rounded_md,
-                a.overflow_hidden,
-                a.border,
-                a.align_center,
-                a.justify_center,
-                t.atoms.bg_contrast_25,
-                hovered || pressed
-                  ? t.atoms.border_contrast_high
-                  : t.atoms.border_contrast_low,
-                !screenshot && colour ? {backgroundColor: colour} : null,
-              ]}>
-              {screenshot ? (
-                <Image
-                  source={{uri: screenshot}}
-                  style={[a.w_full, a.h_full]}
-                  contentFit="cover"
-                  accessibilityIgnoresInvertColors
-                  loading="lazy"
-                />
-              ) : (
+    <View style={[a.p_sm, {width}]}>
+      <View style={[a.gap_sm, raised && [a.flex_1, a.p_md, raised]]}>
+        <Button
+          testID="tileListCard"
+          label={l`About ${name}`}
+          onPress={() => onPreview(uri)}
+          style={[a.flex_col, a.align_stretch, a.justify_start, a.gap_sm]}>
+          {({hovered, pressed}) => (
+            <>
+              <View
+                style={[
+                  a.w_full,
+                  a.aspect_card,
+                  a.rounded_md,
+                  a.overflow_hidden,
+                  a.border,
+                  a.align_center,
+                  a.justify_center,
+                  t.atoms.bg_contrast_25,
+                  hovered || pressed
+                    ? t.atoms.border_contrast_high
+                    : t.atoms.border_contrast_low,
+                  !screenshot && colour ? {backgroundColor: colour} : null,
+                ]}>
+                {screenshot ? (
+                  <Image
+                    source={{uri: screenshot}}
+                    style={[a.w_full, a.h_full]}
+                    contentFit="cover"
+                    accessibilityIgnoresInvertColors
+                    loading="lazy"
+                  />
+                ) : (
+                  <TileIcon
+                    record={record}
+                    author={author}
+                    loading={isLoading}
+                    size={56}
+                  />
+                )}
+              </View>
+              <View style={[a.flex_row, a.align_center, a.gap_sm]}>
                 <TileIcon
                   record={record}
                   author={author}
                   loading={isLoading}
-                  size={56}
+                  size={36}
                 />
-              )}
-            </View>
-            <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-              <TileIcon
-                record={record}
-                author={author}
-                loading={isLoading}
-                size={36}
-              />
-              <View style={[a.flex_1]}>
-                <Text
-                  emoji
-                  numberOfLines={1}
-                  style={[a.text_sm, a.font_semi_bold, a.leading_snug]}>
-                  {name}
-                </Text>
-                <ByLine author={author} />
+                <View style={[a.flex_1]}>
+                  <Text
+                    emoji
+                    numberOfLines={1}
+                    style={[a.text_sm, a.font_semi_bold, a.leading_snug]}>
+                    {name}
+                  </Text>
+                  <ByLine author={author} />
+                </View>
               </View>
-            </View>
-            <Text
-              emoji
-              numberOfLines={2}
-              style={[
-                a.text_xs,
-                a.leading_snug,
-                t.atoms.text_contrast_medium,
-                // Two lines' worth, so that the cards of a row line up.
-                {minHeight: 32},
-              ]}>
-              {description}
-            </Text>
-          </>
-        )}
-      </Button>
-      <View style={[a.flex_row]}>
-        <InstallState uri={uri} name={name} />
+              <Text
+                emoji
+                numberOfLines={2}
+                style={[
+                  a.text_xs,
+                  a.leading_snug,
+                  t.atoms.text_contrast_medium,
+                  // Two lines' worth, so that the cards of a row line up.
+                  {minHeight: 32},
+                ]}>
+                {description}
+              </Text>
+            </>
+          )}
+        </Button>
+        <View style={[a.flex_row]}>
+          <InstallState uri={uri} name={name} />
+        </View>
+      </View>
+    </View>
+  )
+}
+
+/**
+ * The tile doing best right now, as a banner across the top of the stage:
+ * its name and what it says of itself, large, with its picture beside them.
+ * One button opens the tile's page and the other its info sheet. Nothing
+ * until there is a trending tile to show.
+ */
+export function FeaturedTile({
+  hidden,
+  onPreview,
+}: {
+  hidden: TilesHidden
+  onPreview: (uri: string) => void
+}) {
+  const {data} = useTrendingTilesQuery(hidden)
+  const tile = data?.[0]
+  if (!tile) return null
+  return <FeaturedTileBanner tile={tile} onPreview={onPreview} />
+}
+
+function FeaturedTileBanner({
+  tile,
+  onPreview,
+}: {
+  tile: CatalogueTile
+  onPreview: (uri: string) => void
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const raised = useRaisedCard()
+  const {record, author, isLoading, name, description, screenshot, colour} =
+    useListedTile(tile.uri, tile)
+  return (
+    <View
+      testID="featuredTile"
+      style={[a.flex_1, a.flex_row, a.overflow_hidden, raised]}>
+      <View style={[a.flex_1, a.justify_center, a.gap_sm, a.p_2xl]}>
+        <Text style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+          <Trans context="label: the mini that is most popular right now">
+            Trending now
+          </Trans>
+        </Text>
+        <Text
+          emoji
+          numberOfLines={2}
+          style={[a.text_3xl, a.font_bold, a.leading_tight]}>
+          {name}
+        </Text>
+        <ByLine author={author} />
+        {description ? (
+          <Text
+            emoji
+            numberOfLines={3}
+            style={[a.text_md, a.leading_snug, t.atoms.text_contrast_medium]}>
+            {description}
+          </Text>
+        ) : null}
+        <View style={[a.flex_row, a.flex_wrap, a.gap_sm, a.pt_sm]}>
+          <Link
+            testID="featuredTileOpenBtn"
+            to={makeTileAppLink(
+              {did: tile.did, handle: author?.profile.handle},
+              tile.rkey,
+            )}
+            label={l`Open ${name}`}
+            size="large"
+            color="primary">
+            <ButtonText>
+              <Trans context="action: open a mini">Open</Trans>
+            </ButtonText>
+          </Link>
+          <Button
+            testID="featuredTileAboutBtn"
+            label={l`About ${name}`}
+            size="large"
+            color="secondary"
+            onPress={() => onPreview(tile.uri)}>
+            <ButtonText>
+              <Trans context="action: read what a mini is">About</Trans>
+            </ButtonText>
+          </Button>
+        </View>
+      </View>
+      <View style={[a.justify_center, a.p_lg, a.pl_0, {width: '46%'}]}>
+        <View
+          style={[
+            a.w_full,
+            a.aspect_card,
+            a.rounded_md,
+            a.overflow_hidden,
+            a.border,
+            a.align_center,
+            a.justify_center,
+            t.atoms.bg_contrast_25,
+            t.atoms.border_contrast_low,
+            !screenshot && colour ? {backgroundColor: colour} : null,
+          ]}>
+          {screenshot ? (
+            <Image
+              source={{uri: screenshot}}
+              style={[a.w_full, a.h_full]}
+              contentFit="cover"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <TileIcon
+              record={record}
+              author={author}
+              loading={isLoading}
+              size={96}
+            />
+          )}
+        </View>
       </View>
     </View>
   )
@@ -447,6 +603,8 @@ export function TrendingTiles({
   const {t: l} = useLingui()
   const {data, isLoading, isError, isFetching, refetch} =
     useTrendingTilesQuery(hidden)
+  const staged = !!useMinisStage()
+  const columns = useTileColumns()
   // Trying again shows the wait, not the error it is trying to get past.
   if (isLoading || (isError && isFetching)) {
     return (
@@ -474,7 +632,8 @@ export function TrendingTiles({
     <View testID="tileTrending">
       <TileGrid
         tiles={data.map(tile => ({uri: tile.uri, known: tile}))}
-        first={TRENDING_LENGTH / 2}
+        // On the stage one whole row, however many that is.
+        first={staged ? columns : TRENDING_LENGTH / 2}
         onPreview={onPreview}
       />
     </View>

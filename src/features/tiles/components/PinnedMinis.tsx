@@ -23,6 +23,7 @@ import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {embeddedMiniOf} from '#/features/embeddedMinis/config'
 import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
+import {useShellColours, useTabbedShell} from '#/features/experimentalWeb/shell'
 import {useTileAuthor} from '../author'
 import {TILES_AVAILABLE} from '../availability'
 import {parseTileUri} from '../detect'
@@ -80,12 +81,28 @@ export function PinnedMinis() {
     return () => setColumn(false)
   }, [])
 
+  // In the tabbed shell the list is a card that stands on the page.
+  const raised = useTabbedShell()
+  const colours = useShellColours()
+
   if (!EXPERIMENTAL_WEB_ENABLED || !TILES_AVAILABLE || !hasSession) return null
 
   return (
     <View
       testID="pinnedMinis"
-      style={[a.rounded_md, a.border, t.atoms.border_contrast_low]}>
+      style={[
+        a.border,
+        raised
+          ? [
+              {
+                borderRadius: 18,
+                borderColor: colours.line,
+                backgroundColor: colours.sheet,
+              },
+              web({boxShadow: colours.cardShadow}),
+            ]
+          : [a.rounded_md, t.atoms.border_contrast_low],
+      ]}>
       <View
         style={[
           a.flex_row,
