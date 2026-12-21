@@ -6,8 +6,9 @@
 #      guard. A throttled/blocked request costs a few hundred bytes instead of
 #      a ~2 MB JS bundle, so this is what caps anything ignoring robots.txt.
 #
-#   B. Three edge rules - caching hygiene (1, 2) plus a cheap block for naive
-#      library scrapers (3). Caching does NOT lower the bill (Bunny bills
+#   B. Four edge rules - caching hygiene (1, 2), a cheap block for naive
+#      library scrapers (3), and the content type iOS wants for the universal
+#      links file (4). Caching does NOT lower the bill (Bunny bills
 #      edge->client delivery on every hit); it only saves origin reads and
 #      improves hit ratio/latency.
 #
@@ -40,10 +41,12 @@
 #   Monthly bandwidth limit (bytes)-> MonthlyBandwidthLimit
 #
 # Edge-rule enums (docs.bunny.net):
-#   ActionType:  OverrideCacheTime=3  BlockRequest=4  OverrideBrowserCacheTime=16
+#   ActionType:  OverrideCacheTime=3  BlockRequest=4  SetResponseHeader=5
+#                OverrideBrowserCacheTime=16
 #   TriggerType: Url=0  RequestHeader=1
 #   MatchType:   MatchAny=0
-# ActionParameter1 carries the action's value (seconds for the cache overrides).
+# ActionParameter1 carries the action's value (seconds for the cache overrides;
+# the header name for SetResponseHeader, whose value goes in ActionParameter2).
 set -euo pipefail
 
 if [[ -z "${BUNNY_API_KEY:-}" || -z "${BUNNY_PULLZONE_ID:-}" ]]; then
@@ -183,6 +186,23 @@ for idx, ch in enumerate(chunks, 1):
                       "PatternMatchingType": 0, "PatternMatches": ch}],
     }))
 ')
+
+# 4. iOS reads /.well-known/apple-app-site-association (universal links,
+#    written by scripts/gen-app-links.js) as JSON, but the file has no
+#    extension for the storage zone to derive a content type from.
+say "Edge rule 4: serve apple-app-site-association as JSON"
+add_rule "aasa content-type" '{
+  "ActionType": 5,
+  "ActionParameter1": "Content-Type",
+  "ActionParameter2": "application/json",
+  "Enabled": true,
+  "Description": "Serve apple-app-site-association as JSON",
+  "TriggerMatchingType": 0,
+  "Triggers": [
+    {"Type": 0, "PatternMatchingType": 0, "Parameter1": null,
+     "PatternMatches": ["*/.well-known/apple-app-site-association"]}
+  ]
+}'
 
 say "Done. Review the rules in the Bunny dashboard -> Pull Zone -> Edge Rules,"
 echo "and the per-IP limits under Pull Zone -> Security -> Network limits."

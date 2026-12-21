@@ -109,6 +109,8 @@ assert.ok(fs.statSync('web-build/LeagueSpartan-VF.woff2').size > 0)
 const manifest = require('./web-build/manifest.json')
 assert.equal(manifest.name, 'oso')
 assert.equal(manifest.related_applications, undefined)
+assert.ok(!fs.existsSync('web-build/.well-known/assetlinks.json'))
+assert.ok(!fs.existsSync('web-build/.well-known/apple-app-site-association'))
 console.log('Verified Oso identity, OAuth metadata, noindex and OG JPEG')
 NODE
 mkdir -p "$OUT"
