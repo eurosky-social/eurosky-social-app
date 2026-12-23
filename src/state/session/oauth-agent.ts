@@ -8,6 +8,7 @@ import {com} from '#/lexicons'
 import {configureModerationForAccount} from './moderation'
 import {describeOAuthError} from './oauth-logging'
 import {getWebOAuthClient} from './oauth-web-client'
+import {clearPersistentMetadataCaches} from './oauthBrowserBackend'
 import {buildClientSurfaces, type OAuthSessionBundle} from './session-core'
 import {type SessionAccount} from './types'
 
@@ -16,16 +17,18 @@ const OAUTH_RESTORE_TIMEOUT_MS = 10_000
 /** Build the same client bundle used by password sessions over an OAuth core. */
 export async function createOAuthSessionBundle(
   session: OAuthSession,
+  storedAccount?: SessionAccount,
 ): Promise<{account: SessionAccount; bundle: OAuthSessionBundle}> {
   const bundle: OAuthSessionBundle = {
     session,
     ...buildClientSurfaces(session),
     service: new URL(session.serverMetadata.issuer),
   }
-  const account = await oauthSessionToSessionAccountOrThrow(
-    bundle.pdsClient,
-    session,
-  )
+  // A resumed account trusts its stored copy, like password sessions do.
+  const account =
+    storedAccount?.did === session.did && storedAccount.isOauthSession
+      ? await storedOAuthAccount(session, storedAccount)
+      : await oauthSessionToSessionAccountOrThrow(bundle.pdsClient, session)
 
   configureModerationForAccount(bundle, account)
   await prefetchAgeAssuranceServerData({
@@ -45,6 +48,7 @@ export async function resumeOAuthSessionBundle(account: SessionAccount) {
       'OAuth session restore timed out',
     )
   } catch (e) {
+    clearPersistentMetadataCaches()
     /*
      * No DID or raw error: this reaches the live Sentry transport. Raw OAuth
      * errors may carry request URLs or headers.
@@ -55,7 +59,24 @@ export async function resumeOAuthSessionBundle(account: SessionAccount) {
     )
     throw e
   }
-  return createOAuthSessionBundle(session)
+  return createOAuthSessionBundle(session, account)
+}
+
+/** Builds the account from stored data and local token info, without network. */
+async function storedOAuthAccount(
+  session: OAuthSession,
+  storedAccount: SessionAccount,
+): Promise<SessionAccount> {
+  const tokenInfo = await session.getTokenInfo(false)
+  const service = new URL(session.serverMetadata.issuer).toString()
+  return {
+    ...storedAccount,
+    service,
+    did: session.did,
+    pdsUrl: tokenInfo.aud,
+    isSelfHosted: !service.startsWith(BSKY_SERVICE),
+    isOauthSession: true,
+  }
 }
 
 export async function oauthSessionToSessionAccountOrThrow(

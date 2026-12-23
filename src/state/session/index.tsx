@@ -29,6 +29,7 @@ import {reportSessionFailure} from './diagnostics'
 import {pickExpiryRescueCandidate} from './expiry-rescue'
 import {
   createOAuthSessionBundle,
+  oauthSessionToSessionAccount,
   oauthSessionToSessionAccountOrThrow,
   resumeOAuthSessionBundle,
 } from './oauth-agent'
@@ -482,6 +483,21 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         method: 'resumeSession',
         account: redactAccount(account),
       })
+      if (!isPasswordSessionBundle(bundle)) {
+        // The resume trusted the stored account; sync it once the app is up.
+        void oauthSessionToSessionAccount(
+          bundle.pdsClient,
+          bundle.session,
+        ).then(fresh => {
+          if (fresh && store.getState().currentBundleState.bundle === bundle) {
+            store.dispatch({
+              type: 'switched-to-account',
+              newBundle: bundle,
+              newAccount: fresh,
+            })
+          }
+        })
+      }
       if (isSwitchingAccounts) {
         // reset onboarding flow on switch account
         onboardingDispatch({type: 'skip'})
