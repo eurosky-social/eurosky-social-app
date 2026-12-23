@@ -182,7 +182,11 @@ export function RichText({
     // dropped on this path - only reached in full views (!numberOfLines), where
     // no post-body caller relies on it for height/truncation measurement.
     return (
-      <View testID={testID} style={a.flex_1} onLayout={onLayout}>
+      <View
+        testID={testID}
+        // `a.flex_1` collapses inside quote embeds
+        style={[a.flex_grow, a.flex_shrink]}
+        onLayout={onLayout}>
         {out}
       </View>
     )
