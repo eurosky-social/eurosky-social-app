@@ -11,6 +11,8 @@ import {usePdsClient} from '#/state/session'
 
 export {Nux} from '#/state/queries/nuxs/definitions'
 
+export const saveNuxMutationKey = ['saveNux'] as const
+
 export function useNuxs():
   | {
       nuxs: AppNux[]
@@ -45,7 +47,7 @@ export function useNuxs():
   //   const queryClient = useQueryClient()
   //   const pdsClient = usePdsClient()
 
-  //   // @ts-ignore
+  //   // @ts-expect-error
   //   window.clearNux = async (ids: string[]) => {
   //     await pdsClient.call(removeNuxs, ids)
   //     // triggers a refetch
@@ -101,6 +103,7 @@ export function useSaveNux() {
   const pdsClient = usePdsClient()
 
   return useMutation({
+    mutationKey: saveNuxMutationKey,
     retry: 3,
     mutationFn: async (nux: AppNux) => {
       await pdsClient.call(upsertNux, serializeAppNux(nux))

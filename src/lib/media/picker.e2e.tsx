@@ -1,9 +1,5 @@
 import {Asset} from 'expo-asset'
-import {
-  documentDirectory,
-  getInfoAsync,
-  readDirectoryAsync,
-} from 'expo-file-system/legacy'
+import {Directory, File, Paths} from 'expo-file-system'
 import {type ImagePickerResult} from 'expo-image-picker'
 import ExpoImageCropTool, {
   type OpenCropperOptions,
@@ -19,27 +15,29 @@ async function getFile() {
     return await getAndroidFile()
   }
 
-  const imagesDir = documentDirectory!
+  const imagesDir = Paths.document.uri
+    .replace(/\/?$/, '/')
     .split('/')
     .slice(0, -6)
     .concat(['Media', 'DCIM', '100APPLE'])
     .join('/')
 
-  let files = await readDirectoryAsync(imagesDir)
-  files = files.filter(file => file.endsWith('.JPG'))
-  const file = `${imagesDir}/${files[0]}`
+  const file = new Directory(imagesDir)
+    .list()
+    .find(
+      (entry): entry is File =>
+        entry instanceof File && entry.name.endsWith('.JPG'),
+    )
 
-  const fileInfo = await getInfoAsync(file)
-
-  if (!fileInfo.exists) {
+  if (!file?.exists) {
     throw new Error('Failed to get file info')
   }
 
   return await compressIfNeeded(
     {
-      path: file,
+      path: file.uri,
       mime: 'image/jpeg',
-      size: fileInfo.size,
+      size: file.size,
       width: 4288,
       height: 2848,
     },
@@ -56,30 +54,27 @@ async function getFile() {
  * seeded file is gone before the picker mock ever reads it.
  */
 async function getAndroidFile() {
-  const asset = Asset.fromModule(
-    require('../../../assets/images/welcome-modal-bg.jpg'),
-  )
+  const asset = Asset.fromModule(require('../../../public/og-image.jpg'))
   await asset.downloadAsync()
 
-  const path = asset.localUri!
-  const fileInfo = await getInfoAsync(path)
+  const file = new File(asset.localUri!)
 
-  if (!fileInfo.exists) {
+  if (!file.exists) {
     throw new Error('Failed to get file info')
   }
 
   /*
-   * Dimensions of the bundled asset (assets/images/welcome-modal-bg.jpg). Only
+   * Dimensions of the bundled asset (public/og-image.jpg). Only
    * used for downstream aspect-ratio display; the actual bytes are read from
    * disk by compressIfNeeded.
    */
   return await compressIfNeeded(
     {
-      path,
+      path: file.uri,
       mime: 'image/jpeg',
-      size: fileInfo.size,
-      width: 1432,
-      height: 1025,
+      size: file.size,
+      width: asset.width ?? 2400,
+      height: asset.height ?? 1600,
     },
     IMAGE_SIZE_CONFIG_2K_1MB,
   )

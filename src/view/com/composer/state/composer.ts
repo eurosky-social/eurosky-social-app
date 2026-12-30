@@ -24,6 +24,21 @@ import {
   suggestLinkCardUri,
 } from '#/view/com/composer/text-input/text-input-util'
 import {type Gif} from '#/features/gifPicker/types'
+import {
+  addPollOption,
+  createPollDraft,
+  type PollDraft,
+  removePollOption,
+  updatePollOption,
+} from '#/features/polls/state'
+import {
+  chosenTopic,
+  followFirstHashtag,
+  NEW_TOPIC_DRAFT,
+  type TopicDraft,
+  withKnownSpelling,
+  withStartingTopic,
+} from '#/features/topics/draft'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -79,6 +94,8 @@ export type PostDraft = {
   richtext: RichText
   labels: SelfLabel[]
   embed: EmbedDraft
+  /** A post holds a poll or an embed, not both. */
+  poll?: PollDraft
   shortenedGraphemeLength: number
 }
 
@@ -102,6 +119,11 @@ export type PostAction =
   | {type: 'embed_add_gif'; gif: Gif}
   | {type: 'embed_update_gif'; alt: string}
   | {type: 'embed_remove_gif'}
+  | {type: 'poll_add'}
+  | {type: 'poll_remove'}
+  | {type: 'poll_add_option'}
+  | {type: 'poll_remove_option'; optionId: string}
+  | {type: 'poll_update_option'; optionId: string; text: string}
 
 export type ThreadDraft = {
   posts: PostDraft[]
@@ -121,8 +143,8 @@ export type ComposerState = {
   loadedMediaMap?: Map<string, string>
   /** Set of original localRef paths from the draft being edited. Used to identify orphaned media on save. */
   originalLocalRefs?: Set<string>
-  /** The post being edited, if any. */
-  editPost?: {uri: string}
+  /** EUROSKY: the topic the thread chooses, written on its first post. */
+  topic?: TopicDraft
 }
 
 export type ComposerAction =
@@ -165,6 +187,12 @@ export type ComposerAction =
       type: 'mark_saved'
       draftId: string
     }
+  /** EUROSKY: the writer typed, picked or cleared the thread's topic. */
+  | {type: 'set_topic'; value: string}
+  /** EUROSKY: the topics service knows the hashtag's topic by this name. */
+  | {type: 'apply_known_topic'; displayName: string}
+  /** EUROSKY: the feed the thread was started from is this topic's. */
+  | {type: 'apply_feed_topic'; displayName: string}
 
 /**
  * Threshold for picking between embed variants. <= this count uses the
@@ -232,6 +260,7 @@ export function composerReducer(
       return {
         ...state,
         isDirty: true,
+        topic: followFirstPost(state.topic, nextPosts),
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -255,6 +284,8 @@ export function composerReducer(
       return {
         ...state,
         isDirty: true,
+        activePostIndex: activePostIndex + 1,
+        mutableNeedsFocusActive: true,
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -283,6 +314,7 @@ export function composerReducer(
         isDirty: true,
         activePostIndex: nextActivePostIndex,
         mutableNeedsFocusActive: true,
+        topic: followFirstPost(state.topic, nextPosts),
         thread: {
           ...state.thread,
           posts: nextPosts,
@@ -318,6 +350,11 @@ export function composerReducer(
         isDirty: false,
         loadedMediaMap: loadedMedia,
         originalLocalRefs,
+        /*
+         * Drafts have no place for a topic, so a restored thread takes it
+         * from its first hashtag again; a typed topic is not kept.
+         */
+        topic: followFirstPost(NEW_TOPIC_DRAFT, posts),
         thread: {
           posts,
           postgate: createPostgateRecord({
@@ -341,7 +378,6 @@ export function composerReducer(
         initImageUris: [],
         initQuoteUri: undefined,
         initInteractionSettings: action.initInteractionSettings,
-        initEditPost: undefined,
       })
     }
     case 'mark_saved': {
@@ -351,16 +387,58 @@ export function composerReducer(
         draftId: action.draftId,
       }
     }
+    case 'set_topic': {
+      if (!state.topic) return state
+      return {
+        ...state,
+        isDirty: true,
+        topic: chosenTopic(action.value),
+      }
+    }
+    case 'apply_known_topic': {
+      if (!state.topic) return state
+      const topic = withKnownSpelling(state.topic, action.displayName)
+      return topic === state.topic ? state : {...state, topic}
+    }
+    case 'apply_feed_topic': {
+      // Not a change of the writer's: closing still needs no confirmation.
+      if (!state.topic) return state
+      const topic = withStartingTopic(state.topic, action.displayName)
+      return topic === state.topic ? state : {...state, topic}
+    }
   }
 }
 
+/**
+ * EUROSKY: the thread's topic once its posts changed: a topic that follows the
+ * first hashtag follows the first post's.
+ */
+function followFirstPost(
+  topic: TopicDraft | undefined,
+  posts: PostDraft[],
+): TopicDraft | undefined {
+  if (!topic || !posts[0]) return topic
+  return followFirstHashtag(topic, posts[0].richtext)
+}
+
+/** EUROSKY: a new thread's topic, when it starts with one. */
+function startingTopic(
+  topic: TopicDraft,
+  initTopic: string | undefined,
+): TopicDraft {
+  return initTopic ? withStartingTopic(topic, initTopic) : topic
+}
+
 function postReducer(state: PostDraft, action: PostAction): PostDraft {
+  if (state.poll && isEmbedAddAction(action)) {
+    return state
+  }
   switch (action.type) {
     case 'update_richtext': {
       return {
         ...state,
         richtext: action.richtext,
-        shortenedGraphemeLength: getShortenedLength(action.richtext),
+        shortenedGraphemeLength: shortenLinks(action.richtext).graphemeLength,
       }
     }
     case 'update_labels': {
@@ -620,7 +698,44 @@ function postReducer(state: PostDraft, action: PostAction): PostDraft {
         },
       }
     }
+    case 'poll_add': {
+      if (state.poll || hasEmbed(state.embed)) {
+        return state
+      }
+      return {...state, poll: createPollDraft()}
+    }
+    case 'poll_remove': {
+      return {...state, poll: undefined}
+    }
+    case 'poll_add_option': {
+      if (!state.poll) return state
+      return {...state, poll: addPollOption(state.poll)}
+    }
+    case 'poll_remove_option': {
+      if (!state.poll) return state
+      return {...state, poll: removePollOption(state.poll, action.optionId)}
+    }
+    case 'poll_update_option': {
+      if (!state.poll) return state
+      return {
+        ...state,
+        poll: updatePollOption(state.poll, action.optionId, action.text),
+      }
+    }
   }
+}
+
+function hasEmbed(embed: EmbedDraft) {
+  return !!(embed.media || embed.quote || embed.link)
+}
+
+function isEmbedAddAction(action: PostAction) {
+  return (
+    action.type === 'embed_add_images' ||
+    action.type === 'embed_add_video' ||
+    action.type === 'embed_add_uri' ||
+    action.type === 'embed_add_gif'
+  )
 }
 
 export function createComposerState({
@@ -630,7 +745,7 @@ export function createComposerState({
   initImageUris,
   initQuoteUri,
   initInteractionSettings,
-  initEditPost,
+  initTopic,
 }: {
   initText: string | undefined
   initExternalUri: string | undefined
@@ -639,7 +754,8 @@ export function createComposerState({
   initQuoteUri: string | undefined
   initInteractionSettings:
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
-  initEditPost: ComposerOpts['editPost']
+  /** EUROSKY: the topic the thread starts with (a topic's page). */
+  initTopic?: string
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {
@@ -657,17 +773,15 @@ export function createComposerState({
     }
   }
   const initRichText = new RichText({
-    text: initEditPost
-      ? initEditPost.text
-      : initText
-        ? initText
-        : initMention
-          ? insertMentionAt(
-              `@${initMention}`,
-              initMention.length + 1,
-              `${initMention}`,
-            )
-          : '',
+    text: initText
+      ? initText
+      : initMention
+        ? insertMentionAt(
+            `@${initMention}`,
+            initMention.length + 1,
+            `${initMention}`,
+          )
+        : '',
   })
 
   let link: Link | undefined
@@ -732,9 +846,6 @@ export function createComposerState({
   } else if (initMention) {
     // highlight the mention
     initRichText.detectFacetsWithoutResolution()
-  } else if (initEditPost) {
-    // highlight the existing mentions and links
-    initRichText.detectFacetsWithoutResolution()
   }
 
   // A directly-seeded external embed (e.g. "share an article") attaches the link
@@ -750,13 +861,16 @@ export function createComposerState({
     activePostIndex: 0,
     mutableNeedsFocusActive: false,
     isDirty: false,
-    editPost: initEditPost ? {uri: initEditPost.uri} : undefined,
+    topic: startingTopic(
+      followFirstHashtag(NEW_TOPIC_DRAFT, initRichText),
+      initTopic,
+    ),
     thread: {
       posts: [
         {
           id: nanoid(),
           richtext: initRichText,
-          shortenedGraphemeLength: getShortenedLength(initRichText),
+          shortenedGraphemeLength: shortenLinks(initRichText).graphemeLength,
           labels: [],
           embed: {
             quote,
@@ -777,8 +891,4 @@ export function createComposerState({
       }),
     },
   }
-}
-
-function getShortenedLength(rt: RichText) {
-  return shortenLinks(rt).graphemeLength
 }

@@ -1,6 +1,4 @@
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -8,7 +6,6 @@ import * as Dialog from '#/components/Dialog'
 import * as Prompt from '#/components/Prompt'
 import {useAnalytics} from '#/analytics'
 import {DraftsListDialog} from './DraftsListDialog'
-import {useSaveDraftMutation} from './state/queries'
 import {type DraftSummary} from './state/schema'
 
 export function DraftsButton({
@@ -18,7 +15,9 @@ export function DraftsButton({
   isEmpty,
   isDirty,
   isEditingDraft,
+  isSaving,
   canSaveDraft,
+  hasPoll,
   textLength,
 }: {
   onSelectDraft: (draft: DraftSummary) => void
@@ -27,14 +26,16 @@ export function DraftsButton({
   isEmpty: boolean
   isDirty: boolean
   isEditingDraft: boolean
+  isSaving: boolean
   canSaveDraft: boolean
+  /** Drafts don't store polls, so saving one drops the poll. */
+  hasPoll: boolean
   textLength: number
 }) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   const ax = useAnalytics()
   const draftsDialogControl = Dialog.useDialogControl()
   const savePromptControl = Prompt.usePromptControl()
-  const {isPending: isSaving} = useSaveDraftMutation()
 
   const handlePress = () => {
     if (isEmpty || !isDirty) {
@@ -67,7 +68,7 @@ export function DraftsButton({
   return (
     <>
       <Button
-        label={_(msg`Drafts`)}
+        label={isSaving ? l`Saving draft…` : l`Drafts`}
         variant="ghost"
         color="primary"
         shape="default"
@@ -76,15 +77,13 @@ export function DraftsButton({
         disabled={isSaving}
         onPress={handlePress}>
         <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
-          <Trans>Drafts</Trans>
+          {isSaving ? <Trans>Saving draft…</Trans> : <Trans>Drafts</Trans>}
         </ButtonText>
       </Button>
-
       <DraftsListDialog
         control={draftsDialogControl}
         onSelectDraft={onSelectDraft}
       />
-
       <Prompt.Outer control={savePromptControl}>
         <Prompt.Content>
           <Prompt.TitleText>
@@ -118,21 +117,27 @@ export function DraftsButton({
               discard this post before viewing your drafts?
             </Trans>
           )}
+          {canSaveDraft && hasPoll && (
+            <>
+              {' '}
+              <Trans>Polls aren’t saved in drafts.</Trans>
+            </>
+          )}
         </Prompt.DescriptionText>
         <Prompt.Actions>
           {canSaveDraft && (
             <Prompt.Action
-              cta={isEditingDraft ? _(msg`Save changes`) : _(msg`Save draft`)}
-              onPress={handleSaveAndOpen}
+              cta={isEditingDraft ? l`Save changes` : l`Save draft`}
+              onPress={() => void handleSaveAndOpen()}
               color="primary"
             />
           )}
+          <Prompt.Cancel cta={l`Keep editing`} />
           <Prompt.Action
-            cta={_(msg`Discard`)}
+            cta={l`Discard`}
             onPress={handleDiscardAndOpen}
             color="negative_subtle"
           />
-          <Prompt.Cancel cta={_(msg`Keep editing`)} />
         </Prompt.Actions>
       </Prompt.Outer>
     </>

@@ -18,23 +18,24 @@ import {sanitizeHandle} from '#/lib/strings/handles'
 import {useMyLabelersQuery} from '#/state/queries/preferences'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
-import {atoms as a, useGutters, useTheme} from '#/alf'
+import {atoms as a, useGutters, useTheme, web} from '#/alf'
 import * as Admonition from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import * as Toggle from '#/components/forms/Toggle'
 import {useDelayedLoading} from '#/components/hooks/useDelayedLoading'
-import {ArrowRotateCounterClockwise_Stroke2_Corner0_Rounded as Retry} from '#/components/icons/ArrowRotate'
+import {ArrowRotateCounterClockwise_Stroke2_Corner0_Rounded as RetryIcon} from '#/components/icons/Arrow'
 import {
-  Check_Stroke2_Corner0_Rounded as CheckThin,
-  CheckThick_Stroke2_Corner0_Rounded as Check,
+  Check_Stroke2_Corner0_Rounded as CheckThinIcon,
+  CheckThick_Stroke2_Corner0_Rounded as CheckIcon,
 } from '#/components/icons/Check'
-import {PaperPlane_Stroke2_Corner0_Rounded as PaperPlane} from '#/components/icons/PaperPlane'
-import {SquareArrowTopRight_Stroke2_Corner0_Rounded as SquareArrowTopRight} from '#/components/icons/SquareArrowTopRight'
-import {TimesLarge_Stroke2_Corner0_Rounded as X} from '#/components/icons/Times'
+import {PaperPlane_Stroke2_Corner0_Rounded as PaperPlaneIcon} from '#/components/icons/PaperPlane'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as SquareArrowTopRightIcon} from '#/components/icons/Square'
+import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/TimesLarge'
 import {createStaticClick, InlineLinkText, Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
@@ -65,7 +66,12 @@ import {
   useReportOptions,
 } from './utils/useReportOptions'
 
+export {useCopyForSubject, useGetCopyForSubject} from './copy'
 export {type ReportSubject} from './types'
+export {
+  getAssociatedReportSubjects,
+  parseReportSubject,
+} from './utils/parseReportSubject'
 export {useDialogControl as useReportDialogControl} from '#/components/Dialog'
 
 export function useGlobalReportDialogControl() {
@@ -74,7 +80,14 @@ export function useGlobalReportDialogControl() {
 
 export function GlobalReportDialog() {
   const {value, control} = useGlobalReportDialogControl()
-  return <ReportDialog control={control} subject={value?.subject} />
+  return (
+    <ReportDialog
+      control={control}
+      subject={value?.subject}
+      showSuccessToast
+      onAfterSubmit={value?.onAfterSubmit}
+    />
+  )
 }
 
 export function ReportDialog(
@@ -92,7 +105,7 @@ export function ReportDialog(
     openCount: number
     videoTimestampSeconds?: number
   }>({openCount: 0})
-  const onOpen = useCallback(() => {
+  const onOpen = () => {
     const seconds =
       subject?.type === 'post' && subject.attributes.video
         ? reportDialogMetadata?.current.videoTimestampSeconds
@@ -105,7 +118,7 @@ export function ReportDialog(
       videoTimestampSeconds:
         seconds !== undefined && seconds >= 1 ? Math.floor(seconds) : undefined,
     }))
-  }, [reportDialogMetadata, subject])
+  }
   const propsOnClose = props.onClose
   const onClose = useCallback(() => {
     ax.metric('reportDialog:close', {})
@@ -159,7 +172,7 @@ function Inner(
   const logger = ax.logger.useChild(ax.logger.Context.ReportDialog)
   const t = useTheme()
   const {t: l} = useLingui()
-  const ref = useRef<ScrollView>(null)
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const {
     data: allLabelers,
     isLoading: isLabelerLoading,
@@ -273,6 +286,7 @@ function Inner(
       )
       setIsSuccess(true)
       ax.metric('reportDialog:success', {
+        subjectType: props.subject.type,
         reason: state.selectedOption?.reason ?? '',
         labeler: state.selectedLabeler?.creator.handle ?? '',
         details: !!state.details,
@@ -281,7 +295,10 @@ function Inner(
       // give time for user feedback
       setTimeout(() => {
         props.control.close(() => {
-          props.onAfterSubmit?.()
+          if (props.showSuccessToast) {
+            Toast.show(l`Report submitted`, {type: 'success'})
+          }
+          props.onAfterSubmit?.({reason: state.selectedOption?.reason})
         })
       }, 1e3)
     } catch (err) {
@@ -319,9 +336,8 @@ function Inner(
         type: 'setError',
         error,
       })
-    } finally {
-      setIsPending(false)
     }
+    setIsPending(false)
   }, [logger, submitReport, props, state, ax, l, videoTimestampSeconds])
 
   useCallOnce(() => {
@@ -335,7 +351,7 @@ function Inner(
       testID="report:dialog"
       label={l`Report dialog`}
       ref={ref}
-      style={[a.w_full, {maxWidth: 500}]}>
+      style={[a.w_full, web({maxWidth: 500})]}>
       <View style={[a.gap_2xl, IS_NATIVE && a.pt_md]}>
         <StepOuter>
           <StepTitle
@@ -369,7 +385,7 @@ function Inner(
                   <ButtonText>
                     <Trans>Retry</Trans>
                   </ButtonText>
-                  <ButtonIcon icon={Retry} />
+                  <ButtonIcon icon={RetryIcon} />
                 </Admonition.Button>
               </Admonition.Row>
             </Admonition.Outer>
@@ -390,7 +406,7 @@ function Inner(
                     onPress={() => {
                       dispatch({type: 'clearCategory'})
                     }}>
-                    <ButtonIcon icon={X} />
+                    <ButtonIcon icon={XIcon} />
                   </Button>
                 </View>
               ) : (
@@ -433,7 +449,7 @@ function Inner(
                               request, or regulatory compliance issue?
                             </Trans>
                           </Text>
-                          <SquareArrowTopRight
+                          <SquareArrowTopRightIcon
                             size="sm"
                             fill={t.atoms.text.color}
                           />
@@ -469,7 +485,7 @@ function Inner(
                   onPress={() => {
                     dispatch({type: 'clearOption'})
                   }}>
-                  <ButtonIcon icon={X} />
+                  <ButtonIcon icon={XIcon} />
                 </Button>
               </View>
               {state.ncii && (
@@ -528,7 +544,7 @@ function Inner(
                           onPress={() => {
                             dispatch({type: 'clearLabeler'})
                           }}>
-                          <ButtonIcon icon={X} />
+                          <ButtonIcon icon={XIcon} />
                         </Button>
                       </View>
                     )}
@@ -666,7 +682,13 @@ function Inner(
                   <Trans>Submit report</Trans>
                 </ButtonText>
                 <ButtonIcon
-                  icon={isSuccess ? CheckThin : isPending ? Loader : PaperPlane}
+                  icon={
+                    isSuccess
+                      ? CheckThinIcon
+                      : isPending
+                        ? Loader
+                        : PaperPlaneIcon
+                  }
                 />
               </Button>
 
@@ -775,7 +797,7 @@ function StepTitle({
           },
         ]}>
         {completed ? (
-          <Check width={12} />
+          <CheckIcon width={12} />
         ) : (
           <Text
             style={[
@@ -964,7 +986,7 @@ function NciiQualification({
                   intimate imagery (NCII) form.
                 </Trans>
               </Text>
-              <SquareArrowTopRight size="sm" fill={t.atoms.text.color} />
+              <SquareArrowTopRightIcon size="sm" fill={t.atoms.text.color} />
             </View>
           )}
         </Link>

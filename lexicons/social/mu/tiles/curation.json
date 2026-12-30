@@ -1,0 +1,88 @@
+{
+  "lexicon": 1,
+  "id": "social.mu.tiles.curation",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "What mu's Minis tab lists beyond a search: the categories, each a list of tiles picked by hand, and what is kept out of the lists that fill themselves (Trending). Written by the brand's admin account (the creator of its trusted-verifier list) and read by every client when the tab opens, so the lists change without a release. Absent, a client goes by the curation it was built with. Stored as a singleton at rkey 'self'.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["categories", "updatedAt"],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "description": "The categories, in the order they are shown.",
+            "maxLength": 12,
+            "items": {"type": "ref", "ref": "#category"}
+          },
+          "hidden": {"type": "ref", "ref": "#hidden"},
+          "updatedAt": {"type": "string", "format": "datetime"}
+        }
+      }
+    },
+    "category": {
+      "type": "object",
+      "required": ["id", "name", "tiles"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "A short lower-case word that names the category for good, such as 'games'. Clients translate the ids they know.",
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "description": "The category's name in English, shown where a client has no translation for the id.",
+          "maxGraphemes": 40,
+          "maxLength": 400
+        },
+        "tiles": {
+          "type": "array",
+          "description": "The tiles in the category, in the order they are shown.",
+          "maxLength": 100,
+          "items": {"type": "ref", "ref": "#tile"}
+        }
+      }
+    },
+    "tile": {
+      "type": "object",
+      "required": ["uri"],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "at-uri",
+          "description": "The tile's ing.dasl.masl record, its repo named by DID."
+        },
+        "note": {
+          "type": "string",
+          "description": "For whoever keeps the list, e.g. the tile's name and author when it was added. Not shown.",
+          "maxGraphemes": 120,
+          "maxLength": 1200
+        }
+      }
+    },
+    "hidden": {
+      "type": "object",
+      "description": "What is never put in a category or in Trending. A search still finds it.",
+      "properties": {
+        "tiles": {
+          "type": "array",
+          "maxLength": 500,
+          "items": {"type": "ref", "ref": "#tile"}
+        },
+        "text": {
+          "type": "array",
+          "description": "A tile whose name or description has one of these in it is not listed. Case is ignored.",
+          "maxLength": 50,
+          "items": {"type": "string", "maxLength": 200}
+        },
+        "categories": {
+          "type": "array",
+          "description": "A tile whose manifest names one of these categories is not listed. Case is ignored.",
+          "maxLength": 50,
+          "items": {"type": "string", "maxLength": 64}
+        }
+      }
+    }
+  }
+}

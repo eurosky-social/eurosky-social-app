@@ -6,13 +6,31 @@ A collection of native utilities for the Bluesky Social app. This Expo module pr
 
 This module consolidates several native features into a single Expo module:
 
+- **AppLink**: App-only URL handoffs using iOS Universal Links and Android App Links
 - **PlatformInfo**: Platform-specific accessibility and audio session management
 - **Referrer**: Tracking how users arrive at the app (web referrers, app referrers, Google Play install referrer)
 - **SharedPrefs**: Shared preferences storage using native platform APIs (UserDefaults on iOS, SharedPreferences on Android)
 - **VisibilityView**: A native view component that tracks which view is currently visible on screen
 - **NotificationSettings**: iOS handler that routes the system "notification settings" intent into the app
+- **PixelArtImage**: iOS nearest-neighbor image renderer for bundled pet sprite sheets
+- **OwnTouchesView**: iOS view that keeps a drag inside it from scrolling what is around it
 
 ## Modules
+
+### AppLink
+
+`AppLink.tryOpen(url): Promise<boolean>` asks the OS to open an HTTP(S) URL
+directly in a non-browser app, without opening a browser or showing an app
+chooser. It returns `false` when no app handles the URL; callers should continue
+through their normal browser flow on `false` or rejection.
+
+- iOS uses Universal Links with `universalLinksOnly`.
+- Android 11+ requires a non-browser default handler. Earlier Android versions
+  resolve the default handler and exclude browsers and the system chooser.
+- Web and native binaries built without the module return `false`.
+
+Adding this module requires rebuilding both native apps; an OTA update alone
+will keep the existing browser behavior on older binaries.
 
 ### PlatformInfo
 
@@ -149,6 +167,32 @@ The module uses platform-specific file extensions to provide appropriate impleme
 - `index.native.ts` - Calls native modules via Expo Modules Core
 - `index.web.ts` - Web-specific implementations or stubs
 - `index.ios.ts` / `index.android.ts` - Platform-specific implementations when behavior differs
+
+### PixelArtImage
+
+Import from `src/PixelArtImage`. On iOS this resolves a React Native image asset
+and loads it through Expo's image loader (local bundle or Metro URL), displaying
+the unmodified bitmap on a layer with nearest-neighbor magnification and
+minification. A request ID prevents late image loads from replacing a newer pet
+variant. Layout and sprite-frame clipping remain in `PetSprite`.
+
+Other platforms retain the `expo-image` renderer; web uses CSS pixelated scaling.
+Adding this module requires regenerating the native project before building.
+
+### OwnTouchesView
+
+Import from `src/OwnTouchesView`. On iOS a drag that starts in the view does not
+move the list, the pager or the drawer it sits in, and what is inside gets its
+touches as usual. It is for content that handles drags itself but has no scroll
+view of its own to claim them, which is a mini in a WebView with scrolling
+turned off (`src/features/tiles/components/TilePlayer.tsx`).
+
+A gesture recognizer on the view recognizes every touch as it lands and prevents
+only the pan gestures of the views around it. Taps, React Native's touch
+handling and the swipe back from the edge of the screen are left alone.
+
+Android and web get a plain view. So does an iOS binary built without the
+module, so an OTA update is safe, but the fix itself needs a new native build.
 
 ### Native Layer
 

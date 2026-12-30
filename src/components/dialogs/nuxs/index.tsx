@@ -18,6 +18,10 @@ import {useProfileQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession} from '#/state/session'
 import {useOnboardingState} from '#/state/shell'
 import {
+  EditPostsAnnouncement,
+  enabled as isEditPostsAnnouncementEnabled,
+} from '#/components/dialogs/nuxs/EditPostsAnnouncement'
+import {
   enabled as isGroupChatsAnnouncementEnabled,
   GroupChatsAnnouncement,
 } from '#/components/dialogs/nuxs/GroupChatsAnnouncement'
@@ -28,6 +32,10 @@ import {
 import {isSnoozed, snooze, unsnooze} from '#/components/dialogs/nuxs/snoozing'
 import {type EnabledCheckProps} from '#/components/dialogs/nuxs/utils'
 import {useAnalytics} from '#/analytics'
+import {
+  enabled as isMuForYouFeedAnnouncementEnabled,
+  MuForYouFeedAnnouncement,
+} from '#/features/muForYouFeed'
 import {useGeolocation} from '#/geolocation'
 import {type app} from '#/lexicons'
 
@@ -40,6 +48,14 @@ const queuedNuxs: {
   id: Nux
   enabled?: (props: EnabledCheckProps) => boolean
 }[] = [
+  {
+    id: Nux.MuForYouFeedAnnouncement,
+    enabled: isMuForYouFeedAnnouncementEnabled,
+  },
+  {
+    id: Nux.EditPostsAnnouncement,
+    enabled: isEditPostsAnnouncementEnabled,
+  },
   {
     id: Nux.GroupChatsAnnouncement,
     enabled: isGroupChatsAnnouncementEnabled,
@@ -116,14 +132,15 @@ function Inner({
     setActiveNux(undefined)
   }, [activeNux, setActiveNux])
 
-  if (__DEV__ && typeof window !== 'undefined') {
-    // @ts-ignore
+  useEffect(() => {
+    if (!__DEV__ || typeof window === 'undefined') return
+    // @ts-expect-error debug only
     window.clearNuxDialog = (id: Nux) => {
-      if (!__DEV__ || !id) return
+      if (!id) return
       resetNuxs([id])
       unsnooze()
     }
-  }
+  }, [resetNuxs])
 
   useEffect(() => {
     if (snoozed) return // comment this out to test
@@ -137,7 +154,7 @@ function Inner({
         continue // comment this out to test
       }
 
-      // then check gate (track exposure)
+      // Then check eligibility.
       if (
         enabled &&
         !enabled({
@@ -194,6 +211,10 @@ function Inner({
   return (
     <Context.Provider value={ctx}>
       {/*For example, activeNux === Nux.NeueTypography && <NeueTypography />*/}
+      {activeNux === Nux.MuForYouFeedAnnouncement && (
+        <MuForYouFeedAnnouncement />
+      )}
+      {activeNux === Nux.EditPostsAnnouncement && <EditPostsAnnouncement />}
       {activeNux === Nux.GroupChatsAnnouncement && <GroupChatsAnnouncement />}
       {/*
         Mounted unconditionally: it gates the announcement on `activeNux`

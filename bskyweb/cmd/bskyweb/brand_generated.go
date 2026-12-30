@@ -2,8 +2,8 @@
 
 package main
 
-const brandName = "mu"
-const brandHost = "mu.social"
-const brandHomeURL = "https://mu.social"
-const brandSocialCardURL = "https://mu.social/static/social-card-default-gradient.png"
+const brandName = "Waldmeister"
+const brandHost = "waldmeister.eu"
+const brandHomeURL = "https://waldmeister.eu"
+const brandSocialCardURL = "https://waldmeister.eu/static/social-card-default-gradient.png"
 const brandEmbedService = "https://embed.bsky.app"

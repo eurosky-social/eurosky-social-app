@@ -1,6 +1,6 @@
 import {type AtIdentifierString, AtUri} from '@atproto/syntax'
-import {parse} from 'psl'
 import TLDs from 'tlds'
+import type * as tldts from 'tldts'
 
 import {BSKY_SERVICE} from '#/lib/constants'
 import {isInvalidHandle} from '#/lib/strings/handles'
@@ -334,6 +334,23 @@ export function feedUriToHref(url: string): string {
   }
 }
 
+/**
+ * Returns the at-uri when it points to a post, otherwise undefined. For
+ * untrusted input like link params.
+ */
+export function parsePostAtUri(
+  uri: string | null | undefined,
+): string | undefined {
+  if (!uri) return
+  try {
+    const urip = new AtUri(uri)
+    if (urip.collection !== 'app.bsky.feed.post' || !urip.rkey) return
+    return urip.toString()
+  } catch {
+    return
+  }
+}
+
 export function postUriToRelativePath(
   uri: string,
   options?: {handle?: string},
@@ -405,7 +422,7 @@ export function labelToDomain(label: string): string | undefined {
 }
 
 export function isPossiblyAUrl(str: string): boolean {
-  str = str.trim()
+  str = str.trim().toLowerCase()
   if (str.startsWith('http://')) {
     return true
   }
@@ -416,15 +433,20 @@ export function isPossiblyAUrl(str: string): boolean {
   return isValidDomain(firstWord)
 }
 
-export function splitApexDomain(hostname: string): [string, string] {
-  const hostnamep = parse(hostname)
-  if (hostnamep.error || !hostnamep.listed || !hostnamep.domain) {
+/**
+ * Splits a hostname into its subdomain (with trailing dot) and registrable
+ * domain. Hostnames without a known public suffix come back whole as the
+ * domain. Takes `tldts` as an argument so callers can load it lazily.
+ */
+export function splitApexDomain(
+  hostname: string,
+  dynamicTldts: typeof tldts,
+): [string, string] {
+  const parsed = dynamicTldts.parse(hostname, {allowPrivateDomains: true})
+  if (!parsed.domain || !(parsed.isIcann || parsed.isPrivate)) {
     return ['', hostname]
   }
-  return [
-    hostnamep.subdomain ? `${hostnamep.subdomain}.` : '',
-    hostnamep.domain,
-  ]
+  return [parsed.subdomain ? `${parsed.subdomain}.` : '', parsed.domain]
 }
 
 export function createBskyAppAbsoluteUrl(path: string): string {
@@ -455,7 +477,7 @@ export function shortLinkToHref(url: string): string {
   try {
     const urlp = new URL(url)
 
-    // For now we only support starter packs, but in the future we should add additional paths to this check
+    // For now we only support Starter Packs, but in the future we should add additional paths to this check
     const parts = urlp.pathname.split('/').filter(Boolean)
     if (parts.length === 1) {
       return `/starter-pack-short/${parts[0]}`

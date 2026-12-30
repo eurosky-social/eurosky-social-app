@@ -14,6 +14,8 @@ import * as Toggle from '#/components/forms/Toggle'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import * as Layout from '#/components/Layout'
 import {Text} from '#/components/Typography'
+import {ATMOCHI_SPECIES_ID} from '#/features/petCompanion/atmochi/species'
+import {useAtmochiSpecies} from '#/features/petCompanion/atmochi/useAtmochiPet'
 import {PetSprite} from '#/features/petCompanion/PetSprite'
 import {
   getSpecies,
@@ -34,7 +36,12 @@ export function PetCompanionSettingsScreen({}: Props) {
   const {enabled, species: speciesId, variant} = usePetCompanion()
   const setPetCompanion = useSetPetCompanion()
 
-  const species = getSpecies(speciesId)
+  // The account's own Atmochi pet joins the bundled animals when it can be drawn.
+  const atmochi = useAtmochiSpecies({enabled})
+  const pets = atmochi.species ? [...PET_LIST, atmochi.species] : PET_LIST
+  const species =
+    (speciesId === ATMOCHI_SPECIES_ID && atmochi.species) ||
+    getSpecies(speciesId)
   const currentVariant = resolveVariant(species, variant)
 
   // Switching species keeps the current coat if that species has it, otherwise
@@ -52,7 +59,7 @@ export function PetCompanionSettingsScreen({}: Props) {
   }
   const animalOptions: AnimalOption[] = []
   const seenFamilies = new Set<string>()
-  for (const s of PET_LIST) {
+  for (const s of pets) {
     if (s.family) {
       if (seenFamilies.has(s.family.id)) continue
       seenFamilies.add(s.family.id)
@@ -150,6 +157,13 @@ export function PetCompanionSettingsScreen({}: Props) {
                     )
                   })}
                 </View>
+                {atmochi.status === 'unshared' && (
+                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                    <Trans>
+                      Share your pet’s sprite in Atmochi to use it here.
+                    </Trans>
+                  </Text>
+                )}
               </View>
             </>
           )}

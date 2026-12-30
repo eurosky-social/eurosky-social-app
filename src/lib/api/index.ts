@@ -1,7 +1,6 @@
 import {TID} from '@atproto/common-web'
 import {type $Typed, type Client} from '@atproto/lex'
 import {
-  AtUri,
   type AtUriString,
   toDatetimeString,
   type UriString,
@@ -11,10 +10,12 @@ import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {type LinkResolvers} from '#/lib/api/resolve'
+import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
-import {type EditedPostRecord} from '#/lib/edit-post'
+import {makeProfileLink} from '#/lib/routes/links'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
+import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {compressImage} from '#/state/gallery'
 import {
@@ -30,6 +31,20 @@ import {
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {rememberPostedComment} from '#/features/mediaTime/postedComments'
+import {
+  appendMediaTimeLink,
+  createMediaTimeValue,
+  isValidMediaTimeSeconds,
+  MEDIA_TIME_FIELD,
+  type PostRecordWithMediaTime,
+} from '#/features/mediaTime/record'
+import {fetchIsTrustedTile} from '#/features/tiles/author'
+import {tileCardLink} from '#/features/tiles/links'
+import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
+import {fetchTilesPaused, TilesPausedError} from '#/features/tiles/policy'
+import {type TileExternal} from '#/features/tiles/record'
+import {topicTagOf} from '#/features/topics/tag'
 import {app, chat, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {createGIFDescription} from '../gif-alt-text'
@@ -60,6 +75,31 @@ interface PostOpts {
    * PDS, never the appview.
    */
   pdsClient: Client
+  /**
+   * Eurosky: links the first post (a reply to a video post) to a second of
+   * that video. Adds the `network.eurosky.mediaTime` field and a short time
+   * link at the end of the text, so other apps show the moment too.
+   */
+  mediaTime?: {videoPostUri: string; seconds: number}
+  /**
+   * Eurosky: the topic the thread chooses, as typed or taken from a hashtag.
+   * Written on the first post as a `tags` entry
+   * (`social.eurosky.topic:<topic>`, see `#/features/topics`); a reply carries
+   * none.
+   */
+  topic?: string
+}
+
+/**
+ * EUROSKY: what the embed resolver needs to know about the post being written.
+ */
+type PostContext = {
+  /**
+   * The post's own web URL, known up front because the rkey is minted here.
+   * By DID, not by handle: it is stored in the record for good, and a handle
+   * can change, which would leave the link dead.
+   */
+  postUrl: string
 }
 
 export async function post(queryClient: QueryClient, opts: PostOpts) {
@@ -91,6 +131,23 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
   for (let i = 0; i < thread.posts.length; i++) {
     const draft = thread.posts[i]
 
+    // The sorting behavior for multiple posts sharing the same createdAt time is
+    // undefined, so what we'll do here is increment the time by 1 for every post
+    now.setMilliseconds(now.getMilliseconds() + 1)
+    tid = TID.next(tid)
+    const rkey = tid.toString()
+    const uri = `at://${did}/app.bsky.feed.post/${rkey}` as AtUriString
+    uris.push(uri)
+
+    /*
+     * EUROSKY: the rkey is minted before the embed resolves because a tile
+     * card links to the post it sits in (by way of the tiles host, see
+     * `tileCardLink`).
+     */
+    const postContext: PostContext = {
+      postUrl: toShareUrl(makeProfileLink({did, handle: ''}, 'post', rkey)),
+    }
+
     // Not awaited to avoid waterfalls.
     const rtPromise = resolveRT(opts.appviewClient, draft.richtext)
     const embedPromise = resolveEmbed(
@@ -100,6 +157,7 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       queryClient,
       draft,
       opts.onStateChange,
+      postContext,
     )
     let labels: $Typed<com.atproto.label.defs.SelfLabels> | undefined
     if (draft.labels.length) {
@@ -109,28 +167,37 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
       }
     }
 
-    // The sorting behavior for multiple posts sharing the same createdAt time is
-    // undefined, so what we'll do here is increment the time by 1 for every post
-    now.setMilliseconds(now.getMilliseconds() + 1)
-    tid = TID.next(tid)
-    const rkey = tid.toString()
-    const uri = `at://${did}/app.bsky.feed.post/${rkey}` as AtUriString
-    uris.push(uri)
-
     const rt = await rtPromise
     const embed = await embedPromise
     const reply = await replyPromise
-    const record: app.bsky.feed.post.Main = {
+    const mediaTime =
+      i === 0 &&
+      opts.mediaTime &&
+      isValidMediaTimeSeconds(opts.mediaTime.seconds)
+        ? opts.mediaTime
+        : undefined
+    const {text, facets} = mediaTime
+      ? appendMediaTimeLink(rt, mediaTime)
+      : {text: rt.text, facets: rt.facets}
+    const topicTag =
+      i === 0 && !opts.replyTo && opts.topic
+        ? topicTagOf(opts.topic)
+        : undefined
+    const record: PostRecordWithMediaTime = {
       // IMPORTANT: $type has to exist, CID is calculated with the `$type` field
       // present and will produce the wrong CID if you omit it.
       $type: 'app.bsky.feed.post',
       createdAt: toDatetimeString(now),
-      text: rt.text,
-      facets: rt.facets,
+      text,
+      facets,
       reply,
       embed,
       langs,
       labels,
+      ...(topicTag ? {tags: [topicTag]} : {}),
+      ...(mediaTime
+        ? {[MEDIA_TIME_FIELD]: createMediaTimeValue(mediaTime.seconds)}
+        : {}),
     }
     writes.push({
       $type: 'com.atproto.repo.applyWrites#create',
@@ -200,78 +267,28 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
     }
   }
 
+  // Eurosky: show the new comment in its video's moments straight away; the
+  // moments service can take up to a minute to count it.
+  if (
+    opts.mediaTime &&
+    isValidMediaTimeSeconds(opts.mediaTime.seconds) &&
+    uris[0]
+  ) {
+    rememberPostedComment(queryClient, {
+      uri: uris[0],
+      videoPostUri: opts.mediaTime.videoPostUri,
+      seconds: opts.mediaTime.seconds,
+    })
+  }
+
   return {uris}
 }
 
-export class AlreadyEditedError extends Error {
-  constructor() {
-    super('This post has already been edited')
-  }
-}
-
 /**
- * Edits a post's text, keeping its embed and other fields. The old text moves
- * into `originalText` and `updatedAt` is stamped.
- *
- * We delete and recreate under the same rkey (one atomic applyWrites) rather
- * than putRecord, because the app view ignores in-place updates to posts - the
- * edit just wouldn't show up. The catch: the recreate reads as a new post, so
- * likes/reposts/replies reset. Fine inside the short edit window, when there's
- * barely any engagement yet.
+ * Trims the text, detects and resolves facets, shortens links, and drops
+ * mentions that didn't resolve, as for a post about to be published.
  */
-export async function editPost(
-  appviewClient: Client,
-  pdsClient: Client,
-  {uri, richtext}: {uri: string; richtext: RichText},
-) {
-  const urip = new AtUri(uri)
-  const did = pdsClient.assertDid
-  const existing = await pdsClient.call(com.atproto.repo.getRecord, {
-    repo: did,
-    collection: 'app.bsky.feed.post',
-    rkey: urip.rkey,
-  })
-  if (!bsky.isType(app.bsky.feed.post, existing.value)) {
-    throw new Error('Record is not a post')
-  }
-  const record = existing.value as EditedPostRecord
-  if (typeof record.updatedAt === 'string') {
-    throw new AlreadyEditedError()
-  }
-
-  const rt = await resolveRT(appviewClient, richtext)
-  const updated: EditedPostRecord = {
-    ...record,
-    text: rt.text,
-    facets: rt.facets,
-    originalText: record.text,
-    updatedAt: new Date().toISOString(),
-  }
-
-  const writes: com.atproto.repo.applyWrites.$InputBody['writes'] = [
-    {
-      $type: 'com.atproto.repo.applyWrites#delete',
-      collection: 'app.bsky.feed.post',
-      rkey: urip.rkey,
-    },
-    {
-      $type: 'com.atproto.repo.applyWrites#create',
-      collection: 'app.bsky.feed.post',
-      rkey: urip.rkey,
-      value: updated,
-    },
-  ]
-
-  await pdsClient.call(com.atproto.repo.applyWrites, {
-    repo: did,
-    validate: true,
-    writes,
-  })
-
-  return {uri}
-}
-
-async function resolveRT(appviewClient: Client, richtext: RichText) {
+export async function resolveRT(appviewClient: Client, richtext: RichText) {
   const trimmedText = richtext.text
     // Trim leading whitespace-only lines (but don't break ASCII art).
     .replace(/^(\s*\n)+/, '')
@@ -325,6 +342,7 @@ async function resolveEmbed(
   queryClient: QueryClient,
   draft: PostDraft,
   onStateChange: ((state: string) => void) | undefined,
+  postContext: PostContext,
 ): Promise<app.bsky.feed.post.Main['embed']> {
   if (draft.embed.quote) {
     const [resolvedMedia, resolvedQuote] = await Promise.all([
@@ -335,6 +353,7 @@ async function resolveEmbed(
         queryClient,
         draft.embed,
         onStateChange,
+        postContext,
       ),
       resolveRecord(
         {appviewClient, chatClient},
@@ -364,6 +383,7 @@ async function resolveEmbed(
     queryClient,
     draft.embed,
     onStateChange,
+    postContext,
   )
   if (resolvedMedia) {
     return resolvedMedia
@@ -391,6 +411,7 @@ async function resolveMedia(
   queryClient: QueryClient,
   embedDraft: EmbedDraft,
   onStateChange: ((state: string) => void) | undefined,
+  postContext: PostContext,
 ): Promise<
   | $Typed<app.bsky.embed.external.Main>
   | $Typed<app.bsky.embed.images.Main>
@@ -532,15 +553,49 @@ async function resolveMedia(
         const response = await uploadBlob(pdsClient, path, mime)
         blob = response.blob
       }
-      return {
-        $type: 'app.bsky.embed.external',
-        external: {
-          uri: resolvedLink.uri as UriString,
+      /*
+       * EUROSKY: a tile card links to this very post and carries a pointer to
+       * the tile, so that mu can run it in place while any other client shows
+       * a card that leads here. Anyone may post one, but only a tile by one
+       * of our verified accounts will play, so any other is refused here.
+       */
+      if (resolvedLink.tile) {
+        if (await fetchTilesPaused(queryClient)) {
+          throw new TilesPausedError()
+        }
+        if (
+          !(await fetchIsTrustedTile(
+            queryClient,
+            appviewClient,
+            resolvedLink.tile,
+          ))
+        ) {
+          throw new UntrustedTileAuthorError()
+        }
+        const external: TileExternal = {
+          uri: tileCardLink(postContext.postUrl) as UriString,
           title: resolvedLink.title,
           description: resolvedLink.description,
           thumb: blob,
-          associatedRefs: resolvedLink.associatedRefs,
-        },
+          tile: resolvedLink.tile,
+        }
+        return {
+          $type: 'app.bsky.embed.external',
+          external,
+        }
+      }
+      return {
+        $type: 'app.bsky.embed.external',
+        external: withCreator(
+          {
+            uri: resolvedLink.uri as UriString,
+            title: resolvedLink.title,
+            description: resolvedLink.description,
+            thumb: blob,
+            associatedRefs: resolvedLink.associatedRefs,
+          },
+          resolvedLink.authorDid,
+        ),
       }
     }
     if (

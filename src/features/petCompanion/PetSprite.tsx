@@ -1,8 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
-import {Image} from 'expo-image'
 
 import {atoms as a, web} from '#/alf'
+import {PixelArtImage} from '../../../modules/expo-bluesky-swiss-army/src/PixelArtImage'
 import {resolveVariant} from './registry'
 import {type Species} from './types'
 
@@ -82,7 +82,8 @@ export function PetSprite({
 
   // Frames read left-to-right from (row, col), wrapping at `cols`, so a clip can
   // start mid-row or span rows.
-  const cell = clip.row * cols + (clip.col ?? 0) + frameIdx
+  const cell =
+    clip.row * cols + (clip.col ?? 0) + (clip.order?.[frameIdx] ?? frameIdx)
   const cx = cell % cols
   const cy = Math.floor(cell / cols)
 
@@ -100,9 +101,10 @@ export function PetSprite({
   // land on the same ground line. Expressed in render-scale space; the outer
   // downsample brings it back to `size` space.
   const dropY = clip.pad * renderScale
+  const lift = ((clip.lift?.[frameIdx] ?? 0) * size) / frame
 
   return (
-    <View style={{width: size, height: size, overflow: 'hidden'}}>
+    <View style={{width: size, height: size, overflow: 'hidden', top: -lift}}>
       {/* Uniformly shrink the integer-scaled sprite into the layout box. */}
       <View
         style={{
@@ -121,7 +123,7 @@ export function PetSprite({
                 ? [{translateY: dropY}, {scaleX: -1}]
                 : [{translateY: dropY}],
           }}>
-          <Image
+          <PixelArtImage
             source={sheet}
             accessibilityIgnoresInvertColors
             contentFit="fill"
@@ -133,7 +135,7 @@ export function PetSprite({
                 left: -cx * renderPx,
                 top: -cy * renderPx,
               },
-              // Crisp pixel-art scaling on web; native ignores this.
+              // iOS uses a nearest-neighbor native layer; web uses CSS.
               web({
                 imageRendering: 'pixelated',
                 // Stop mobile Safari from opening/saving the raw spritesheet on

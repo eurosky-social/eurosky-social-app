@@ -6,7 +6,6 @@ import {moderateStatus} from '@bsky/sdk/moderation'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {isAfter, parseISO} from 'date-fns'
 
 import {uploadBlob} from '#/lib/api'
 import {imageToThumb} from '#/lib/api/resolve'
@@ -23,7 +22,12 @@ import {useTickEveryMinute} from '#/state/shell'
 import {useDialogContext} from '#/components/Dialog'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
-import {getLiveNowHost, getLiveServiceNames} from '#/features/liveNow/utils'
+import {
+  getLiveNowHost,
+  getLiveServiceNames,
+  isAllowedLiveNowHost,
+  isStatusStillActive,
+} from '#/features/liveNow/utils'
 import {app, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -151,14 +155,6 @@ export function useActorStatus(actor?: bsky.profile.AnyProfileView) {
   }, [shadowed, config, tick, moderation])
 }
 
-export function isStatusStillActive(timeStr: string | undefined) {
-  if (!timeStr) return false
-  const now = new Date()
-  const expiry = parseISO(timeStr)
-
-  return isAfter(expiry, now)
-}
-
 /**
  * Validates whether the live status is valid for display in the app. Does NOT
  * validate if the status is valid for the acting user e.g. as they go live.
@@ -174,8 +170,13 @@ export function isStatusValidForViewers(
     if (bsky.isType(app.bsky.embed.external.view, status.embed)) {
       const host = getLiveNowHost(status.embed.external.uri)
       const exception = config.allowedHostsExceptionsByDid.get(liveDid)
-      const isValidException = exception ? exception.has(host) : false
-      const isValidForAnyone = config.defaultAllowedHosts.has(host)
+      const isValidException = exception
+        ? isAllowedLiveNowHost(host, exception)
+        : false
+      const isValidForAnyone = isAllowedLiveNowHost(
+        host,
+        config.defaultAllowedHosts,
+      )
       return isValidException || isValidForAnyone
     } else {
       return false
@@ -195,7 +196,9 @@ export function useLiveLinkMetaQuery(url: string | null) {
     queryFn: async () => {
       if (!url) return undefined
       const host = getLiveNowHost(url)
-      if (!liveNowConfig.currentAccountAllowedHosts.has(host)) {
+      if (
+        !isAllowedLiveNowHost(host, liveNowConfig.currentAccountAllowedHosts)
+      ) {
         const {formatted} = getLiveServiceNames(
           liveNowConfig.currentAccountAllowedHosts,
         )

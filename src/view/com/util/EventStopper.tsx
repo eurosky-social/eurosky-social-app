@@ -1,4 +1,4 @@
-import {View, type ViewStyle} from 'react-native'
+import {type StyleProp, View, type ViewStyle} from 'react-native'
 
 /**
  * This utility function captures events and stops
@@ -9,7 +9,7 @@ export function EventStopper({
   style,
   onKeyDown = true,
 }: React.PropsWithChildren<{
-  style?: ViewStyle | ViewStyle[]
+  style?: StyleProp<ViewStyle>
   /**
    * Default `true`. Set to `false` to allow onKeyDown to propagate
    */
@@ -22,7 +22,6 @@ export function EventStopper({
     <View
       onStartShouldSetResponder={_ => true}
       onTouchEnd={stop}
-      // @ts-ignore web only -prf
       onClick={stop}
       onKeyDown={onKeyDown ? stop : undefined}
       style={style}>

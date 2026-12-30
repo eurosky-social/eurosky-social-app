@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Pressable, View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
-import {DropdownMenu} from 'radix-ui'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 
 import {useSession} from '#/state/session'
 import {atoms as a, flatten, useTheme} from '#/alf'
@@ -82,7 +82,7 @@ function MenuInner({
         }
       }}>
       <View style={[a.flex_row, a.gap_xs]}>
-        {['❤️', '👍', '😆', '👀', '😢'].map(emoji => {
+        {['❤️', '👍', '😂', '👀', '😭'].map(emoji => {
           const alreadyReacted = hasAlreadyReacted(
             message,
             currentAccount?.did,

@@ -15,13 +15,13 @@ import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {unstableCacheProfileView} from '#/state/queries/profile'
 import {atoms as a, useTheme, web} from '#/alf'
 import {WebOnlyInlineLinkText} from '#/components/Link'
-import {PostEditedIndicator} from '#/components/PostEditedIndicator'
+import {EditedIcon} from '#/components/Post/Edited'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {Text} from '#/components/Typography'
-import {IS_ANDROID} from '#/env'
-import {useNameStyle} from '#/features/avatarDecorations'
+import {getEditedAt} from '#/features/editPost/metadata'
 import {useActorStatus} from '#/features/liveNow'
+import {PostTopic} from '#/features/topics/components/PostTopic'
 import {type app} from '#/lexicons'
 import {TimeElapsed} from './TimeElapsed'
 import {PreviewableUserAvatar} from './UserAvatar'
@@ -30,9 +30,10 @@ interface PostMetaOpts {
   author: app.bsky.actor.defs.ProfileViewBasic
   moderation: ModerationDecision | undefined
   postHref: string
+  postUri: string
   timestamp: string
-  // Pass the record to show an "Edited" badge on edited posts.
   record?: app.bsky.feed.post.Main
+  editedAt?: string
   linkDisabled?: boolean
   showAvatar?: boolean
   avatarSize?: number
@@ -60,7 +61,6 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
 
   const timestampLabel = niceDate(i18n, opts.timestamp)
   const {isActive: live} = useActorStatus(author)
-  const nameStyle = useNameStyle(author.did)
 
   const MaybeLinkText = opts.linkDisabled ? Text : WebOnlyInlineLinkText
 
@@ -105,7 +105,6 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.leading_tight,
                 a.flex_shrink_0,
                 {maxWidth: '70%'},
-                nameStyle,
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
               {forceLTR(
@@ -139,6 +138,13 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
           </View>
         </ProfileHoverCard>
 
+        {/* EUROSKY: "› Topic", the topic the post chose */}
+        <PostTopic
+          record={opts.record}
+          disabled={opts.linkDisabled}
+          style={[a.pl_xs]}
+        />
+
         <TimeElapsed timestamp={opts.timestamp}>
           {({timeElapsed}) => (
             <MaybeLinkText
@@ -152,29 +158,30 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.pl_xs,
                 a.text_md,
                 a.leading_tight,
-                IS_ANDROID && a.flex_grow,
-                a.text_right,
                 t.atoms.text_contrast_medium,
                 web({
                   whiteSpace: 'nowrap',
                 }),
               ]}>
-              {!IS_ANDROID && (
-                <Text
-                  style={[
-                    a.text_md,
-                    a.leading_tight,
-                    t.atoms.text_contrast_medium,
-                  ]}
-                  accessible={false}>
-                  &middot;{' '}
-                </Text>
-              )}
+              <Text
+                style={[
+                  a.text_md,
+                  a.leading_tight,
+                  t.atoms.text_contrast_medium,
+                ]}
+                accessible={false}>
+                &middot;{' '}
+              </Text>
               {timeElapsed}
             </MaybeLinkText>
           )}
         </TimeElapsed>
-        {opts.record && <PostEditedIndicator record={opts.record} />}
+        {getEditedAt(opts) && (
+          <EditedIcon
+            post={{author, uri: opts.postUri}}
+            linkDisabled={opts.linkDisabled}
+          />
+        )}
       </View>
     </View>
   )

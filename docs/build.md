@@ -7,6 +7,30 @@
 
 You're all set!
 
+### Web browser support
+
+The production Browserslist policy in `package.json` sets fixed minimums:
+
+| Browser | Minimum version |
+| --- | --- |
+| Chrome (desktop and Android), Edge | 97 |
+| Firefox (desktop and Android) | 104 |
+| Safari (macOS and iOS) | 15.4 |
+| Samsung Internet | 18 |
+
+Run `pnpm build-web` and then `pnpm check-web-browser-support` to check every
+Metro JavaScript chunk against these targets. The existing PR bundle-analyzer
+job runs the check after its web export, without building a second bundle.
+`es-check` reports unsupported syntax and recognized built-ins, including the
+affected chunk and browser version. It ignores `Uint8Array.fromBase64` and
+`Uint8Array.prototype.toBase64` because `@atproto/lex-data` guards those
+native fast paths and provides ponyfill fallbacks. This exception also means
+the check will not catch a future unguarded use of those two APIs.
+
+This is a static JavaScript check, not a guarantee about CSS, unrecognized Web
+APIs, or behavior at runtime. Smoke-test the minimum browser versions before
+calling them fully supported.
+
 ## iOS/Android Build
 
 ### Native Environment Setup
@@ -87,15 +111,35 @@ However, if you're a part of the Bluesky team and want to enable Sentry, fill in
 
 If you change `SENTRY_AUTH_TOKEN`, you need to do `pnpm prebuild` before running `pnpm ios` or `pnpm android` again.
 
-### Adding bitdrift
+### Release translations
 
-Adding bitdrift is NOT required. You can keep `EXPO_PUBLIC_BITDRIFT_API_KEY=` in `.env` which will avoid initializing bitdrift during startup.
+Lingui removes English message defaults from production JavaScript. If a new
+message was not extracted and compiled, users see its six-character ID instead
+of text. Development mode and ordinary component tests retain those defaults,
+so they do not catch this failure.
 
-However, if you're a part of the Bluesky team and want to enable bitdrift, fill in `EXPO_PUBLIC_BITDRIFT_API_KEY` in your `.env` to enable bitdrift.
+- Production Metro and Webpack configs run `pnpm intl:build` **before bundling**.
+  This covers direct Xcode archives, Gradle releases, EAS/OTA exports and web
+  builds, even when a release wrapper is bypassed. `pnpm` must be on the build
+  process's PATH; a preparation failure aborts the release.
+- `intl:build` extracts all locales, compiles them, then runs `intl:check`.
+  Missing translations may use English; a missing compiled message must not
+  ship. The check verifies every locale against the English catalog and checks
+  the actual production IDs from the Mu feed announcement (including its error
+  state) against the compiled catalogs.
+- CI already runs `intl:build`, so this verification also gates PR checks.
+  `pnpm intl:check` is a read-only check of existing compiled artifacts; it is
+  expected to fail on a checkout with stale/missing catalogs.
+- Extraction and compilation remain CI/release-build responsibilities; do not
+  commit generated `messages.ts` files. Neither is run on development startup.
 
-### Adding and Updating Locales
+The feed-announcement incident exposed two local build gaps: TestFlight
+preparation skipped translations entirely, and the Android release script
+compiled old PO files without first extracting new strings. Both now run the
+full preparation step, with the bundler boundary as a second safeguard.
 
-- `pnpm intl:build` -> you will also need to run this anytime `./src/locale/{locale}/messages.po` change
+After changing this pipeline, smoke-test a **release** build in English and a
+non-English language. A development preview is not sufficient.
 
 ## Running the Backend Locally
 
@@ -165,6 +209,7 @@ See [testing.md](./testing.md).
 
 - TextEncoder / TextDecoder
 - Array#findLast (on web)
+- Array#findLastIndex (on web)
 - setImmediate (on web)
 
 ### Sentry sourcemaps

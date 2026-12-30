@@ -12,9 +12,10 @@ import {useIsDrawerOpen, useSetDrawerOpen} from '#/state/shell'
 import {useCloseAllActiveElements} from '#/state/util'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {Deactivated} from '#/screens/Deactivated'
-import {Takendown} from '#/screens/Takendown'
+import {TakendownNavigator} from '#/screens/TakendownNavigator'
 import {atoms as a, select, useBreakpoints, useTheme} from '#/alf'
 import {AgeAssuranceRedirectDialog} from '#/components/ageAssurance/AgeAssuranceRedirectDialog'
+import {GlobalAtmosphereFirstActionWelcomeDialog} from '#/components/atmosphere/Dialogs/AtmosphereFirstActionWelcomeDialog'
 import {EmailDialog} from '#/components/dialogs/EmailDialog'
 import {LinkWarningDialog} from '#/components/dialogs/LinkWarning'
 import {MutedWordsDialog} from '#/components/dialogs/MutedWords'
@@ -30,10 +31,14 @@ import {
 import {Outlet as PortalOutlet} from '#/components/Portal'
 import {WelcomeModal} from '#/components/WelcomeModal'
 import {useAgeAssurance} from '#/ageAssurance'
+import {DataUnavailableScreen} from '#/ageAssurance/components/DataUnavailableScreen'
 import {NoAccessScreen} from '#/ageAssurance/components/NoAccessScreen'
 import {RedirectOverlay} from '#/ageAssurance/components/RedirectOverlay'
 import {PassiveAnalytics} from '#/analytics/PassiveAnalytics'
+import {AppViewFailoverPrompt} from '#/features/appView/FailoverPrompt'
+import {EXPERIMENTAL_WEB_ENABLED} from '#/features/experimentalWeb/config'
 import {PetCompanion} from '#/features/petCompanion'
+import {MiniPlayer} from '#/features/tiles/components/MiniPlayer'
 import {FlatNavigator, RoutesContainer} from '#/Navigation'
 import {Composer} from './Composer'
 import {DrawerContent} from './Drawer'
@@ -64,6 +69,7 @@ function ShellInner() {
       <ErrorBoundary>
         <FlatNavigator layout={drawerLayout} />
       </ErrorBoundary>
+      {EXPERIMENTAL_WEB_ENABLED && <MiniPlayer />}
       <PetCompanion />
       <Composer />
       <MutedWordsDialog />
@@ -74,6 +80,8 @@ function ShellInner() {
       <Lightbox />
       <NuxDialogs />
       <GlobalReportDialog />
+      <AppViewFailoverPrompt />
+      <GlobalAtmosphereFirstActionWelcomeDialog />
 
       {welcomeModalControl.isOpen && (
         <WelcomeModal control={welcomeModalControl} />
@@ -164,12 +172,14 @@ export function Shell() {
   return (
     <View style={[a.util_screen_outer, t.atoms.bg]}>
       {currentAccount?.status === 'takendown' ? (
-        <Takendown />
+        <TakendownNavigator />
       ) : currentAccount?.status === 'deactivated' ? (
         <Deactivated />
       ) : (
         <>
-          {aa.state.access === aa.Access.None ? (
+          {aa.state.error === 'account-data' ? (
+            <DataUnavailableScreen />
+          ) : aa.state.access === aa.Access.None ? (
             <NoAccessScreen />
           ) : (
             <RoutesContainer>

@@ -162,7 +162,7 @@ const GalleryItem = ({
   const editControl = Dialog.useDialogControl()
   const [altBtnViewTag, setAltBtnViewTag] = useState<number>()
 
-  const altBtnRef = (node: View | null) => {
+  const altBtnRef = (node: React.ComponentRef<typeof View> | null) => {
     // for iOS 26 fluid transition
     if (IS_IOS && node) {
       const tag = findNodeHandle(node)
@@ -192,6 +192,8 @@ const GalleryItem = ({
   return (
     <View
       ref={altBtnRef}
+      // the alt text sheet zooms out of this view, so Fabric mustn't flatten it
+      collapsable={false}
       style={imageStyle}
       // Fixes ALT and icons appearing with half opacity when the post is inactive
       renderToHardwareTextureAndroid>

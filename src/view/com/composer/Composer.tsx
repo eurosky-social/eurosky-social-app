@@ -29,7 +29,6 @@ import Animated, {
   FadeOut,
   interpolateColor,
   LayoutAnimationConfig,
-  LinearTransition,
   scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
@@ -46,11 +45,12 @@ import * as FileSystem from 'expo-file-system'
 import {type ImagePickerAsset} from 'expo-image-picker'
 import {type Client, type UriString} from '@atproto/lex'
 import {AtUri, type AtUriString} from '@atproto/syntax'
+import {BottomSheetPortalProvider} from '@bsky.app/bottom-sheet'
 import {type RichText} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
-import {useQueries, useQueryClient} from '@tanstack/react-query'
+import {useQueries, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import * as apilib from '#/lib/api/index'
 import {EmbeddingDisabledError} from '#/lib/api/resolve'
@@ -62,7 +62,6 @@ import {
   MAX_GRAPHEME_LENGTH,
   SUPPORTED_MIME_TYPES,
   type SupportedMimeTypes,
-  VIDEO_10_MINUTE_MAX_DURATION_MS,
   VIDEO_MAX_DURATION_MS,
 } from '#/lib/constants'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
@@ -70,7 +69,10 @@ import {createVideoTelemetry} from '#/lib/media/video/telemetry'
 import {mimeToExt} from '#/lib/media/video/util'
 import {useCallOnce} from '#/lib/once'
 import {type NavigationProp} from '#/lib/routes/types'
+import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {cleanError} from '#/lib/strings/errors'
+import {sanitizeHandle} from '#/lib/strings/handles'
+import {isInvalidHandle} from '#/lib/strings/handles'
 import {colors} from '#/lib/styles'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
@@ -88,7 +90,6 @@ import {
   useLanguagePrefs,
   useLanguagePrefsApi,
 } from '#/state/preferences/languages'
-import {useEditPostMutation} from '#/state/queries/post'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useProfileQuery} from '#/state/queries/profile'
 import {resolveLinkQueryOptions} from '#/state/queries/resolve-link'
@@ -139,15 +140,34 @@ import {useAnalytics} from '#/analytics'
 import {
   IS_ANDROID,
   IS_IOS,
+  IS_IPAD,
   IS_LIQUID_GLASS,
   IS_NATIVE,
   IS_WEB,
   IS_WEB_SAFARI,
 } from '#/env'
 import {type Gif} from '#/features/gifPicker/types'
+import {ComposerMediaTime} from '#/features/mediaTime/components/ComposerMediaTime'
+import {useComposerMediaTime} from '#/features/mediaTime/composer'
+import {PollButton} from '#/features/polls/PollButton'
+import {PollEditor} from '#/features/polls/PollEditor'
+import {
+  hasPollContent,
+  hasVisibleText,
+  isPollValid,
+} from '#/features/polls/state'
+import {useAttachInitialTile, useAttachTile} from '#/features/tiles/attach'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {AddTileButton} from '#/features/tiles/components/AddTileButton'
+import {isTileUri, takeTileUri} from '#/features/tiles/detect'
+import {UntrustedTileAuthorError} from '#/features/tiles/permissions'
+import {TilesPausedError} from '#/features/tiles/policy'
+import {ComposerTopic} from '#/features/topics/components/ComposerTopic'
+import {TOPICS_ENABLED} from '#/features/topics/config'
+import {type TopicDraft} from '#/features/topics/draft'
+import {useFeedTopicQuery} from '#/features/topics/queries'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {BottomSheetPortalProvider} from '../../../../modules/bottom-sheet'
 import {
   draftToComposerPosts,
   extractLocalRefs,
@@ -187,7 +207,7 @@ import {type TextInputRef} from './text-input/TextInput.types'
 import {getVideoMetadata} from './videos/metadata'
 import {clearThumbnailCache} from './videos/VideoTranscodeBackdrop'
 
-type CancelRef = {
+export type CancelRef = {
   onPressCancel: () => void
 }
 
@@ -258,14 +278,18 @@ export const ComposePost = ({
   onPost,
   onPostSuccess,
   quote: initQuote,
+  quoteUri: initQuoteUri,
   mention: initMention,
   text: initText,
   externalUri: initExternalUri,
+  tileUri: initTileUri,
   imageUris: initImageUris,
   videoUri: initVideoUri,
   openGallery,
   logContext,
-  editPost: initEditPost,
+  mediaTime: initMediaTime,
+  startedFromFeed,
+  topic: initTopic,
   cancelRef,
 }: Props & {
   cancelRef?: React.RefObject<CancelRef | null>
@@ -273,17 +297,10 @@ export const ComposePost = ({
   const {currentAccount} = useSession()
   const t = useTheme()
   const ax = useAnalytics()
-  const allow10MinuteVideos = ax.features.enabled(
-    ax.features.VideoAllow10MinuteEnable,
-  )
-  const videoMaxDurationMs = allow10MinuteVideos
-    ? VIDEO_10_MINUTE_MAX_DURATION_MS
-    : VIDEO_MAX_DURATION_MS
   const client = useAppviewClient()
   const chatClient = useChatClient()
   const pdsClient = usePdsClient()
   const queryClient = useQueryClient()
-  const currentDid = currentAccount!.did
   /*
    * The host the video service-auth token is minted for. This is the same value
    * that seeds the session's PDS routing, so the audience always matches the host
@@ -299,9 +316,8 @@ export const ComposePost = ({
   const discardPromptControl = Prompt.usePromptControl()
   const emptyPostsPromptControl = Prompt.usePromptControl()
   const skipEmptyConfirmedRef = useRef(false)
-  const {mutateAsync: saveDraft, isPending: _isSavingDraft} =
+  const {mutateAsync: saveDraft, isPending: isSavingDraft} =
     useSaveDraftMutation()
-  const {mutateAsync: editPostMutate} = useEditPostMutation()
   const {mutate: cleanupPublishedDraft} = useCleanupPublishedDraftMutation()
   const {closeAllDialogs} = useDialogStateControlContext()
   const {data: preferences} = usePreferencesQuery()
@@ -310,6 +326,8 @@ export const ComposePost = ({
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishingStage, setPublishingStage] = useState('')
   const [error, setError] = useState('')
+  // Eurosky: optional link of the reply to a second of the replied-to video.
+  const mediaTime = useComposerMediaTime(replyTo ? initMediaTime : undefined)
 
   /**
    * Track when a draft was created so we can measure draft age in metrics.
@@ -320,11 +338,10 @@ export const ComposePost = ({
   >(null)
 
   /**
-   * A temporary local reference to a language suggestion that the user has
-   * accepted. This overrides the global post language preference, but is not
-   * stored permanently.
+   * A manual selection or accepted suggestion applies only to this composer
+   * session, without changing the primary language preference.
    */
-  const [acceptedLanguageSuggestion, setAcceptedLanguageSuggestion] = useState<
+  const [selectedPostLanguage, setSelectedPostLanguage] = useState<
     string | null
   >(null)
 
@@ -336,24 +353,23 @@ export const ComposePost = ({
   )
 
   /**
-   * The currently selected languages of the post. Prefer local temporary
-   * language suggestion over global lang prefs, if available.
+   * Default to the primary language, ignoring the legacy sticky post language
+   * preference. Manual selections and accepted suggestions apply locally.
    */
   const currentLanguages = useMemo(
     () =>
-      acceptedLanguageSuggestion
-        ? [acceptedLanguageSuggestion]
-        : toPostLanguages(langPrefs.postLanguage),
-    [acceptedLanguageSuggestion, langPrefs.postLanguage],
+      selectedPostLanguage
+        ? toPostLanguages(selectedPostLanguage)
+        : [langPrefs.primaryLanguage],
+    [selectedPostLanguage, langPrefs.primaryLanguage],
   )
 
   /**
    * When the user selects a language from the composer language selector,
-   * clear any temporary language suggestions they may have selected
-   * previously, and any we might try to suggest to them.
+   * override the current selection and clear reply language suggestions.
    */
-  const onSelectLanguage = () => {
-    setAcceptedLanguageSuggestion(null)
+  const onSelectLanguage = (language: string) => {
+    setSelectedPostLanguage(language)
     setReplyToLanguages([])
   }
 
@@ -371,28 +387,134 @@ export const ComposePost = ({
     setLanguageNudgeAt(prev => (now - prev > 10_000 ? now : prev))
   }
 
+  /*
+   * EUROSKY: a tile the composer opens with becomes the post's tile. It is
+   * named by a compose intent, either on its own (`at-uri`) or as an at-URI
+   * in the text, which is how a tile's own share button names the tile; an
+   * address in the text comes out of it, as a pasted one does. The tile is
+   * attached below, once the state exists, through the same checks as a
+   * pasted one.
+   */
+  const [initTile] = useState(() => {
+    if (!TILES_AVAILABLE) return undefined
+    const inText = initText ? takeTileUri(initText) : undefined
+    const uri = initTileUri ?? inText?.uri
+    if (!uri) return undefined
+    return {uri, text: inText ? inText.text.trim() : initText}
+  })
+
   const [composerState, composerDispatch] = useReducer(
     composerReducer,
     {
       initImageUris,
-      initQuoteUri: initQuote?.uri,
-      initText,
+      initQuoteUri: initQuote?.uri ?? initQuoteUri,
+      initText: initTile ? initTile.text : initText,
       initExternalUri,
       initMention,
       initInteractionSettings: preferences?.postInteractionSettings,
-      initEditPost,
+      // EUROSKY: a new thread started from a topic's page starts with it.
+      initTopic: replyTo ? undefined : initTopic,
     },
     createComposerState,
   )
 
-  const isEditMode = !!composerState.editPost
+  /*
+   * EUROSKY: a new thread started from a topic's feed starts with that topic
+   * once the topics service names it. A topic the writer chose first stays.
+   */
+  const {data: feedTopic} = useFeedTopicQuery(
+    !replyTo ? startedFromFeed : undefined,
+  )
+  useEffect(() => {
+    if (feedTopic) {
+      composerDispatch({
+        type: 'apply_feed_topic',
+        displayName: feedTopic.displayName,
+      })
+    }
+  }, [feedTopic])
+
   const thread = composerState.thread
+
+  /*
+   * EUROSKY: the tile the composer opened with goes on the first post, in
+   * place of a link card the opening text suggested: a post has one card,
+   * and whoever named a tile meant the tile.
+   */
+  const [initPostId] = useState(() => thread.posts[0].id)
+  const dispatchInitPost = useCallback(
+    (postAction: PostAction) => {
+      if (postAction.type === 'embed_add_uri') {
+        composerDispatch({
+          type: 'update_post',
+          postId: initPostId,
+          postAction: {type: 'embed_remove_link'},
+        })
+      }
+      composerDispatch({type: 'update_post', postId: initPostId, postAction})
+    },
+    [initPostId],
+  )
+  useAttachInitialTile(initTile?.uri, dispatchInitPost)
+
+  /*
+   * A quote opened by URI (from a deep link) skips the quote button's checks,
+   * so run them once the post resolves. When it can't be quoted, drop the
+   * quote and keep whatever else came with it.
+   */
+  const [uncheckedQuoteUri] = useState(() =>
+    initQuoteUri && !initQuote ? thread.posts[0].embed.quote?.uri : undefined,
+  )
+  const {data: uncheckedQuote, error: uncheckedQuoteError} = useQuery({
+    ...resolveLinkQueryOptions(
+      {appviewClient: client, chatClient},
+      uncheckedQuoteUri ?? '',
+    ),
+    enabled: !!uncheckedQuoteUri,
+  })
+  useEffect(() => {
+    if (!uncheckedQuoteUri) return
+    let problem: {message: string; type: 'error' | 'warning'} | undefined
+    if (uncheckedQuoteError) {
+      problem =
+        uncheckedQuoteError instanceof EmbeddingDisabledError
+          ? {
+              message: l`This post's author has disabled quote posts.`,
+              type: 'warning',
+            }
+          : {message: l`Couldn’t load the post to quote`, type: 'error'}
+    } else if (
+      uncheckedQuote?.type === 'record' &&
+      uncheckedQuote.kind === 'post'
+    ) {
+      const author = uncheckedQuote.view.author.viewer
+      if (author?.blocking || author?.blockedBy || author?.blockingByList) {
+        problem = {
+          message: l`Cannot interact with a blocked user`,
+          type: 'warning',
+        }
+      }
+    }
+    if (!problem) return
+    const post = thread.posts.find(
+      p => p.embed.quote?.uri === uncheckedQuoteUri,
+    )
+    if (!post) return
+    composerDispatch({
+      type: 'update_post',
+      postId: post.id,
+      postAction: {type: 'embed_remove_quote'},
+    })
+    Toast.show(problem.message, {type: problem.type})
+  }, [uncheckedQuoteUri, uncheckedQuote, uncheckedQuoteError, thread, l])
 
   // Clear error when composer content changes, but only if all posts are
   // back within the character limit.
   const allPostsWithinLimit = thread.posts.every(
     post => post.richtext.graphemeLength <= MAX_DRAFT_GRAPHEME_LENGTH,
   )
+  // Drafts don't store polls, so saving one drops the poll
+  const hasPoll = thread.posts.some(post => !!post.poll)
 
   const activePost = thread.posts[composerState.activePostIndex]
   const nextPost: PostDraft | undefined =
@@ -423,7 +545,7 @@ export const ComposePost = ({
         asset.mimeType !== 'image/gif'
       ) {
         try {
-          const probed = await getVideoMetadata(asset.uri)
+          const probed = await getVideoMetadata(asset.uri, asset.mimeType)
           asset = {
             ...asset,
             mimeType: probed.mimeType ?? asset.mimeType,
@@ -458,7 +580,7 @@ export const ComposePost = ({
        * Fail early on duration so we don't spend time compressing a video the
        * server would reject anyway.
        */
-      if (asset.duration != null && asset.duration > videoMaxDurationMs) {
+      if (asset.duration != null && asset.duration > VIDEO_MAX_DURATION_MS) {
         composerDispatch({
           type: 'update_post',
           postId: postId,
@@ -466,9 +588,7 @@ export const ComposePost = ({
             type: 'embed_update_video',
             videoAction: {
               type: 'to_error',
-              error: allow10MinuteVideos
-                ? l`Videos must be 10 minutes or less.`
-                : l`Videos must be less than 3 minutes long.`,
+              error: l`Videos must be 10 minutes or less.`,
               signal: abortController.signal,
             },
           },
@@ -490,23 +610,12 @@ export const ComposePost = ({
         },
         pdsClient,
         currentDispatchUrl,
-        currentDid,
         abortController.signal,
         i18n,
         telemetry,
       )
     },
-    [
-      l,
-      i18n,
-      pdsClient,
-      currentDispatchUrl,
-      currentDid,
-      composerDispatch,
-      ax.metric,
-      videoMaxDurationMs,
-      allow10MinuteVideos,
-    ],
+    [l, i18n, pdsClient, currentDispatchUrl, composerDispatch, ax.metric],
   )
 
   const onInitVideo = useNonReactiveCallback(() => {
@@ -524,7 +633,7 @@ export const ComposePost = ({
     ax.metric('composer:open', {
       logContext: logContext ?? 'Other',
       isReply: !!replyTo,
-      hasQuote: !!initQuote,
+      hasQuote: !!initQuote || !!initQuoteUri,
       hasDraft: false,
     })
   })()
@@ -566,8 +675,8 @@ export const ComposePost = ({
           let uri = videoInfo.uri
           if (IS_ANDROID) {
             // Android: expo-file-system double-encodes filenames with special chars.
-            // The file exists, but react-native-compressor's MediaMetadataRetriever
-            // can't handle the double-encoded URI. Copy to a temp file with a simple name.
+            // The native metadata probe can't handle the double-encoded URI, so
+            // copy it to a temp file with a simple name.
             const sourceFile = new FileSystem.File(videoInfo.uri)
             const tempFileName = `draft-video-${Date.now()}.${mimeToExt(videoInfo.mimeType)}`
             const tempFile = new FileSystem.File(
@@ -581,7 +690,7 @@ export const ComposePost = ({
             })
             uri = tempFile.uri
           }
-          asset = await getVideoMetadata(uri)
+          asset = await getVideoMetadata(uri, videoInfo.mimeType)
         }
 
         // Start video processing using existing flow
@@ -603,7 +712,7 @@ export const ComposePost = ({
           },
         })
 
-        if (asset.duration != null && asset.duration > videoMaxDurationMs) {
+        if (asset.duration != null && asset.duration > VIDEO_MAX_DURATION_MS) {
           composerDispatch({
             type: 'update_post',
             postId,
@@ -611,9 +720,7 @@ export const ComposePost = ({
               type: 'embed_update_video',
               videoAction: {
                 type: 'to_error',
-                error: allow10MinuteVideos
-                  ? l`Videos must be 10 minutes or less.`
-                  : l`Videos must be less than 3 minutes long.`,
+                error: l`Videos must be 10 minutes or less.`,
                 signal: abortController.signal,
               },
             },
@@ -674,7 +781,6 @@ export const ComposePost = ({
           },
           pdsClient,
           currentDispatchUrl,
-          currentDid,
           abortController.signal,
           i18n,
           telemetry,
@@ -686,17 +792,7 @@ export const ComposePost = ({
         })
       }
     },
-    [
-      l,
-      i18n,
-      pdsClient,
-      currentDispatchUrl,
-      currentDid,
-      composerDispatch,
-      ax.metric,
-      videoMaxDurationMs,
-      allow10MinuteVideos,
-    ],
+    [l, i18n, pdsClient, currentDispatchUrl, composerDispatch, ax.metric],
   )
 
   const handleSelectDraft = useCallback(
@@ -877,7 +973,8 @@ export const ComposePost = ({
       post =>
         post.richtext.text.trim().length > 0 ||
         post.embed.media ||
-        post.embed.link,
+        post.embed.link ||
+        (post.poll && hasPollContent(post.poll)),
     )
     ax.metric('draft:discard', {
       logContext: 'ComposerClose',
@@ -901,6 +998,8 @@ export const ComposePost = ({
     if (firstPost.embed.quote) return false
     // Has link
     if (firstPost.embed.link) return false
+    // A poll with no option text has nothing worth saving
+    if (firstPost.poll && hasPollContent(firstPost.poll)) return false
 
     return true
   }, [thread.posts])
@@ -916,20 +1015,26 @@ export const ComposePost = ({
   const insets = useSafeAreaInsets()
   const viewStyles = useMemo(
     () => ({
-      paddingTop: IS_ANDROID ? insets.top : 0,
+      paddingTop: IS_ANDROID || IS_IPAD ? insets.top : 0,
       paddingBottom: insets.bottom,
     }),
     [insets.top, insets.bottom],
   )
 
   const onPressCancel = useCallback(() => {
+    if (isSavingDraft) {
+      return
+    }
     if (textInputRef.current?.maybeClosePopup()) {
       return
     }
 
     const hasContent = thread.posts.some(
       post =>
-        post.shortenedGraphemeLength > 0 || post.embed.media || post.embed.link,
+        post.shortenedGraphemeLength > 0 ||
+        post.embed.media ||
+        post.embed.link ||
+        (post.poll && hasPollContent(post.poll)),
     )
 
     // Show discard prompt if there's content AND either:
@@ -943,6 +1048,7 @@ export const ComposePost = ({
       onClose()
     }
   }, [
+    isSavingDraft,
     thread,
     composerState.draftId,
     composerState.isDirty,
@@ -1023,9 +1129,13 @@ export const ComposePost = ({
     !hasUnavailableChatInvite &&
     thread.posts.some(post => !isEmptyPost(post)) &&
     thread.posts.every(
-      post =>
+      (post, index) =>
         isEmptyPost(post) ||
-        (post.shortenedGraphemeLength <= MAX_GRAPHEME_LENGTH &&
+        (post.shortenedGraphemeLength +
+          (index === 0 ? mediaTime.reservedGraphemes : 0) <=
+          MAX_GRAPHEME_LENGTH &&
+          (!post.poll ||
+            (hasVisibleText(post.richtext.text) && isPollValid(post.poll))) &&
           !(
             post.embed.media?.type === 'video' &&
             post.embed.media.video.status === 'error'
@@ -1063,39 +1173,11 @@ export const ComposePost = ({
   }, [thread])
 
   const onPressPublish = useCallback(async () => {
-    if (isPublishing) {
+    if (isPublishing || isSavingDraft) {
       return
     }
 
     if (!canPost) {
-      return
-    }
-
-    if (composerState.editPost) {
-      const richtext = thread.posts[0].richtext
-      // Nothing changed - don't spend the one edit on a no-op.
-      if (initEditPost && richtext.text === initEditPost.text) {
-        onClose()
-        return
-      }
-      setError('')
-      setIsPublishing(true)
-      try {
-        await editPostMutate({uri: composerState.editPost.uri, richtext})
-      } catch (e) {
-        setIsPublishing(false)
-        setError(
-          e instanceof apilib.AlreadyEditedError
-            ? l`This post has already been edited.`
-            : cleanError(e instanceof Error ? e.message : e),
-        )
-        return
-      }
-      setIsPublishing(false)
-      onClose()
-      setTimeout(() => {
-        Toast.show(l`Your post was updated`, {type: 'success'})
-      }, 500)
       return
     }
 
@@ -1135,6 +1217,12 @@ export const ComposePost = ({
           appviewClient: client,
           chatClient,
           pdsClient,
+          mediaTime:
+            replyTo && mediaTime.value !== undefined
+              ? {videoPostUri: replyTo.uri, seconds: mediaTime.value}
+              : undefined,
+          topic:
+            TOPICS_ENABLED && !replyTo ? composerState.topic?.value : undefined,
         })
       ).uris[0]
 
@@ -1210,6 +1298,10 @@ export const ComposePost = ({
         err = l`We're sorry! The post you are replying to has been deleted.`
       } else if (e instanceof EmbeddingDisabledError) {
         err = l`This post's author has disabled quote posts.`
+      } else if (e instanceof UntrustedTileAuthorError) {
+        err = l`Only minis published by verified accounts can be posted.`
+      } else if (e instanceof TilesPausedError) {
+        err = l`Minis are paused right now, so this one can't be posted.`
       }
       setError(err)
       setIsPublishing(false)
@@ -1278,11 +1370,11 @@ export const ComposePost = ({
         originalLocalRefs: composerState.originalLocalRefs,
       })
     }
-    setLangPrefs.savePostLanguageToHistory()
+    setLangPrefs.savePostLanguageToHistory(fromPostLanguages(currentLanguages))
     if (initQuote) {
       // We want to wait for the quote count to update before we call `onPost`, which will refetch data
       void whenAppViewReady(client, initQuote.uri, res => {
-        const anchor = res.thread.at(0)
+        const anchor = res?.thread.at(0)
         if (
           bsky.isType(app.bsky.unspecced.defs.threadItemPost, anchor?.value) &&
           anchor.value.post.quoteCount !== initQuote.quoteCount
@@ -1313,7 +1405,9 @@ export const ComposePost = ({
             <Toast.Action
               label={l`View post`}
               onPress={() => {
-                const {host: name, rkey} = new AtUri(postUri)
+                const {host: did, rkey} = new AtUri(postUri)
+                const handle = currentAccount?.handle
+                const name = handle && !isInvalidHandle(handle) ? handle : did
                 navigation.navigate('PostThread', {name, rkey})
               }}>
               <Trans context="Action to view the post the user just created">
@@ -1333,6 +1427,7 @@ export const ComposePost = ({
     pdsClient,
     canPost,
     isPublishing,
+    isSavingDraft,
     currentLanguages,
     onClose,
     onPost,
@@ -1342,6 +1437,7 @@ export const ComposePost = ({
     setLangPrefs,
     queryClient,
     navigation,
+    currentAccount?.handle,
     composerState.draftId,
     composerState.originalLocalRefs,
     composerState.isDirty,
@@ -1349,11 +1445,11 @@ export const ComposePost = ({
     loadedDraftCreatedAt,
     emptyPostsPromptControl,
     getFilteredThread,
-    composerState.editPost,
-    editPostMutate,
-    initEditPost,
     thread,
     linkQueries,
+    currentAccount,
+    mediaTime.value,
+    composerState.topic,
   ])
 
   const handleConfirmSkipEmpty = () => {
@@ -1457,32 +1553,28 @@ export const ComposePost = ({
         text={activePost.richtext.text}
         replyToLanguages={replyToLanguages}
         currentLanguages={currentLanguages}
-        onAcceptSuggestedLanguage={setAcceptedLanguageSuggestion}
+        onAcceptSuggestedLanguage={setSelectedPostLanguage}
         onNudge={onLanguageNudge}
       />
-      {isEditMode ? (
-        <View style={[a.flex_row, a.align_center, a.p_sm, t.atoms.bg]}>
-          <Text style={[a.text_xs, t.atoms.text_contrast_low]}>
-            <Trans>Post metrics will be reset</Trans>
-          </Text>
-        </View>
-      ) : (
-        <ComposerPills
-          isReply={!!replyTo}
-          post={activePost}
-          thread={composerState.thread}
-          dispatch={composerDispatch}
-          bottomBarAnimatedStyle={bottomBarAnimatedStyle}
-        />
-      )}
+      <ComposerPills
+        isReply={!!replyTo}
+        post={activePost}
+        thread={composerState.thread}
+        dispatch={composerDispatch}
+        bottomBarAnimatedStyle={bottomBarAnimatedStyle}
+      />
       <ComposerFooter
         post={activePost}
+        reservedGraphemes={
+          activePost.id === thread.posts[0]?.id
+            ? mediaTime.reservedGraphemes
+            : 0
+        }
         dispatch={dispatch}
-        isEditMode={isEditMode}
+        // Polls only go on a new thread's first post, not on replies
+        canAddPoll={!replyTo && composerState.activePostIndex === 0}
         showAddButton={
-          !isEditMode &&
-          !isEmptyPost(activePost) &&
-          (!nextPost || !isEmptyPost(nextPost))
+          !isEmptyPost(activePost) && (!nextPost || !isEmptyPost(nextPost))
         }
         onError={setError}
         onSelectVideo={selectVideo}
@@ -1507,6 +1599,7 @@ export const ComposePost = ({
         testID="composePostView"
         behavior={IS_IOS ? 'padding' : 'height'}
         keyboardVerticalOffset={keyboardVerticalOffset}
+        automaticOffset={IS_IPAD}
         style={a.flex_1}>
         <View
           style={[a.flex_1, viewStyles]}
@@ -1515,9 +1608,9 @@ export const ComposePost = ({
           <ComposerTopBar
             canPost={canPost}
             isReply={!!replyTo}
-            isEditMode={isEditMode}
             isPublishQueued={publishOnUpload}
             isPublishing={isPublishing}
+            isSavingDraft={isSavingDraft}
             isThread={thread.posts.length > 1}
             publishingStage={publishingStage}
             topBarAnimatedStyle={topBarAnimatedStyle}
@@ -1530,6 +1623,7 @@ export const ComposePost = ({
             isDirty={composerState.isDirty}
             isEditingDraft={!!composerState.draftId}
             canSaveDraft={allPostsWithinLimit}
+            hasPoll={hasPoll}
             textLength={thread.posts[0].richtext.text.length}>
             {missingAltError && <AltTextReminder error={missingAltError} />}
             <ErrorBanner
@@ -1546,7 +1640,6 @@ export const ComposePost = ({
 
           <Animated.ScrollView
             ref={scrollViewRef}
-            layout={native(LinearTransition)}
             onScroll={scrollHandler}
             contentContainerStyle={a.flex_grow}
             style={[
@@ -1565,6 +1658,7 @@ export const ComposePost = ({
             onContentSizeChange={onScrollViewContentSizeChange}
             onLayout={onScrollViewLayout}>
             {replyTo ? <ComposerReplyTo replyTo={replyTo} /> : undefined}
+            <ComposerMediaTime state={mediaTime} />
             {thread.posts.map((post, index) => (
               <Fragment key={post.id + (composerState.draftId ?? '')}>
                 <ComposerPost
@@ -1576,6 +1670,11 @@ export const ComposePost = ({
                   isPartOfThread={thread.posts.length > 1}
                   isReply={index > 0 || !!replyTo}
                   isActive={post.id === activePost.id}
+                  topic={
+                    TOPICS_ENABLED && index === 0 && !replyTo
+                      ? composerState.topic
+                      : undefined
+                  }
                   canRemovePost={thread.posts.length > 1}
                   canRemoveQuote={index > 0 || !initQuote}
                   onSelectVideo={selectVideo}
@@ -1630,6 +1729,12 @@ export const ComposePost = ({
                 ) : (
                   <Trans>You can only save drafts up to 1000 characters.</Trans>
                 )}
+                {allPostsWithinLimit && hasPoll && (
+                  <>
+                    {' '}
+                    <Trans>Polls aren’t saved in drafts.</Trans>
+                  </>
+                )}
               </Prompt.DescriptionText>
             </Prompt.Content>
             <Prompt.Actions>
@@ -1640,12 +1745,12 @@ export const ComposePost = ({
                   color="primary"
                 />
               )}
+              <Prompt.Cancel cta={l`Keep editing`} />
               <Prompt.Action
                 cta={l`Discard`}
                 onPress={handleDiscard}
                 color="negative_subtle"
               />
-              <Prompt.Cancel cta={l`Keep editing`} />
             </Prompt.Actions>
           </Prompt.Outer>
         )}
@@ -1672,6 +1777,7 @@ let ComposerPost = memo(function ComposerPost({
   isFirstPost,
   isLastPost,
   isPartOfThread,
+  topic,
   canRemovePost,
   canRemoveQuote,
   onClearVideo,
@@ -1683,10 +1789,16 @@ let ComposerPost = memo(function ComposerPost({
   dispatch: (action: ComposerAction) => void
   textInputRef: React.RefObject<TextInputRef | null> | null
   isActive: boolean
+  /** An edit saves only the text, so links and pasted media attach nothing. */
   isReply: boolean
   isFirstPost: boolean
   isLastPost: boolean
   isPartOfThread: boolean
+  /**
+   * EUROSKY: the thread's topic, given to the first post of a new thread (not
+   * a reply, not an edit), which shows it above its text.
+   */
+  topic?: TopicDraft
   canRemovePost: boolean
   canRemoveQuote: boolean
   onClearVideo: (postId: string) => void
@@ -1701,14 +1813,24 @@ let ComposerPost = memo(function ComposerPost({
   const currentDid = currentAccount!.did
   const {t: l} = useLingui()
   const {data: currentProfile} = useProfileQuery({did: currentDid})
+  const authorName = sanitizeDisplayName(
+    currentProfile?.displayName ||
+      sanitizeHandle(currentProfile?.handle ?? currentAccount!.handle),
+  )
   const richtext = post.richtext
-  const isTextOnly = !post.embed.link && !post.embed.quote && !post.embed.media
+  const isTextOnly =
+    !post.embed.link && !post.embed.quote && !post.embed.media && !post.poll
   const forceMinHeight = IS_WEB && isTextOnly && isActive
-  const selectTextInputPlaceholder = isReply
-    ? isFirstPost
-      ? l`Write your reply`
-      : l`Add another post`
-    : l`What's up?`
+  const selectTextInputPlaceholder = post.poll
+    ? l({
+        message: 'Ask a question…',
+        comment: 'Post composer placeholder when a poll is attached',
+      })
+    : isReply
+      ? isFirstPost
+        ? l`Write your reply`
+        : l`Add another post`
+      : l`What's up?`
   const discardPromptControl = Prompt.usePromptControl()
 
   const dispatchPost = useCallback(
@@ -1728,15 +1850,22 @@ let ComposerPost = memo(function ComposerPost({
       : 0
   const onImageAdd = useAddImagesWithCap(postImagesCount, dispatchPost)
 
+  // EUROSKY: a tile at-URI in the text goes through the author check.
+  const attachTile = useAttachTile(dispatchPost)
   const onNewLink = useCallback(
     (uri: string) => {
+      if (TILES_AVAILABLE && isTileUri(uri)) {
+        void attachTile(uri)
+        return
+      }
       dispatchPost({type: 'embed_add_uri', uri: uri as UriString})
     },
-    [dispatchPost],
+    [dispatchPost, attachTile],
   )
 
   const onPhotoPasted = useCallback(
     async (uri: string) => {
+      if (post.poll) return
       if (
         uri.startsWith('data:video/') ||
         (IS_WEB && uri.startsWith('data:image/gif'))
@@ -1759,13 +1888,51 @@ let ComposerPost = memo(function ComposerPost({
         onImageAdd([res])
       }
     },
-    [post.id, onSelectVideo, onImageAdd, l],
+    [post.id, post.poll, onSelectVideo, onImageAdd, l],
   )
 
   useHideKeyboardOnBackground()
 
+  const textInput = (
+    <TextInput
+      ref={textInputRef}
+      // EUROSKY: the topic row above takes the top padding.
+      style={[topic ? a.pt_0 : a.pt_xs]}
+      richtext={richtext}
+      placeholder={selectTextInputPlaceholder}
+      autoFocus={isActive}
+      webForceMinHeight={forceMinHeight}
+      // To avoid overlap with the close button:
+      hasRightPadding={isPartOfThread}
+      isActive={isActive}
+      setRichText={rt => {
+        dispatchPost({type: 'update_richtext', richtext: rt})
+      }}
+      onFocus={() => {
+        dispatch({
+          type: 'focus_post',
+          postId: post.id,
+        })
+      }}
+      onPhotoPasted={uri => void onPhotoPasted(uri)}
+      onNewLink={onNewLink}
+      onError={onError}
+      onPressPublish={onPublish}
+      accessible={true}
+      accessibilityLabel={l`Write post`}
+      accessibilityHint={l`Compose posts up to ${plural(
+        MAX_GRAPHEME_LENGTH || 0,
+        {
+          other: '# characters',
+        },
+      )} in length`}
+    />
+  )
+
   return (
     <View
+      // Keep focused inputs attached while active-state opacity changes.
+      collapsable={false}
       style={[
         a.mx_lg,
         a.mb_sm,
@@ -1780,38 +1947,23 @@ let ComposerPost = memo(function ComposerPost({
           type={currentProfile?.associated?.labeler ? 'labeler' : 'user'}
           style={[a.mt_xs]}
         />
-        <TextInput
-          ref={textInputRef}
-          style={[a.pt_xs]}
-          richtext={richtext}
-          placeholder={selectTextInputPlaceholder}
-          autoFocus={isLastPost}
-          webForceMinHeight={forceMinHeight}
-          // To avoid overlap with the close button:
-          hasRightPadding={isPartOfThread}
-          isActive={isActive}
-          setRichText={rt => {
-            dispatchPost({type: 'update_richtext', richtext: rt})
-          }}
-          onFocus={() => {
-            dispatch({
-              type: 'focus_post',
-              postId: post.id,
-            })
-          }}
-          onPhotoPasted={uri => void onPhotoPasted(uri)}
-          onNewLink={onNewLink}
-          onError={onError}
-          onPressPublish={onPublish}
-          accessible={true}
-          accessibilityLabel={l`Write post`}
-          accessibilityHint={l`Compose posts up to ${plural(
-            MAX_GRAPHEME_LENGTH || 0,
-            {
-              other: '# characters',
-            },
-          )} in length`}
-        />
+        {topic ? (
+          // EUROSKY: "Name › topic" above the text, as on Threads.
+          <View style={[a.flex_1]}>
+            <ComposerTopic
+              authorName={authorName}
+              topic={topic}
+              onChange={value => dispatch({type: 'set_topic', value})}
+              onKnownSpelling={displayName =>
+                dispatch({type: 'apply_known_topic', displayName})
+              }
+              onDone={() => textInputRef?.current?.focus()}
+            />
+            <View style={[a.flex_row, a.flex_1]}>{textInput}</View>
+          </View>
+        ) : (
+          textInput
+        )}
       </View>
 
       {canRemovePost && isActive && (
@@ -1828,7 +1980,8 @@ let ComposerPost = memo(function ComposerPost({
                 post.shortenedGraphemeLength > 0 ||
                 post.embed.media ||
                 post.embed.link ||
-                post.embed.quote
+                post.embed.quote ||
+                post.poll
               ) {
                 discardPromptControl.open()
               } else {
@@ -1863,6 +2016,20 @@ let ComposerPost = memo(function ComposerPost({
         clearVideo={() => onClearVideo(post.id)}
         isActivePost={isActive}
       />
+      {post.poll && (
+        <PollEditor
+          poll={post.poll}
+          hasQuestion={hasVisibleText(richtext.text)}
+          onAddOption={() => dispatchPost({type: 'poll_add_option'})}
+          onRemoveOption={optionId =>
+            dispatchPost({type: 'poll_remove_option', optionId})
+          }
+          onChangeOption={(optionId, text) =>
+            dispatchPost({type: 'poll_update_option', optionId, text})
+          }
+          onRemove={() => dispatchPost({type: 'poll_remove'})}
+        />
+      )}
     </View>
   )
 })
@@ -1870,9 +2037,9 @@ let ComposerPost = memo(function ComposerPost({
 function ComposerTopBar({
   canPost,
   isReply,
-  isEditMode,
   isPublishQueued,
   isPublishing,
+  isSavingDraft,
   isThread,
   publishingStage,
   onCancel,
@@ -1884,15 +2051,16 @@ function ComposerTopBar({
   isDirty,
   isEditingDraft,
   canSaveDraft,
+  hasPoll,
   textLength,
   topBarAnimatedStyle,
   children,
 }: {
   isPublishing: boolean
+  isSavingDraft: boolean
   publishingStage: string
   canPost: boolean
   isReply: boolean
-  isEditMode: boolean
   isPublishQueued: boolean
   isThread: boolean
   onCancel: () => void
@@ -1904,6 +2072,7 @@ function ComposerTopBar({
   isDirty: boolean
   isEditingDraft: boolean
   canSaveDraft: boolean
+  hasPoll: boolean
   textLength: number
   topBarAnimatedStyle: AnimatedStyle<ViewStyle>
   children?: React.ReactNode
@@ -1912,9 +2081,7 @@ function ComposerTopBar({
   const {t: l} = useLingui()
 
   return (
-    <Animated.View
-      style={topBarAnimatedStyle}
-      layout={native(LinearTransition)}>
+    <Animated.View style={topBarAnimatedStyle}>
       <View
         style={[
           a.flex_row,
@@ -1931,6 +2098,7 @@ function ComposerTopBar({
           style={[{paddingLeft: 7, paddingRight: 7}]}
           hoverStyle={[a.bg_transparent, {opacity: 0.5}]}
           onPress={onCancel}
+          disabled={isSavingDraft}
           accessibilityHint={l`Closes post composer and discards post draft`}>
           <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
             <Trans>Cancel</Trans>
@@ -1948,7 +2116,7 @@ function ComposerTopBar({
           </>
         ) : (
           <>
-            {!isReply && !isEditMode && (
+            {!isReply && (
               <DraftsButton
                 onSelectDraft={onSelectDraft}
                 onSaveDraft={onSaveDraft}
@@ -1956,51 +2124,45 @@ function ComposerTopBar({
                 isEmpty={isEmpty}
                 isDirty={isDirty}
                 isEditingDraft={isEditingDraft}
+                isSaving={isSavingDraft}
                 canSaveDraft={canSaveDraft}
+                hasPoll={hasPoll}
                 textLength={textLength}
               />
             )}
             <Button
               testID="composerPublishBtn"
               label={
-                isEditMode
-                  ? l({
-                      message: 'Save edit',
-                      comment:
-                        'Accessibility label for button to save an edited post',
-                    })
-                  : isReply
-                    ? isThread
-                      ? l({
-                          message: 'Publish replies',
-                          comment:
-                            'Accessibility label for button to publish multiple replies in a thread',
-                        })
-                      : l({
-                          message: 'Publish reply',
-                          comment:
-                            'Accessibility label for button to publish a single reply',
-                        })
-                    : isThread
-                      ? l({
-                          message: 'Publish posts',
-                          comment:
-                            'Accessibility label for button to publish multiple posts in a thread',
-                        })
-                      : l({
-                          message: 'Publish post',
-                          comment:
-                            'Accessibility label for button to publish a single post',
-                        })
+                isReply
+                  ? isThread
+                    ? l({
+                        message: 'Publish replies',
+                        comment:
+                          'Accessibility label for button to publish multiple replies in a thread',
+                      })
+                    : l({
+                        message: 'Publish reply',
+                        comment:
+                          'Accessibility label for button to publish a single reply',
+                      })
+                  : isThread
+                    ? l({
+                        message: 'Publish posts',
+                        comment:
+                          'Accessibility label for button to publish multiple posts in a thread',
+                      })
+                    : l({
+                        message: 'Publish post',
+                        comment:
+                          'Accessibility label for button to publish a single post',
+                      })
               }
               color="primary"
               size="small"
               onPress={onPublish}
-              disabled={!canPost || isPublishQueued}>
+              disabled={!canPost || isPublishQueued || isSavingDraft}>
               <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
-                {isEditMode ? (
-                  <Trans context="action">Save Edit</Trans>
-                ) : isReply ? (
+                {isReply ? (
                   <Trans context="action">Reply</Trans>
                 ) : isThread ? (
                   <Trans context="action">Post All</Trans>
@@ -2189,6 +2351,7 @@ function ComposerPills({
                 threadgate: nextThreadgate,
               })
             }}
+            hasPoll={!!thread.posts[0].poll}
             style={bottomBarAnimatedStyle}
           />
         )}
@@ -2214,8 +2377,9 @@ function ComposerPills({
 
 function ComposerFooter({
   post,
+  reservedGraphemes = 0,
   dispatch,
-  isEditMode,
+  canAddPoll,
   showAddButton,
   onSelectVideo,
   onAddPost,
@@ -2226,8 +2390,13 @@ function ComposerFooter({
   textInputRef,
 }: {
   post: PostDraft
+  /**
+   * Characters the app adds to this post on publish (Eurosky: the time link
+   * of a reply linked to a second of a video).
+   */
+  reservedGraphemes?: number
   dispatch: (action: PostAction) => void
-  isEditMode: boolean
+  canAddPoll: boolean
   showAddButton: boolean
   onError: (error: string) => void
   onSelectVideo: (
@@ -2236,14 +2405,17 @@ function ComposerFooter({
   ) => void | Promise<void>
   onAddPost: () => void
   currentLanguages: string[]
-  onSelectLanguage?: (language: string) => void
+  onSelectLanguage: (language: string) => void
   languageNudgeAt: number
   openGallery?: boolean
   textInputRef: React.RefObject<TextInputRef | null>
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
+  const ax = useAnalytics()
   const {gtPhone} = useBreakpoints()
+  const isPollsEnabled = ax.features.enabled(ax.features.PollsEnable)
+  const hasPoll = !!post.poll
   /*
    * Once we've allowed a certain type of asset to be selected, we don't allow
    * other types of media to be selected.
@@ -2269,10 +2441,12 @@ function ComposerFooter({
     isMediaSelectionDisabled = isMaxVideos
     selectedAssetsCount = 1
   } else {
-    isMediaSelectionDisabled = !!media
+    isMediaSelectionDisabled = !!media || hasPoll
   }
 
   const onImageAdd = useAddImagesWithCap(images.length, dispatch)
+  // EUROSKY: the tile button attaches to the active post, like the others.
+  const attachTile = useAttachTile(dispatch)
 
   const onSelectGif = useCallback(
     (gif: Gif) => {
@@ -2347,25 +2521,47 @@ function ComposerFooter({
             <VideoUploadToolbar state={video} />
           ) : (
             <ToolbarWrapper style={[a.flex_row, a.align_center, a.gap_xs]}>
-              {!isEditMode && (
-                <>
-                  <SelectMediaButton
-                    disabled={isMediaSelectionDisabled}
-                    allowedAssetTypes={selectedAssetsType}
-                    selectedAssetsCount={selectedAssetsCount}
-                    onSelectAssets={onSelectAssets}
-                    autoOpen={openGallery}
-                  />
-                  <OpenCameraBtn
-                    disabled={
-                      media?.type === 'images' || media?.type === 'gallery'
-                        ? isMaxImages
-                        : !!media
+              <SelectMediaButton
+                disabled={isMediaSelectionDisabled}
+                allowedAssetTypes={selectedAssetsType}
+                selectedAssetsCount={selectedAssetsCount}
+                onSelectAssets={onSelectAssets}
+                autoOpen={openGallery}
+              />
+              <OpenCameraBtn
+                disabled={
+                  media?.type === 'images' || media?.type === 'gallery'
+                    ? isMaxImages
+                    : !!media || hasPoll
+                }
+                onAdd={onImageAdd}
+              />
+              <SelectGifBtn
+                onSelectGif={onSelectGif}
+                disabled={!!media || hasPoll}
+              />
+              {isPollsEnabled && canAddPoll && (
+                <PollButton
+                  onPress={() => {
+                    dispatch({type: 'poll_add'})
+                    // PollEditor focuses the first option once there's a question
+                    if (!hasVisibleText(post.richtext.text)) {
+                      textInputRef.current?.focus()
                     }
-                    onAdd={onImageAdd}
-                  />
-                  <SelectGifBtn onSelectGif={onSelectGif} disabled={!!media} />
-                </>
+                  }}
+                  disabled={
+                    hasPoll ||
+                    !!media ||
+                    !!post.embed.quote ||
+                    !!post.embed.link
+                  }
+                />
+              )}
+              {TILES_AVAILABLE && (
+                <AddTileButton
+                  disabled={!!media || !!post.embed.link || hasPoll}
+                  onAttach={attachTile}
+                />
               )}
               {IS_WEB && gtPhone ? (
                 <EmojiPicker.Root nextFocusRef={textInputRef}>
@@ -2401,15 +2597,13 @@ function ComposerFooter({
             <PlusIcon size="lg" />
           </Button>
         )}
-        {!isEditMode && (
-          <PostLanguageSelect
-            currentLanguages={currentLanguages}
-            onSelectLanguage={onSelectLanguage}
-            nudgeAt={languageNudgeAt}
-          />
-        )}
+        <PostLanguageSelect
+          currentLanguages={currentLanguages}
+          onSelectLanguage={onSelectLanguage}
+          nudgeAt={languageNudgeAt}
+        />
         <CharProgress
-          count={post.shortenedGraphemeLength}
+          count={post.shortenedGraphemeLength + reservedGraphemes}
           style={{width: 65}}
         />
       </View>
@@ -2557,6 +2751,9 @@ function useKeyboardVerticalOffset() {
   // however, this leads to a gap when the keyboard is open. we account for that by subtracting the bottom inset when open.
   let keyboardVerticalOffset = insets.bottom * -1
 
+  // iPad sheets measure their own position via automaticOffset.
+  if (IS_IPAD) return keyboardVerticalOffset
+
   // iOS requires a bit of extra offset to account for the native sheet not being at the top of the screen
   if (IS_IOS) {
     // they ditched the gap behaviour on 26
@@ -2581,7 +2778,10 @@ function useKeyboardVerticalOffset() {
 async function whenAppViewReady(
   client: Client,
   uri: string,
-  fn: (res: app.bsky.unspecced.getPostThreadV2.$OutputBody) => boolean,
+  fn: (
+    res: app.bsky.unspecced.getPostThreadV2.$OutputBody | undefined,
+    err: unknown,
+  ) => boolean,
 ) {
   await until(
     5, // 5 tries
@@ -2602,7 +2802,8 @@ function isEmptyPost(post: PostDraft) {
     post.richtext.text.trim().length === 0 &&
     !post.embed.media &&
     !post.embed.link &&
-    !post.embed.quote
+    !post.embed.quote &&
+    !post.poll
   )
 }
 

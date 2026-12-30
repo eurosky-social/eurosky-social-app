@@ -10,9 +10,10 @@ import {View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
+import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
+import {createPlaybackDurationTracker} from '#/lib/media/video/analytics'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {atoms as a, useTheme} from '#/alf'
-import {useIsWithinMessage} from '#/components/dms/MessageContext'
 import {useFullscreen} from '#/components/hooks/useFullscreen'
 import {ConstrainedImage} from '#/components/images/AutoSizedImage'
 import {MediaInsetBorder} from '#/components/MediaInsetBorder'
@@ -23,7 +24,9 @@ import {
   VideoNotFoundError,
 } from '#/components/Post/Embed/VideoEmbed/VideoEmbedInner/VideoEmbedInnerWeb'
 import {useAnalytics} from '#/analytics'
-import {IS_WEB_FIREFOX} from '#/env'
+import {MEDIA_TIME_ENABLED} from '#/features/mediaTime/config'
+import {reportPlaybackPosition} from '#/features/mediaTime/playback'
+import {useMediaTimeWebCard} from '#/features/mediaTime/webPlayer'
 import {type app} from '#/lexicons'
 import {useActiveVideoWeb} from './ActiveVideoWebContext'
 import * as VideoFallback from './VideoEmbedInner/VideoFallback'
@@ -37,7 +40,13 @@ const noop = () => {}
  */
 const MIN_CARD_WIDTH = 280
 
-export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
+export function VideoEmbed({
+  embed,
+  post,
+}: {
+  embed: app.bsky.embed.video.View
+  post?: app.bsky.feed.defs.PostView
+}) {
   const t = useTheme()
   const ref = useRef<HTMLDivElement>(null)
   const {
@@ -47,21 +56,73 @@ export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
     currentActiveView,
   } = useActiveVideoWeb()
   const [onScreen, setOnScreen] = useState(false)
+  const [meaningfullyVisible, setMeaningfullyVisible] = useState(false)
   const [isFullscreen] = useFullscreen()
   const lastKnownTime = useRef<number | undefined>(undefined)
+  const impressionTrackedRef = useRef(false)
+  const playbackStartTrackedRef = useRef(false)
+  const ax = useAnalytics()
 
   const isGif = embed.presentation === 'gif'
   // GIFs don't participate in the "one video at a time" system
   const active = isGif || activeFromContext
+  // Eurosky: a comment's time link can make this video jump to a second.
+  const mediaTimeSeekBridge = useMediaTimeWebCard({
+    postUri: isGif ? undefined : post?.uri,
+    containerRef: ref,
+  })
+  const [durationTracker] = useState(() => {
+    const tracker = createPlaybackDurationTracker({
+      enabled: !isGif,
+      onSegment: segment => {
+        ax.metric('video:playback:duration', {
+          ...segment,
+          postUri: post?.uri,
+          postAuthorDid: post?.author.did,
+          context: 'embed',
+          presentation: isGif ? 'gif' : 'video',
+        })
+      },
+    })
+    tracker.setForeground(getCurrentState() === 'active')
+    return tracker
+  })
+
+  useOnAppStateChange(state => {
+    durationTracker.setForeground(state === 'active')
+  })
+
+  useEffect(() => {
+    durationTracker.setActive(active && onScreen)
+  }, [active, durationTracker, onScreen])
+
+  useEffect(() => {
+    return () => durationTracker.flush('unmounted')
+  }, [durationTracker])
+
+  useEffect(() => {
+    if (!meaningfullyVisible || impressionTrackedRef.current) return
+    impressionTrackedRef.current = true
+    ax.metric('video:impression', {
+      postUri: post?.uri,
+      postAuthorDid: post?.author.did,
+      context: 'embed',
+      presentation: isGif ? 'gif' : 'video',
+    })
+  }, [ax, isGif, meaningfullyVisible, post?.author.did, post?.uri])
 
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    // paused while fullscreen - see ViewportObserver
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]
         if (!entry) return
         setOnScreen(entry.isIntersecting)
+        setMeaningfullyVisible(
+          entry.isIntersecting && entry.intersectionRatio >= 0.5,
+        )
         // GIFs don't send position - they don't compete to be the active video
         if (!isGif) {
           sendPosition(
@@ -179,6 +240,34 @@ export function VideoEmbed({embed}: {embed: app.bsky.embed.video.View}) {
             setActive={setActive}
             onScreen={onScreen}
             lastKnownTime={lastKnownTime}
+            onPlaybackStart={autoplay => {
+              if (playbackStartTrackedRef.current) return
+              playbackStartTrackedRef.current = true
+              ax.metric('video:playback:start', {
+                postUri: post?.uri,
+                postAuthorDid: post?.author.did,
+                context: 'embed',
+                presentation: isGif ? 'gif' : 'video',
+                autoplay,
+              })
+            }}
+            onPlaybackProgress={(progressSeconds, durationSeconds) => {
+              durationTracker.observeProgress(progressSeconds)
+              // Eurosky: lets a reply be linked to the second being watched.
+              if (MEDIA_TIME_ENABLED && post && !isGif) {
+                reportPlaybackPosition(
+                  post.uri,
+                  progressSeconds,
+                  durationSeconds,
+                )
+              }
+            }}
+            mediaTimeSeekBridge={mediaTimeSeekBridge}
+            onPlaybackStateChange={state => {
+              durationTracker.setBuffering(state === 'buffering')
+              durationTracker.setPlaying(state === 'playing')
+            }}
+            onPlaybackEnd={() => durationTracker.flush('ended')}
           />
         </OnlyNearScreen>
       </ErrorBoundary>
@@ -210,10 +299,14 @@ const NearScreenContext = createContext(false)
 NearScreenContext.displayName = 'VideoNearScreenContext'
 
 /**
- * Renders a 100vh tall div and watches it with an IntersectionObserver to
- * send the position of the div when it's near the screen.
- *
- * IMPORTANT: ViewportObserver _must_ not be within a `overflow: hidden` container.
+ * How far beyond the viewport, as a fraction of its height, an embed counts as
+ * near the screen and mounts its player.
+ */
+const NEAR_SCREEN_MARGIN = '50% 0px'
+
+/**
+ * Tracks whether the embed is near the screen, and reports its vertical centre
+ * while it is so the most central video can become active.
  */
 function ViewportObserver({
   children,
@@ -227,64 +320,87 @@ function ViewportObserver({
   const ref = useRef<HTMLDivElement>(null)
   const [nearScreen, setNearScreen] = useState(false)
   const [isFullscreen] = useFullscreen()
-  const isWithinMessage = useIsWithinMessage()
 
-  // Send position when scrolling. This is done with an IntersectionObserver
-  // observing a div of 100vh height
+  /*
+   * The look-ahead comes from rootMargin, not from the observed element:
+   * ancestors with overflow: hidden (like the feed row) clip the target but
+   * never the root.
+   *
+   * Paused while any video is fullscreen. Fullscreen resizes the window, so
+   * the page behind the video can reflow into another layout (e.g. mobile to
+   * desktop) and move this embed offscreen. Observing that would unmount the
+   * fullscreen player via OnlyNearScreen, which exits fullscreen.
+   */
   useEffect(() => {
-    if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    const element = ref.current
+    if (!element || isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]
         if (!entry) return
-        const position =
-          entry.boundingClientRect.y + entry.boundingClientRect.height / 2
-        sendPosition(position)
         setNearScreen(entry.isIntersecting)
+        sendPosition(
+          entry.boundingClientRect.y + entry.boundingClientRect.height / 2,
+        )
       },
-      {threshold: Array.from({length: 101}, (_, i) => i / 100)},
+      {rootMargin: NEAR_SCREEN_MARGIN},
     )
-    observer.observe(ref.current)
+    observer.observe(element)
     return () => observer.disconnect()
   }, [sendPosition, isFullscreen])
 
+  /*
+   * While near the screen, report the position as the page (or any inner
+   * scroller, hence capture) scrolls, at most once per frame.
+   */
+  useEffect(() => {
+    const element = ref.current
+    if (!element || !nearScreen || isFullscreen) return
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      const rect = element.getBoundingClientRect()
+      sendPosition(rect.y + rect.height / 2)
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+    document.addEventListener('scroll', schedule, {
+      capture: true,
+      passive: true,
+    })
+    window.addEventListener('resize', schedule, {passive: true})
+    return () => {
+      document.removeEventListener('scroll', schedule, {capture: true})
+      window.removeEventListener('resize', schedule)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [nearScreen, isFullscreen, sendPosition])
+
   // In case scrolling hasn't started yet, send up the position
   useEffect(() => {
-    if (ref.current && !isAnyViewActive) {
-      const rect = ref.current.getBoundingClientRect()
-      const position = rect.y + rect.height / 2
-      sendPosition(position)
+    const element = ref.current
+    if (element && !isAnyViewActive) {
+      const rect = element.getBoundingClientRect()
+      sendPosition(rect.y + rect.height / 2)
     }
   }, [isAnyViewActive, sendPosition])
 
   return (
-    <View style={[a.flex_1, a.flex_row]}>
+    <View
+      ref={ref as unknown as React.Ref<React.ComponentRef<typeof View>>}
+      style={[a.flex_1, a.flex_row]}>
       <NearScreenContext.Provider value={nearScreen}>
         {children}
       </NearScreenContext.Provider>
-      <div
-        ref={ref}
-        style={{
-          // Don't escape bounds when in a message
-          ...(isWithinMessage
-            ? {top: 0, height: '100%'}
-            : {top: 'calc(50% - 50vh)', height: '100vh'}),
-          position: 'absolute',
-          left: '50%',
-          width: 1,
-          pointerEvents: 'none',
-        }}
-      />
     </View>
   )
 }
 
 /**
- * Awkward data flow here, but we need to hide the video when it's not near the screen.
- * But also, ViewportObserver _must_ not be within a `overflow: hidden` container.
- * So we put it at the top level of the component tree here, then hide the children of
- * the auto-resizing container.
+ * Hides the player until the embed is near the screen. The observer wraps the
+ * whole embed, while this sits inside the auto-resizing container, so the
+ * state travels through context.
  */
 export const OnlyNearScreen = ({children}: {children: React.ReactNode}) => {
   const nearScreen = useContext(NearScreenContext)

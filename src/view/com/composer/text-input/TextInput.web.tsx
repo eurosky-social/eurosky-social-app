@@ -16,7 +16,10 @@ import Hardbreak from '@tiptap/extension-hard-break'
 import History from '@tiptap/extension-history'
 import {Mention} from '@tiptap/extension-mention'
 import {Paragraph} from '@tiptap/extension-paragraph'
-import {Placeholder} from '@tiptap/extension-placeholder'
+import {
+  Placeholder,
+  type PlaceholderOptions,
+} from '@tiptap/extension-placeholder'
 import {Text as TiptapText} from '@tiptap/extension-text'
 import {
   DOMParser as ProseMirrorDOMParser,
@@ -37,13 +40,19 @@ import {
 import {textInputWebEmitter} from '#/view/com/composer/text-input/textInputWebEmitter'
 import {atoms as a, useAlf} from '#/alf'
 import {normalizeTextStyles} from '#/alf/typography'
+import {useEmojiSearch} from '#/components/Autocomplete'
 import {type Emoji} from '#/components/EmojiPicker'
 import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
+import {takeTileUri} from '#/features/tiles/detect'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type TextInputProps} from './TextInput.types'
-import {type AutocompleteRef, createSuggestion} from './web/Autocomplete'
+import {
+  type AutocompleteRef,
+  createEmojiSuggestion,
+  createSuggestion,
+} from './web/Autocomplete'
 import {LinkDecorator} from './web/LinkDecorator'
 import {TagDecorator} from './web/TagDecorator'
 
@@ -63,10 +72,12 @@ export function TextInput({
 }: TextInputProps) {
   const {theme: t, fonts} = useAlf()
   const autocomplete = useActorAutocompleteFn()
+  const emojiSearch = useEmojiSearch()
   const modeClass = useColorSchemeStyle('ProseMirror-light', 'ProseMirror-dark')
 
   const [isDropping, setIsDropping] = useState(false)
   const autocompleteRef = useRef<AutocompleteRef>(null)
+  const emojiAutocompleteRef = useRef<AutocompleteRef>(null)
 
   const extensions = useMemo(
     () => [
@@ -77,7 +88,13 @@ export function TextInput({
         HTMLAttributes: {
           class: 'mention',
         },
-        suggestion: createSuggestion({autocomplete, autocompleteRef}),
+        suggestions: [
+          createSuggestion({autocomplete, autocompleteRef}),
+          createEmojiSuggestion({
+            search: emojiSearch,
+            autocompleteRef: emojiAutocompleteRef,
+          }),
+        ],
       }),
       Paragraph,
       Placeholder.configure({
@@ -87,7 +104,7 @@ export function TextInput({
       History,
       Hardbreak,
     ],
-    [autocomplete, placeholder],
+    [autocomplete, emojiSearch, placeholder],
   )
 
   useEffect(() => {
@@ -101,7 +118,7 @@ export function TextInput({
   }, [onPressPublish, isActive])
 
   useEffect(() => {
-    if (!isActive) {
+    if (!isActive || !onPhotoPasted) {
       return
     }
     textInputWebEmitter.addListener('media-pasted', onPhotoPasted)
@@ -132,7 +149,7 @@ export function TextInput({
       const transfer = event.dataTransfer
 
       event.preventDefault()
-      if (transfer && transfer.types.includes('Files')) {
+      if (onPhotoPasted && transfer && transfer.types.includes('Files')) {
         setIsDropping(true)
       }
     }
@@ -152,7 +169,7 @@ export function TextInput({
       document.body.removeEventListener('dragover', handleDragEnter)
       document.body.removeEventListener('dragleave', handleDragLeave)
     }
-  }, [setIsDropping, isActive])
+  }, [setIsDropping, isActive, onPhotoPasted])
 
   const pastSuggestedUris = useRef(new Set<string>())
   const prevDetectedUris = useRef(new Map<string, LinkFacetMatch>())
@@ -190,6 +207,21 @@ export function TextInput({
           let preventDefault = false
 
           if (clipboardData) {
+            /*
+             * EUROSKY: a pasted tile at-URI attaches the tile as the embed.
+             * Facet detection never sees at-URIs, so this is where it happens.
+             * The URI stays out of the text: the card says what it would.
+             */
+            const tile = takeTileUri(clipboardData.getData('text/plain'))
+            if (tile) {
+              onNewLink?.(tile.uri)
+              /*
+               * `pasteText` comes back through this handler without
+               * `clipboardData`, so the rest goes in as plain text.
+               */
+              if (tile.text.trim()) view.pasteText(tile.text)
+              return true
+            }
             if (clipboardData.types.includes('text/html')) {
               // Rich-text formatting is pasted, try retrieving plain text
               const text = clipboardData.getData('text/plain')
@@ -234,7 +266,17 @@ export function TextInput({
                 // treats them as separate 'blocks' and we're using \n
                 // as a stand-in. bail out if the last grapheme is a newline
                 // to let the default behavior handle it -sfn
-                if (lastGrapheme !== '\n') {
+                //
+                // We also bail out for any grapheme that is a single UTF-16
+                // code unit. The deleteRange below is only needed when one
+                // visible character spans several code units (emoji, ZWJ
+                // sequences, combining marks), because the browser would
+                // otherwise delete them one code unit at a time.
+                //
+                // Overriding the browser's default behaviour can interfere
+                // with autocorrect unnecessarily, particularly on iOS
+                // Safari.
+                if (lastGrapheme !== '\n' && lastGrapheme.length > 1) {
                   // otherwise, delete the last grapheme using deleteRange,
                   // so that emojis are deleted as a whole
                   const deleteFrom = cursorPosition - lastGrapheme.length
@@ -282,12 +324,29 @@ export function TextInput({
         )
         prevDetectedUris.current = nextDetectedUris
         if (suggestedUri) {
-          onNewLink(suggestedUri)
+          onNewLink?.(suggestedUri)
         }
       },
     },
     [modeClass],
   )
+
+  /*
+   * The editor is only created once, so update the placeholder in place when
+   * it changes (e.g. a poll is attached). Decorations recompute on the next
+   * transaction, so dispatch an empty one.
+   */
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const ext = editor.extensionManager.extensions.find(
+      e => e.name === Placeholder.name,
+    )
+    if (!ext) return
+    const options = ext.options as PlaceholderOptions
+    if (options.placeholder === placeholder) return
+    options.placeholder = placeholder ?? ''
+    editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false))
+  }, [editor, placeholder])
 
   const onEmojiInserted = useCallback(
     (emoji: Emoji) => {
@@ -316,7 +375,10 @@ export function TextInput({
       const pos = editor?.state.selection.$anchor.pos
       return pos ? editor?.view.coordsAtPos(pos) : undefined
     },
-    maybeClosePopup: () => autocompleteRef.current?.maybeClose() ?? false,
+    maybeClosePopup: () =>
+      autocompleteRef.current?.maybeClose() ??
+      emojiAutocompleteRef.current?.maybeClose() ??
+      false,
   }))
 
   const inputStyle = useMemo(() => {
@@ -344,7 +406,7 @@ export function TextInput({
   return (
     <>
       <View style={[styles.container, hasRightPadding && styles.rightPadding]}>
-        {/* @ts-ignore inputStyle is fine */}
+        {/* @ts-expect-error inputStyle is fine */}
         <EditorContent editor={editor} style={inputStyle} />
       </View>
 
@@ -479,7 +541,7 @@ const styles = StyleSheet.create({
     pointerEvents: 'none',
     alignItems: 'center',
     justifyContent: 'center',
-    // @ts-ignore web only -prf
+    // @ts-expect-error web only -prf
     position: 'fixed',
     padding: 16,
     top: 0,
@@ -488,7 +550,6 @@ const styles = StyleSheet.create({
     right: 0,
   },
   dropModal: {
-    // @ts-ignore web only
     boxShadow: 'rgba(0, 0, 0, 0.3) 0px 5px 20px',
     padding: 8,
     borderWidth: 1,

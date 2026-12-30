@@ -1,5 +1,6 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useEffectEvent, useState} from 'react'
 import * as Linking from 'expo-linking'
+import {Referrer, SharedPrefs} from '@bsky.app/expo-bluesky-swiss-army'
 
 import {parseLinkingUrl} from '#/lib/parseLinkingUrl'
 import {
@@ -12,14 +13,28 @@ import {
   useSetActiveLanding,
   useSetActiveStarterPack,
 } from '#/state/shell/landing'
+import {useAnalyticsBase} from '#/analytics'
 import {IS_ANDROID} from '#/env'
-import {Referrer, SharedPrefs} from '../../../modules/expo-bluesky-swiss-army'
+import {getAppQrInstallType} from '#/features/appQrCard/urls'
+import {device} from '#/storage'
 
 export function useLandingEntry() {
   const [ready, setReady] = useState(false)
   const setActiveStarterPack = useSetActiveStarterPack()
   const setActiveLanding = useSetActiveLanding()
   const hasCheckedForStarterPack = useHasCheckedForStarterPack()
+  const ax = useAnalyticsBase()
+
+  /*
+   * The Play referrer is readable on every launch until the first sign-in, so
+   * remember that the install was logged.
+   */
+  const logAppQrInstall = useEffectEvent((referrer: string) => {
+    const context = getAppQrInstallType(referrer)
+    if (!context || device.get(['appQrCardInstallLogged'])) return
+    device.set(['appQrCardInstallLogged'], true)
+    ax.metric('appQrCard:install', {context})
+  })
 
   useEffect(() => {
     if (ready) return
@@ -53,14 +68,19 @@ export function useLandingEntry() {
     }, 500)
 
     void (async () => {
-      // Check for starter pack
+      // Check for Starter Pack
       let uri: string | null | undefined
 
       if (IS_ANDROID) {
-        const res = await Referrer.getGooglePlayReferrerInfoAsync()
+        try {
+          const res = await Referrer.getGooglePlayReferrerInfoAsync()
 
-        if (res && res.installReferrer) {
-          uri = createStarterPackLinkFromAndroidReferrer(res.installReferrer)
+          if (res && res.installReferrer) {
+            uri = createStarterPackLinkFromAndroidReferrer(res.installReferrer)
+            logAppQrInstall(res.installReferrer)
+          }
+        } catch {
+          // No Play Store, or it failed to answer - treat it as having no referrer
         }
       } else {
         const starterPackUri = SharedPrefs.getString('starterPackUri')

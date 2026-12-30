@@ -34,6 +34,11 @@ func run(args []string) {
 			Action: serve,
 			Flags: []cli.Flag{
 				&cli.StringFlag{
+					Name:    "events-api-host",
+					Usage:   "Analytics API host; empty disables server events",
+					EnvVars: []string{"EVENTS_API_HOST"},
+				},
+				&cli.StringFlag{
 					Name:  "appview-host",
 					Usage: "scheme, hostname, and port of PDS instance",
 					Value: "http://localhost:2584",
@@ -106,6 +111,27 @@ func run(args []string) {
 					Required: false,
 					Value:    "",
 					EnvVars:  []string{"STATIC_CDN_HOST"},
+				},
+				&cli.StringFlag{
+					Name:     "bsky-app-version",
+					Usage:    "commit SHA of the web app build to serve from the statics bucket. Empty serves the build embedded in the binary",
+					Required: false,
+					Value:    "",
+					EnvVars:  []string{"BSKY_APP_VERSION"},
+				},
+				&cli.StringFlag{
+					Name:     "bsky-app-statics-bucket",
+					Usage:    "S3 bucket with the web app builds, used when bsky-app-version is set",
+					Required: false,
+					Value:    "bsky-app-web-statics-prod",
+					EnvVars:  []string{"BSKY_APP_STATICS_BUCKET"},
+				},
+				&cli.StringFlag{
+					Name:     "bsky-app-statics-region",
+					Usage:    "AWS region of the web app statics bucket",
+					Required: false,
+					Value:    "us-east-2",
+					EnvVars:  []string{"BSKY_APP_STATICS_REGION"},
 				},
 				&cli.BoolFlag{
 					Name:     "bsky-canonical-instance",

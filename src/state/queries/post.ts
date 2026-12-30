@@ -2,7 +2,6 @@ import {useCallback} from 'react'
 import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 import {deleteLike, deletePost, deleteRepost, like, repost} from '@bsky/sdk'
-import {type RichText} from '@bsky/sdk/richtext'
 import {
   type QueryClient,
   useMutation,
@@ -10,17 +9,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
-import {editPost} from '#/lib/api'
-import {until} from '#/lib/async/until'
 import {useToggleMutationQueue} from '#/lib/hooks/useToggleMutationQueue'
 import {updatePostShadow} from '#/state/cache/post-shadow'
 import {type Shadow} from '#/state/cache/types'
-import {RQKEY_ROOT as POST_FEED_RQKEY_ROOT} from '#/state/queries/post-feed'
-import {postThreadQueryKeyRoot} from '#/state/queries/usePostThread/types'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {useAnalytics} from '#/analytics'
 import {type Metrics, toClout} from '#/analytics/metrics'
+import {forgetPostedComment} from '#/features/mediaTime/postedComments'
 import {app, com} from '#/lexicons'
 import {useIsThreadMuted, useSetThreadMute} from '../cache/thread-mutes'
 import {findProfileQueryData} from './profile'
@@ -372,40 +368,8 @@ export function usePostDeleteMutation() {
     },
     onSuccess(_, variables) {
       updatePostShadow(queryClient, variables.uri, {isDeleted: true})
-    },
-  })
-}
-
-export function useEditPostMutation() {
-  const queryClient = useQueryClient()
-  const appviewClient = useAppviewClient()
-  const pdsClient = usePdsClient()
-  return useMutation<{uri: string}, Error, {uri: string; richtext: RichText}>({
-    mutationFn: async ({uri, richtext}) => {
-      const res = await editPost(appviewClient, pdsClient, {uri, richtext})
-      // The delete+recreate takes a moment to re-index. Wait for the edit to
-      // land (it carries `updatedAt`) so the refetch doesn't pull the old one.
-      await until(
-        5,
-        1e3,
-        (posts: app.bsky.feed.defs.PostView[]) =>
-          posts.length > 0 &&
-          typeof (posts[0].record as {updatedAt?: unknown}).updatedAt ===
-            'string',
-        async () =>
-          (
-            await appviewClient.call(app.bsky.feed.getPosts, {
-              uris: [uri as AtUriString],
-            })
-          ).posts,
-      )
-      return res
-    },
-    onSuccess(_, {uri}) {
-      // Same URI after the recreate - refresh anywhere this post shows.
-      void queryClient.invalidateQueries({queryKey: RQKEY(uri)})
-      void queryClient.invalidateQueries({queryKey: [POST_FEED_RQKEY_ROOT]})
-      void queryClient.invalidateQueries({queryKey: [postThreadQueryKeyRoot]})
+      // Eurosky: a deleted comment leaves its video's moments
+      forgetPostedComment(variables.uri)
     },
   })
 }

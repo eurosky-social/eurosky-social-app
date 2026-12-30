@@ -55,11 +55,6 @@ import * as Menu from '#/components/Menu'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID, IS_NATIVE, IS_WEB, IS_WEB_TOUCH_DEVICE} from '#/env'
-import {
-  AvatarDecorationRing,
-  type DecorationFrame,
-  useAvatarDecoration,
-} from '#/features/avatarDecorations'
 import {useActorStatus} from '#/features/liveNow'
 import {LiveIndicator} from '#/features/liveNow/components/LiveIndicator'
 import {LiveStatusDialog} from '#/features/liveNow/components/LiveStatusDialog'
@@ -84,7 +79,6 @@ interface UserAvatarProps extends BaseUserAvatarProps {
   onLoad?: () => void
   style?: StyleProp<ViewStyle>
   extraAviStyle?: ImageStyle
-  decoration?: DecorationFrame
 }
 
 interface EditableUserAvatarProps extends BaseUserAvatarProps {
@@ -96,6 +90,7 @@ interface PreviewableUserAvatarProps extends BaseUserAvatarProps {
   profile: bsky.profile.AnyProfileView
   disableHoverCard?: boolean
   disableNavigation?: boolean
+  disableLink?: boolean
   onBeforePress?: () => void
 }
 
@@ -234,7 +229,6 @@ let UserAvatar = ({
   hideLiveBadge,
   noBorder,
   extraAviStyle,
-  decoration,
 }: UserAvatarProps): React.ReactNode => {
   const t = useTheme()
   const finalShape = overrideShape ?? (type === 'user' ? 'circle' : 'square')
@@ -342,9 +336,6 @@ let UserAvatar = ({
         />
       )}
       {!noBorder && <MediaInsetBorder style={borderStyle} />}
-      {decoration && type === 'user' && !live && !moderation?.blur && (
-        <AvatarDecorationRing frame={decoration} size={size} />
-      )}
       {live && size > 16 && !hideLiveBadge && (
         <LiveIndicator size={size > 32 ? 'small' : 'tiny'} />
       )}
@@ -354,9 +345,6 @@ let UserAvatar = ({
     <View style={containerStyle}>
       <DefaultAvatar type={type} shape={finalShape} size={size} />
       {!noBorder && <MediaInsetBorder style={borderStyle} />}
-      {decoration && type === 'user' && !live && !moderation?.blur && (
-        <AvatarDecorationRing frame={decoration} size={size} />
-      )}
       {live && size > 16 && !hideLiveBadge && (
         <LiveIndicator size={size > 32 ? 'small' : 'tiny'} />
       )}
@@ -564,6 +552,7 @@ let PreviewableUserAvatar = ({
   profile,
   disableHoverCard,
   disableNavigation,
+  disableLink,
   onBeforePress,
   live,
   ...props
@@ -573,19 +562,18 @@ let PreviewableUserAvatar = ({
   const queryClient = useQueryClient()
   const status = useActorStatus(profile)
   const liveControl = useDialogControl()
-  const playHaptic = useHaptics()
-  const decoration = useAvatarDecoration(profile.did)
+  const haptics = useHaptics()
 
   const onPress = useCallback(() => {
     onBeforePress?.()
     unstableCacheProfileView(queryClient, profile)
   }, [profile, queryClient, onBeforePress])
 
-  const onOpenLiveStatus = useCallback(() => {
-    playHaptic('Light')
+  const onOpenLiveStatus = () => {
+    haptics.tap()
     ax.metric('live:card:open', {subject: profile.did, from: 'post'})
     liveControl.open()
-  }, [liveControl, playHaptic, profile.did])
+  }
 
   const avatarEl = (
     <UserAvatar
@@ -593,7 +581,6 @@ let PreviewableUserAvatar = ({
       moderation={moderation}
       type={profile.associated?.labeler ? 'labeler' : 'user'}
       live={status.isActive || live}
-      decoration={decoration}
       {...props}
     />
   )
@@ -626,6 +613,8 @@ let PreviewableUserAvatar = ({
             embed={status.embed}
           />
         </>
+      ) : disableLink ? (
+        avatarEl
       ) : (
         <Link
           label={_(

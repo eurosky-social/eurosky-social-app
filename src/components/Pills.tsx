@@ -4,10 +4,12 @@ import {api} from '@bsky/sdk'
 import {type ModerationCause} from '@bsky/sdk/moderation'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {TOPIC_LABELER_DIDS} from '#/lib/constants'
 import {useModerationCauseDescription} from '#/lib/moderation/useModerationCauseDescription'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme, type ViewStyleProp} from '#/alf'
 import {Button} from '#/components/Button'
+import {Hashtag_Stroke2_Corner0_Rounded as HashtagIcon} from '#/components/icons/Hashtag'
 import {RepostStrike_Stroke2_Corner0_Rounded as RepostStrikeIcon} from '#/components/icons/Repost'
 import {
   ModerationDetailsDialog,
@@ -68,6 +70,9 @@ export function Label({
   const isLabeler = Boolean(desc.sourceType && desc.sourceDid)
   const isBlueskyLabel =
     desc.sourceType === 'labeler' && desc.sourceDid === api.moderation.did
+  /* A topic reads as a tag on the post rather than a note from a moderator. */
+  const isTopic =
+    cause.type === 'label' && TOPIC_LABELER_DIDS.includes(cause.label.src)
   const avi = size === 'lg' ? 16 : 12
 
   return (
@@ -79,7 +84,9 @@ export function Label({
         disabled={disableDetailsDialog}
         onPress={() => control.open()}
         icon={
-          isBlueskyLabel || !isLabeler ? (
+          isTopic ? (
+            <HashtagIcon width={avi} fill={t.atoms.text_contrast_low.color} />
+          ) : isBlueskyLabel || !isLabeler ? (
             <desc.icon width={avi} fill={t.atoms.text_contrast_medium.color} />
           ) : (
             <UserAvatar avatar={desc.sourceAvi} type="user" size={avi} />

@@ -346,9 +346,11 @@ describe('parseEmbedPlayerFromUrl', () => {
   const inputs = [
     'https://youtu.be/videoId',
     'https://youtu.be/videoId?t=1s',
+    'https://youtu.be/videoId?t=1h2m3s',
     'https://www.youtube.com/watch?v=videoId',
     'https://www.youtube.com/watch?v=videoId&feature=share',
     'https://www.youtube.com/watch?v=videoId&t=1s',
+    'https://www.youtube.com/watch?v=videoId&t=1m30s',
     'https://youtube.com/watch?v=videoId',
     'https://youtube.com/watch?v=videoId&feature=share',
     'https://youtube.com/shorts/videoId',
@@ -391,6 +393,10 @@ describe('parseEmbedPlayerFromUrl', () => {
 
     'https://vimeo.com/videoId',
     'https://vimeo.com/videoId?autoplay=0',
+    'https://vimeo.com/123456789/bb449a6e9c',
+    'https://vimeo.com/123456789/bb449a6e9c?share=copy',
+    'https://vimeo.com/123456789?h=bb449a6e9c',
+    'https://vimeo.com/123456789/not-a-hash',
 
     'https://giphy.com/gifs/some-random-gif-name-gifId',
     'https://giphy.com/gif/some-random-gif-name-gifId',
@@ -476,6 +482,12 @@ describe('parseEmbedPlayerFromUrl', () => {
     {
       type: 'youtube_video',
       source: 'youtube',
+      playerUri:
+        'https://bsky.app/iframe/youtube.html?videoId=videoId&start=3723',
+    },
+    {
+      type: 'youtube_video',
+      source: 'youtube',
       playerUri: 'https://bsky.app/iframe/youtube.html?videoId=videoId&start=0',
     },
     {
@@ -487,6 +499,12 @@ describe('parseEmbedPlayerFromUrl', () => {
       type: 'youtube_video',
       source: 'youtube',
       playerUri: 'https://bsky.app/iframe/youtube.html?videoId=videoId&start=1',
+    },
+    {
+      type: 'youtube_video',
+      source: 'youtube',
+      playerUri:
+        'https://bsky.app/iframe/youtube.html?videoId=videoId&start=90',
     },
     {
       type: 'youtube_video',
@@ -643,6 +661,29 @@ describe('parseEmbedPlayerFromUrl', () => {
       type: 'vimeo_video',
       source: 'vimeo',
       playerUri: 'https://player.vimeo.com/video/videoId?autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri:
+        'https://player.vimeo.com/video/123456789?h=bb449a6e9c&autoplay=1',
+    },
+    {
+      type: 'vimeo_video',
+      source: 'vimeo',
+      playerUri: 'https://player.vimeo.com/video/123456789?autoplay=1',
     },
 
     {

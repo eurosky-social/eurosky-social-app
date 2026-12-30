@@ -3,6 +3,7 @@ import {type StyleProp, type TextStyle, View} from 'react-native'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 
 import {hasCode} from '#/lib/code/parse'
+import {isRTLText} from '#/lib/strings/text-direction'
 import {toShortUrl} from '#/lib/strings/url-helpers'
 import {android, atoms as a, flatten, type TextStyleProp} from '#/alf'
 import {isOnlyEmoji} from '#/alf/typography'
@@ -11,6 +12,10 @@ import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {type CodePart, parseCodeParts} from '#/components/RichTextCode'
 import {RichTextTag} from '#/components/RichTextTag'
 import {Text, type TextProps} from '#/components/Typography'
+import {IS_NATIVE} from '#/env'
+import {MediaTimeLink} from '#/features/mediaTime/components/MediaTimeLink'
+import {MEDIA_TIME_ENABLED} from '#/features/mediaTime/config'
+import {parseMediaTimeLink} from '#/features/mediaTime/record'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -91,14 +96,17 @@ export function RichText({
     }
   }, [value])
 
-  const plainStyles = style
+  const {text, facets} = richText
+  const plainStyles: StyleProp<TextStyle> = [
+    style,
+    IS_NATIVE && isRTLText(text) ? {textAlign: 'right'} : null,
+  ]
   const suffixStyles =
     suffix && suffixOffset
       ? android({paddingBottom: suffixOffset, marginBottom: -suffixOffset})
       : null
   const interactiveStyles = [plainStyles, interactiveStyle]
 
-  const {text, facets} = richText
   // Fast guard: only do code parsing/highlighting when the post actually
   // contains a backtick span. Plain posts (the overwhelming majority) skip the
   // parts-assembly machinery entirely and render exactly as before.
@@ -215,6 +223,11 @@ export function RichText({
     const link = segment.link
     const mention = segment.mention
     const tag = segment.tag
+    // Eurosky: a comment's `▶ 0:41` link plays the video in the app.
+    const mediaTimeLink =
+      MEDIA_TIME_ENABLED && link
+        ? parseMediaTimeLink(link.uri, segment.text)
+        : undefined
 
     if (
       mention &&
@@ -237,6 +250,22 @@ export function RichText({
               {segment.text}
             </InlineLinkText>
           </ProfileHoverCard>
+        ),
+      })
+    } else if (
+      mediaTimeLink &&
+      bsky.matches(app.bsky.richtext.facet.link, link)
+    ) {
+      parts.push({
+        block: false,
+        node: (
+          <MediaTimeLink
+            key={key}
+            videoPostUri={mediaTimeLink.videoPostUri}
+            seconds={mediaTimeLink.seconds}
+            disabled={disableLinks}
+            style={disableLinks ? undefined : interactiveStyles}
+          />
         ),
       })
     } else if (link && bsky.matches(app.bsky.richtext.facet.link, link)) {

@@ -8,16 +8,16 @@ import {CountWheel} from '#/lib/custom-animations/CountWheel'
 import {AnimatedLikeIcon} from '#/lib/custom-animations/LikeIcon'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {
+  getShadowedPostRecord,
   POST_TOMBSTONE,
   type Shadow,
   usePostShadow,
 } from '#/state/cache/post-shadow'
-import {useFeedFeedback} from '#/state/feed-feedback'
 import {
   usePostLikeMutationQueue,
   usePostRepostMutationQueue,
 } from '#/state/queries/post'
-import {useRequireAuth, useSession} from '#/state/session'
+import {useRequireAuth} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {ReaderSeamReplies} from '#/screens/PostThread/components/ReaderSeamControls'
 import {ThreadComposePromptPill} from '#/screens/PostThread/components/ThreadComposePrompt'
@@ -38,6 +38,7 @@ import {
 import {RepostButton} from '#/components/PostControls/RepostButton'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import * as Toast from '#/components/Toast'
+import {FeedItemProvider, useFeedFeedbackContext} from '#/features/feedFeedback'
 import {type app} from '#/lexicons'
 
 /**
@@ -115,17 +116,16 @@ function ReaderSeamInner({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
-  const {hasSession} = useSession()
   const [hovered, setHovered] = useState(false)
   const lineVisible = hovered || expanded
   const requireAuth = useRequireAuth()
   const {openComposer} = useOpenComposer()
   const formatPostStatCount = useFormatPostStatCount()
-  const feedFeedback = useFeedFeedback(undefined, hasSession)
+  const feedFeedback = useFeedFeedbackContext()
   const logContext = 'PostThreadItem'
 
   const shadow = postShadow
-  const record = post.value.post.record
+  const record = getShadowedPostRecord(postShadow, post.value.post.record)
   const moderation = post.moderation
 
   const [queueLike, queueUnlike] = usePostLikeMutationQueue(
@@ -269,18 +269,20 @@ function ReaderSeamInner({
             label={
               shadow.viewer?.like
                 ? l({
-                    message: `Unlike (${plural(shadow.likeCount || 0, {
+                    message: `Unlike (${plural(shadow.likeCount ?? 0, {
                       one: '# like',
                       other: '# likes',
                     })})`,
-                    comment: 'Like button, liked state',
+                    comment:
+                      'Like button, liked state: action followed by total likes.',
                   })
                 : l({
-                    message: `Like (${plural(shadow.likeCount || 0, {
+                    message: `Like (${plural(shadow.likeCount ?? 0, {
                       one: '# like',
                       other: '# likes',
                     })})`,
-                    comment: 'Like button, unliked state',
+                    comment:
+                      'Like button, unliked state: action followed by total likes.',
                   })
             }>
             <AnimatedLikeIcon
@@ -313,15 +315,22 @@ function ReaderSeamInner({
           entering={FadeIn.duration(150)}
           // Break out of the post's padding so replies sit at full width
           style={[{marginHorizontal: -OUTER_SPACE}]}>
-          <ReaderSeamReplies
-            uri={shadow.uri}
-            continuationUri={continuationUri}
-            hiddenReplyCount={hiddenReplyCount}
-            href={href}
-            sort={sort}
-            onPostSuccess={onPostSuccess}
-            threadgateRecord={threadgateRecord}
-          />
+          {/*
+           * The anchor's seam renders inside the anchor's feed item. Its
+           * replies aren't that item, so they must not send its feed feedback
+           * or like and repost via its repost.
+           */}
+          <FeedItemProvider value={undefined}>
+            <ReaderSeamReplies
+              uri={shadow.uri}
+              continuationUri={continuationUri}
+              hiddenReplyCount={hiddenReplyCount}
+              href={href}
+              sort={sort}
+              onPostSuccess={onPostSuccess}
+              threadgateRecord={threadgateRecord}
+            />
+          </FeedItemProvider>
         </Animated.View>
       )}
       {expanded && <View style={[a.pb_lg]} />}

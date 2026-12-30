@@ -11,6 +11,7 @@ export function hasWebCodecs(): boolean {
 
 export async function getVideoMetadata(
   file: File | string,
+  _fallbackMimeType?: string,
 ): Promise<ImagePickerAsset> {
   if (typeof file === 'string')
     throw new Error(
@@ -55,10 +56,10 @@ async function getMetadataWithWebCodecs(
   file: File,
   blobUrl: string,
 ): Promise<ImagePickerAsset> {
-  const {ALL_FORMATS, BlobSource, Input} = await loadMediaBunny()
+  const {INPUT_FORMATS, BlobSource, Input} = await loadMediaBunny()
   const input = new Input({
     source: new BlobSource(file),
-    formats: ALL_FORMATS,
+    formats: INPUT_FORMATS,
   })
 
   try {

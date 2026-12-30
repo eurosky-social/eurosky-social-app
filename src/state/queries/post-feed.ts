@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useRef} from 'react'
+import {useCallback, useMemo, useRef} from 'react'
 import {AppState} from 'react-native'
 import {type Client} from '@atproto/lex'
 import {type AtIdentifierString, AtUri, type AtUriString} from '@atproto/syntax'
@@ -12,6 +12,7 @@ import {
   type QueryClient,
   type QueryKey,
   useInfiniteQuery,
+  useQueryClient,
 } from '@tanstack/react-query'
 
 import {AuthorFeedAPI} from '#/lib/api/feed/author'
@@ -22,11 +23,18 @@ import {HomeFeedAPI} from '#/lib/api/feed/home'
 import {LikesFeedAPI} from '#/lib/api/feed/likes'
 import {ListFeedAPI} from '#/lib/api/feed/list'
 import {MergeFeedAPI} from '#/lib/api/feed/merge'
-import {NewsFeedAPI} from '#/lib/api/feed/news'
+import {NewsFeedAPI as AggregatorNewsFeedAPI} from '#/lib/api/feed/news'
+import {NewsFeedAPI as LegacyNewsFeedAPI} from '#/lib/api/feed/newsLegacy'
 import {PostListFeedAPI} from '#/lib/api/feed/posts'
 import {type FeedAPI, type ReasonFeedSource} from '#/lib/api/feed/types'
 import {aggregateUserInterests} from '#/lib/api/feed/utils'
-import {FeedTuner, type FeedTunerFn} from '#/lib/api/feed-manip'
+import {
+  createFeedViewPostsSlices,
+  type FeedPostNumbering,
+  FeedTuner,
+  type FeedTunerFn,
+  type ValidFeedPostNumbering,
+} from '#/lib/api/feed-manip'
 import {DISCOVER_FEED_URI} from '#/lib/constants'
 import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
@@ -34,6 +42,9 @@ import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
+import {ENABLE_NEWS_TOPICS} from '#/env'
+import {type NewsLabels, withNewsLabelsInFeed} from '#/features/news/labels'
+import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {useFeedTuners} from '../preferences/feed-tuners'
@@ -43,11 +54,17 @@ import {
   didOrHandleUriMatches,
   embedViewRecordToPostView,
   getEmbeddedPost,
+  hasReachedPageFillLimit,
+  useAutoPagination,
 } from './util'
+
+/** The original news feed's merge, kept for builds without the news hub. */
+const NewsFeedAPI = NEWS_V2_ENABLED ? AggregatorNewsFeedAPI : LegacyNewsFeedAPI
 
 type ActorDid = string
 export type AuthorFilter =
   | 'posts_with_replies'
+  | 'posts_and_replies_only'
   | 'posts_no_replies'
   | 'posts_and_author_threads'
   | 'posts_with_media'
@@ -64,7 +81,7 @@ export type FeedDescriptor =
   | `list|${ListUri}`
   | `posts|${PostsUriList}`
   | `newsfeed|${string}`
-  | `newsroom|${string}`
+  | `frontpage|${string}`
   | 'demo'
 export interface FeedParams {
   mergeFeedEnabled?: boolean
@@ -84,6 +101,7 @@ export interface FeedPostSliceItem {
   uri: AtUriString
   post: app.bsky.feed.defs.PostView
   record: app.bsky.feed.post.Main
+  postNumbering?: FeedPostNumbering
   moderation: ModerationDecision
   parentAuthor?: app.bsky.actor.defs.ProfileViewBasic
   isParentBlocked?: boolean
@@ -122,9 +140,9 @@ export interface FeedPage {
 }
 
 /**
- * The minimum number of posts we want in a single "page" of results. Since we
- * filter out unwanted content, we may fetch more than this number to ensure
- * that we get _at least_ this number.
+ * The number of posts we ask for in a single "page" of results. Since we filter
+ * out unwanted content, a page can end up with fewer. If it ends up with fewer
+ * than half, `useAutoPagination` fetches another page.
  */
 const MIN_POSTS = 30
 
@@ -152,6 +170,7 @@ export function usePostFeedQuery(
   const enableFollowingToDiscoverFallback = followingPinnedIndex === 0
   const {hasSession} = useSession()
   const client = useAppviewClient()
+  const queryClient = useQueryClient()
   const lastRun = useRef<{
     data: InfiniteData<FeedPageUnselected>
     args: typeof selectArgs
@@ -201,6 +220,17 @@ export function usePostFeedQuery(
               userInterests,
               // Not in the query key. Reacting to it switching isn't important:
               enableFollowingToDiscoverFallback,
+              /*
+               * Topics for the news feed arrive after its pages. Merging them
+               * into the cached pages re-runs moderation, which shows them.
+               */
+              onNewsLabels: ENABLE_NEWS_TOPICS
+                ? labels =>
+                    queryClient.setQueryData<InfiniteData<FeedPageUnselected>>(
+                      RQKEY(feedDesc, params),
+                      data => withNewsLabelsInPages(data, labels),
+                    )
+                : undefined,
             }),
             cursor: undefined,
           }
@@ -343,6 +373,7 @@ export function usePostFeedQuery(
                         uri: item.post.uri,
                         post: item.post,
                         record: item.record,
+                        postNumbering: item.postNumbering,
                         moderation: moderations[i],
                         parentAuthor: item.parentAuthor,
                         isParentBlocked: item.isParentBlocked,
@@ -365,58 +396,31 @@ export function usePostFeedQuery(
     ),
   })
 
-  // The server may end up returning an empty page, a page with too few items,
-  // or a page with items that end up getting filtered out. When we fetch pages,
-  // we'll keep track of how many items we actually hope to see. If the server
-  // doesn't return enough items, we're going to continue asking for more items.
-  const lastItemCount = useRef(0)
-  const wantedItemCount = useRef(0)
-  const autoPaginationAttemptCount = useRef(0)
-  useEffect(() => {
-    const {data, isLoading, isRefetching, isFetchingNextPage, hasNextPage} =
-      query
-    // Count the items that we already have.
-    let itemCount = 0
-    for (const page of data?.pages || []) {
-      for (const slice of page.slices) {
-        itemCount += slice.items.length
-      }
+  let itemCount = 0
+  for (const page of query.data?.pages || []) {
+    for (const slice of page.slices) {
+      itemCount += slice.items.length
     }
+  }
+  /**
+   * Repost-heavy profiles can leave Replies sparse even with server filtering.
+   * Keep this five-request hard stop Replies-only; other feeds can be sparse
+   * due to moderation but retain their existing pagination behavior.
+   */
+  const isPageFillLimited =
+    feedDesc.startsWith('author|') &&
+    feedDesc.endsWith('|posts_and_replies_only') &&
+    hasReachedPageFillLimit(query.data?.pages, MIN_POSTS)
+  const paginatedQuery = {
+    ...query,
+    isPageFillLimited,
+    hasNextPage: query.hasNextPage && !isPageFillLimited,
+    fetchNextPage: (...args: Parameters<typeof query.fetchNextPage>) =>
+      isPageFillLimited ? Promise.resolve(query) : query.fetchNextPage(...args),
+  }
+  useAutoPagination(paginatedQuery, itemCount, MIN_POSTS)
 
-    // If items got truncated, reset the state we're tracking below.
-    if (itemCount !== lastItemCount.current) {
-      if (itemCount < lastItemCount.current) {
-        wantedItemCount.current = itemCount
-      }
-      lastItemCount.current = itemCount
-    }
-
-    // Now track how many items we really want, and fetch more if needed.
-    if (isLoading || isRefetching) {
-      // During the initial fetch, we want to get an entire page's worth of items.
-      wantedItemCount.current = MIN_POSTS
-    } else if (isFetchingNextPage) {
-      if (itemCount > wantedItemCount.current) {
-        // We have more items than wantedItemCount, so wantedItemCount must be out of date.
-        // Some other code must have called fetchNextPage(), for example, from onEndReached.
-        // Adjust the wantedItemCount to reflect that we want one more full page of items.
-        wantedItemCount.current = itemCount + MIN_POSTS
-      }
-    } else if (hasNextPage) {
-      // At this point we're not fetching anymore, so it's time to make a decision.
-      // If we didn't receive enough items from the server, paginate again until we do.
-      if (itemCount < wantedItemCount.current) {
-        autoPaginationAttemptCount.current++
-        if (autoPaginationAttemptCount.current < 50 /* failsafe */) {
-          query.fetchNextPage()
-        }
-      } else {
-        autoPaginationAttemptCount.current = 0
-      }
-    }
-  }, [query])
-
-  return query
+  return paginatedQuery
 }
 
 export async function pollLatest(page: FeedPage | undefined) {
@@ -441,6 +445,26 @@ export async function pollLatest(page: FeedPage | undefined) {
   return false
 }
 
+/**
+ * Cached feed pages with the news labeler's labels merged in. Pages none of
+ * whose posts gained a label are kept as they are, so their selection is
+ * reused.
+ */
+function withNewsLabelsInPages(
+  data: InfiniteData<FeedPageUnselected> | undefined,
+  labels: NewsLabels,
+): InfiniteData<FeedPageUnselected> | undefined {
+  if (!data) return data
+  let changed = false
+  const pages = data.pages.map(page => {
+    const feed = withNewsLabelsInFeed(page.feed, labels)
+    if (feed === page.feed) return page
+    changed = true
+    return {...page, feed}
+  })
+  return changed ? {...data, pages} : data
+}
+
 function createApi({
   feedDesc,
   feedParams,
@@ -448,6 +472,7 @@ function createApi({
   userInterests,
   client,
   enableFollowingToDiscoverFallback,
+  onNewsLabels,
 }: {
   feedDesc: FeedDescriptor
   feedParams: FeedParams
@@ -455,6 +480,7 @@ function createApi({
   userInterests?: string
   client: Client
   enableFollowingToDiscoverFallback: boolean
+  onNewsLabels: ((labels: NewsLabels) => void) | undefined
 }) {
   if (feedDesc === 'following') {
     if (feedParams.mergeFeedEnabled) {
@@ -501,13 +527,17 @@ function createApi({
     const [__, uriList] = feedDesc.split('|')
     return new PostListFeedAPI({
       client,
-      feedParams: {uris: uriList.split(',') as AtUriString[]},
+      feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
   } else if (feedDesc.startsWith('newsfeed')) {
     const [__, dids] = feedDesc.split('|')
-    return new NewsFeedAPI({client, dids: dids ? dids.split(',') : []})
-  } else if (feedDesc.startsWith('newsroom')) {
-    // A newsroom page merges its publisher account and reporters the same way
+    return new NewsFeedAPI({
+      client,
+      dids: dids ? dids.split(',') : [],
+      onNewsLabels,
+    })
+  } else if (feedDesc.startsWith('frontpage')) {
+    // A frontpage merges its publisher account and reporters the same way
     // the news feed merges its sources: round-robin across author feeds.
     const [__, dids] = feedDesc.split('|')
     return new NewsFeedAPI({client, dids: dids ? dids.split(',') : []})
@@ -567,6 +597,32 @@ export function* findAllPostsInQueryData(
           const rootQuotedPost = getEmbeddedPost(item.reply.root.embed)
           if (rootQuotedPost && didOrHandleUriMatches(atUri, rootQuotedPost)) {
             yield embedViewRecordToPostView(rootQuotedPost)
+          }
+        }
+      }
+    }
+  }
+}
+
+export function findPostNumberingInQueryData(
+  queryClient: QueryClient,
+  uri: string,
+): ValidFeedPostNumbering | undefined {
+  const atUri = new AtUri(uri)
+  const queryDatas = queryClient.getQueriesData<
+    InfiniteData<FeedPageUnselected>
+  >({
+    queryKey: [RQKEY_ROOT],
+  })
+
+  for (const [_queryKey, queryData] of queryDatas) {
+    if (!queryData?.pages) continue
+
+    for (const page of queryData.pages) {
+      for (const slice of createFeedViewPostsSlices(page.feed)) {
+        for (const item of slice.items) {
+          if (item.postNumbering && didOrHandleUriMatches(atUri, item.post)) {
+            return item.postNumbering
           }
         }
       }

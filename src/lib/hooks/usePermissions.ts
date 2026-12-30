@@ -1,10 +1,10 @@
 import {Linking} from 'react-native'
 import {useCameraPermissions as useExpoCameraPermissions} from 'expo-camera'
-import * as MediaLibrary from 'expo-media-library/legacy'
 
+import {usePermissions as useMediaLibraryPermissions} from '#/lib/media/media-library'
 import {Alert} from '#/view/com/util/Alert'
 import {BRAND} from '#/config/brand'
-import {IS_WEB} from '#/env'
+import {IS_ANDROID, IS_WEB} from '#/env'
 
 const openPermissionAlert = (perm: string) => {
   Alert.alert(
@@ -21,13 +21,13 @@ const openPermissionAlert = (perm: string) => {
 }
 
 export function usePhotoLibraryPermission() {
-  const [res, requestPermission] = MediaLibrary.usePermissions({
+  const [res, requestPermission] = useMediaLibraryPermissions({
     granularPermissions: ['photo'],
+    get: !IS_ANDROID,
   })
   const requestPhotoAccessIfNeeded = async () => {
-    // On the, we use <input type="file"> to produce a filepicker
-    // This does not need any permission granting.
-    if (IS_WEB) {
+    /* System pickers grant access to selected files, not the whole library. */
+    if (IS_ANDROID || IS_WEB) {
       return true
     }
 
@@ -50,13 +50,13 @@ export function usePhotoLibraryPermission() {
 }
 
 export function useVideoLibraryPermission() {
-  const [res, requestPermission] = MediaLibrary.usePermissions({
+  const [res, requestPermission] = useMediaLibraryPermissions({
     granularPermissions: ['video'],
+    get: !IS_ANDROID,
   })
   const requestVideoAccessIfNeeded = async () => {
-    // On the, we use <input type="file"> to produce a filepicker
-    // This does not need any permission granting.
-    if (IS_WEB) {
+    /* System pickers grant access to selected files, not the whole library. */
+    if (IS_ANDROID || IS_WEB) {
       return true
     }
 

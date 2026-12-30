@@ -1,7 +1,4 @@
-/**
- * If a feature is in the beta program, be sure to add a localized description
- * for it via getFeatureDescription().
- */
+/** Feature keys retained for shared components; policy lives in index.ts. */
 export enum Features {
   // core flags
   IsBskyTeam = 'is_bsky_team',
@@ -16,19 +13,24 @@ export enum Features {
   GroupChatsDisable = 'group_chats:disable',
   ComposerLanguageDetectionEnable = 'composer:language_detection:enable',
   PostGalleryEmbedEnable = 'post_gallery_embed:enable',
+  PostAtmosphereEmbedEnable = 'post_atmosphere_embed:enable',
+  PostFeedKnownLikersEnable = 'post_feed:known_likers:enable',
   PostThreadKnownLikersEnable = 'post_thread:known_likers:enable',
-  PostThreadKnownLikersFetchEnable = 'post_thread:known_likers:fetch:enable',
-  VideoAllow10MinuteEnable = 'video:allow-10-minute:enable',
-  VideoMultipartUploadEnable = 'video:multipart_upload:enable',
-  SearchStarterPacksV2Enable = 'search_starter_packs_v2:enable',
   FollowSortEnable = 'follow_sort:enable',
+  FollowingV2Enable = 'following_v2:enable',
   OnboardingInterestsRequiredEnable = 'onboarding:interests:required:enable',
-  CanonicalPostNumberingEnable = 'canonical_post_numbering:enable',
-  ContentVisibilitySettingsEnable = 'content_visibility_settings:enable',
+  ModerationInboxEnable = 'moderation_inbox:enable',
+  AtmosphereScreenEnable = 'atmosphere_screen:enable',
+  PostViewCountsEnable = 'post_view_counts:enable',
+  PostImageEnable = 'post_image:enable',
+  WebListVirtualizationEnable = 'web_list:virtualization:enable',
+  PostEditingEnable = 'post_editing:enable',
+  PostEditingNuxEnable = 'post_editing:nux:enable',
+  WebAppQrCardEnable = 'web_app_qr_card:enable',
+  PollsEnable = 'polls:enable',
 
   // values
+  StarterPacksConfig = 'starter_packs:config',
   TrendingDiscoverValues = 'trending_discover:values',
   TrendingExploreTopicsCountValue = 'trending_explore_topics_count:value',
-
-  AATest = 'aa-test',
 }

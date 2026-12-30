@@ -10,16 +10,18 @@ import {PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 import {canParseUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {prefetchAgeAssuranceServerData} from '#/ageAssurance/data'
-import {features} from '#/analytics'
 import {withAppViewShadowFetch} from '#/features/appView/shadow'
 import {
   buildAppviewClient,
   buildChatClient,
+  buildFirstPartyProxyClient,
   buildPdsClient,
+  buildThirdPartyProxyClient,
   getPublicAppviewClient,
   getUnauthenticatedThrowingClient,
   routeSessionToPds,
 } from './clients'
+import {createSessionDiagnostics, reportSessionFailure} from './diagnostics'
 import {addSessionErrorLog} from './logging'
 import {
   configureModerationForAccount,
@@ -59,6 +61,8 @@ type ClientBundle = {
   appviewClient: Client
   pdsClient: Client
   chatClient: Client
+  firstPartyProxyClient: Client
+  thirdPartyProxyClient: Client
   readonly service: URL
 }
 
@@ -96,7 +100,7 @@ export function registerBundleKillSwitch(
 }
 
 /**
- * Build the three clients over a session.
+ * Build the clients over a session.
  *
  * `storedPdsUrl` pins PDS routing for requests made before a refresh has
  * delivered a didDoc - see {@link routeSessionToPds}, which explains why the
@@ -135,6 +139,8 @@ export function buildClientSurfaces(
     appviewClient: buildAppviewClient(agent),
     pdsClient: buildPdsClient(agent),
     chatClient: buildChatClient(agent),
+    firstPartyProxyClient: buildFirstPartyProxyClient(agent),
+    thirdPartyProxyClient: buildThirdPartyProxyClient(agent),
   }
 }
 
@@ -192,17 +198,23 @@ export function makeSessionHooks({
       })
     }
   }
+  const diagnostics = createSessionDiagnostics(sessionFetch)
   const hooks: PasswordSessionOptions = {
     fetch: (input, init) => {
       if (killed) {
         throw new Error('session disposed')
       }
-      return sessionFetch(input, init)
+      return diagnostics.fetch(input, init)
     },
     onUpdated(data) {
       dispatch('update', data)
     },
     onDeleted(data) {
+      if (!armed && !killed) {
+        reportSessionFailure(diagnostics, {
+          phase: 'initialization',
+        })
+      }
       dispatch('expired', data)
     },
     onUpdateFailure() {
@@ -212,6 +224,7 @@ export function makeSessionHooks({
   return Object.assign(hooks, {
     arm() {
       armed = true
+      diagnostics.bind(getBundle())
     },
     kill() {
       killed = true
@@ -246,6 +259,8 @@ export function createPublicSessionBundle(): PublicSessionBundle {
     appviewClient: getPublicAppviewClient(),
     pdsClient: getUnauthenticatedThrowingClient(),
     chatClient: getUnauthenticatedThrowingClient(),
+    firstPartyProxyClient: getUnauthenticatedThrowingClient(),
+    thirdPartyProxyClient: getUnauthenticatedThrowingClient(),
     service: new URL(PUBLIC_BSKY_SERVICE),
   }
 }
@@ -300,7 +315,6 @@ export async function createSessionBundleAndResume(
   storedAccount: SessionAccount,
   onSessionChange: OnSessionChange,
 ): Promise<{account: SessionAccount; bundle: SessionBundle}> {
-  const gates = features.refresh({strategy: 'prefer-low-latency'})
   let bundle!: SessionBundle
   const hooks = makeSessionHooks({
     onSessionChange,
@@ -347,7 +361,7 @@ export async function createSessionBundleAndResume(
   // Preparation may auto-refresh the session while hooks are still disarmed.
   const account = await finishPreparation(
     bundle,
-    Promise.all([gates, aa]),
+    aa,
     () =>
       sessionDataToSessionAccount(
         session.session,
@@ -399,7 +413,6 @@ export async function createSessionBundleAndLogin(
   const earlyAccount = sessionDataToSessionAccountOrThrow(session)
   accountDid = earlyAccount.did
 
-  const gates = features.refresh({strategy: 'prefer-fresh-gates'})
   configureModerationForAccount(bundle, earlyAccount)
   const aa = prefetchAgeAssuranceServerData({
     appviewClient: bundle.appviewClient,
@@ -407,10 +420,8 @@ export async function createSessionBundleAndLogin(
   })
 
   // Preparation may auto-refresh the session while hooks are still disarmed.
-  const account = await finishPreparation(
-    bundle,
-    Promise.all([gates, aa]),
-    () => sessionDataToSessionAccountOrThrow(session),
+  const account = await finishPreparation(bundle, aa, () =>
+    sessionDataToSessionAccountOrThrow(session),
   )
   hooks.arm()
   return {account, bundle}

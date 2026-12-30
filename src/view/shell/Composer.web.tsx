@@ -1,13 +1,17 @@
 import {StyleSheet, View} from 'react-native'
-import {DismissableLayer, FocusGuards, FocusScope} from 'radix-ui/internal'
+import * as DismissableLayer from '@radix-ui/react-dismissable-layer'
+import * as FocusGuards from '@radix-ui/react-focus-guards'
+import * as FocusScope from '@radix-ui/react-focus-scope'
 import {RemoveScrollBar} from 'react-remove-scroll-bar'
 
 import {useA11y} from '#/state/a11y'
 import {type ComposerOpts, useComposerState} from '#/state/shell/composer'
 import {ComposePost, useComposerCancelRef} from '#/view/com/composer/Composer'
 import {atoms as a, flatten, useBreakpoints, useTheme} from '#/alf'
+import {EditPostComposer} from '#/features/editPost/EditPostComposer'
 
 const BOTTOM_BAR_HEIGHT = 61
+const TOP_MARGIN = 50
 
 export function Composer() {
   const state = useComposerState()
@@ -41,6 +45,7 @@ function Inner({state}: {state: ComposerOpts}) {
         style={flatten([
           {position: 'fixed'},
           a.inset_0,
+          a.z_10,
           {backgroundColor: '#000c'},
           a.flex,
           a.flex_col,
@@ -62,19 +67,11 @@ function Inner({state}: {state: ComposerOpts}) {
               {animationFillMode: 'backwards'},
             ],
           ]}>
-          <ComposePost
-            cancelRef={ref}
-            replyTo={state.replyTo}
-            quote={state.quote}
-            onPost={state.onPost}
-            onPostSuccess={state.onPostSuccess}
-            mention={state.mention}
-            text={state.text}
-            externalUri={state.externalUri}
-            imageUris={state.imageUris}
-            openGallery={state.openGallery}
-            editPost={state.editPost}
-          />
+          {state.editPost ? (
+            <EditPostComposer cancelRef={ref} post={state.editPost} />
+          ) : (
+            <ComposePost {...state} cancelRef={ref} />
+          )}
         </View>
       </DismissableLayer.DismissableLayer>
     </FocusScope.FocusScope>
@@ -83,21 +80,19 @@ function Inner({state}: {state: ComposerOpts}) {
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 50,
+    marginTop: TOP_MARGIN,
     maxWidth: 600,
     width: '100%',
     paddingVertical: 0,
     borderRadius: 8,
     marginBottom: 0,
     borderWidth: 1,
-    // @ts-expect-error web only
     maxHeight: 'calc(100% - (40px * 2))',
     overflow: 'hidden',
   },
   containerMobile: {
     borderRadius: 0,
     marginBottom: BOTTOM_BAR_HEIGHT,
-    // @ts-expect-error web only
-    maxHeight: `calc(100% - ${BOTTOM_BAR_HEIGHT}px)`,
+    maxHeight: `calc(100% - ${TOP_MARGIN + BOTTOM_BAR_HEIGHT}px)`,
   },
 })

@@ -7,14 +7,14 @@ import {useMutation} from '@tanstack/react-query'
 
 import {MOD_PROXY_SERVICE} from '#/lib/constants'
 import {logger} from '#/logger'
-import {useAppviewClient} from '#/state/session'
+import {useFirstPartyProxyClient} from '#/state/session'
 import {atoms as a, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {Loader} from '#/components/Loader'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
-import {type app, com, tools} from '#/lexicons'
+import {type app, tools} from '#/lexicons'
 
 export function GoLiveDisabledDialog({
   control,
@@ -39,7 +39,7 @@ export function DialogInner({
   status: app.bsky.actor.defs.StatusView
 }) {
   const {_} = useLingui()
-  const client = useAppviewClient()
+  const client = useFirstPartyProxyClient()
   const [details, setDetails] = useState('')
 
   const {mutate, isPending} = useMutation({
@@ -57,9 +57,8 @@ export function DialogInner({
         })
       } else {
         await client.call(
-          com.atproto.moderation.createReport,
+          tools.ozone.inbox.appealActionedSubject,
           {
-            reasonType: tools.ozone.report.defs.reasonAppeal.value,
             subject: {
               $type: 'com.atproto.repo.strongRef',
               // a status view's uri is an at-uri produced by the appview

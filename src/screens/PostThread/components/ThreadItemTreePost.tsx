@@ -9,6 +9,7 @@ import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {makeProfileLink} from '#/lib/routes/links'
 import {countLines} from '#/lib/strings/helpers'
 import {
+  getShadowedPostRecord,
   POST_TOMBSTONE,
   type Shadow,
   usePostShadow,
@@ -173,10 +174,17 @@ const ThreadItemTreePostInnerWrapper = memo(
     children: React.ReactNode
   }) {
     const t = useTheme()
+    /*
+     * Do not give this wrapper (or the column inside it) `flex: 1`. In a
+     * column, `flex: 1` means `flexBasis: 0`, so Yoga sizes the wrapper from
+     * its parent's measured height instead of its own content. When the
+     * lightbox rotates the device and back, that parent height can come from
+     * a stale measurement, leaving the reply text and controls laid out at the
+     * wrong size inside a correctly sized cell (APP-2687).
+     */
     return (
       <View
         style={[
-          a.flex_1, // TODO check on ios
           {
             paddingHorizontal: OUTER_SPACE,
             paddingTop: OUTER_SPACE / 2,
@@ -263,7 +271,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
   const {currentAccount} = useSession()
 
   const post = item.value.post
-  const record = item.value.post.record
+  const record = getShadowedPostRecord(postShadow, item.value.post.record)
   const postNumbering = item.value
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation
@@ -305,17 +313,17 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
     openComposer({
       replyTo: {
         uri: post.uri,
-        cid: post.cid,
+        cid: postShadow.cid,
         text: record.text,
         author: post.author,
-        embed: post.embed,
+        embed: postShadow.embed,
         moderation,
-        langs: post.record.langs,
+        langs: record.langs,
       },
       onPostSuccess: onPostSuccess,
       logContext: 'PostReply',
     })
-  }, [openComposer, post, record, onPostSuccess, moderation])
+  }, [openComposer, post, postShadow, record, onPostSuccess, moderation])
 
   const onPressShowMore = useCallback(() => {
     setLimitLines(false)
@@ -339,13 +347,15 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
           profile={post.author}
           interpretFilterAsBlur>
           <ThreadItemTreePostInnerWrapper item={item}>
-            <View style={[a.flex_1]}>
+            <View>
               <PostMeta
                 author={post.author}
                 moderation={moderation}
                 timestamp={post.indexedAt}
                 record={record}
+                editedAt={postShadow.editedAt}
                 postHref={postHref}
+                postUri={post.uri}
                 avatarSize={TREE_AVI_WIDTH}
                 style={[a.pb_0]}
                 showAvatar
@@ -414,6 +424,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
                     onPressReply={onPressReply}
                     logContext="PostThreadItem"
                     threadgateRecord={threadgateRecord}
+                    postNumbering={postNumbering}
                   />
                   <DebugFieldDisplay subject={post} />
                 </View>

@@ -7,6 +7,11 @@ jest.mock('#/state/events', () => ({
   emitNetworkLost: jest.fn(),
 }))
 
+jest.mock('#/analytics/identifiers', () => ({
+  getDeviceId: () => 'device-123',
+  getSessionId: () => 'session-456',
+}))
+
 jest.mock('jwt-decode', () => ({
   jwtDecode() {
     return {scope: 'com.atproto.access'}
@@ -18,17 +23,14 @@ import {
   BLUESKY_PROXY_HEADER,
   CHAT_PROXY_SERVICE,
 } from '#/lib/constants'
-import {
-  invalidateCachedIsBetaUser,
-  setCachedIsBetaUser,
-} from '#/state/preferences/beta-user-cache'
 import {app, chat, com} from '#/lexicons'
-import {account} from '#/storage'
 import {configureGlobalAppLabelers} from '../additional-moderation-authorities'
 import {
   buildAppviewClient,
   buildChatClient,
+  buildFirstPartyProxyClient,
   buildPdsClient,
+  buildThirdPartyProxyClient,
   getUnauthenticatedThrowingClient,
   NotAuthenticatedError,
   routeSessionToPds,
@@ -53,6 +55,14 @@ const PROFILE_BODY = {
   did: DID,
   handle: HANDLE,
 }
+
+/** A profile the appview accepted but whose bio is over the lexicon limit. */
+const INVALID_PROFILE_BODY = {
+  ...PROFILE_BODY,
+  description: 'a'.repeat(257),
+}
+
+const MOD_SERVICE = 'did:plc:mod#atproto_labeler'
 
 /** A mock fetch that answers `getProfile` and records every request. */
 function makeProfileFetch(): MockFetch {
@@ -93,8 +103,6 @@ describe('buildAppviewClient', () => {
   beforeEach(() => {
     fetchMock = makeProfileFetch()
     configureGlobalAppLabelers([])
-    account.remove([DID, 'isBetaUser'])
-    invalidateCachedIsBetaUser(DID)
   })
 
   it('passes through the session did', () => {
@@ -136,44 +144,25 @@ describe('buildAppviewClient', () => {
     ).toBe(BLUESKY_APPVIEW_SERVICE)
   })
 
-  it.each([true, false])(
-    'emits the current beta user header when the cached value is %s',
-    async isBetaUser => {
-      const client = buildAppviewClient(makeSession(fetchMock))
-      setCachedIsBetaUser(DID, isBetaUser)
+  it('accepts a response that fails schema validation', async () => {
+    const invalidFetch = makeMockFetch({
+      'app.bsky.actor.getProfile': () => json(INVALID_PROFILE_BODY),
+    })
+    const client = buildAppviewClient(makeSession(invalidFetch))
 
-      await client.call(app.bsky.actor.getProfile, {actor: HANDLE})
+    const body = await client.call(app.bsky.actor.getProfile, {actor: HANDLE})
 
-      expect(
-        headersFor(fetchMock, 'app.bsky.actor.getProfile').get(
-          'x-bsky-is-beta-user',
-        ),
-      ).toBe(String(isBetaUser))
-    },
-  )
-
-  it('omits the beta user header when the preference is not cached', async () => {
-    const client = buildAppviewClient(makeSession(fetchMock))
-
-    await client.call(app.bsky.actor.getProfile, {actor: HANDLE})
-
-    expect(
-      headersFor(fetchMock, 'app.bsky.actor.getProfile').get(
-        'x-bsky-is-beta-user',
-      ),
-    ).toBeNull()
+    expect(body.description).toBe(INVALID_PROFILE_BODY.description)
   })
 
-  it('reads the persisted beta preference only once', async () => {
-    account.set([DID, 'isBetaUser'], true)
-    const getSpy = jest.spyOn(account, 'get')
+  it('emits the device and session headers', async () => {
     const client = buildAppviewClient(makeSession(fetchMock))
 
     await client.call(app.bsky.actor.getProfile, {actor: HANDLE})
-    await client.call(app.bsky.actor.getProfile, {actor: HANDLE})
 
-    expect(getSpy).toHaveBeenCalledTimes(1)
-    getSpy.mockRestore()
+    const headers = headersFor(fetchMock, 'app.bsky.actor.getProfile')
+    expect(headers.get('x-atproto-device-id')).toBe('device-123')
+    expect(headers.get('x-atproto-session-id')).toBe('session-456')
   })
 
   it('emits an account subscription exactly once', async () => {
@@ -270,6 +259,8 @@ describe('buildPdsClient', () => {
     const headers = headersFor(fetchMock, 'com.atproto.server.getSession')
     expect(headers.get('atproto-proxy')).toBeNull()
     expect(headers.get('atproto-accept-labelers')).toBeNull()
+    expect(headers.get('x-atproto-device-id')).toBeNull()
+    expect(headers.get('x-atproto-session-id')).toBeNull()
   })
 
   it('resolves the relative xrpc path against the account host', async () => {
@@ -302,7 +293,6 @@ describe('buildChatClient', () => {
   })
 
   it('emits the chat proxy header exactly once, with the session token', async () => {
-    /* the stub body fails listConvos output validation; headers are recorded pre-parse */
     await buildChatClient(makeSession(fetchMock))
       .call(chat.bsky.convo.listConvos, {})
       .catch(() => {})
@@ -314,21 +304,116 @@ describe('buildChatClient', () => {
      */
     expect(headers.get('atproto-proxy')).toBe(CHAT_PROXY_SERVICE)
     expect(headers.get('authorization')).toBe('Bearer access-jwt')
+    expect(headers.get('x-atproto-device-id')).toBe('device-123')
+    expect(headers.get('x-atproto-session-id')).toBe('session-456')
   })
 
-  it('emits no labeler header', async () => {
-    /* the global authorities do not apply: a chat call is not an appview read */
+  it('emits a global app labeler once, redacted', async () => {
+    const client = buildChatClient(makeSession(fetchMock))
     configureGlobalAppLabelers(['did:plc:global-labeler'])
 
-    await buildChatClient(makeSession(fetchMock))
-      .call(chat.bsky.convo.listConvos, {})
-      .catch(() => {})
+    await client.call(chat.bsky.convo.listConvos, {}).catch(() => {})
 
-    expect(
-      headersFor(fetchMock, 'chat.bsky.convo.listConvos').get(
-        'atproto-accept-labelers',
+    const labelers = headersFor(fetchMock, 'chat.bsky.convo.listConvos').get(
+      'atproto-accept-labelers',
+    )
+    const entries = labelers!
+      .split(',')
+      .map(l => l.trim())
+      .filter(l => l.includes('did:plc:global-labeler'))
+    expect(entries).toEqual(['did:plc:global-labeler;redact'])
+  })
+
+  it('emits an account subscription exactly once', async () => {
+    const client = buildChatClient(makeSession(fetchMock))
+    client.setLabelers(['did:plc:labeler'])
+
+    await client.call(chat.bsky.convo.listConvos, {}).catch(() => {})
+
+    const labelers = headersFor(fetchMock, 'chat.bsky.convo.listConvos').get(
+      'atproto-accept-labelers',
+    )
+    const entries = labelers!
+      .split(',')
+      .filter(l => l.includes('did:plc:labeler'))
+    expect(entries).toHaveLength(1)
+  })
+})
+
+describe('buildFirstPartyProxyClient', () => {
+  let fetchMock: MockFetch
+
+  beforeEach(() => {
+    fetchMock = makeProfileFetch()
+    configureGlobalAppLabelers([])
+  })
+
+  it('emits the per-call proxy header with the device and session headers', async () => {
+    await buildFirstPartyProxyClient(makeSession(fetchMock)).call(
+      app.bsky.actor.getProfile,
+      {actor: HANDLE},
+      {service: MOD_SERVICE},
+    )
+
+    const headers = headersFor(fetchMock, 'app.bsky.actor.getProfile')
+    expect(headers.get('atproto-proxy')).toBe(MOD_SERVICE)
+    expect(headers.get('authorization')).toBe('Bearer access-jwt')
+    expect(headers.get('x-atproto-device-id')).toBe('device-123')
+    expect(headers.get('x-atproto-session-id')).toBe('session-456')
+  })
+
+  it('rejects a response that fails schema validation', async () => {
+    const invalidFetch = makeMockFetch({
+      'app.bsky.actor.getProfile': () => json(INVALID_PROFILE_BODY),
+    })
+
+    await expect(
+      buildFirstPartyProxyClient(makeSession(invalidFetch)).call(
+        app.bsky.actor.getProfile,
+        {actor: HANDLE},
+        {service: MOD_SERVICE},
       ),
-    ).toBeNull()
+    ).rejects.toThrow()
+  })
+})
+
+describe('buildThirdPartyProxyClient', () => {
+  let fetchMock: MockFetch
+
+  beforeEach(() => {
+    fetchMock = makeProfileFetch()
+    configureGlobalAppLabelers([])
+  })
+
+  it('emits the per-call proxy header but no device, session or labeler headers', async () => {
+    configureGlobalAppLabelers(['did:plc:global-labeler'])
+
+    await buildThirdPartyProxyClient(makeSession(fetchMock)).call(
+      app.bsky.actor.getProfile,
+      {actor: HANDLE},
+      {service: MOD_SERVICE},
+    )
+
+    const headers = headersFor(fetchMock, 'app.bsky.actor.getProfile')
+    expect(headers.get('atproto-proxy')).toBe(MOD_SERVICE)
+    expect(headers.get('authorization')).toBe('Bearer access-jwt')
+    expect(headers.get('x-atproto-device-id')).toBeNull()
+    expect(headers.get('x-atproto-session-id')).toBeNull()
+    expect(headers.get('atproto-accept-labelers')).toBeNull()
+  })
+
+  it('rejects a response that fails schema validation', async () => {
+    const invalidFetch = makeMockFetch({
+      'app.bsky.actor.getProfile': () => json(INVALID_PROFILE_BODY),
+    })
+
+    await expect(
+      buildThirdPartyProxyClient(makeSession(invalidFetch)).call(
+        app.bsky.actor.getProfile,
+        {actor: HANDLE},
+        {service: MOD_SERVICE},
+      ),
+    ).rejects.toThrow()
   })
 })
 
